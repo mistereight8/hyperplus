@@ -1,0 +1,83 @@
+# Hyper+
+
+App per Mac per inviare file, cartelle e messaggi tra i computer della stessa rete dell'ufficio.
+Non usa internet né server: i computer si trovano da soli in rete (Bonjour) e si parlano direttamente.
+
+Compatibile da **macOS 10.14.6 Mojave** fino all'ultimo macOS, su Mac Intel e Apple Silicon.
+
+## Funzioni
+
+- Icona nella barra in alto. **Trascina file o cartelle sull'icona** e scegli a chi mandarli:
+  Tutti, un gruppo o un singolo computer. Le cartelle vengono compresse in .zip in automatico.
+- Finestra chat (menu dell'icona > *Apri chat*): conversazioni con **Tutti**, **gruppi fissi** e **singoli computer**.
+  Puoi anche trascinare file direttamente nella finestra o usare *Allega…*.
+- **Gruppi**: *Nuovo gruppo…* > nome + computer. Il gruppo compare anche sui Mac dei membri.
+  Tasto destro su un gruppo: *Modifica gruppo…* / *Esci dal gruppo*.
+- **Nome del computer**: menu dell'icona > *Rinomina questo computer…*. Gli altri vedono quel nome.
+- **Coda**: se un destinatario ha il Mac spento, l'invio resta in coda e parte quando torna in rete
+  (serve che anche il tuo Mac sia acceso in quel momento).
+- File ricevuti in `Download/Hyperplus` (cartella modificabile dal menu). Clic sul nome di un file
+  nella chat per mostrarlo nel Finder.
+- Notifiche per messaggi e file in arrivo; pallino sull'icona quando c'è qualcosa da leggere.
+- *Avvia all'accensione* dal menu dell'icona.
+
+## Logo dello studio
+
+Metti in `Resources/` il file `Logo.png` (o `Logo.pdf`, vettoriale), con fondo trasparente e alto almeno 68 px.
+Se il logo è a un solo colore basta questo file: l'app lo adatta da sola al tema chiaro e scuro.
+Se è a più colori, aggiungi `Logo-dark.png` per il tema scuro. Senza logo compare la scritta "Hyperplus".
+
+## Compilazione
+
+Il codice va compilato su un Mac con **Xcode 26** (o 16). Xcode 27 non accetta più app per macOS
+inferiori a 12 e quindi escluderebbe Mojave.
+
+### Opzione A — GitHub (consigliata, non serve installare nulla)
+
+1. Crea un repository su GitHub (anche privato) e carica tutti i file di questa cartella,
+   compresa la cartella nascosta `.github`.
+2. Il workflow *Compila Hyperplus* parte da solo (scheda **Actions**).
+3. A fine compilazione, nella pagina dell'esecuzione, scarica l'artefatto **Hyperplus**:
+   contiene `Hyperplus.zip` con dentro `Hyper+.app`.
+
+### Opzione B — sul Mac
+
+Con Xcode 26 installato: `./build.sh`. Il risultato è in `build/Hyperplus.zip`.
+
+## Installazione su ogni Mac
+
+1. Scompatta e trascina `Hyper+.app` in **Applicazioni**.
+2. Primo avvio (l'app non è firmata con un account sviluppatore Apple, quindi macOS la blocca una volta):
+   - **Mojave / Catalina / Big Sur…**: tasto destro sull'app > *Apri* > *Apri*.
+   - **macOS recenti (Sequoia e successivi)**: doppio clic, poi *Impostazioni di Sistema > Privacy e sicurezza*
+     > in fondo *Apri comunque*.
+   - In alternativa, da Terminale: `xattr -dr com.apple.quarantine /Applications/Hyper+.app`
+3. Accetta le richieste di sistema:
+   - **Rete locale** (macOS recenti): *Consenti*. Se negato, quel Mac non vede gli altri.
+   - **Firewall** (se attivo): *Consenti connessioni in entrata*.
+   - **Notifiche**: *Consenti*.
+4. Dal menu dell'icona: *Rinomina questo computer…* e, se vuoi, *Avvia all'accensione*.
+
+Dopo il primo Mac, l'app si può distribuire agli altri con Hyperplus stesso, purché ci sia già
+installata, oppure con una chiavetta o una cartella condivisa.
+
+## Limiti noti
+
+- Nessuna cifratura dei dati in transito: pensata per la rete interna e fidata dell'ufficio.
+- I nomi dei computer sono dichiarati da chi li usa e non vengono verificati.
+- Un file in coda viene letto dal percorso originale al momento dell'invio: se lo sposti o lo cancelli
+  prima che il destinatario torni in rete, quell'invio salta.
+- Lo storico delle chat è salvato su ciascun Mac (`~/Library/Application Support/Hyperplus`), non è condiviso.
+- Se la rete isola i dispositivi tra loro (Wi-Fi "ospiti", VLAN separate) i computer non si trovano.
+
+## Struttura del codice
+
+| File | Contenuto |
+|---|---|
+| `Sources/PeerService.swift` | Rete: annuncio/ricerca Bonjour, invio e ricezione TCP |
+| `Sources/AppCore.swift` | Logica: destinatari, coda, gruppi, storico, notifiche |
+| `Sources/StatusController.swift` | Icona barra menu, trascinamento, menu |
+| `Sources/ChatWindowController.swift` | Finestra chat |
+| `Sources/Dialogs.swift` | Finestre per rinomina e gruppi |
+| `Sources/Model.swift` | Tipi di dati e salvataggio |
+| `Sources/main.swift` | Avvio app, notifiche, menu Modifica |

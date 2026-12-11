@@ -1,0 +1,400 @@
+import Cocoa
+import UserNotifications
+
+extension Notification.Name {
+    static let pfChanged = Notification.Name("HyperplusChanged")
+}
+
+/// Logica centrale: destinatari, coda, storico, gruppi, notifiche.
+final class AppCore {
+    static let shared = AppCore()
+
+    let store = Store.shared
+    let net = PeerService()
+
+    /// Trasferimenti in corso: chiave -> (etichetta, avanzamento)
+    var transfers: [String: (label: String, progress: Double)] = [:]
+    /// Conversazione visibile in primo piano (per non segnare come "non letto")
+    var visibleConvKey: String?
+
+    private var sending = Set<String>()
+
+    var myId: String { return store.settings.myId }
+    var myName: String { return store.settings.myName }
+
+    func start() {
+        net.myId = myId
+        net.receiveFolder = URL(fileURLWithPath: store.settings.receiveFolder, isDirectory: true)
+        net.onFound = { [weak self] id in self?.peerFound(id) }
+        net.onLost = { [weak self] _ in self?.changed(save: false) }
+        net.onHeader = { [weak self] h in self?.handle(h) }
+        net.onFile = { [weak self] h, url in self?.handleFile(h, url) }
+        net.onProgress = { [weak self] key, label, p in
+            guard let self = self else { return }
+            if p >= 1 { self.transfers.removeValue(forKey: key) } else { self.transfers[key] = (label, p) }
+            NotificationCenter.default.post(name: .pfChanged, object: nil)
+        }
+        net.start()
+    }
+
+    func changed(save: Bool = true) {
+        if save { store.save() }
+        NotificationCenter.default.post(name: .pfChanged, object: nil)
+    }
+
+    // MARK: - Nomi
+
+    func peerName(_ id: String) -> String {
+        return store.peers[id]?.name ?? "Computer sconosciuto"
+    }
+
+    func title(_ c: ConvRef) -> String {
+        switch c.kind {
+        case .all: return "Tutti"
+        case .group: return store.groups[c.id]?.name ?? "Gruppo"
+        case .direct: return peerName(c.id)
+        }
+    }
+
+    func subtitle(_ c: ConvRef) -> String {
+        switch c.kind {
+        case .all:
+            return "\(net.onlineIds.count) computer in rete ora"
+        case .group:
+            guard let g = store.groups[c.id] else { return "" }
+            let names = g.members.map { $0 == myId ? "tu" : peerName($0) }
+            return names.joined(separator: ", ")
+        case .direct:
+            return net.isOnline(c.id) ? "in rete" : "non in rete: i messaggi restano in coda"
+        }
+    }
+
+    func sortedPeers() -> [Peer] {
+        return store.peers.values.sorted {
+            let a = net.isOnline($0.id), b = net.isOnline($1.id)
+            if a != b { return a }
+            return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }
+    }
+
+    func sortedGroups() -> [WorkGroup] {
+        return store.groups.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    func recipients(for c: ConvRef) -> [String] {
+        switch c.kind {
+        case .all: return Array(store.peers.keys)
+        case .group: return (store.groups[c.id]?.members ?? []).filter { $0 != myId }
+        case .direct: return [c.id]
+        }
+    }
+
+    func statusText(_ item: ChatItem) -> String {
+        let queued = store.queue.filter { $0.itemId == item.id }.count
+        if item.total == 0 { return "nessun destinatario" }
+        if item.delivered >= item.total { return item.total == 1 ? "✓ consegnato" : "✓ consegnato a tutti (\(item.total))" }
+        if queued > 0 { return "✓ \(item.delivered)/\(item.total) · in coda per \(queued)" }
+        return "invio in corso…"
+    }
+
+    // MARK: - Computer trovati
+
+    private func peerFound(_ id: String) {
+        if store.peers[id] == nil {
+            store.peers[id] = Peer(id: id, name: "Mac (in collegamento…)")
+        }
+        sendHello(to: id)
+        flushQueue(for: id)
+        changed()
+    }
+
+    func sendHello(to id: String) {
+        let h = WireHeader(type: "hello", fromId: myId, fromName: myName)
+        net.send(to: id, header: h, fileURL: nil, label: "") { _ in }
+    }
+
+    func rename(_ newName: String) {
+        let n = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !n.isEmpty else { return }
+        store.settings.myName = n
+        for id in net.onlineIds { sendHello(to: id) }
+        changed()
+    }
+
+    func setReceiveFolder(_ url: URL) {
+        store.settings.receiveFolder = url.path
+        net.receiveFolder = url
+        changed()
+    }
+
+    func forgetPeer(_ id: String) {
+        store.peers.removeValue(forKey: id)
+        store.queue.removeAll { $0.peerId == id }
+        store.unread.remove(ConvRef(kind: .direct, id: id).key)
+        changed()
+    }
+
+    // MARK: - Invio
+
+    func sendText(_ text: String, to c: ConvRef) {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        let rcpts = recipients(for: c)
+        let msgId = UUID().uuidString
+        let now = Date()
+        var item = ChatItem(id: msgId, date: now, fromId: myId, fromName: myName, text: t,
+                            fileName: nil, filePath: nil, fileSize: nil, outgoing: true)
+        item.total = rcpts.count
+        append(item, to: c)
+        for p in rcpts {
+            var h = WireHeader(type: "text", fromId: myId, fromName: myName)
+            h.conv = c
+            h.msgId = msgId
+            h.text = t
+            h.date = now
+            if c.kind == .group { h.group = store.groups[c.id] }
+            deliver(QueuedSend(id: UUID().uuidString, peerId: p, header: h, filePath: nil, convKey: c.key, itemId: msgId))
+        }
+        changed()
+    }
+
+    func sendFiles(_ urls: [URL], to c: ConvRef) {
+        for url in urls {
+            var isDir: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) else { continue }
+            if isDir.boolValue {
+                zipFolder(url) { [weak self] zip in
+                    guard let self = self else { return }
+                    if let zip = zip {
+                        self.sendFile(zip, to: c)
+                    } else {
+                        self.alert("Impossibile comprimere la cartella \"\(url.lastPathComponent)\".")
+                    }
+                }
+            } else {
+                sendFile(url, to: c)
+            }
+        }
+    }
+
+    private func sendFile(_ url: URL, to c: ConvRef) {
+        let rcpts = recipients(for: c)
+        let msgId = UUID().uuidString
+        let now = Date()
+        let attrs = try? FileManager.default.attributesOfItem(atPath: url.path)
+        let size = (attrs?[.size] as? NSNumber)?.int64Value
+        var item = ChatItem(id: msgId, date: now, fromId: myId, fromName: myName, text: nil,
+                            fileName: url.lastPathComponent, filePath: url.path, fileSize: size, outgoing: true)
+        item.total = rcpts.count
+        append(item, to: c)
+        for p in rcpts {
+            var h = WireHeader(type: "file", fromId: myId, fromName: myName)
+            h.conv = c
+            h.msgId = msgId
+            h.fileName = url.lastPathComponent
+            h.date = now
+            if c.kind == .group { h.group = store.groups[c.id] }
+            deliver(QueuedSend(id: UUID().uuidString, peerId: p, header: h, filePath: url.path, convKey: c.key, itemId: msgId))
+        }
+        changed()
+    }
+
+    private func zipFolder(_ url: URL, completion: @escaping (URL?) -> Void) {
+        let dest = store.outbox
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+            .appendingPathComponent(url.lastPathComponent + ".zip")
+        DispatchQueue.global(qos: .userInitiated).async {
+            try? FileManager.default.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+            p.arguments = ["-c", "-k", "--sequesterRsrc", "--keepParent", url.path, dest.path]
+            var ok = false
+            do {
+                try p.run()
+                p.waitUntilExit()
+                ok = p.terminationStatus == 0
+            } catch {
+                ok = false
+            }
+            let result: URL? = ok ? dest : nil
+            DispatchQueue.main.async { completion(result) }
+        }
+    }
+
+    /// Invia subito se il destinatario è in rete, altrimenti mette in coda.
+    private func deliver(_ q: QueuedSend) {
+        if let path = q.filePath, !FileManager.default.fileExists(atPath: path) {
+            // file originale spostato o cancellato: l'invio non è più possibile
+            store.queue.removeAll { $0.id == q.id }
+            return
+        }
+        guard net.isOnline(q.peerId) else {
+            enqueue(q)
+            return
+        }
+        guard !sending.contains(q.id) else { return }
+        sending.insert(q.id)
+        let url = q.filePath.map { URL(fileURLWithPath: $0) }
+        let label = (q.header.fileName ?? "messaggio") + " → " + peerName(q.peerId)
+        net.send(to: q.peerId, header: q.header, fileURL: url, label: label) { [weak self] ok in
+            guard let self = self else { return }
+            self.sending.remove(q.id)
+            if ok {
+                self.store.queue.removeAll { $0.id == q.id }
+                self.updateItem(q.convKey, q.itemId) { $0.delivered += 1 }
+            } else {
+                self.enqueue(q)
+            }
+            self.changed()
+        }
+    }
+
+    private func enqueue(_ q: QueuedSend) {
+        if !store.queue.contains(where: { $0.id == q.id }) {
+            store.queue.append(q)
+        }
+    }
+
+    func flushQueue(for peerId: String) {
+        for q in store.queue where q.peerId == peerId {
+            deliver(q)
+        }
+    }
+
+    // MARK: - Storico
+
+    private func append(_ item: ChatItem, to c: ConvRef) {
+        var list = store.history[c.key] ?? []
+        list.append(item)
+        if list.count > 2000 { list.removeFirst(list.count - 2000) }
+        store.history[c.key] = list
+    }
+
+    private func updateItem(_ convKey: String, _ itemId: String, _ change: (inout ChatItem) -> Void) {
+        guard var list = store.history[convKey], let i = list.firstIndex(where: { $0.id == itemId }) else { return }
+        change(&list[i])
+        store.history[convKey] = list
+    }
+
+    func markRead(_ c: ConvRef) {
+        if store.unread.remove(c.key) != nil { changed() }
+    }
+
+    // MARK: - Ricezione
+
+    private func conv(for h: WireHeader) -> ConvRef {
+        guard let c = h.conv else { return .all }
+        switch c.kind {
+        case .all: return .all
+        case .direct: return ConvRef(kind: .direct, id: h.fromId)
+        case .group:
+            if let g = h.group { applyGroup(g) }
+            return c
+        }
+    }
+
+    private func touchPeer(_ h: WireHeader) {
+        guard h.fromId != myId else { return }
+        store.peers[h.fromId] = Peer(id: h.fromId, name: h.fromName)
+    }
+
+    private func handle(_ h: WireHeader) {
+        touchPeer(h)
+        switch h.type {
+        case "hello":
+            flushQueue(for: h.fromId)
+        case "text":
+            let c = conv(for: h)
+            let item = ChatItem(id: h.msgId ?? UUID().uuidString, date: h.date ?? Date(), fromId: h.fromId,
+                                fromName: h.fromName, text: h.text, fileName: nil, filePath: nil,
+                                fileSize: nil, outgoing: false)
+            receivedItem(item, in: c, body: h.text ?? "")
+        case "group":
+            if let g = h.group { applyGroup(g) }
+        default:
+            break
+        }
+        changed()
+    }
+
+    private func handleFile(_ h: WireHeader, _ url: URL) {
+        touchPeer(h)
+        let c = conv(for: h)
+        let item = ChatItem(id: h.msgId ?? UUID().uuidString, date: h.date ?? Date(), fromId: h.fromId,
+                            fromName: h.fromName, text: nil, fileName: url.lastPathComponent,
+                            filePath: url.path, fileSize: h.fileSize, outgoing: false)
+        receivedItem(item, in: c, body: "📎 " + url.lastPathComponent)
+        changed()
+    }
+
+    private func receivedItem(_ item: ChatItem, in c: ConvRef, body: String) {
+        append(item, to: c)
+        let visible = visibleConvKey == c.key && NSApp.isActive
+        if !visible {
+            store.unread.insert(c.key)
+            let where_ = c.kind == .direct ? "" : " → " + title(c)
+            notify(title: item.fromName + where_, body: body, convKey: c.key)
+        }
+    }
+
+    private func notify(title: String, body: String, convKey: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = UNNotificationSound.default
+        content.userInfo = ["conv": convKey]
+        let req = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(req, withCompletionHandler: nil)
+    }
+
+    // MARK: - Gruppi
+
+    private func applyGroup(_ g: WorkGroup) {
+        if let existing = store.groups[g.id], existing.version > g.version { return }
+        if g.members.contains(myId) {
+            store.groups[g.id] = g
+        } else {
+            store.groups.removeValue(forKey: g.id)   // sono stato tolto dal gruppo
+        }
+    }
+
+    func saveGroup(id: String?, name: String, members: [String]) {
+        var all = Set(members)
+        all.insert(myId)
+        let old = id.flatMap { store.groups[$0] }
+        let g = WorkGroup(id: id ?? UUID().uuidString, name: name, members: Array(all), version: (old?.version ?? 0) + 1)
+        store.groups[g.id] = g
+        // avvisa i membri attuali e quelli eventualmente tolti
+        let targets = Set(g.members).union(old?.members ?? []).subtracting([myId])
+        broadcastGroup(g, to: targets)
+        changed()
+    }
+
+    func leaveGroup(_ id: String) {
+        guard var g = store.groups[id] else { return }
+        g.members.removeAll { $0 == myId }
+        g.version += 1
+        store.groups.removeValue(forKey: id)
+        store.unread.remove(ConvRef(kind: .group, id: id).key)
+        broadcastGroup(g, to: Set(g.members))
+        changed()
+    }
+
+    private func broadcastGroup(_ g: WorkGroup, to targets: Set<String>) {
+        for p in targets {
+            var h = WireHeader(type: "group", fromId: myId, fromName: myName)
+            h.group = g
+            deliver(QueuedSend(id: UUID().uuidString, peerId: p, header: h, filePath: nil, convKey: "", itemId: ""))
+        }
+    }
+
+    // MARK: - Varie
+
+    func alert(_ text: String) {
+        let a = NSAlert()
+        a.messageText = "Hyper+"
+        a.informativeText = text
+        NSApp.activate(ignoringOtherApps: true)
+        a.runModal()
+    }
+}

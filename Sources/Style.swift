@@ -1,0 +1,262 @@
+import Cocoa
+
+/// Linguaggio grafico: bianco e nero, linee sottili, Helvetica Neue, un solo accento vermiglio.
+enum Style {
+    static let accent = NSColor(srgbRed: 0.847, green: 0.353, blue: 0.188, alpha: 1)
+
+    static var ink: NSColor { return NSColor.labelColor }
+    static var paper: NSColor { return NSColor.textBackgroundColor }
+    static var muted: NSColor { return NSColor.secondaryLabelColor }
+    static var faint: NSColor { return NSColor.tertiaryLabelColor }
+    static var rule: NSColor { return NSColor.separatorColor }
+    static var sidebar: NSColor { return NSColor.windowBackgroundColor }
+
+    static func font(_ size: CGFloat, medium: Bool = false) -> NSFont {
+        let name = medium ? "HelveticaNeue-Medium" : "HelveticaNeue"
+        if let f = NSFont(name: name, size: size) { return f }
+        return medium ? NSFont.boldSystemFont(ofSize: size) : NSFont.systemFont(ofSize: size)
+    }
+
+    /// Testo piccolo spaziato (etichette, metadati).
+    static func label(_ s: String, size: CGFloat = 11, color: NSColor = Style.muted, spacing: CGFloat = 0.6,
+                      medium: Bool = false, paragraph: NSParagraphStyle? = nil) -> NSAttributedString {
+        var a: [NSAttributedString.Key: Any] = [.font: font(size, medium: medium), .foregroundColor: color, .kern: spacing]
+        if let p = paragraph { a[.paragraphStyle] = p }
+        return NSAttributedString(string: s, attributes: a)
+    }
+
+    static func initials(_ name: String) -> String {
+        let words = name.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
+        if words.count >= 2 {
+            return (String(words[0].prefix(1)) + String(words[1].prefix(1))).uppercased()
+        }
+        if let w = words.first { return String(w.prefix(2)).uppercased() }
+        return "?"
+    }
+
+    /// Quadrato con iniziali, come nei cartigli.
+    static func drawBadge(_ text: String, in r: NSRect, filled: Bool, dashed: Bool) {
+        let p = NSBezierPath(rect: r.insetBy(dx: 0.5, dy: 0.5))
+        p.lineWidth = 1
+        if filled {
+            ink.setFill()
+            p.fill()
+        } else {
+            if dashed { p.setLineDash([2, 2], count: 2, phase: 0) }
+            (dashed ? faint : muted).setStroke()
+            p.stroke()
+        }
+        let s = NSAttributedString(string: text, attributes: [
+            .font: font(floor(r.height * 0.42), medium: true),
+            .foregroundColor: filled ? paper : (dashed ? faint : ink)])
+        let sz = s.size()
+        s.draw(at: NSPoint(x: r.midX - sz.width / 2, y: r.midY - sz.height / 2))
+    }
+
+    static func badgeImage(_ text: String, size: CGFloat = 20, filled: Bool = false) -> NSImage {
+        return NSImage(size: NSSize(width: size, height: size), flipped: false) { r in
+            Style.drawBadge(text, in: r, filled: filled, dashed: false)
+            return true
+        }
+    }
+
+    /// Cartiglio del file: tipo a sinistra, nome e dati a destra.
+    static func fileCard(name: String, detail: String, filled: Bool, width: CGFloat = 270) -> NSImage {
+        let h: CGFloat = 42
+        return NSImage(size: NSSize(width: width, height: h), flipped: true) { r in
+            let frame = NSBezierPath(rect: r.insetBy(dx: 0.5, dy: 0.5))
+            frame.lineWidth = 1
+            Style.ink.withAlphaComponent(0.55).setStroke()
+            frame.stroke()
+
+            let cell = NSRect(x: 0, y: 0, width: 46, height: h)
+            if filled {
+                Style.ink.setFill()
+                NSBezierPath.fill(cell)
+            } else {
+                let sep = NSBezierPath()
+                sep.move(to: NSPoint(x: 46.5, y: 0))
+                sep.line(to: NSPoint(x: 46.5, y: h))
+                sep.lineWidth = 1
+                sep.stroke()
+            }
+            var ext = (name as NSString).pathExtension.uppercased()
+            if ext.isEmpty || ext.count > 4 { ext = "FILE" }
+            let t = NSAttributedString(string: ext, attributes: [
+                .font: Style.font(11, medium: true), .kern: 0.8,
+                .foregroundColor: filled ? Style.paper : Style.ink])
+            let ts = t.size()
+            t.draw(at: NSPoint(x: cell.midX - ts.width / 2, y: cell.midY - ts.height / 2))
+
+            let p = NSMutableParagraphStyle()
+            p.lineBreakMode = .byTruncatingMiddle
+            let n = NSAttributedString(string: name, attributes: [
+                .font: Style.font(12.5, medium: true), .foregroundColor: Style.ink, .paragraphStyle: p])
+            n.draw(with: NSRect(x: 56, y: 6, width: width - 64, height: 16), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            let d = Style.label(detail, size: 10.5, color: Style.muted, spacing: 0.4, paragraph: p)
+            d.draw(with: NSRect(x: 56, y: 23, width: width - 64, height: 14), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            return true
+        }
+    }
+
+    static func lineImage(width: CGFloat) -> NSImage {
+        return NSImage(size: NSSize(width: width, height: 1), flipped: false) { r in
+            Style.rule.setFill()
+            NSBezierPath.fill(r)
+            return true
+        }
+    }
+
+    /// Logo dello studio: Resources/Logo.(png|pdf) e, facoltativo, Logo-dark per il tema scuro.
+    /// Se manca la versione scura, il logo viene trattato come monocromatico e si adatta da solo.
+    static func logo(dark: Bool) -> NSImage? {
+        let darkLogo = Bundle.main.image(forResource: "Logo-dark")
+        if dark, let d = darkLogo { return d }
+        guard let l = Bundle.main.image(forResource: "Logo") else { return nil }
+        if darkLogo == nil { l.isTemplate = true }
+        return l
+    }
+}
+
+/// Linea sottile orizzontale o verticale.
+final class RuleView: NSView {
+    override func draw(_ dirtyRect: NSRect) {
+        Style.rule.setFill()
+        NSBezierPath.fill(bounds)
+    }
+}
+
+/// Pulsante invio: quadrato nero con freccia.
+final class SendButton: NSView {
+    var onClick: (() -> Void)?
+
+    override func draw(_ dirtyRect: NSRect) {
+        Style.ink.setFill()
+        NSBezierPath.fill(bounds)
+        let a = NSBezierPath()
+        a.lineWidth = 1.6
+        a.lineCapStyle = .round
+        a.lineJoinStyle = .round
+        let cx = bounds.midX
+        let top = isFlipped ? bounds.minY + 9 : bounds.maxY - 9
+        let bottom = isFlipped ? bounds.maxY - 9 : bounds.minY + 9
+        let dir: CGFloat = isFlipped ? 1 : -1
+        a.move(to: NSPoint(x: cx, y: bottom))
+        a.line(to: NSPoint(x: cx, y: top))
+        a.move(to: NSPoint(x: cx - 5, y: top + 5 * dir))
+        a.line(to: NSPoint(x: cx, y: top))
+        a.line(to: NSPoint(x: cx + 5, y: top + 5 * dir))
+        Style.paper.setStroke()
+        a.stroke()
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        onClick?()
+    }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .pointingHand)
+    }
+}
+
+/// Riga dell'elenco a sinistra: etichetta di sezione o conversazione.
+final class SidebarRow: NSView {
+    enum Kind {
+        case section(String)
+        case conv(ConvRef)
+    }
+
+    let kind: Kind
+    var title = ""
+    var badge = ""
+    var selected = false
+    var online = true
+    var unread = false
+    var onClick: (() -> Void)?
+    var menuProvider: (() -> NSMenu?)?
+
+    init(kind: Kind, frame: NSRect) {
+        self.kind = kind
+        super.init(frame: frame)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) non usato")
+    }
+
+    override var isFlipped: Bool { return true }
+
+    override func draw(_ dirtyRect: NSRect) {
+        switch kind {
+        case .section(let s):
+            Style.label(s, size: 10.5, color: Style.muted, spacing: 1.2)
+                .draw(at: NSPoint(x: 16, y: bounds.height - 18))
+        case .conv(let c):
+            if selected {
+                Style.paper.setFill()
+                NSBezierPath.fill(bounds)
+                Style.ink.setFill()
+                NSBezierPath.fill(NSRect(x: 0, y: 0, width: 2, height: bounds.height))
+            }
+            let b = NSRect(x: 16, y: floor((bounds.height - 20) / 2), width: 20, height: 20)
+            Style.drawBadge(c.kind == .all ? "∗" : badge, in: b, filled: selected, dashed: !online && !selected)
+
+            let p = NSMutableParagraphStyle()
+            p.lineBreakMode = .byTruncatingTail
+            let t = NSAttributedString(string: title, attributes: [
+                .font: Style.font(13, medium: selected || unread),
+                .foregroundColor: online ? Style.ink : Style.faint,
+                .paragraphStyle: p])
+            let right: CGFloat = 26
+            t.draw(with: NSRect(x: 44, y: floor((bounds.height - 16) / 2), width: bounds.width - 44 - right, height: 17),
+                   options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+
+            if unread {
+                Style.accent.setFill()
+                NSBezierPath(ovalIn: NSRect(x: bounds.width - 18, y: bounds.midY - 3, width: 6, height: 6)).fill()
+            } else if c.kind == .direct && online {
+                Style.ink.setFill()
+                NSBezierPath(ovalIn: NSRect(x: bounds.width - 17.5, y: bounds.midY - 2.5, width: 5, height: 5)).fill()
+            }
+        }
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        if case .conv = kind { onClick?() }
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        return menuProvider?()
+    }
+}
+
+/// Bottone di solo testo (es. "+ Nuovo gruppo").
+final class TextButton: NSView {
+    var text: String { didSet { needsDisplay = true } }
+    var size: CGFloat
+    var onClick: (() -> Void)?
+
+    init(_ text: String, size: CGFloat = 12, frame: NSRect) {
+        self.text = text
+        self.size = size
+        super.init(frame: frame)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) non usato")
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let s = Style.label(text, size: size, color: Style.ink, spacing: 0.3)
+        let sz = s.size()
+        s.draw(at: NSPoint(x: 0, y: (bounds.height - sz.height) / 2))
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        onClick?()
+    }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .pointingHand)
+    }
+}

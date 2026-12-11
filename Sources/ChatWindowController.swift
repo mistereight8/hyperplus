@@ -1,0 +1,625 @@
+import Cocoa
+
+/// Contenuto della finestra: accetta file trascinati e segue il tema chiaro/scuro.
+final class DropView: NSView {
+    var onDrop: (([URL]) -> Void)?
+    var onAppearanceChange: (() -> Void)?
+    var sidebarWidth: CGFloat = 0
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        registerForDraggedTypes([.fileURL])
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) non usato")
+    }
+
+    override var isFlipped: Bool { return true }
+
+    override func draw(_ dirtyRect: NSRect) {
+        Style.paper.setFill()
+        NSBezierPath.fill(bounds)
+        Style.sidebar.setFill()
+        NSBezierPath.fill(NSRect(x: 0, y: 0, width: sidebarWidth, height: bounds.height))
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        onAppearanceChange?()
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        return .copy
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self],
+                                                         options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        guard !urls.isEmpty else { return false }
+        onDrop?(urls)
+        return true
+    }
+}
+
+/// Finestra chat in stile "studio": elenco a sinistra, conversazione a destra.
+final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate {
+    static let shared = ChatWindowController()
+
+    private var window: NSWindow!
+    private var content: DropView!
+    private let sideW: CGFloat = 210
+
+    private let logoView = NSImageView()
+    private let wordmark = NSTextField(labelWithString: "")
+    private let myMeta = NSTextField(labelWithString: "")
+    private let sideDoc = FlippedView(frame: .zero)
+    private var sideScroll: NSScrollView!
+
+    private let titleLabel = NSTextField(labelWithString: "")
+    private let metaLabel = NSTextField(labelWithString: "")
+    private let transcript = NSTextView()
+    private let input = NSTextField()
+
+    private var current = ConvRef.all
+    private var core: AppCore { return AppCore.shared }
+
+    private let timeFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "it_IT")
+        f.dateFormat = "HH:mm"
+        return f
+    }()
+
+    private let dayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "it_IT")
+        f.dateFormat = "d MMMM yyyy"
+        return f
+    }()
+
+    override init() {
+        super.init()
+        build()
+        NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .pfChanged, object: nil)
+        reload()
+    }
+
+    // MARK: - Costruzione
+
+    private func build() {
+        let W: CGFloat = 860
+        let H: CGFloat = 580
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H),
+                         styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                         backing: .buffered, defer: false)
+        w.title = "Hyper+"
+        w.titleVisibility = .hidden
+        w.titlebarAppearsTransparent = true
+        w.isMovableByWindowBackground = true
+        w.isReleasedWhenClosed = false
+        w.minSize = NSSize(width: 640, height: 420)
+        w.delegate = self
+        w.center()
+        w.setFrameAutosaveName("HyperplusChat")
+        window = w
+
+        let c = DropView(frame: NSRect(x: 0, y: 0, width: W, height: H))
+        c.sidebarWidth = sideW
+        c.autoresizingMask = [.width, .height]
+        c.onDrop = { [weak self] urls in
+            guard let self = self else { return }
+            self.core.sendFiles(urls, to: self.current)
+        }
+        c.onAppearanceChange = { [weak self] in
+            self?.updateLogo()
+            self?.render()
+        }
+        w.contentView = c
+        content = c
+
+        // --- Colonna sinistra ---
+        logoView.frame = NSRect(x: 16, y: 48, width: sideW - 32, height: 14)
+        logoView.imageScaling = .scaleProportionallyDown
+        logoView.imageAlignment = .alignLeft
+        logoView.autoresizingMask = [.maxYMargin]
+        c.addSubview(logoView)
+
+        wordmark.frame = NSRect(x: 16, y: 44, width: sideW - 32, height: 22)
+        wordmark.attributedStringValue = NSAttributedString(string: "Hyper+", attributes: [
+            .font: Style.font(17, medium: true), .kern: -0.2, .foregroundColor: Style.ink])
+        wordmark.autoresizingMask = [.maxYMargin]
+        c.addSubview(wordmark)
+
+        myMeta.frame = NSRect(x: 16, y: 80, width: sideW - 32, height: 15)
+        myMeta.autoresizingMask = [.maxYMargin]
+        myMeta.lineBreakMode = .byTruncatingTail
+        c.addSubview(myMeta)
+
+        let sideTop: CGFloat = 108
+        let sideBottom: CGFloat = 46
+        let ss = NSScrollView(frame: NSRect(x: 0, y: sideTop, width: sideW, height: H - sideTop - sideBottom))
+        ss.autoresizingMask = [.height]
+        ss.drawsBackground = false
+        ss.hasVerticalScroller = true
+        ss.autohidesScrollers = true
+        ss.borderType = .noBorder
+        sideDoc.frame = NSRect(x: 0, y: 0, width: sideW, height: 10)
+        ss.documentView = sideDoc
+        c.addSubview(ss)
+        sideScroll = ss
+
+        let footLine = RuleView(frame: NSRect(x: 0, y: H - sideBottom, width: sideW, height: 1))
+        footLine.autoresizingMask = [.minYMargin]
+        c.addSubview(footLine)
+
+        let newGroup = TextButton("+  Nuovo gruppo", size: 12, frame: NSRect(x: 16, y: H - sideBottom + 10, width: sideW - 32, height: 26))
+        newGroup.autoresizingMask = [.minYMargin]
+        newGroup.onClick = { [weak self] in self?.newGroup() }
+        c.addSubview(newGroup)
+
+        let vLine = RuleView(frame: NSRect(x: sideW, y: 0, width: 1, height: H))
+        vLine.autoresizingMask = [.height]
+        c.addSubview(vLine)
+
+        // --- Intestazione conversazione ---
+        let x0 = sideW + 1
+        let mainW = W - x0
+        titleLabel.frame = NSRect(x: x0 + 24, y: 34, width: mainW - 48, height: 28)
+        titleLabel.font = Style.font(21, medium: true)
+        titleLabel.textColor = Style.ink
+        titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.autoresizingMask = [.width, .maxYMargin]
+        c.addSubview(titleLabel)
+
+        metaLabel.frame = NSRect(x: x0 + 24, y: 64, width: mainW - 200, height: 15)
+        metaLabel.lineBreakMode = .byTruncatingTail
+        metaLabel.autoresizingMask = [.width, .maxYMargin]
+        c.addSubview(metaLabel)
+
+        let folder = TextButton("Cartella ricevuti  ↗", size: 11, frame: NSRect(x: W - 150, y: 62, width: 130, height: 18))
+        folder.autoresizingMask = [.minXMargin, .maxYMargin]
+        folder.onClick = { [weak self] in self?.openReceived() }
+        c.addSubview(folder)
+
+        let headLine = RuleView(frame: NSRect(x: x0, y: 92, width: mainW, height: 1))
+        headLine.autoresizingMask = [.width, .maxYMargin]
+        c.addSubview(headLine)
+
+        // --- Messaggi ---
+        let composerH: CGFloat = 58
+        let ts = NSScrollView(frame: NSRect(x: x0, y: 93, width: mainW, height: H - 93 - composerH))
+        ts.autoresizingMask = [.width, .height]
+        ts.drawsBackground = false
+        ts.hasVerticalScroller = true
+        ts.autohidesScrollers = true
+        ts.borderType = .noBorder
+        let cs = ts.contentSize
+        transcript.frame = NSRect(x: 0, y: 0, width: cs.width, height: cs.height)
+        transcript.minSize = NSSize(width: 0, height: cs.height)
+        transcript.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        transcript.isVerticallyResizable = true
+        transcript.isHorizontallyResizable = false
+        transcript.autoresizingMask = [.width]
+        transcript.textContainer?.containerSize = NSSize(width: cs.width, height: CGFloat.greatestFiniteMagnitude)
+        transcript.textContainer?.widthTracksTextView = true
+        transcript.textContainerInset = NSSize(width: 20, height: 18)
+        transcript.drawsBackground = false
+        transcript.isEditable = false
+        transcript.isSelectable = true
+        transcript.delegate = self
+        transcript.linkTextAttributes = [.foregroundColor: Style.ink, .cursor: NSCursor.pointingHand]
+        transcript.unregisterDraggedTypes()
+        ts.documentView = transcript
+        c.addSubview(ts)
+
+        // --- Scrittura ---
+        let compLine = RuleView(frame: NSRect(x: x0, y: H - composerH, width: mainW, height: 1))
+        compLine.autoresizingMask = [.width, .minYMargin]
+        c.addSubview(compLine)
+
+        let plus = TextButton("+", size: 20, frame: NSRect(x: x0 + 22, y: H - composerH + 14, width: 22, height: 30))
+        plus.autoresizingMask = [.minYMargin]
+        plus.onClick = { [weak self] in self?.attachFiles() }
+        c.addSubview(plus)
+
+        input.frame = NSRect(x: x0 + 54, y: H - composerH + 18, width: mainW - 54 - 70, height: 22)
+        input.isBordered = false
+        input.drawsBackground = false
+        input.focusRingType = .none
+        input.font = Style.font(13.5)
+        input.textColor = Style.ink
+        input.target = self
+        input.action = #selector(sendText)
+        input.autoresizingMask = [.width, .minYMargin]
+        c.addSubview(input)
+
+        let send = SendButton(frame: NSRect(x: W - 54, y: H - composerH + 13, width: 32, height: 32))
+        send.autoresizingMask = [.minXMargin, .minYMargin]
+        send.onClick = { [weak self] in self?.sendText() }
+        c.addSubview(send)
+
+        updateLogo()
+    }
+
+    private func updateLogo() {
+        let dark = window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        if let img = Style.logo(dark: dark) {
+            logoView.image = img
+            logoView.contentTintColor = Style.ink
+            logoView.isHidden = false
+            wordmark.isHidden = true
+        } else {
+            logoView.isHidden = true
+            wordmark.isHidden = false
+        }
+    }
+
+    // MARK: - Apertura
+
+    func show(convKey: String?) {
+        if let k = convKey, let c = ConvRef(key: k) { current = c }
+        reload()
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(input)
+        core.visibleConvKey = current.key
+        core.markRead(current)
+    }
+
+    @objc private func changed() {
+        reload()
+    }
+
+    private func reload() {
+        if !exists(current) { current = .all }
+        if window.isKeyWindow {
+            core.visibleConvKey = current.key
+            core.store.unread.remove(current.key)
+        }
+        myMeta.attributedStringValue = Style.label(core.myName + "  ·  " + "\(core.net.onlineIds.count) in rete", size: 11)
+        buildSidebar()
+        render()
+    }
+
+    private func exists(_ c: ConvRef) -> Bool {
+        switch c.kind {
+        case .all: return true
+        case .group: return core.store.groups[c.id] != nil
+        case .direct: return core.store.peers[c.id] != nil
+        }
+    }
+
+    // MARK: - Colonna sinistra
+
+    private func buildSidebar() {
+        sideDoc.subviews.forEach { $0.removeFromSuperview() }
+        let width = sideScroll.contentSize.width
+        var y: CGFloat = 0
+
+        func section(_ s: String) {
+            let r = SidebarRow(kind: .section(s), frame: NSRect(x: 0, y: y, width: width, height: y == 0 ? 22 : 34))
+            r.autoresizingMask = [.width]
+            sideDoc.addSubview(r)
+            y += r.frame.height
+        }
+
+        func row(_ c: ConvRef, title: String, badge: String, online: Bool) {
+            let r = SidebarRow(kind: .conv(c), frame: NSRect(x: 0, y: y, width: width, height: 32))
+            r.autoresizingMask = [.width]
+            r.title = title
+            r.badge = badge
+            r.online = online
+            r.selected = c == current
+            r.unread = core.store.unread.contains(c.key)
+            r.onClick = { [weak self] in self?.select(c) }
+            r.menuProvider = { [weak self] in self?.contextMenu(for: c) }
+            sideDoc.addSubview(r)
+            y += 32
+        }
+
+        section("Canali")
+        row(.all, title: "Tutti", badge: "∗", online: true)
+
+        let groups = core.sortedGroups()
+        if !groups.isEmpty {
+            section("Gruppi")
+            for g in groups {
+                row(ConvRef(kind: .group, id: g.id), title: g.name, badge: Style.initials(g.name), online: true)
+            }
+        }
+
+        let peers = core.sortedPeers()
+        if !peers.isEmpty {
+            section("Persone")
+            for p in peers {
+                row(ConvRef(kind: .direct, id: p.id), title: p.name, badge: Style.initials(p.name), online: core.net.isOnline(p.id))
+            }
+        }
+        sideDoc.frame = NSRect(x: 0, y: 0, width: width, height: max(y + 8, sideScroll.contentSize.height))
+    }
+
+    private func select(_ c: ConvRef) {
+        current = c
+        core.visibleConvKey = c.key
+        core.markRead(c)
+        reload()
+        window.makeFirstResponder(input)
+    }
+
+    private func contextMenu(for c: ConvRef) -> NSMenu? {
+        let m = NSMenu()
+        switch c.kind {
+        case .group:
+            add(m, "Modifica gruppo…", #selector(editGroup(_:)), c.id)
+            add(m, "Esci dal gruppo", #selector(leaveGroup(_:)), c.id)
+        case .direct:
+            add(m, "Dimentica questo computer", #selector(forgetPeer(_:)), c.id)
+        case .all:
+            return nil
+        }
+        return m
+    }
+
+    private func add(_ menu: NSMenu, _ title: String, _ sel: Selector, _ obj: String) {
+        let it = NSMenuItem(title: title, action: sel, keyEquivalent: "")
+        it.target = self
+        it.representedObject = obj
+        menu.addItem(it)
+    }
+
+    // MARK: - Conversazione
+
+    private func render() {
+        titleLabel.stringValue = core.title(current)
+        metaLabel.attributedStringValue = Style.label(metaText(), size: 11)
+        input.placeholderAttributedString = Style.label("Scrivi a " + core.title(current), size: 13.5, color: Style.faint, spacing: 0)
+
+        let items = core.store.history[current.key] ?? []
+        let out = NSMutableAttributedString()
+
+        if items.isEmpty {
+            let p = NSMutableParagraphStyle()
+            p.alignment = .center
+            p.paragraphSpacingBefore = 120
+            out.append(Style.label("Nessun messaggio", size: 13, color: Style.muted, spacing: 0.2, medium: true, paragraph: p))
+            out.append(NSAttributedString(string: "\n"))
+            let p2 = NSMutableParagraphStyle()
+            p2.alignment = .center
+            p2.paragraphSpacingBefore = 4
+            out.append(Style.label("Scrivi qui sotto o trascina file e cartelle nella finestra.", size: 11, color: Style.faint, spacing: 0.3, paragraph: p2))
+        }
+
+        var lastDay: String?
+        for it in items.suffix(400) {
+            let day = dayFormatter.string(from: it.date)
+            if day != lastDay {
+                appendDivider(day, to: out)
+                lastDay = day
+            }
+            appendItem(it, to: out)
+        }
+        transcript.textStorage?.setAttributedString(out)
+        transcript.scrollToEndOfDocument(nil)
+    }
+
+    private func metaText() -> String {
+        switch current.kind {
+        case .all:
+            return "\(core.store.peers.count) computer  ·  \(core.net.onlineIds.count) in rete"
+        case .group:
+            guard let g = core.store.groups[current.id] else { return "" }
+            let others = g.members.filter { $0 != core.myId }
+            let on = others.filter { core.net.isOnline($0) }.count
+            return "\(g.members.count) membri  ·  \(on) in rete  ·  " + g.members.map { $0 == core.myId ? "tu" : core.peerName($0) }.joined(separator: ", ")
+        case .direct:
+            return core.net.isOnline(current.id) ? "In rete" : "Non in rete  ·  gli invii restano in coda"
+        }
+    }
+
+    private func appendDivider(_ day: String, to out: NSMutableAttributedString) {
+        let p = NSMutableParagraphStyle()
+        p.alignment = .center
+        p.paragraphSpacingBefore = out.length == 0 ? 0 : 18
+        p.paragraphSpacing = 6
+        let line = NSTextAttachment()
+        line.image = Style.lineImage(width: 70)
+        line.bounds = NSRect(x: 0, y: 4, width: 70, height: 1)
+        let s = NSMutableAttributedString(attributedString: NSAttributedString(attachment: line))
+        s.append(Style.label("    " + day + "    ", size: 10.5, color: Style.muted, spacing: 1.0))
+        let line2 = NSTextAttachment()
+        line2.image = Style.lineImage(width: 70)
+        line2.bounds = NSRect(x: 0, y: 4, width: 70, height: 1)
+        s.append(NSAttributedString(attachment: line2))
+        s.append(NSAttributedString(string: "\n"))
+        s.addAttribute(.paragraphStyle, value: p, range: NSRange(location: 0, length: s.length))
+        out.append(s)
+    }
+
+    private func appendItem(_ it: ChatItem, to out: NSMutableAttributedString) {
+        let indent: CGFloat = it.outgoing ? 0 : 30
+
+        // Riga di testa: iniziali + nome — ora
+        let head = NSMutableParagraphStyle()
+        head.alignment = it.outgoing ? .right : .left
+        head.paragraphSpacingBefore = 14
+        let headLine = NSMutableAttributedString()
+        if !it.outgoing {
+            let a = NSTextAttachment()
+            a.image = Style.badgeImage(Style.initials(it.fromName), size: 20)
+            a.bounds = NSRect(x: 0, y: -6, width: 20, height: 20)
+            headLine.append(NSAttributedString(attachment: a))
+            headLine.append(Style.label("   ", size: 11))
+        }
+        headLine.append(Style.label((it.outgoing ? "Tu" : it.fromName) + "  —  " + timeFormatter.string(from: it.date), size: 11, color: Style.muted, spacing: 0.4))
+        headLine.append(NSAttributedString(string: "\n"))
+        headLine.addAttribute(.paragraphStyle, value: head, range: NSRange(location: 0, length: headLine.length))
+        out.append(headLine)
+
+        let body = NSMutableParagraphStyle()
+        body.alignment = it.outgoing ? .right : .left
+        body.firstLineHeadIndent = indent
+        body.headIndent = indent
+        body.paragraphSpacingBefore = 3
+        body.lineSpacing = 2
+        if !it.outgoing {
+            body.tailIndent = -80
+        }
+
+        if let t = it.text {
+            out.append(NSAttributedString(string: t + "\n", attributes: [
+                .font: Style.font(13.5), .foregroundColor: Style.ink, .paragraphStyle: body]))
+        }
+
+        if let fname = it.fileName {
+            var detail = it.fileSize.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? ""
+            detail += detail.isEmpty ? "Mostra nel Finder" : "  ·  Mostra nel Finder"
+            let a = NSTextAttachment()
+            a.image = Style.fileCard(name: fname, detail: detail, filled: it.outgoing)
+            a.bounds = NSRect(x: 0, y: 0, width: 270, height: 42)
+            let card = NSMutableAttributedString(attributedString: NSAttributedString(attachment: a))
+            let cardStyle = body.mutableCopy() as! NSMutableParagraphStyle
+            cardStyle.paragraphSpacingBefore = 6
+            var attrs: [NSAttributedString.Key: Any] = [.paragraphStyle: cardStyle]
+            if let path = it.filePath {
+                attrs[.link] = URL(fileURLWithPath: path)
+                attrs[.toolTip] = "Mostra nel Finder"
+            }
+            card.addAttributes(attrs, range: NSRange(location: 0, length: card.length))
+            card.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: cardStyle]))
+            out.append(card)
+        }
+
+        if it.outgoing {
+            let p = NSMutableParagraphStyle()
+            p.alignment = .right
+            p.paragraphSpacingBefore = 4
+            let queued = core.store.queue.filter { $0.itemId == it.id }.count
+            let s = NSMutableAttributedString()
+            if it.total == 0 {
+                s.append(Style.label("Nessun destinatario", size: 10.5, color: Style.faint, spacing: 0.4))
+            } else if it.delivered >= it.total {
+                s.append(Style.label(it.total == 1 ? "Consegnato" : "Consegnato a tutti  ·  \(it.total)", size: 10.5, color: Style.faint, spacing: 0.4))
+            } else {
+                s.append(Style.label("Consegnato \(it.delivered)/\(it.total)", size: 10.5, color: Style.faint, spacing: 0.4))
+                if queued > 0 {
+                    s.append(Style.label("  ·  \(queued) in coda", size: 10.5, color: Style.accent, spacing: 0.4))
+                } else {
+                    s.append(Style.label("  ·  invio in corso", size: 10.5, color: Style.faint, spacing: 0.4))
+                }
+            }
+            s.append(NSAttributedString(string: "\n"))
+            s.addAttribute(.paragraphStyle, value: p, range: NSRange(location: 0, length: s.length))
+            out.append(s)
+        }
+    }
+
+    // MARK: - Azioni
+
+    @objc private func sendText() {
+        let t = input.stringValue
+        guard !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        input.stringValue = ""
+        core.sendText(t, to: current)
+        window.makeFirstResponder(input)
+    }
+
+    private func attachFiles() {
+        let p = NSOpenPanel()
+        p.canChooseFiles = true
+        p.canChooseDirectories = true
+        p.allowsMultipleSelection = true
+        p.prompt = "Invia"
+        let target = current
+        p.beginSheetModal(for: window) { [weak self] resp in
+            guard resp == .OK else { return }
+            self?.core.sendFiles(p.urls, to: target)
+        }
+    }
+
+    private func openReceived() {
+        let url = URL(fileURLWithPath: core.store.settings.receiveFolder, isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(url)
+    }
+
+    private func newGroup() {
+        if let r = Dialogs.editGroup(nil) {
+            core.saveGroup(id: nil, name: r.name, members: r.members)
+        }
+    }
+
+    @objc private func editGroup(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String, let g = core.store.groups[id] else { return }
+        if let r = Dialogs.editGroup(g) {
+            core.saveGroup(id: id, name: r.name, members: r.members)
+        }
+    }
+
+    @objc private func leaveGroup(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String, let g = core.store.groups[id] else { return }
+        let a = NSAlert()
+        a.messageText = "Uscire dal gruppo \"\(g.name)\"?"
+        a.informativeText = "Non riceverai più messaggi e file del gruppo. Gli altri membri resteranno nel gruppo."
+        a.addButton(withTitle: "Esci dal gruppo")
+        a.addButton(withTitle: "Annulla")
+        if a.runModal() == .alertFirstButtonReturn {
+            core.leaveGroup(id)
+        }
+    }
+
+    @objc private func forgetPeer(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        let a = NSAlert()
+        a.messageText = "Dimenticare \"\(core.peerName(id))\"?"
+        a.informativeText = "Il computer sparisce dall'elenco e gli invii in coda verso di lui vengono annullati. Se torna in rete ricomparirà."
+        a.addButton(withTitle: "Dimentica")
+        a.addButton(withTitle: "Annulla")
+        if a.runModal() == .alertFirstButtonReturn {
+            core.forgetPeer(id)
+        }
+    }
+
+    // MARK: - Clic sui file
+
+    private func reveal(_ url: URL) {
+        if FileManager.default.fileExists(atPath: url.path) {
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        } else {
+            core.alert("Il file non si trova più in questa posizione:\n" + url.path)
+        }
+    }
+
+    func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
+        if let url = link as? URL, url.isFileURL {
+            reveal(url)
+            return true
+        }
+        return false
+    }
+
+    func textView(_ textView: NSTextView, clickedOn cell: NSTextAttachmentCellProtocol, in cellFrame: NSRect, at charIndex: Int) {
+        guard let storage = textView.textStorage, charIndex < storage.length,
+              let url = storage.attribute(.link, at: charIndex, effectiveRange: nil) as? URL else { return }
+        reveal(url)
+    }
+
+    // MARK: - Finestra
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        core.visibleConvKey = current.key
+        core.markRead(current)
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        core.visibleConvKey = nil
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        core.visibleConvKey = nil
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        buildSidebar()
+    }
+}
