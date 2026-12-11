@@ -35,31 +35,21 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         item.button?.image = StatusController.icon(unread: !core.store.unread.isEmpty)
     }
 
+    /// Il "+" del logo, sottile e con estremità dritte. Pallino in alto a destra se c'è qualcosa da leggere.
     static func icon(unread: Bool) -> NSImage {
         let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
             NSColor.black.setStroke()
             NSColor.black.setFill()
-            let tray = NSBezierPath()
-            tray.lineWidth = 1.6
-            tray.lineCapStyle = .round
-            tray.lineJoinStyle = .round
-            tray.move(to: NSPoint(x: 2.5, y: 8))
-            tray.line(to: NSPoint(x: 2.5, y: 2.5))
-            tray.line(to: NSPoint(x: 14.5, y: 2.5))
-            tray.line(to: NSPoint(x: 14.5, y: 8))
-            tray.stroke()
-            let arrow = NSBezierPath()
-            arrow.lineWidth = 1.6
-            arrow.lineCapStyle = .round
-            arrow.lineJoinStyle = .round
-            arrow.move(to: NSPoint(x: 8.5, y: 5.5))
-            arrow.line(to: NSPoint(x: 8.5, y: 14.5))
-            arrow.move(to: NSPoint(x: 5, y: 11))
-            arrow.line(to: NSPoint(x: 8.5, y: 14.5))
-            arrow.line(to: NSPoint(x: 12, y: 11))
-            arrow.stroke()
+            let plus = NSBezierPath()
+            plus.lineWidth = 1.7
+            plus.lineCapStyle = .butt
+            plus.move(to: NSPoint(x: 9, y: 2.5))
+            plus.line(to: NSPoint(x: 9, y: 15.5))
+            plus.move(to: NSPoint(x: 2.5, y: 9))
+            plus.line(to: NSPoint(x: 15.5, y: 9))
+            plus.stroke()
             if unread {
-                NSBezierPath(ovalIn: NSRect(x: 12.5, y: 12, width: 5.5, height: 5.5)).fill()
+                NSBezierPath(ovalIn: NSRect(x: 12.8, y: 12.8, width: 4.6, height: 4.6)).fill()
             }
             return true
         }
