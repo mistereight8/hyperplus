@@ -32,6 +32,10 @@
 	<string>NSApplication</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Hyper+ usa la rete locale per trovare gli altri computer dell'ufficio e scambiare file e messaggi.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Hyper+ scrive le scadenze delle pratiche nel calendario dell'ufficio.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Hyper+ scrive e aggiorna le scadenze delle pratiche nel calendario dell'ufficio.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_hyperplus._tcp</string>

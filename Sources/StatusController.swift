@@ -272,7 +272,10 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
             menu.addItem(disabled("Clicca 5 volte sul logo nella finestra…"))
             menu.addItem(.separator())
         }
-        menu.addItem(disabled("Hyper+ — questo computer: " + core.myName))
+        menu.addItem(disabled("Hyper+ " + AppCore.versionText + "  —  questo computer: " + core.myName))
+        if let n = core.newer {
+            menu.addItem(action("⬆︎  È uscita la versione 1.0." + String(n.build) + " (ce l'ha " + n.from + ")", #selector(newerInfo), key: ""))
+        }
         menu.addItem(.separator())
 
         let unread = core.store.unread.count
@@ -284,7 +287,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         if !core.transfers.isEmpty {
             menu.addItem(.separator())
             for (_, t) in core.transfers.sorted(by: { $0.value.label < $1.value.label }) {
-                menu.addItem(disabled("⇅ " + t.label + " — " + String(Int(t.progress * 100)) + "%"))
+                menu.addItem(disabled("⇅  " + t.label + "   " + t.detail))
             }
         }
 
@@ -307,6 +310,8 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
             alt.isAlternate = true
             menu.addItem(alt)
         }
+
+        if online.count > 1 { menu.addItem(action("🔔  Chiama più persone…", #selector(ringMany), key: "")) }
 
         menu.addItem(.separator())
         menu.addItem(action("Nuovo gruppo…", #selector(newGroup), key: ""))
@@ -366,6 +371,33 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         }
         colorItem.submenu = colors
         menu.addItem(colorItem)
+        if core.isSP {
+            let cs = CalendarSync.shared
+            cs.refreshNames()
+            let calItem = NSMenuItem(title: cs.calendarName.map { "Scadenze nel Calendario: " + $0 } ?? "Scadenze nel Calendario", action: nil, keyEquivalent: "")
+            let csub = NSMenu()
+            csub.autoenablesItems = false
+            csub.addItem(disabled("Attivalo su UN solo Mac dell'ufficio"))
+            csub.addItem(disabled("(con lo stesso iCloud lo vedono tutti)"))
+            csub.addItem(.separator())
+            let off = action("Nessuno: questo Mac non scrive", #selector(pickCalendar(_:)), key: "")
+            off.representedObject = ""
+            off.state = cs.calendarName == nil ? .on : .off
+            csub.addItem(off)
+            if cs.authorized {
+                for n in cs.cachedNames {
+                    let i = action(n, #selector(pickCalendar(_:)), key: "")
+                    i.representedObject = n
+                    i.state = cs.calendarName == n ? .on : .off
+                    csub.addItem(i)
+                }
+                if cs.cachedNames.isEmpty { csub.addItem(disabled("   carico i calendari… riapri il menu")) }
+            } else {
+                csub.addItem(action("Consenti l'accesso al Calendario…", #selector(allowCalendar), key: ""))
+            }
+            calItem.submenu = csub
+            menu.addItem(calItem)
+        }
         let snd = action("Suono all'arrivo di messaggi e file", #selector(toggleSounds), key: "")
         snd.state = core.soundsOn ? .on : .off
         menu.addItem(snd)
@@ -498,6 +530,34 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
     @objc private func pickColor(_ sender: NSMenuItem) {
         guard let i = sender.representedObject as? Int else { return }
         core.setColor(i)
+    }
+
+    @objc private func newerInfo() {
+        guard let n = core.newer else { return }
+        core.alert("È uscita Hyper+ 1.0." + String(n.build) + ": ce l'ha già " + n.from + ".\n\n"
+                   + "Per installarla: fatti mandare il file Hyperplus.zip (oppure scaricalo da GitHub), "
+                   + "aprilo e trascina Hyper+ in Applicazioni, sostituendo quella vecchia. Poi riapri Hyper+.\n\n"
+                   + "Chat, pratiche e impostazioni restano: sono salvate a parte.")
+    }
+
+    @objc private func ringMany() {
+        guard let r = Dialogs.pickPeople(title: "Chiama più persone",
+                                         message: "Ognuno sentirà chi lo cerca e chi altro hai chiamato (es. \u{201C}" + core.firstName(core.myName) + " sta cercando te e Marco\u{201D}).",
+                                         ok: "Chiama", exclude: [core.myId], onlineOnly: true) else { return }
+        core.ringPeople(r.people)
+    }
+
+    @objc private func pickCalendar(_ sender: NSMenuItem) {
+        guard let n = sender.representedObject as? String else { return }
+        CalendarSync.shared.setCalendar(n.isEmpty ? nil : n)
+    }
+
+    @objc private func allowCalendar() {
+        CalendarSync.shared.requestAccess { ok in
+            if ok { CalendarSync.shared.refreshNames() } else {
+                AppCore.shared.alert("Accesso al Calendario negato. Si attiva da Impostazioni di Sistema › Privacy e sicurezza › Calendari.")
+            }
+        }
     }
 
     @objc private func ringPeer(_ sender: NSMenuItem) {

@@ -43,7 +43,7 @@ final class DropView: NSView {
 }
 
 /// Finestra chat in stile "studio": elenco a sinistra, conversazione a destra.
-final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate {
+final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate, NSTextFieldDelegate, NSSearchFieldDelegate {
     static let shared = ChatWindowController()
 
     private var window: NSWindow!
@@ -57,6 +57,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     private var sideScroll: NSScrollView!
 
     private var callButton: TextButton?
+    private var addButton: TextButton?
+    private let search = NSSearchField()
+    private var query = ""
     private let titleLabel = NSTextField(labelWithString: "")
     private let metaLabel = NSTextField(labelWithString: "")
     private let transcript = NSTextView()
@@ -83,6 +86,14 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         super.init()
         build()
         NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .pfChanged, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(transfersChanged), name: .transfersChanged, object: nil)
+        // ⌘F: cerca nella conversazione
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
+            guard let self = self, self.window.isKeyWindow, e.modifierFlags.contains(.command),
+                  e.charactersIgnoringModifiers?.lowercased() == "f" else { return e }
+            self.window.makeFirstResponder(self.search)
+            return nil
+        }
         reload()
     }
 
@@ -171,7 +182,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         // --- Intestazione conversazione ---
         let x0 = sideW + 1
         let mainW = W - x0
-        titleLabel.frame = NSRect(x: x0 + 24, y: 34, width: mainW - 48, height: 28)
+        titleLabel.frame = NSRect(x: x0 + 24, y: 34, width: mainW - 48 - 210, height: 28)
         titleLabel.font = Style.font(21, medium: true)
         titleLabel.textColor = Style.ink
         titleLabel.lineBreakMode = .byTruncatingTail
@@ -182,6 +193,15 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         metaLabel.lineBreakMode = .byTruncatingTail
         metaLabel.autoresizingMask = [.width, .maxYMargin]
         c.addSubview(metaLabel)
+
+        search.frame = NSRect(x: W - 220, y: 36, width: 196, height: 22)
+        search.placeholderString = "Cerca nella chat"
+        search.sendsSearchStringImmediately = true
+        search.delegate = self
+        search.target = self
+        search.action = #selector(searchChanged)
+        search.autoresizingMask = [.minXMargin, .maxYMargin]
+        c.addSubview(search)
 
         let folder = TextButton("Cartella ricevuti  ↗", size: 11, frame: NSRect(x: W - 150, y: 62, width: 130, height: 18))
         folder.autoresizingMask = [.minXMargin, .maxYMargin]
@@ -196,6 +216,12 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         }
         c.addSubview(call)
         callButton = call
+
+        let addP = TextButton("+  Persona", size: 11, frame: NSRect(x: W - 345, y: 62, width: 85, height: 18))
+        addP.autoresizingMask = [.minXMargin, .maxYMargin]
+        addP.onClick = { [weak self] in self?.addPeople() }
+        c.addSubview(addP)
+        addButton = addP
 
         let headLine = RuleView(frame: NSRect(x: x0, y: 92, width: mainW, height: 1))
         headLine.autoresizingMask = [.width, .maxYMargin]
@@ -246,6 +272,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         input.textColor = Style.ink
         input.target = self
         input.action = #selector(sendText)
+        input.delegate = self
         input.autoresizingMask = [.width, .minYMargin]
         c.addSubview(input)
 
@@ -379,6 +406,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     }
 
     private func select(_ c: ConvRef) {
+        if c != current { query = ""; search.stringValue = "" }
         current = c
         core.visibleConvKey = c.key
         core.markRead(c)
@@ -411,14 +439,23 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
     private func render() {
         callButton?.isHidden = current.kind == .all
+        addButton?.isHidden = current.kind == .all
         titleLabel.stringValue = core.title(current)
         metaLabel.attributedStringValue = Style.label(metaText(), size: 11)
         input.placeholderAttributedString = Style.label(placeholderText(), size: 13.5, color: Style.faint, spacing: 0)
 
-        let items = core.store.history[current.key] ?? []
+        var items = core.store.history[current.key] ?? []
+        let q = query.lowercased()
+        if !q.isEmpty {
+            items = items.filter { ($0.text ?? "").lowercased().contains(q) || ($0.fileName ?? "").lowercased().contains(q) }
+        }
         let out = NSMutableAttributedString()
-
-        if items.isEmpty {
+        if items.isEmpty && !q.isEmpty {
+            let p = NSMutableParagraphStyle()
+            p.alignment = .center
+            p.paragraphSpacingBefore = 120
+            out.append(Style.label("Nessun messaggio con \u{201C}" + query + "\u{201D}", size: 13, color: Style.muted, spacing: 0.2, medium: true, paragraph: p))
+        } else if items.isEmpty {
             let p = NSMutableParagraphStyle()
             p.alignment = .center
             p.paragraphSpacingBefore = 120
@@ -439,17 +476,48 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             }
             appendItem(it, to: out)
         }
+        if !q.isEmpty { highlight(q, in: out) }
         transcript.textStorage?.setAttributedString(out)
         transcript.scrollToEndOfDocument(nil)
+    }
+
+    private func highlight(_ q: String, in out: NSMutableAttributedString) {
+        let text = out.string.lowercased() as NSString
+        var r = NSRange(location: 0, length: text.length)
+        while true {
+            let f = text.range(of: q, options: [], range: r)
+            if f.location == NSNotFound { break }
+            out.addAttribute(.backgroundColor, value: Style.accent.withAlphaComponent(0.25), range: f)
+            let next = f.location + f.length
+            r = NSRange(location: next, length: text.length - next)
+        }
+    }
+
+    @objc private func searchChanged() {
+        query = search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        render()
+    }
+
+    @objc private func transfersChanged() {
+        metaLabel.attributedStringValue = Style.label(metaText(), size: 11)
     }
 
     /// Testo del campo di scrittura (in modalità cianografia cambia).
     private func placeholderText() -> String {
         if Style.blueprint { return "Scrivi in bella copia a " + core.title(current) }
-        return "Scrivi a " + core.title(current)
+        return "Scrivi a " + core.title(current) + (current.kind == .direct ? "" : "   ·   @ e Tab per menzionare")
     }
 
     private func metaText() -> String {
+        // trasferimenti in corso di questa conversazione: "⇅ pianta.dwg → Marco  45% · 38 MB/s · 2 min"
+        let ids = Set((core.store.history[current.key] ?? []).suffix(200).map { $0.id })
+        if let t = core.transfers.values.filter({ $0.item.map { ids.contains($0) } ?? false }).sorted(by: { $0.label < $1.label }).first {
+            return "⇅  " + t.label + "   " + t.detail
+        }
+        return baseMeta()
+    }
+
+    private func baseMeta() -> String {
         switch current.kind {
         case .all:
             return "\(core.store.peers.count) computer  ·  \(core.net.onlineIds.count) in rete"
@@ -483,6 +551,13 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     }
 
     private func appendItem(_ it: ChatItem, to out: NSMutableAttributedString) {
+        if it.system == true {
+            let p = NSMutableParagraphStyle()
+            p.alignment = .center
+            p.paragraphSpacingBefore = 12
+            out.append(Style.label((it.text ?? "") + "  ·  " + timeFormatter.string(from: it.date) + "\n", size: 11, color: Style.muted, spacing: 0.3, paragraph: p))
+            return
+        }
         let indent: CGFloat = it.outgoing ? 0 : 30
 
         // Riga di testa: iniziali + nome — ora
@@ -513,8 +588,18 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         }
 
         if let t = it.text {
-            out.append(NSAttributedString(string: t + "\n", attributes: [
-                .font: Style.font(13.5), .foregroundColor: Style.ink, .paragraphStyle: body]))
+            let msg = NSMutableAttributedString(string: t + "\n", attributes: [
+                .font: Style.font(13.5), .foregroundColor: Style.ink, .paragraphStyle: body])
+            // le menzioni (@nome) in evidenza; se riguardano me, tutto il messaggio
+            if let re = try? NSRegularExpression(pattern: "@[\\p{L}][\\p{L}\\p{N}]*", options: []) {
+                for m in re.matches(in: t, options: [], range: NSRange(location: 0, length: (t as NSString).length)) {
+                    msg.addAttributes([.font: Style.font(13.5, medium: true), .foregroundColor: Style.accent], range: m.range)
+                }
+            }
+            if it.mention == true {
+                msg.addAttribute(.backgroundColor, value: Style.accent.withAlphaComponent(0.10), range: NSRange(location: 0, length: msg.length - 1))
+            }
+            out.append(msg)
         }
 
         if let fname = it.fileName {
@@ -567,7 +652,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             p.paragraphSpacingBefore = 4
             let queued = core.store.queue.filter { $0.itemId == it.id }.count
             let s = NSMutableAttributedString()
-            if it.total == 0 {
+            if let read = core.readText(it) {
+                s.append(Style.label(read, size: 10.5, color: Style.muted, spacing: 0.4))
+            } else if it.total == 0 {
                 s.append(Style.label("Nessun destinatario", size: 10.5, color: Style.faint, spacing: 0.4))
             } else if it.delivered >= it.total {
                 s.append(Style.label(it.total == 1 ? "Consegnato" : "Consegnato a tutti  ·  \(it.total)", size: 10.5, color: Style.faint, spacing: 0.4))
@@ -603,6 +690,50 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         input.stringValue = ""
         core.sendText(t, to: current)
         window.makeFirstResponder(input)
+    }
+
+    /// "+ Persona": in un gruppo aggiunge persone; in una chat a due crea un gruppo con una persona in più.
+    private func addPeople() {
+        switch current.kind {
+        case .group:
+            guard let g = core.store.groups[current.id] else { return }
+            guard let r = Dialogs.pickPeople(title: "Aggiungi al gruppo \u{201C}" + g.name + "\u{201D}",
+                                             message: "Chi aggiungi vedrà i messaggi da adesso in poi.",
+                                             ok: "Aggiungi", exclude: Set(g.members)) else { return }
+            core.addToGroup(g.id, r.people)
+        case .direct:
+            let other = current.id
+            let base = [core.firstName(core.myName), core.firstName(core.peerName(other))]
+            guard let r = Dialogs.pickPeople(title: "Aggiungi persone a questa chat",
+                                             message: "Si crea un gruppo con te, " + core.peerName(other) + " e chi scegli. Il nome si può cambiare.",
+                                             ok: "Crea gruppo", exclude: [other, core.myId], name: base.joined(separator: ", ")) else { return }
+            let id = core.groupFromDirect(other, adding: r.people, name: r.name)
+            select(ConvRef(kind: .group, id: id))
+        case .all:
+            break
+        }
+    }
+
+    // Tab dopo "@gi" completa con il nome ("@Giulio ")
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy sel: Selector) -> Bool {
+        guard control === input, sel == #selector(NSResponder.insertTab(_:)) else { return false }
+        let text = textView.string as NSString
+        let cursor = textView.selectedRange().location
+        var start = cursor
+        while start > 0 {
+            let ch = text.substring(with: NSRange(location: start - 1, length: 1))
+            if ch == "@" { start -= 1; break }
+            if ch.rangeOfCharacter(from: .whitespacesAndNewlines) != nil { return false }
+            start -= 1
+        }
+        guard start < cursor, text.substring(with: NSRange(location: start, length: 1)) == "@" else { return false }
+        let prefix = text.substring(with: NSRange(location: start + 1, length: cursor - start - 1)).lowercased()
+        let names = core.mentionCandidates(for: current)
+        guard let match = names.first(where: { $0.lowercased().hasPrefix(prefix) })
+                ?? names.first(where: { $0.lowercased().contains(prefix) }) else { NSSound.beep(); return true }
+        let token = "@" + core.firstName(match) + " "
+        textView.insertText(token, replacementRange: NSRange(location: start, length: cursor - start))
+        return true
     }
 
     private func attachFiles() {

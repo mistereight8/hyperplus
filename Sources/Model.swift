@@ -10,6 +10,7 @@ struct Peer: Codable {
     var color: Int? = nil     // colore personale (indice in Style.personColors)
     var avatarHash: String? = nil
     var birthday: String? = nil
+    var ver: Int? = nil       // numero di build di Hyper+
 }
 
 enum ConvKind: String, Codable {
@@ -57,6 +58,10 @@ struct ChatItem: Codable {
     var outgoing: Bool
     var total: Int = 0       // destinatari (solo messaggi inviati)
     var delivered: Int = 0   // consegne riuscite
+    var readBy: [String]? = nil   // chi l'ha letto (solo messaggi inviati)
+    var readSent: Bool? = nil     // conferma di lettura già spedita (solo ricevuti)
+    var mention: Bool? = nil      // mi hanno menzionato con @nome
+    var system: Bool? = nil       // riga di servizio ("Giulio ha aggiunto Marco")
 }
 
 /// Intestazione JSON che precede ogni trasmissione in rete.
@@ -78,6 +83,12 @@ struct WireHeader: Codable {
     var avatarHash: String? = nil  // "" = nessuna foto
     var birthday: String? = nil    // "MM-dd" o "" se non indicato
     var db: [Rec]? = nil
+    var ver: Int? = nil            // build di Hyper+ di chi scrive
+    var xfer: String? = nil        // id stabile del trasferimento (per riprendere)
+    var resume: Bool? = nil        // il mittente sa riprendere: il ricevente risponde con l'offset
+    var fmod: Double? = nil        // data di modifica del file inviato
+    var ids: [String]? = nil       // conferme di lettura: messaggi letti
+    var names: [String]? = nil     // chiamata multipla: chi altro viene cercato
 }
 
 /// Invio in attesa (destinatario offline o errore temporaneo).
@@ -102,6 +113,9 @@ struct Settings: Codable {
     var rings: Bool? = nil   // nil = chiamate vocali attive
     var birthday: String? = nil   // "MM-dd", senza anno
     var teams: [String]? = nil    // società di cui fa parte (nil = quella del logo)
+    var calendar: String? = nil   // calendario in cui scrivere le scadenze (solo sul Mac incaricato)
+    var folderMigrated: Bool? = nil
+    var sidebarAdded: Bool? = nil
 }
 
 // MARK: - Archivio locale (~/Library/Application Support/Hyperplus)
@@ -127,8 +141,8 @@ final class Store {
         dir = d
         outbox = o
 
-        let downloads = fm.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Hyperplus", isDirectory: true)
+        let dl = fm.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+        let downloads = dl.appendingPathComponent("Hyper+", isDirectory: true)
         let defaultName = Host.current().localizedName ?? "Mac"
 
         let s: Settings? = Store.load("settings.json", in: d)
@@ -144,6 +158,23 @@ final class Store {
         let u: [String]? = Store.load("unread.json", in: d)
         unread = Set(u ?? [])
 
+        // Cartella ricevuti: da Download/Hyperplus a Download/Hyper+ (una volta sola, con tutto il contenuto)
+        if settings.folderMigrated != true {
+            let oldDir = dl.appendingPathComponent("Hyperplus", isDirectory: true)
+            if settings.receiveFolder == oldDir.path {
+                if !fm.fileExists(atPath: downloads.path) {
+                    try? fm.moveItem(at: oldDir, to: downloads)
+                } else if let items = try? fm.contentsOfDirectory(atPath: oldDir.path) {
+                    for i in items {
+                        let dst = PeerService.uniqueURL(downloads.appendingPathComponent(i))
+                        try? fm.moveItem(at: oldDir.appendingPathComponent(i), to: dst)
+                    }
+                    try? fm.removeItem(at: oldDir)
+                }
+                settings.receiveFolder = downloads.path
+            }
+            settings.folderMigrated = true
+        }
         try? fm.createDirectory(atPath: settings.receiveFolder, withIntermediateDirectories: true)
         save()
     }

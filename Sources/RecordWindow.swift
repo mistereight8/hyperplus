@@ -9,6 +9,8 @@ struct ColumnSpec {
         case days(String)   // giorni mancanti alla data del campo indicato
         case person         // persona assegnata, con il suo colore
         case team           // società (per chi ne segue più di una)
+        case choice([String])          // scelta da un elenco (clic sulla cella)
+        case computed((Rec) -> String) // data calcolata, non modificabile
     }
     let key: String
     let title: String
@@ -43,8 +45,11 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
     static let praticheSpecs: [ColumnSpec] = [
         ColumnSpec(key: "nome", title: "Nome", width: 150, kind: .text),
         ColumnSpec(key: "progetto", title: "Progetto", width: 170, kind: .text),
+        ColumnSpec(key: "tipo", title: "Titolo", width: 96, kind: .choice(Pratica.tipi)),
+        ColumnSpec(key: "stato", title: "Stato", width: 130, kind: .choice(Pratica.stati)),
         ColumnSpec(key: "deposito", title: "Deposito", width: 86, kind: .date),
-        ColumnSpec(key: "approvazione", title: "Approvazione", width: 96, kind: .date),
+        ColumnSpec(key: "approvazione", title: "Rilascio / approv.", width: 112, kind: .date),
+        ColumnSpec(key: "inizioEntro", title: "Inizio entro", width: 92, kind: .computed(Pratica.inizioEntro)),
         ColumnSpec(key: "inizio", title: "Inizio lavori", width: 92, kind: .date),
         ColumnSpec(key: "varianti", title: "Varianti successive", width: 180, kind: .text),
         ColumnSpec(key: "fine", title: "Fine lavori", width: 86, kind: .date),
@@ -186,7 +191,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
                 cell.alignment = .center
                 tc.dataCell = cell
                 tc.isEditable = true
-            case .days, .person, .team:
+            case .days, .person, .team, .choice, .computed:
                 let cell = NSTextFieldCell()
                 cell.font = Style.font(12.5)
                 cell.lineBreakMode = .byTruncatingTail
@@ -308,6 +313,10 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
     }
 
     private func sortValue(_ r: Rec, _ k: String) -> String {
+        if let sp = specs.first(where: { $0.key == k }), case .computed(let fn) = sp.kind {
+            let v = fn(r)
+            return v.isEmpty ? "9999-99-99" : v
+        }
         let v = SharedDB.val(r, k)
         if isDateKey(k) { return v.isEmpty ? "9999-99-99" : v }
         if let dk = doneKey, k == dk { return v == "1" ? "1" : "0" }
@@ -326,6 +335,11 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         switch s.kind {
         case .check: return NSNumber(value: SharedDB.val(r, s.key) == "1" ? 1 : 0)
         case .date: return DateText.display(SharedDB.val(r, s.key))
+        case .computed(let fn): return DateText.display(fn(r))
+        case .choice:
+            let v = SharedDB.val(r, s.key)
+            if v.isEmpty { return Style.label("scegli…", size: 12, color: Style.faint, spacing: 0.2) }
+            return v
         case .days(let from): return DateText.daysText(SharedDB.val(r, from))
         case .text: return SharedDB.val(r, s.key)
         case .team:
@@ -356,18 +370,19 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
                 return
             }
             v = p
-        case .days, .person, .team:
+        case .days, .person, .team, .choice, .computed:
             return
         case .text:
             v = ((object as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         }
         SharedDB.shared.set(r.id, col: col, [s.key: v])
+        if col == "pratiche" { Pratica.autoFill(r.id) }
     }
 
     func tableView(_ tableView: NSTableView, shouldEdit tableColumn: NSTableColumn?, row: Int) -> Bool {
         guard let s = spec(tableColumn), !showDeleted else { return false }
         switch s.kind {
-        case .days, .person, .team: return false
+        case .days, .person, .team, .choice, .computed: return false
         default: return true
         }
     }
@@ -381,6 +396,8 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         if showDeleted || done {
             color = Style.faint
         } else if case .days(let from) = s.kind, let d = DateText.days(SharedDB.val(r, from)), d <= warnDays {
+            color = Style.accent
+        } else if case .computed(let fn) = s.kind, let d = DateText.days(fn(r)), d <= warnDays {
             color = Style.accent
         }
         tc.textColor = color
@@ -404,6 +421,13 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
     func tableView(_ tableView: NSTableView, toolTipFor cell: NSCell, rect: NSRectPointer, tableColumn: NSTableColumn?,
                    row: Int, mouseLocation: NSPoint) -> String {
         guard row < rows.count, let s = spec(tableColumn) else { return "" }
+        if case .computed = s.kind {
+            return "Termine massimo: 1 anno dal rilascio del permesso di costruire (art. 15, c. 2, DPR 380/2001). Se il titolo indica un termine più breve, vale quello."
+        }
+        if s.key == "fine", Pratica.isPdC(rows[row]), SharedDB.val(rows[row], "fine") == SharedDB.val(rows[row], "_fineAuto"),
+           !SharedDB.val(rows[row], "fine").isEmpty {
+            return "Calcolata: 3 anni dall'inizio lavori, termine massimo (art. 15, c. 2, DPR 380/2001). Scrivila a mano se il titolo dice diversamente o c'è una proroga."
+        }
         var k = s.key
         if case .days(let from) = s.kind { k = from }
         guard let fv = rows[row].f[k] else { return "" }
@@ -448,6 +472,20 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         let m = NSMenu()
         m.autoenablesItems = false
         let core = AppCore.shared
+        if case .choice(let options) = s.kind {
+            let cur = SharedDB.val(rows[row], s.key)
+            for o in options + [""] {
+                if o.isEmpty { m.addItem(.separator()) }
+                let i = NSMenuItem(title: o.isEmpty ? "Nessuno" : o, action: #selector(setChoice(_:)), keyEquivalent: "")
+                i.target = self
+                i.representedObject = s.key + "|" + o
+                i.state = o == cur && !o.isEmpty ? .on : .off
+                m.addItem(i)
+            }
+            let r = table.frameOfCell(atColumn: colIndex, row: row)
+            m.popUp(positioning: nil, at: NSPoint(x: r.minX, y: r.maxY + 2), in: table)
+            return
+        }
         if case .team = s.kind {
             let cur = SharedDB.teamOf(rows[row])
             for t in core.myTeams {
@@ -478,6 +516,14 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         m.addItem(none)
         let r = table.frameOfCell(atColumn: colIndex, row: row)
         m.popUp(positioning: nil, at: NSPoint(x: r.minX, y: r.maxY + 2), in: table)
+    }
+
+    @objc private func setChoice(_ sender: NSMenuItem) {
+        guard let id = assignTarget, let kv = sender.representedObject as? String, let bar = kv.firstIndex(of: "|") else { return }
+        assignTarget = nil
+        let k = String(kv[kv.startIndex..<bar]), v = String(kv[kv.index(after: bar)...])
+        SharedDB.shared.set(id, col: col, [k: v])
+        if col == "pratiche" { Pratica.autoFill(id) }
     }
 
     @objc private func setTeam(_ sender: NSMenuItem) {
@@ -627,7 +673,8 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
                 case .date: return esc(DateText.display(SharedDB.val(r, s.key)))
                 case .days(let from): return esc(DateText.daysText(SharedDB.val(r, from)))
                 case .check: return SharedDB.val(r, s.key) == "1" ? "sì" : ""
-                case .text: return esc(SharedDB.val(r, s.key))
+                case .text, .choice: return esc(SharedDB.val(r, s.key))
+                case .computed(let fn): return esc(DateText.display(fn(r)))
                 case .team:
                     return esc(AppCore.teamTitle(SharedDB.teamOf(r)))
                 case .person:

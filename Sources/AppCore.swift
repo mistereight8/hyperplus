@@ -3,6 +3,7 @@ import UserNotifications
 
 extension Notification.Name {
     static let pfChanged = Notification.Name("HyperplusChanged")
+    static let transfersChanged = Notification.Name("HyperplusTransfers")
 }
 
 /// Logica centrale: destinatari, coda, storico, gruppi, notifiche.
@@ -12,12 +13,53 @@ final class AppCore {
     let store = Store.shared
     let net = PeerService()
 
-    /// Trasferimenti in corso: chiave -> (etichetta, avanzamento)
-    var transfers: [String: (label: String, progress: Double)] = [:]
+    /// Un trasferimento in corso (in uscita o in arrivo).
+    struct Transfer {
+        var label: String
+        var done: Int64
+        var total: Int64
+        var started: Date
+        var startDone: Int64
+        var item: String?
+
+        var progress: Double { return total > 0 ? Double(done) / Double(total) : 0 }
+        /// Byte al secondo (dall'inizio di questo tentativo)
+        var speed: Double {
+            let t = Date().timeIntervalSince(started)
+            return t > 0.5 ? Double(done - startDone) / t : 0
+        }
+        /// "45% · 38 MB/s · 2 min"
+        var detail: String {
+            var s = String(Int(progress * 100)) + "%"
+            let v = speed
+            if v > 0 {
+                s += "  ·  " + ByteCountFormatter.string(fromByteCount: Int64(v), countStyle: .file) + "/s"
+                let left = Double(total - done) / v
+                if left >= 1 { s += "  ·  " + (left < 60 ? "\(Int(left)) s" : "\(Int(left / 60) + 1) min") }
+            }
+            return s
+        }
+    }
+
+    /// Trasferimenti in corso: chiave -> stato
+    var transfers: [String: Transfer] = [:]
+    /// Numero di build di questa copia di Hyper+
+    static let build: Int = Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
+    static let versionText: String = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
     /// Conversazione visibile in primo piano (per non segnare come "non letto")
     var visibleConvKey: String?
 
     private var sending = Set<String>()
+    private var sendingItems: [String: String] = [:]   // id invio -> id messaggio (per la barra in chat)
+    private var lastProgressPost = Date.distantPast
+
+    /// Aggiorna l'interfaccia al massimo 5 volte al secondo durante i trasferimenti.
+    private func progressChanged() {
+        let now = Date()
+        guard now.timeIntervalSince(lastProgressPost) > 0.2 else { return }
+        lastProgressPost = now
+        NotificationCenter.default.post(name: .transfersChanged, object: nil)
+    }
 
     var myId: String { return store.settings.myId }
     var myName: String { return store.settings.myName }
@@ -109,31 +151,70 @@ final class AppCore {
         changed()
     }
 
+    /// Chiamata a più persone insieme: ognuno sente "Giulio sta cercando te e Marco".
+    func ringPeople(_ ids: [String]) {
+        let targets = ids.filter { $0 != myId }
+        guard !targets.isEmpty else { return }
+        if targets.count == 1 { ring(ConvRef(kind: .direct, id: targets[0])); return }
+        if let l = lastRingSent, Date().timeIntervalSince(l) < 5 { return }
+        lastRingSent = Date()
+        for p in targets {
+            let others = targets.filter { $0 != p }.map { firstName(peerName($0)) }
+            let c = ConvRef(kind: .direct, id: p)
+            let online = net.isOnline(p)
+            if online {
+                var h = WireHeader(type: "ring", fromId: myId, fromName: myName)
+                h.conv = c
+                h.names = others
+                net.send(to: p, header: h, fileURL: nil, label: "") { _ in }
+            }
+            var item = ChatItem(id: UUID().uuidString, date: Date(), fromId: myId, fromName: myName,
+                                text: "🔔  Chiamata insieme a " + AppCore.listText(others) + (online ? "" : "  (non in rete)"),
+                                fileName: nil, filePath: nil, fileSize: nil, outgoing: true)
+            item.total = online ? 1 : 0
+            item.delivered = item.total
+            append(item, to: c)
+        }
+        changed()
+    }
+
+    func firstName(_ n: String) -> String {
+        return n.components(separatedBy: .whitespaces).first(where: { !$0.isEmpty }) ?? n
+    }
+
+    /// "Marco", "Marco e Anna", "Marco, Anna e Luca"
+    static func listText(_ names: [String]) -> String {
+        if names.count <= 1 { return names.first ?? "" }
+        return names.dropLast().joined(separator: ", ") + " e " + names.last!
+    }
+
     private func receiveRing(_ h: WireHeader) {
         if let l = lastRingFrom[h.fromId], Date().timeIntervalSince(l) < 10 { return }
         lastRingFrom[h.fromId] = Date()
         let c = conv(for: h)
+        let others = h.names ?? []
+        let what = others.isEmpty ? "ti sta cercando" : "sta cercando te e " + AppCore.listText(others)
         let item = ChatItem(id: UUID().uuidString, date: Date(), fromId: h.fromId, fromName: h.fromName,
-                            text: "🔔  ti sta cercando", fileName: nil, filePath: nil, fileSize: nil, outgoing: false)
+                            text: "🔔  " + what, fileName: nil, filePath: nil, fileSize: nil, outgoing: false)
         append(item, to: c)
         if !(visibleConvKey == c.key && NSApp.isActive) { store.unread.insert(c.key) }
         let content = UNMutableNotificationContent()
-        content.title = h.fromName + " ti sta cercando"
+        content.title = h.fromName + " " + what
         content.body = c.kind == .group ? "Gruppo " + title(c) : "Clic per rispondere in chat"
         content.userInfo = ["conv": c.key]
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil),
                                                withCompletionHandler: nil)
-        announce(h.fromName)
+        announce(h.fromName + " " + what)
     }
 
     /// Suono + voce italiana di macOS.
     /// Sempre attiva. Se sei in call (fotocamera o microfono in uso) resta solo la notifica, senza suono.
     /// Se il volume è sotto 1/4 (o in muto) lo alza a 1/4 per l'annuncio e poi lo rimette com'era.
-    private func announce(_ name: String) {
+    private func announce(_ sentence: String) {
         if CallDetector.inCall() { return }
         let previous = SystemVolume.ensureAtLeast(25)
         NSSound(named: "Hero")?.play()
-        speak(name + " ti sta cercando", after: 1.3)
+        speak(sentence, after: 1.3)
         if let p = previous {
             DispatchQueue.main.asyncAfter(deadline: .now() + 8) { SystemVolume.restore(p) }
         }
@@ -402,12 +483,31 @@ final class AppCore {
         net.onLost = { [weak self] _ in self?.changed(save: false) }
         net.onHeader = { [weak self] h in self?.handle(h) }
         net.onFile = { [weak self] h, url in self?.handleFile(h, url) }
-        net.onProgress = { [weak self] key, label, p in
+        net.onProgress = { [weak self] key, label, done, total, finished in
             guard let self = self else { return }
-            if p >= 1 { self.transfers.removeValue(forKey: key) } else { self.transfers[key] = (label, p) }
-            NotificationCenter.default.post(name: .pfChanged, object: nil)
+            if finished {
+                self.transfers.removeValue(forKey: key)
+            } else if var t = self.transfers[key] {
+                t.done = done
+                t.total = total
+                self.transfers[key] = t
+            } else {
+                self.transfers[key] = Transfer(label: label, done: done, total: total, started: Date(), startDone: done,
+                                               item: self.store.queue.first { $0.id == key }?.itemId ?? self.sendingItems[key])
+            }
+            self.progressChanged()
         }
         net.start()
+        net.cleanupParts()
+        timers.append(Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
+            // ritenta gli invii rimasti in coda verso chi è in rete (riprendono dal punto in cui si erano fermati)
+            guard let self = self else { return }
+            for q in self.store.queue where self.net.isOnline(q.peerId) { self.deliver(q) }
+        })
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            self?.addFolderToSidebar()
+            CalendarSync.shared.sync()
+        }
     }
 
     func changed(save: Bool = true) {
@@ -483,6 +583,7 @@ final class AppCore {
 
     func sendHello(to id: String) {
         var h = WireHeader(type: "hello", fromId: myId, fromName: myName)
+        h.ver = AppCore.build
         h.team = myTeam
         h.teams = myTeams
         h.color = myColor
@@ -524,7 +625,8 @@ final class AppCore {
         func check(_ col: String, _ dateKey: String, _ thresholds: [Int], _ title: (Int) -> String, _ body: (Rec) -> String) {
             for r in db.records(col, deleted: false) {
                 if col == "todo" && SharedDB.val(r, "fatto") == "1" { continue }
-                let date = SharedDB.val(r, dateKey)
+                if col == "pratiche" && Pratica.closed(r) { continue }
+                let date = dateKey == "inizioEntro" ? Pratica.inizioEntro(r) : SharedDB.val(r, dateKey)
                 guard let d = DateText.days(date), d >= 0, let t = thresholds.first(where: { d <= $0 }) else { continue }
                 let key = col + "|" + r.id + "|" + date + "|" + String(t)
                 if fired.contains(key) { continue }
@@ -534,9 +636,11 @@ final class AppCore {
         }
         func when(_ d: Int) -> String { return d == 0 ? "oggi" : d == 1 ? "domani" : "tra \(d) giorni" }
         if isSP {
-            check("pratiche", "fine", [0, 1, 7, 30], { "Fine lavori " + when($0) }) { r in
+            let name: (Rec) -> String = { r in
                 [SharedDB.val(r, "nome"), SharedDB.val(r, "progetto")].filter { !$0.isEmpty }.joined(separator: " — ")
             }
+            check("pratiche", "fine", [0, 1, 7, 30], { "Fine lavori " + when($0) }, name)
+            check("pratiche", "inizioEntro", [0, 1, 7, 30], { "Inizio lavori da comunicare entro " + when($0) }, name)
         }
         check("todo", "entro", [0, 1], { "Da fare entro " + when($0) }) { r in
             let who = SharedDB.val(r, "assegnato")
@@ -596,9 +700,36 @@ final class AppCore {
         changed()
     }
 
+    /// Mette la cartella dei file ricevuti nella barra laterale del Finder ("Preferiti"), una volta sola.
+    /// Usa un'interfaccia di macOS ormai deprecata: se su una versione recente non funziona, non succede nulla.
+    func addFolderToSidebar() {
+        guard store.settings.sidebarAdded != true else { return }
+        let folder = URL(fileURLWithPath: store.settings.receiveFolder, isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        guard let list = LSSharedFileListCreate(nil, kLSSharedFileListFavoriteItems.takeUnretainedValue(), nil)?.takeRetainedValue() else { return }
+        var seed: UInt32 = 0
+        if let snap = LSSharedFileListCopySnapshot(list, &seed)?.takeRetainedValue() {
+            for obj in (snap as NSArray) {
+                let it = obj as! LSSharedFileListItem
+                guard let cf = LSSharedFileListItemCopyResolvedURL(it, 0, nil)?.takeRetainedValue() else { continue }
+                if (cf as URL).standardizedFileURL.path == folder.standardizedFileURL.path {
+                    store.settings.sidebarAdded = true
+                    store.save()
+                    return
+                }
+            }
+        }
+        if LSSharedFileListInsertItemURL(list, kLSSharedFileListItemLast.takeUnretainedValue(), nil, nil, folder as CFURL, nil, nil) != nil {
+            store.settings.sidebarAdded = true
+            store.save()
+        }
+    }
+
     func setReceiveFolder(_ url: URL) {
         store.settings.receiveFolder = url.path
+        store.settings.sidebarAdded = nil
         net.receiveFolder = url
+        addFolderToSidebar()
         changed()
     }
 
@@ -716,11 +847,19 @@ final class AppCore {
         }
         guard !sending.contains(q.id) else { return }
         sending.insert(q.id)
+        sendingItems[q.id] = q.itemId
         let url = q.filePath.map { URL(fileURLWithPath: $0) }
         let label = (q.header.fileName ?? "messaggio") + " → " + peerName(q.peerId)
-        net.send(to: q.peerId, header: q.header, fileURL: url, label: label) { [weak self] ok in
+        var h = q.header
+        if url != nil, store.peers[q.peerId]?.ver != nil {
+            // il destinatario sa riprendere un invio interrotto
+            h.resume = true
+            h.xfer = q.id
+        }
+        net.send(to: q.peerId, header: h, fileURL: url, label: label, key: q.id) { [weak self] ok in
             guard let self = self else { return }
             self.sending.remove(q.id)
+            self.sendingItems.removeValue(forKey: q.id)
             if ok {
                 self.store.queue.removeAll { $0.id == q.id }
                 self.updateItem(q.convKey, q.itemId) { $0.delivered += 1 }
@@ -759,6 +898,7 @@ final class AppCore {
     }
 
     func markRead(_ c: ConvRef) {
+        sendReads(c)
         if store.unread.remove(c.key) != nil { changed() }
     }
 
@@ -784,6 +924,8 @@ final class AppCore {
             p.teams = h.teams
             if let c = h.color { p.color = c }
             if let b = h.birthday { p.birthday = b }
+            p.ver = h.ver
+            if let v = h.ver { checkNewer(v, from: h.fromName) }
             applyAvatar(h, to: &p)
         }
         store.peers[h.fromId] = p
@@ -800,14 +942,26 @@ final class AppCore {
             if let recs = h.db { receiveDB(recs) }
         case "text":
             let c = conv(for: h)
-            let item = ChatItem(id: h.msgId ?? UUID().uuidString, date: h.date ?? Date(), fromId: h.fromId,
+            var item = ChatItem(id: h.msgId ?? UUID().uuidString, date: h.date ?? Date(), fromId: h.fromId,
                                 fromName: h.fromName, text: h.text, fileName: nil, filePath: nil,
                                 fileSize: nil, outgoing: false)
+            if let t = h.text, mentionsMe(t) { item.mention = true }
             receivedItem(item, in: c, body: h.text ?? "", filePath: nil)
+        case "read":
+            let c = conv(for: h)
+            let ids = Set(h.ids ?? [])
+            if var list = store.history[c.key] {
+                for i in list.indices where list[i].outgoing && ids.contains(list[i].id) {
+                    var r = list[i].readBy ?? []
+                    if !r.contains(h.fromId) { r.append(h.fromId) }
+                    list[i].readBy = r
+                }
+                store.history[c.key] = list
+            }
         case "ring":
             receiveRing(h)
         case "group":
-            if let g = h.group { applyGroup(g) }
+            if let g = h.group { applyGroup(g, by: h.fromName) }
         default:
             break
         }
@@ -852,8 +1006,91 @@ final class AppCore {
         if !visible {
             store.unread.insert(c.key)
             let where_ = c.kind == .direct ? "" : " → " + title(c)
-            notify(title: item.fromName + where_, body: body, convKey: c.key, filePath: filePath)
+            if item.mention == true {
+                if soundsOn { NSSound(named: "Glass")?.play() }
+                notify(title: item.fromName + " ti ha menzionato" + where_, body: body, convKey: c.key, filePath: filePath)
+            } else {
+                notify(title: item.fromName + where_, body: body, convKey: c.key, filePath: filePath)
+            }
+        } else {
+            sendReads(c)
         }
+    }
+
+    // MARK: - Versione nuova (solo avviso)
+
+    /// Versione più nuova vista in rete e chi ce l'ha.
+    private(set) var newer: (build: Int, from: String)?
+
+    private func checkNewer(_ v: Int, from name: String) {
+        guard AppCore.build > 0, v > AppCore.build else { return }
+        if let n = newer, n.build >= v { return }
+        newer = (v, name)
+        var fired = Set(store.settings.alertsFired ?? [])
+        let key = "ver|" + String(v)
+        guard !fired.contains(key) else { return }
+        fired.insert(key)
+        store.settings.alertsFired = Array(fired)
+        let content = UNMutableNotificationContent()
+        content.title = "È uscita Hyper+ 1.0." + String(v)
+        content.body = "Ce l'ha già " + name + ". Chiedigli il file oppure scaricala da GitHub."
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: key, content: content, trigger: nil),
+                                               withCompletionHandler: nil)
+    }
+
+    // MARK: - Menzioni e conferme di lettura
+
+    /// "@Giulio", "@giulio rossi" (nome completo) o "@tutti".
+    func mentionsMe(_ text: String) -> Bool {
+        let t = text.lowercased()
+        let full = myName.lowercased()
+        let first = full.components(separatedBy: .whitespaces).first ?? full
+        for n in Set([full, first, "tutti"]) where !n.isEmpty {
+            if let r = t.range(of: "@" + n) {
+                // la menzione deve finire lì (non "@giuliano" per "@giulio")
+                if r.upperBound == t.endIndex { return true }
+                let next = t[r.upperBound]
+                if !next.isLetter && !next.isNumber { return true }
+            }
+        }
+        return false
+    }
+
+    /// Nomi da proporre dopo "@": prima i membri della conversazione.
+    func mentionCandidates(for c: ConvRef) -> [String] {
+        let ids = recipients(for: c)
+        var names = ids.map { peerName($0) }
+        if c.kind != .direct { names.append("tutti") }
+        return names
+    }
+
+    /// Conferma di lettura ai mittenti dei messaggi di questa conversazione non ancora confermati.
+    func sendReads(_ c: ConvRef) {
+        guard var list = store.history[c.key] else { return }
+        var bySender: [String: [String]] = [:]
+        for i in list.indices where !list[i].outgoing && list[i].readSent != true && list[i].system != true {
+            bySender[list[i].fromId, default: []].append(list[i].id)
+            list[i].readSent = true
+        }
+        guard !bySender.isEmpty else { return }
+        store.history[c.key] = list
+        for (sender, ids) in bySender where sender != myId {
+            var h = WireHeader(type: "read", fromId: myId, fromName: myName)
+            h.conv = c.kind == .direct ? ConvRef(kind: .direct, id: myId) : c
+            if c.kind == .group { h.group = store.groups[c.id] }
+            h.ids = ids
+            deliver(QueuedSend(id: UUID().uuidString, peerId: sender, header: h, filePath: nil, convKey: "", itemId: ""))
+        }
+        store.save()
+    }
+
+    /// "Letto da Marco e Anna" sotto un messaggio inviato.
+    func readText(_ item: ChatItem) -> String? {
+        guard let r = item.readBy, !r.isEmpty else { return nil }
+        if item.total <= 1 { return "Letto" }
+        if r.count >= item.total { return "Letto da tutti" }
+        let names = r.map { peerName($0).components(separatedBy: .whitespaces).first ?? "" }
+        return "Letto da " + names.joined(separator: ", ")
     }
 
     private func notify(title: String, body: String, convKey: String, filePath: String?) {
@@ -873,25 +1110,76 @@ final class AppCore {
 
     // MARK: - Gruppi
 
-    private func applyGroup(_ g: WorkGroup) {
-        if let existing = store.groups[g.id], existing.version > g.version { return }
+    private func applyGroup(_ g: WorkGroup, by: String? = nil) {
+        let old = store.groups[g.id]
+        if let e = old {
+            if e.version > g.version { return }
+            if e.version == g.version {
+                // due modifiche contemporanee: vince sempre la stessa su tutti i Mac
+                if e.members.sorted().joined() >= g.members.sorted().joined() { return }
+            }
+        }
         if g.members.contains(myId) {
             store.groups[g.id] = g
+            if let who = by { groupNote(g, old: old, by: who) }
         } else {
             store.groups.removeValue(forKey: g.id)   // sono stato tolto dal gruppo
         }
     }
 
-    func saveGroup(id: String?, name: String, members: [String]) {
+    /// Riga di servizio nel gruppo: "Giulio ha aggiunto Marco".
+    private func groupNote(_ g: WorkGroup, old: WorkGroup?, by who: String) {
+        let c = ConvRef(kind: .group, id: g.id)
+        var lines: [String] = []
+        if let o = old {
+            let added = g.members.filter { !o.members.contains($0) }.map { $0 == myId ? "te" : firstName(peerName($0)) }
+            let removed = o.members.filter { !g.members.contains($0) }.map { firstName(peerName($0)) }
+            let subj = who == "Hai" ? "Hai" : who + " ha"
+            if !added.isEmpty { lines.append(subj + " aggiunto " + AppCore.listText(added)) }
+            if !removed.isEmpty { lines.append(AppCore.listText(removed) + (removed.count == 1 ? " non fa più parte del gruppo" : " non fanno più parte del gruppo")) }
+            if o.name != g.name { lines.append(subj + " rinominato il gruppo in \"" + g.name + "\"") }
+        } else {
+            lines.append(who + " ti ha aggiunto al gruppo")
+        }
+        for l in lines {
+            var item = ChatItem(id: UUID().uuidString, date: Date(), fromId: "", fromName: who, text: l,
+                                fileName: nil, filePath: nil, fileSize: nil, outgoing: false)
+            item.system = true
+            append(item, to: c)
+        }
+    }
+
+    /// Aggiunge persone a un gruppo esistente (lo può fare qualsiasi membro).
+    func addToGroup(_ id: String, _ people: [String]) {
+        guard let g = store.groups[id] else { return }
+        saveGroup(id: id, name: g.name, members: g.members + people)
+    }
+
+    /// Da una chat a due a un gruppo: io, l'altra persona e chi aggiungo.
+    @discardableResult
+    func groupFromDirect(_ peer: String, adding people: [String], name: String) -> String {
+        return saveGroup(id: nil, name: name, members: [peer] + people)
+    }
+
+    @discardableResult
+    func saveGroup(id: String?, name: String, members: [String]) -> String {
         var all = Set(members)
         all.insert(myId)
         let old = id.flatMap { store.groups[$0] }
         let g = WorkGroup(id: id ?? UUID().uuidString, name: name, members: Array(all), version: (old?.version ?? 0) + 1)
         store.groups[g.id] = g
+        if let o = old { groupNote(g, old: o, by: "Hai") } else {
+            var item = ChatItem(id: UUID().uuidString, date: Date(), fromId: "", fromName: myName,
+                                text: "Hai creato il gruppo con " + AppCore.listText(g.members.filter { $0 != myId }.map { firstName(peerName($0)) }),
+                                fileName: nil, filePath: nil, fileSize: nil, outgoing: false)
+            item.system = true
+            append(item, to: ConvRef(kind: .group, id: g.id))
+        }
         // avvisa i membri attuali e quelli eventualmente tolti
         let targets = Set(g.members).union(old?.members ?? []).subtracting([myId])
         broadcastGroup(g, to: targets)
         changed()
+        return g.id
     }
 
     func leaveGroup(_ id: String) {

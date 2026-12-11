@@ -38,6 +38,62 @@ enum Dialogs {
         return f.stringValue
     }
 
+    /// Scelta di una o più persone (aggiungi al gruppo, chiama più persone).
+    /// `name`: se non è nil compare anche un campo per il nome (es. nome del nuovo gruppo).
+    static func pickPeople(title: String, message: String, ok: String, exclude: Set<String>,
+                           onlineOnly: Bool = false, name: String? = nil) -> (name: String, people: [String])? {
+        let core = AppCore.shared
+        let peers = core.sortedPeers().filter { !exclude.contains($0.id) && (!onlineOnly || core.net.isOnline($0.id)) }
+        if peers.isEmpty {
+            core.alert(onlineOnly ? "Nessun altro computer in rete al momento." : "Non ci sono altre persone da aggiungere.")
+            return nil
+        }
+        let a = NSAlert()
+        a.messageText = title
+        a.informativeText = message
+        a.addButton(withTitle: ok)
+        a.addButton(withTitle: "Annulla")
+
+        let width: CGFloat = 320
+        let rowH: CGFloat = 22
+        let listH = CGFloat(peers.count) * rowH + 4
+        let visibleH = min(listH, 264)
+        let top: CGFloat = name == nil ? 0 : 34
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: width, height: visibleH + top))
+        var field: NSTextField?
+        if let n = name {
+            let f = NSTextField(frame: NSRect(x: 0, y: visibleH + 8, width: width, height: 24))
+            f.placeholderString = "Nome del gruppo"
+            f.stringValue = n
+            container.addSubview(f)
+            field = f
+        }
+        let doc = FlippedView(frame: NSRect(x: 0, y: 0, width: width - 20, height: listH))
+        var boxes: [(NSButton, String)] = []
+        for (i, p) in peers.enumerated() {
+            let online = core.net.isOnline(p.id)
+            let b = NSButton(checkboxWithTitle: p.name + (online ? "" : "  (non in rete)"), target: nil, action: nil)
+            b.frame = NSRect(x: 6, y: CGFloat(i) * rowH + 2, width: width - 34, height: rowH)
+            doc.addSubview(b)
+            boxes.append((b, p.id))
+        }
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: width, height: visibleH))
+        scroll.hasVerticalScroller = true
+        scroll.borderType = .bezelBorder
+        scroll.documentView = doc
+        container.addSubview(scroll)
+        a.accessoryView = container
+        NSApp.activate(ignoringOtherApps: true)
+        while true {
+            guard a.runModal() == .alertFirstButtonReturn else { return nil }
+            let chosen = boxes.filter { $0.0.state == .on }.map { $0.1 }
+            let n = field?.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if chosen.isEmpty { core.alert("Scegli almeno una persona."); continue }
+            if field != nil && n.isEmpty { core.alert("Scrivi un nome per il gruppo."); continue }
+            return (n, chosen)
+        }
+    }
+
     /// Crea o modifica un gruppo: nome + scelta dei computer.
     static func editGroup(_ existing: WorkGroup?) -> (name: String, members: [String])? {
         let core = AppCore.shared

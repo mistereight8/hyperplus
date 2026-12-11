@@ -31,7 +31,7 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
     var onLost: ((String) -> Void)?
     var onHeader: ((WireHeader) -> Void)?
     var onFile: ((WireHeader, URL) -> Void)?
-    var onProgress: ((String, String, Double) -> Void)?   // chiave, etichetta, avanzamento 0…1
+    var onProgress: ((String, String, Int64, Int64, Bool) -> Void)?   // chiave, etichetta, byte fatti, totale, finito
 
     var receiveFolder: URL {
         get { folderLock.lock(); defer { folderLock.unlock() }; return _receiveFolder }
@@ -52,7 +52,7 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
     private func startListener() {
         listener?.cancel()
         do {
-            let l = try NWListener(using: .tcp)
+            let l = try NWListener(using: PeerService.params())
             l.service = NWListener.Service(name: myId, type: PeerService.serviceType, domain: nil, txtRecord: nil)
             l.newConnectionHandler = { [weak self] conn in
                 self?.receive(on: conn)
@@ -107,21 +107,58 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
         return NWEndpoint.service(name: id, type: PeerService.serviceType, domain: "local.", interface: nil)
     }
 
+    // MARK: - Parametri TCP
+
+    /// Keepalive: se il Wi-Fi cade a metà, la connessione se ne accorge in pochi secondi invece di restare appesa.
+    static func params() -> NWParameters {
+        let t = NWProtocolTCP.Options()
+        t.enableKeepalive = true
+        t.keepaliveIdle = 10
+        t.keepaliveInterval = 5
+        t.keepaliveCount = 3
+        t.connectionTimeout = 10
+        t.noDelay = true
+        return NWParameters(tls: nil, tcp: t)
+    }
+
+    /// Sorveglianza: se per 30 secondi non passa nemmeno un byte, la connessione viene chiusa
+    /// e l'invio torna in coda (riprenderà dal punto in cui si era fermato).
+    private final class Watchdog {
+        var last = Date()
+        var stopped = false
+        func touch() { last = Date() }
+    }
+
+    private func watch(_ conn: NWConnection, _ w: Watchdog) {
+        q.asyncAfter(deadline: .now() + 5) { [weak self] in
+            if w.stopped { return }
+            if Date().timeIntervalSince(w.last) > 30 {
+                w.stopped = true
+                conn.cancel()
+                return
+            }
+            self?.watch(conn, w)
+        }
+    }
+
     // MARK: - Invio
 
-    func send(to id: String, header: WireHeader, fileURL: URL?, label: String, completion: @escaping (Bool) -> Void) {
-        let conn = NWConnection(to: endpoint(id), using: .tcp)
+    /// `key` identifica il trasferimento nell'interfaccia (avanzamento); `header.xfer` lo identifica per la ripresa.
+    func send(to id: String, header: WireHeader, fileURL: URL?, label: String, key: String = UUID().uuidString,
+              completion: @escaping (Bool) -> Void) {
+        let conn = NWConnection(to: endpoint(id), using: PeerService.params())
         let finished = Flag()
         let started = Flag()
-        let key = UUID().uuidString
+        let wd = Watchdog()
         let hasFile = fileURL != nil
 
         let finish: (Bool) -> Void = { ok in
             if finished.value { return }
             finished.value = true
+            wd.stopped = true
             conn.cancel()
             DispatchQueue.main.async {
-                if hasFile { self.onProgress?(key, label, 1) }
+                if hasFile { self.onProgress?(key, label, 0, 0, true) }
                 completion(ok)
             }
         }
@@ -131,7 +168,9 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
             case .ready:
                 if started.value { return }
                 started.value = true
-                self?.transmit(conn, header: header, fileURL: fileURL, key: key, label: label, finish: finish)
+                wd.touch()
+                if let self = self { self.watch(conn, wd) }
+                self?.transmit(conn, header: header, fileURL: fileURL, key: key, label: label, wd: wd, finish: finish)
             case .failed(_), .waiting(_):
                 finish(false)
             case .cancelled:
@@ -146,7 +185,8 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
         }
     }
 
-    private func transmit(_ conn: NWConnection, header: WireHeader, fileURL: URL?, key: String, label: String, finish: @escaping (Bool) -> Void) {
+    private func transmit(_ conn: NWConnection, header: WireHeader, fileURL: URL?, key: String, label: String,
+                          wd: Watchdog, finish: @escaping (Bool) -> Void) {
         var h = header
         var handle: FileHandle? = nil
         var total: Int64 = 0
@@ -160,6 +200,10 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
             handle = fh
             total = size
             h.fileSize = size
+            let mod = (attrs[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+            h.fmod = mod
+            // stesso file, stessa dimensione e stessa data = stesso trasferimento (si può riprendere)
+            if h.resume == true { h.xfer = (h.xfer ?? key) + "-" + String(size) + "-" + String(Int(mod)) }
         }
         guard let head = PeerService.frame(h) else {
             handle?.closeFile()
@@ -168,6 +212,7 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
         }
         let fileHandle = handle
         let fileTotal = total
+        let resume = h.resume == true
         conn.send(content: head, completion: .contentProcessed { [weak self] err in
             guard let self = self, err == nil else {
                 fileHandle?.closeFile()
@@ -178,14 +223,29 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
                 self.awaitAck(conn, finish)
                 return
             }
-            self.sendBody(conn, fh, sent: 0, total: fileTotal, key: key, label: label) { ok in
-                fh.closeFile()
-                if ok { self.awaitAck(conn, finish) } else { finish(false) }
+            let body: (Int64) -> Void = { offset in
+                fh.seek(toFileOffset: UInt64(offset))
+                self.sendBody(conn, fh, sent: offset, total: fileTotal, key: key, label: label, wd: wd) { ok in
+                    fh.closeFile()
+                    if ok { self.awaitAck(conn, finish) } else { finish(false) }
+                }
+            }
+            if resume {
+                // il ricevente dice da che byte ripartire (0 = da capo)
+                self.readExact(conn, 8) { d in
+                    guard let d = d else { fh.closeFile(); finish(false); return }
+                    var off: Int64 = 0
+                    for b in d { off = off << 8 | Int64(b) }
+                    body(off >= 0 && off <= fileTotal ? off : 0)
+                }
+            } else {
+                body(0)
             }
         })
     }
 
-    private func sendBody(_ conn: NWConnection, _ fh: FileHandle, sent: Int64, total: Int64, key: String, label: String, done: @escaping (Bool) -> Void) {
+    private func sendBody(_ conn: NWConnection, _ fh: FileHandle, sent: Int64, total: Int64, key: String, label: String,
+                          wd: Watchdog, done: @escaping (Bool) -> Void) {
         let chunk = fh.readData(ofLength: PeerService.chunkSize)
         if chunk.isEmpty {
             done(sent == total)
@@ -193,10 +253,10 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
         }
         conn.send(content: chunk, completion: .contentProcessed { [weak self] err in
             guard let self = self, err == nil else { done(false); return }
+            wd.touch()
             let now = sent + Int64(chunk.count)
-            let fraction = total > 0 ? min(0.999, Double(now) / Double(total)) : 0.999
-            DispatchQueue.main.async { self.onProgress?(key, label, fraction) }
-            self.sendBody(conn, fh, sent: now, total: total, key: key, label: label, done: done)
+            DispatchQueue.main.async { self.onProgress?(key, label, now, total, false) }
+            self.sendBody(conn, fh, sent: now, total: total, key: key, label: label, wd: wd, done: done)
         })
     }
 
@@ -221,19 +281,24 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
             if case .failed(_) = state { conn.cancel() }
         }
         conn.start(queue: q)
+        let wd = Watchdog()
+        watch(conn, wd)
         readExact(conn, 4) { [weak self] d in
-            guard let self = self, let d = d else { conn.cancel(); return }
+            guard let self = self, let d = d else { wd.stopped = true; conn.cancel(); return }
             let b = [UInt8](d)
             let len = Int(b[0]) << 24 | Int(b[1]) << 16 | Int(b[2]) << 8 | Int(b[3])
-            guard len > 0, len < 64_000_000 else { conn.cancel(); return }
+            guard len > 0, len < 64_000_000 else { wd.stopped = true; conn.cancel(); return }
             self.readExact(conn, len) { hd in
                 guard let hd = hd, let h = try? JSONDecoder().decode(WireHeader.self, from: hd) else {
+                    wd.stopped = true
                     conn.cancel()
                     return
                 }
+                wd.touch()
                 if h.type == "file", let size = h.fileSize, let name = h.fileName, size >= 0 {
-                    self.receiveFile(conn, h, name: name, size: size)
+                    self.receiveFile(conn, h, name: name, size: size, wd: wd)
                 } else {
+                    wd.stopped = true
                     DispatchQueue.main.async { self.onHeader?(h) }
                     self.ack(conn)
                 }
@@ -253,46 +318,79 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
         })
     }
 
-    private func receiveFile(_ conn: NWConnection, _ h: WireHeader, name: String, size: Int64) {
+    /// Nome del file parziale: stabile, così un invio interrotto riparte da dove era arrivato.
+    private static func partName(_ h: WireHeader) -> String? {
+        guard h.resume == true, let x = h.xfer, !x.isEmpty else { return nil }
+        let clean = String(x.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || $0 == "-" })
+        return ".hp-" + String(h.fromId.prefix(8)) + "-" + clean + ".part"
+    }
+
+    private func receiveFile(_ conn: NWConnection, _ h: WireHeader, name: String, size: Int64, wd: Watchdog) {
         let fm = FileManager.default
         let folder = receiveFolder
         try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
         let safe = PeerService.sanitize(name)
-        let tmp = folder.appendingPathComponent("." + UUID().uuidString + ".part")
-        fm.createFile(atPath: tmp.path, contents: nil)
+        let resumable = PeerService.partName(h)
+        let tmp = folder.appendingPathComponent(resumable ?? ("." + UUID().uuidString + ".part"))
+        var offset: Int64 = 0
+        if resumable != nil, let attrs = try? fm.attributesOfItem(atPath: tmp.path),
+           let have = (attrs[.size] as? NSNumber)?.int64Value, have <= size {
+            offset = have
+        } else {
+            fm.createFile(atPath: tmp.path, contents: nil)
+        }
         guard let fh = try? FileHandle(forWritingTo: tmp) else {
+            wd.stopped = true
             conn.cancel()
             return
         }
-        let key = UUID().uuidString
+        fh.truncateFile(atOffset: UInt64(offset))
+        fh.seekToEndOfFile()
+        let key = resumable ?? UUID().uuidString
         let label = safe + " da " + h.fromName
-        readBody(conn, fh, remaining: size, total: size, key: key, label: label) { [weak self] ok in
-            fh.closeFile()
-            guard let self = self else { return }
-            if ok {
-                let dest = PeerService.uniqueURL(folder.appendingPathComponent(safe))
-                do {
-                    try fm.moveItem(at: tmp, to: dest)
-                } catch {
-                    try? fm.removeItem(at: tmp)
-                    DispatchQueue.main.async { self.onProgress?(key, label, 1) }
+        let start: () -> Void = {
+            self.readBody(conn, fh, remaining: size - offset, total: size, key: key, label: label, wd: wd) { [weak self] ok in
+                fh.closeFile()
+                wd.stopped = true
+                guard let self = self else { return }
+                if ok {
+                    let dest = PeerService.uniqueURL(folder.appendingPathComponent(safe))
+                    do {
+                        try fm.moveItem(at: tmp, to: dest)
+                    } catch {
+                        try? fm.removeItem(at: tmp)
+                        DispatchQueue.main.async { self.onProgress?(key, label, 0, 0, true) }
+                        conn.cancel()
+                        return
+                    }
+                    DispatchQueue.main.async {
+                        self.onProgress?(key, label, 0, 0, true)
+                        self.onFile?(h, dest)
+                    }
+                    self.ack(conn)
+                } else {
+                    // interrotto: il parziale resta per la ripresa (se il mittente la supporta)
+                    if resumable == nil { try? fm.removeItem(at: tmp) }
+                    DispatchQueue.main.async { self.onProgress?(key, label, 0, 0, true) }
                     conn.cancel()
-                    return
                 }
-                DispatchQueue.main.async {
-                    self.onProgress?(key, label, 1)
-                    self.onFile?(h, dest)
-                }
-                self.ack(conn)
-            } else {
-                try? fm.removeItem(at: tmp)
-                DispatchQueue.main.async { self.onProgress?(key, label, 1) }
-                conn.cancel()
             }
+        }
+        if resumable != nil {
+            var o = UInt64(offset)
+            var bytes = [UInt8](repeating: 0, count: 8)
+            for i in (0..<8).reversed() { bytes[i] = UInt8(o & 0xff); o >>= 8 }
+            conn.send(content: Data(bytes), completion: .contentProcessed { err in
+                if err != nil { fh.closeFile(); wd.stopped = true; conn.cancel(); return }
+                start()
+            })
+        } else {
+            start()
         }
     }
 
-    private func readBody(_ conn: NWConnection, _ fh: FileHandle, remaining: Int64, total: Int64, key: String, label: String, done: @escaping (Bool) -> Void) {
+    private func readBody(_ conn: NWConnection, _ fh: FileHandle, remaining: Int64, total: Int64, key: String, label: String,
+                          wd: Watchdog, done: @escaping (Bool) -> Void) {
         if remaining <= 0 {
             done(true)
             return
@@ -302,16 +400,32 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
             guard let self = self else { done(false); return }
             if let data = data, !data.isEmpty {
                 fh.write(data)
+                wd.touch()
                 let left = remaining - Int64(data.count)
-                let fraction = total > 0 ? min(0.999, Double(total - left) / Double(total)) : 0.999
-                DispatchQueue.main.async { self.onProgress?(key, label, fraction) }
-                self.readBody(conn, fh, remaining: left, total: total, key: key, label: label, done: done)
+                DispatchQueue.main.async { self.onProgress?(key, label, total - left, total, false) }
+                self.readBody(conn, fh, remaining: left, total: total, key: key, label: label, wd: wd, done: done)
                 return
             }
             if error != nil || isComplete {
                 done(false)
             } else {
-                self.readBody(conn, fh, remaining: remaining, total: total, key: key, label: label, done: done)
+                self.readBody(conn, fh, remaining: remaining, total: total, key: key, label: label, wd: wd, done: done)
+            }
+        }
+    }
+
+    /// Toglie i file parziali abbandonati da più di 7 giorni.
+    func cleanupParts() {
+        let folder = receiveFolder
+        q.async {
+            let fm = FileManager.default
+            guard let items = try? fm.contentsOfDirectory(atPath: folder.path) else { return }
+            for i in items where i.hasPrefix(".hp-") && i.hasSuffix(".part") {
+                let u = folder.appendingPathComponent(i)
+                if let d = (try? fm.attributesOfItem(atPath: u.path))?[.modificationDate] as? Date,
+                   Date().timeIntervalSince(d) > 7 * 86400 {
+                    try? fm.removeItem(at: u)
+                }
             }
         }
     }

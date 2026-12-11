@@ -196,3 +196,47 @@ enum DateText {
         return "scaduta da \(-d) gg"
     }
 }
+
+// MARK: - Pratiche: tipo, stato e termini calcolati
+
+enum Pratica {
+    static let tipi = ["PdC", "SCIA", "SCIA alternativa al PdC", "CILA", "Altro"]
+    static let stati = ["In preparazione", "Depositata", "Integrazione richiesta", "Sospesa",
+                        "Rilasciata", "Lavori in corso", "Fine lavori", "Archiviata"]
+
+    static func isPdC(_ r: Rec) -> Bool { return SharedDB.val(r, "tipo") == "PdC" }
+
+    /// Pratiche chiuse: niente più avvisi né scadenze in calendario.
+    static func closed(_ r: Rec) -> Bool {
+        let s = SharedDB.val(r, "stato")
+        return s == "Fine lavori" || s == "Archiviata"
+    }
+
+    static func addYears(_ iso: String, _ n: Int) -> String {
+        guard let d = DateText.iso.date(from: iso),
+              let e = Calendar(identifier: .gregorian).date(byAdding: .year, value: n, to: d) else { return "" }
+        return DateText.iso.string(from: e)
+    }
+
+    /// Termine massimo per l'inizio lavori del PdC: 1 anno dal rilascio (art. 15, c. 2, DPR 380/2001).
+    /// Solo finché i lavori non sono iniziati. Se il permesso indica un termine più breve, vale quello.
+    static func inizioEntro(_ r: Rec) -> String {
+        guard isPdC(r), SharedDB.val(r, "inizio").isEmpty, !closed(r) else { return "" }
+        let ril = SharedDB.val(r, "approvazione")
+        return ril.isEmpty ? "" : addYears(ril, 1)
+    }
+
+    /// Fine lavori del PdC: al massimo 3 anni dall'inizio (art. 15, c. 2, DPR 380/2001).
+    /// La compila solo se è vuota o se era stata calcolata in automatico: una data scritta a mano
+    /// (termine più breve nel titolo, proroga) non viene mai toccata.
+    static func autoFill(_ id: String) {
+        guard let r = SharedDB.shared.recs[id], isPdC(r) else { return }
+        let inizio = SharedDB.val(r, "inizio")
+        guard !inizio.isEmpty else { return }
+        let want = addYears(inizio, 3)
+        let fine = SharedDB.val(r, "fine"), auto = SharedDB.val(r, "_fineAuto")
+        if (fine.isEmpty || fine == auto) && fine != want {
+            SharedDB.shared.set(id, col: "pratiche", ["fine": want, "_fineAuto": want])
+        }
+    }
+}

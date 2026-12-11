@@ -58,7 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 RecordWindowController.pratiche.show()
             } else if win == "todo" {
                 RecordWindowController.todo.show()
-            } else if let p = path, action == "reveal" || action == "open" {
+            } else if let p = path, action == "reveal" || action == "open" || action == UNNotificationDefaultActionIdentifier {
                 let url = URL(fileURLWithPath: p)
                 if action == "open" {
                     NSWorkspace.shared.open(url)
