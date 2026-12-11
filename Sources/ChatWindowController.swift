@@ -591,6 +591,11 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         var t = input.stringValue
         guard !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         let cmd = t.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if cmd == "/cantiere" || cmd == "/gioca" {
+            input.stringValue = ""
+            GameWindowController.open()   // easter egg: il gioco
+            return
+        }
         if cmd == "/caffè" || cmd == "/caffe" || cmd == "/coffee" {
             t = AppCore.coffeeText   // easter egg: invito al caffè, con un suono tutto suo
         }
