@@ -235,7 +235,10 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         sub.addItem(action("Scegli un file…", #selector(chooseLogoFile), key: ""))
         logoItem.submenu = sub
         menu.addItem(logoItem)
-        let login = action("Avvia all'accensione", #selector(toggleLogin), key: "")
+        let snd = action("Suono all'arrivo di messaggi e file", #selector(toggleSounds), key: "")
+        snd.state = core.soundsOn ? .on : .off
+        menu.addItem(snd)
+        let login = action("Apri all'avvio del Mac", #selector(toggleLogin), key: "")
         login.state = LoginItem.isEnabled ? .on : .off
         menu.addItem(login)
         menu.addItem(.separator())
@@ -326,6 +329,10 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         } catch {
             core.alert("Non riesco a salvare il logo scelto.")
         }
+    }
+
+    @objc private func toggleSounds() {
+        core.setSounds(!core.soundsOn)
     }
 
     @objc private func toggleLogin() {

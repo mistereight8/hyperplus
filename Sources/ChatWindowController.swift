@@ -473,7 +473,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
         if let fname = it.fileName {
             var detail = it.fileSize.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? ""
-            detail += detail.isEmpty ? "Mostra nel Finder" : "  ·  Mostra nel Finder"
+            if detail.isEmpty { detail = "File" }
             let a = NSTextAttachment()
             a.image = Style.fileCard(name: fname, detail: detail, filled: it.outgoing)
             a.bounds = NSRect(x: 0, y: 0, width: 270, height: 42)
@@ -488,6 +488,27 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             card.addAttributes(attrs, range: NSRange(location: 0, length: card.length))
             card.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: cardStyle]))
             out.append(card)
+
+            // Pulsanti sotto il cartiglio
+            if let path = it.filePath {
+                let bp = body.mutableCopy() as! NSMutableParagraphStyle
+                bp.paragraphSpacingBefore = 5
+                let buttons = NSMutableAttributedString()
+                func button(_ title: String, _ action: String) -> NSAttributedString {
+                    return NSAttributedString(string: title, attributes: [
+                        .font: Style.font(11.5, medium: true), .kern: 0.4,
+                        .foregroundColor: Style.ink,
+                        .underlineStyle: NSUnderlineStyle.single.rawValue,
+                        .underlineColor: Style.faint,
+                        .link: action + "|" + path,
+                        .paragraphStyle: bp])
+                }
+                buttons.append(button("Apri", "open"))
+                buttons.append(NSAttributedString(string: "     ", attributes: [.paragraphStyle: bp]))
+                buttons.append(button("Mostra nel Finder", "reveal"))
+                buttons.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: bp]))
+                out.append(buttons)
+            }
         }
 
         if it.outgoing {
@@ -593,6 +614,20 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
         if let url = link as? URL, url.isFileURL {
             reveal(url)
+            return true
+        }
+        if let s = link as? String, let bar = s.firstIndex(of: "|") {
+            let action = String(s[s.startIndex..<bar])
+            let url = URL(fileURLWithPath: String(s[s.index(after: bar)...]))
+            guard FileManager.default.fileExists(atPath: url.path) else {
+                core.alert("Il file non si trova più in questa posizione:\n" + url.path)
+                return true
+            }
+            if action == "open" {
+                NSWorkspace.shared.open(url)
+            } else {
+                NSWorkspace.shared.activateFileViewerSelecting([url])
+            }
             return true
         }
         return false

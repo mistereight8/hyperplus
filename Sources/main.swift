@@ -12,6 +12,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let center = UNUserNotificationCenter.current()
         center.delegate = self
         center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        let open = UNNotificationAction(identifier: "open", title: "Apri", options: [.foreground])
+        let reveal = UNNotificationAction(identifier: "reveal", title: "Mostra nel Finder", options: [.foreground])
+        center.setNotificationCategories([UNNotificationCategory(identifier: "FILE", actions: [open, reveal],
+                                                                 intentIdentifiers: [], options: [])])
+
+        // Avvio automatico: attivo di default al primo avvio; il percorso dell'app viene aggiornato a ogni avvio.
+        let store = AppCore.shared.store
+        if store.settings.loginSetupDone != true {
+            LoginItem.setEnabled(true)
+            store.settings.loginSetupDone = true
+            store.save()
+        } else if LoginItem.isEnabled {
+            LoginItem.setEnabled(true)
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -34,9 +48,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                             didReceive response: UNNotificationResponse,
                                             withCompletionHandler completionHandler: @escaping () -> Void) {
-        let key = response.notification.request.content.userInfo["conv"] as? String
+        let info = response.notification.request.content.userInfo
+        let key = info["conv"] as? String
+        let path = info["file"] as? String
+        let action = response.actionIdentifier
         DispatchQueue.main.async {
-            ChatWindowController.shared.show(convKey: key)
+            if let p = path, action == "reveal" || action == "open" {
+                let url = URL(fileURLWithPath: p)
+                if action == "open" {
+                    NSWorkspace.shared.open(url)
+                } else {
+                    NSWorkspace.shared.activateFileViewerSelecting([url])
+                }
+            } else {
+                ChatWindowController.shared.show(convKey: key)
+            }
         }
         completionHandler()
     }

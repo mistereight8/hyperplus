@@ -19,7 +19,9 @@ Compatibile da **macOS 10.14.6 Mojave** fino all'ultimo macOS, su Mac Intel e Ap
 - File ricevuti in `Download/Hyperplus` (cartella modificabile dal menu). Clic sul nome di un file
   nella chat per mostrarlo nel Finder.
 - Notifiche per messaggi e file in arrivo; pallino sull'icona quando c'è qualcosa da leggere.
-- *Avvia all'accensione* dal menu dell'icona.
+- *Apri all'avvio del Mac*: attivo di default, si disattiva dal menu dell'icona.
+- Suono all'arrivo di file (più marcato) e messaggi; si disattiva dal menu dell'icona.
+- Sotto ogni file nella chat: *Apri* e *Mostra nel Finder*. Gli stessi pulsanti compaiono nella notifica di un file ricevuto.
 
 ## Logo
 
@@ -57,7 +59,7 @@ Con Xcode 26 installato: `./build.sh`. Il risultato è in `build/Hyperplus.zip`.
    - **Rete locale** (macOS recenti): *Consenti*. Se negato, quel Mac non vede gli altri.
    - **Firewall** (se attivo): *Consenti connessioni in entrata*.
    - **Notifiche**: *Consenti*.
-4. Dal menu dell'icona: *Rinomina questo computer…* e, se vuoi, *Avvia all'accensione*.
+4. Dal menu dell'icona: *Rinomina questo computer…* (l'apertura all'avvio del Mac è già attiva).
 
 Dopo il primo Mac, l'app si può distribuire agli altri con Hyperplus stesso, purché ci sia già
 installata, oppure con una chiavetta o una cartella condivisa.

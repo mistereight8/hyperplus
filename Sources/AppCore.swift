@@ -313,7 +313,7 @@ final class AppCore {
             let item = ChatItem(id: h.msgId ?? UUID().uuidString, date: h.date ?? Date(), fromId: h.fromId,
                                 fromName: h.fromName, text: h.text, fileName: nil, filePath: nil,
                                 fileSize: nil, outgoing: false)
-            receivedItem(item, in: c, body: h.text ?? "")
+            receivedItem(item, in: c, body: h.text ?? "", filePath: nil)
         case "group":
             if let g = h.group { applyGroup(g) }
         default:
@@ -328,26 +328,47 @@ final class AppCore {
         let item = ChatItem(id: h.msgId ?? UUID().uuidString, date: h.date ?? Date(), fromId: h.fromId,
                             fromName: h.fromName, text: nil, fileName: url.lastPathComponent,
                             filePath: url.path, fileSize: h.fileSize, outgoing: false)
-        receivedItem(item, in: c, body: "📎 " + url.lastPathComponent)
+        receivedItem(item, in: c, body: "📎 " + url.lastPathComponent, filePath: url.path)
         changed()
     }
 
-    private func receivedItem(_ item: ChatItem, in c: ConvRef, body: String) {
+    var soundsOn: Bool { return store.settings.sounds ?? true }
+
+    func setSounds(_ on: Bool) {
+        store.settings.sounds = on
+        changed()
+    }
+
+    /// Suono all'arrivo: più marcato per i file, leggero per i messaggi.
+    /// Suona sempre, anche se le notifiche di sistema sono disattivate.
+    private func playArrivalSound(file: Bool) {
+        guard soundsOn else { return }
+        let s = NSSound(named: file ? "Glass" : "Pop") ?? NSSound(named: "Tink")
+        s?.play()
+    }
+
+    private func receivedItem(_ item: ChatItem, in c: ConvRef, body: String, filePath: String?) {
         append(item, to: c)
+        playArrivalSound(file: filePath != nil)
         let visible = visibleConvKey == c.key && NSApp.isActive
         if !visible {
             store.unread.insert(c.key)
             let where_ = c.kind == .direct ? "" : " → " + title(c)
-            notify(title: item.fromName + where_, body: body, convKey: c.key)
+            notify(title: item.fromName + where_, body: body, convKey: c.key, filePath: filePath)
         }
     }
 
-    private func notify(title: String, body: String, convKey: String) {
+    private func notify(title: String, body: String, convKey: String, filePath: String?) {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
-        content.sound = UNNotificationSound.default
-        content.userInfo = ["conv": convKey]
+        content.sound = nil   // il suono lo suona l'app (vedi playArrivalSound)
+        var info: [String: String] = ["conv": convKey]
+        if let p = filePath {
+            info["file"] = p
+            content.categoryIdentifier = "FILE"   // pulsanti "Apri" e "Mostra nel Finder"
+        }
+        content.userInfo = info
         let req = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
         UNUserNotificationCenter.current().add(req, withCompletionHandler: nil)
     }
