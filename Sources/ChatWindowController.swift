@@ -591,7 +591,8 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         var t = input.stringValue
         guard !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         let cmd = t.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if cmd == "/cantiere" || cmd == "/gioca" {
+        let secret = cmd.replacingOccurrences(of: "/", with: "").components(separatedBy: .whitespaces).filter { !$0.isEmpty }.joined(separator: " ")
+        if secret == "cantiere di merda" {
             input.stringValue = ""
             GameWindowController.open()   // easter egg: il gioco
             return

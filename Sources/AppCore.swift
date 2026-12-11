@@ -258,10 +258,48 @@ final class AppCore {
         return String(h, radix: 16)
     }
 
+    private var originalURL: URL { return avatarDir.appendingPathComponent(myId + "-originale.jpg") }
+
+    var hasMyOriginal: Bool { return FileManager.default.fileExists(atPath: originalURL.path) }
+
+    /// Salva la foto: ritaglio automatico sul volto (o al centro se il volto non si trova).
     func setMyPhoto(_ image: NSImage) -> Bool {
-        guard let d = Style.squareJPEG(image) else { return false }
         try? FileManager.default.createDirectory(at: avatarDir, withIntermediateDirectories: true)
-        guard (try? d.write(to: avatarURL(myId), options: .atomic)) != nil else { return false }
+        if let orig = Photo.reducedOriginal(image) {
+            try? orig.write(to: originalURL, options: .atomic)
+        }
+        let source = NSImage(contentsOf: originalURL) ?? image
+        guard let cg = Photo.cgImage(source) else { return false }
+        let crop = Photo.faceSquare(cg) ?? Photo.centerSquare(cg)
+        return saveMyAvatar(Photo.jpeg(cg, crop: crop))
+    }
+
+    /// Regolazione a mano dell'inquadratura, partendo dal ritaglio automatico.
+    func adjustMyPhoto() {
+        guard let img = NSImage(contentsOf: originalURL), let cg = Photo.cgImage(img) else { return }
+        let px = NSSize(width: cg.width, height: cg.height)
+        let start = Photo.faceSquare(cg) ?? Photo.centerSquare(cg)
+        let view = CropView(image: img, pixelSize: px, initial: start, frame: NSRect(x: 0, y: 30, width: 360, height: 360))
+        let slider = NSSlider(value: view.sideFraction, minValue: 0.15, maxValue: 1, target: view, action: #selector(CropView.sliderChanged(_:)))
+        slider.frame = NSRect(x: 0, y: 0, width: 360, height: 22)
+        let box = NSView(frame: NSRect(x: 0, y: 0, width: 360, height: 392))
+        box.addSubview(view)
+        box.addSubview(slider)
+        let a = NSAlert()
+        a.messageText = "Regola l'inquadratura"
+        a.informativeText = "Trascina il riquadro sul volto; con il cursore lo ingrandisci o rimpicciolisci."
+        a.accessoryView = box
+        a.addButton(withTitle: "Usa")
+        a.addButton(withTitle: "Annulla")
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        if !saveMyAvatar(Photo.jpeg(cg, crop: view.pixelCrop(pixelSize: px))) {
+            alert("Non riesco a salvare la foto.")
+        }
+    }
+
+    private func saveMyAvatar(_ data: Data?) -> Bool {
+        guard let d = data, (try? d.write(to: avatarURL(myId), options: .atomic)) != nil else { return false }
         avatarCache.removeValue(forKey: myId)
         for id in net.onlineIds { sendHello(to: id) }
         changed()
@@ -270,6 +308,7 @@ final class AppCore {
 
     func removeMyPhoto() {
         try? FileManager.default.removeItem(at: avatarURL(myId))
+        try? FileManager.default.removeItem(at: originalURL)
         avatarCache.removeValue(forKey: myId)
         for id in net.onlineIds { sendHello(to: id) }
         changed()

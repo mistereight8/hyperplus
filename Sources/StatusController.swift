@@ -314,6 +314,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         menu.addItem(action(core.hasMyPhoto ? "Cambia la mia foto…" : "La mia foto…", #selector(choosePhoto), key: ""))
         let bd = core.birthdayText
         menu.addItem(action(bd.isEmpty ? "Il mio compleanno…" : "Il mio compleanno: " + bd + "…", #selector(editBirthday), key: ""))
+        if core.hasMyPhoto && core.hasMyOriginal { menu.addItem(action("Regola inquadratura della foto…", #selector(adjustPhoto), key: "")) }
         if core.hasMyPhoto { menu.addItem(action("Togli la mia foto", #selector(removePhoto), key: "")) }
         menu.addItem(action("Apri cartella file ricevuti", #selector(openFolder), key: ""))
         menu.addItem(action("Cambia cartella file ricevuti…", #selector(changeFolder), key: ""))
@@ -484,6 +485,10 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
                                                 message: "Giorno e mese, per esempio 12/03 (l'anno non serve). Quel giorno gli altri ricevono un avviso e l'app ti fa gli auguri. Lascia vuoto per toglierlo.",
                                                 value: core.birthdayText, ok: "Salva") else { return }
         if !core.setBirthday(t) { core.alert("Data non valida. Scrivi giorno e mese, per esempio 12/03.") }
+    }
+
+    @objc private func adjustPhoto() {
+        core.adjustMyPhoto()
     }
 
     @objc private func removePhoto() {
