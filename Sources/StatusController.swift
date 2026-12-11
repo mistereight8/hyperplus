@@ -179,6 +179,13 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         guard menu === mainMenu else { return }
         menu.removeAllItems()
 
+        if NSEvent.modifierFlags.contains(.option) {
+            // easter egg: tenendo premuto Opzione mentre si apre il menu
+            menu.addItem(disabled("Hyper+ — disegnato con un solo +"))
+            menu.addItem(disabled("Linee sottili, nessun server, niente cloud."))
+            menu.addItem(disabled("Clicca 5 volte sul logo nella finestra…"))
+            menu.addItem(.separator())
+        }
         menu.addItem(disabled("Hyper+ — questo computer: " + core.myName))
         menu.addItem(.separator())
 

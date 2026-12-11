@@ -136,6 +136,11 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         myMeta.lineBreakMode = .byTruncatingTail
         c.addSubview(myMeta)
 
+        let logoClick = ClickArea(frame: NSRect(x: 16, y: 38, width: sideW - 32, height: 32))
+        logoClick.autoresizingMask = [.maxYMargin]
+        logoClick.onClick = { [weak self] in self?.logoClicked() }
+        c.addSubview(logoClick)
+
         let sideTop: CGFloat = 108
         let sideBottom: CGFloat = 46
         let ss = NSScrollView(frame: NSRect(x: 0, y: sideTop, width: sideW, height: H - sideTop - sideBottom))
@@ -242,7 +247,30 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         updateLogo()
     }
 
+    // Easter egg: 5 clic rapidi sul logo = modalità cianografia
+    private var logoClicks: [Date] = []
+
+    private func logoClicked() {
+        let now = Date()
+        logoClicks = logoClicks.filter { now.timeIntervalSince($0) < 2 } + [now]
+        guard logoClicks.count >= 5 else { return }
+        logoClicks = []
+        Style.blueprint.toggle()
+        NSSound(named: "Morse")?.play()
+        applyTheme()
+    }
+
+    private func applyTheme() {
+        titleLabel.textColor = Style.ink
+        input.textColor = Style.ink
+        content.needsDisplay = true
+        content.subviews.forEach { $0.needsDisplay = true }
+        reload()
+    }
+
     private func updateLogo() {
+        wordmark.attributedStringValue = NSAttributedString(string: "Hyper+", attributes: [
+            .font: Style.font(17, medium: true), .kern: -0.2, .foregroundColor: Style.ink])
         if let img = Style.currentLogo() {
             logoView.image = img
             logoView.contentTintColor = Style.ink
@@ -373,7 +401,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     private func render() {
         titleLabel.stringValue = core.title(current)
         metaLabel.attributedStringValue = Style.label(metaText(), size: 11)
-        input.placeholderAttributedString = Style.label("Scrivi a " + core.title(current), size: 13.5, color: Style.faint, spacing: 0)
+        input.placeholderAttributedString = Style.label(placeholderText(), size: 13.5, color: Style.faint, spacing: 0)
 
         let items = core.store.history[current.key] ?? []
         let out = NSMutableAttributedString()
@@ -401,6 +429,19 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         }
         transcript.textStorage?.setAttributedString(out)
         transcript.scrollToEndOfDocument(nil)
+    }
+
+    /// Easter egg: il venerdì pomeriggio e la sera tardi il campo di scrittura dice altro.
+    private func placeholderText() -> String {
+        let cal = Calendar.current
+        let now = Date()
+        let hour = cal.component(.hour, from: now)
+        let weekday = cal.component(.weekday, from: now)   // 1 = domenica … 6 = venerdì
+        if Style.blueprint { return "Scrivi in bella copia a " + core.title(current) }
+        if hour >= 21 || hour < 6 { return "Ancora qui? Il render può aspettare." }
+        if weekday == 6 && hour >= 17 { return "È venerdì pomeriggio: salva e chiudi il CAD." }
+        if weekday == 2 && hour < 10 { return "Lunedì mattina. Prima il caffè: prova /caffè" }
+        return "Scrivi a " + core.title(current)
     }
 
     private func metaText() -> String {
@@ -538,8 +579,12 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     // MARK: - Azioni
 
     @objc private func sendText() {
-        let t = input.stringValue
+        var t = input.stringValue
         guard !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let cmd = t.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if cmd == "/caffè" || cmd == "/caffe" || cmd == "/coffee" {
+            t = AppCore.coffeeText   // easter egg: invito al caffè, con un suono tutto suo
+        }
         input.stringValue = ""
         core.sendText(t, to: current)
         window.makeFirstResponder(input)

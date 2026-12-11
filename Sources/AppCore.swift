@@ -339,6 +339,8 @@ final class AppCore {
         changed()
     }
 
+    static let coffeeText = "☕  Caffè?"
+
     /// Suono all'arrivo: più marcato per i file, leggero per i messaggi.
     /// Suona sempre, anche se le notifiche di sistema sono disattivate.
     private func playArrivalSound(file: Bool) {
@@ -349,7 +351,11 @@ final class AppCore {
 
     private func receivedItem(_ item: ChatItem, in c: ConvRef, body: String, filePath: String?) {
         append(item, to: c)
-        playArrivalSound(file: filePath != nil)
+        if item.text == AppCore.coffeeText {
+            if soundsOn { NSSound(named: "Bottle")?.play() }   // easter egg: il caffè ha il suo suono
+        } else {
+            playArrivalSound(file: filePath != nil)
+        }
         let visible = visibleConvKey == c.key && NSApp.isActive
         if !visible {
             store.unread.insert(c.key)

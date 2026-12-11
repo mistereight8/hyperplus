@@ -4,12 +4,15 @@ import Cocoa
 enum Style {
     static let accent = NSColor(srgbRed: 0.847, green: 0.353, blue: 0.188, alpha: 1)
 
-    static var ink: NSColor { return NSColor.labelColor }
-    static var paper: NSColor { return NSColor.textBackgroundColor }
-    static var muted: NSColor { return NSColor.secondaryLabelColor }
-    static var faint: NSColor { return NSColor.tertiaryLabelColor }
-    static var rule: NSColor { return NSColor.separatorColor }
-    static var sidebar: NSColor { return NSColor.windowBackgroundColor }
+    /// Easter egg: "cianografia" (blu e bianco come una copia eliografica). Si attiva cliccando 5 volte sul logo.
+    static var blueprint = false
+
+    static var ink: NSColor { return blueprint ? NSColor(white: 1, alpha: 0.95) : NSColor.labelColor }
+    static var paper: NSColor { return blueprint ? NSColor(srgbRed: 0.106, green: 0.29, blue: 0.53, alpha: 1) : NSColor.textBackgroundColor }
+    static var muted: NSColor { return blueprint ? NSColor(white: 1, alpha: 0.7) : NSColor.secondaryLabelColor }
+    static var faint: NSColor { return blueprint ? NSColor(white: 1, alpha: 0.45) : NSColor.tertiaryLabelColor }
+    static var rule: NSColor { return blueprint ? NSColor(white: 1, alpha: 0.28) : NSColor.separatorColor }
+    static var sidebar: NSColor { return blueprint ? NSColor(srgbRed: 0.086, green: 0.247, blue: 0.467, alpha: 1) : NSColor.windowBackgroundColor }
 
     static func font(_ size: CGFloat, medium: Bool = false) -> NSFont {
         let name = medium ? "HelveticaNeue-Medium" : "HelveticaNeue"
@@ -157,6 +160,14 @@ enum Style {
         guard maxX >= minX, maxY >= minY, let cg = dst.cgImage,
               let cropped = cg.cropping(to: CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)) else { return nil }
         return NSBitmapImageRep(cgImage: cropped).representation(using: .png, properties: [:])
+    }
+}
+
+/// Area cliccabile invisibile (usata sopra il logo).
+final class ClickArea: NSView {
+    var onClick: (() -> Void)?
+    override func mouseDown(with event: NSEvent) {
+        onClick?()
     }
 }
 
