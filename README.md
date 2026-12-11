@@ -21,7 +21,7 @@ Compatibile da **macOS 10.14.6 Mojave** fino all'ultimo macOS, su Mac Intel e Ap
 - Notifiche per messaggi e file in arrivo; pallino sull'icona quando c'è qualcosa da leggere.
 - *Apri all'avvio del Mac*: attivo di default, si disattiva dal menu dell'icona.
 - Suono all'arrivo di file (più marcato) e messaggi; si disattiva dal menu dell'icona.
-- Sotto ogni file nella chat: *Apri* e *Mostra nel Finder*. Gli stessi pulsanti compaiono nella notifica di un file ricevuto.
+- Sotto ogni file nella chat: *Apri*, *Mostra nel Finder*, *Inoltra* (a un'altra persona o gruppo) e *Condividi* (AirDrop, Mail, Messaggi…). Gli stessi pulsanti compaiono nella notifica di un file ricevuto.
 
 ## Logo
 

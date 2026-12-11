@@ -547,6 +547,10 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                 buttons.append(button("Apri", "open"))
                 buttons.append(NSAttributedString(string: "     ", attributes: [.paragraphStyle: bp]))
                 buttons.append(button("Mostra nel Finder", "reveal"))
+                buttons.append(NSAttributedString(string: "     ", attributes: [.paragraphStyle: bp]))
+                buttons.append(button("Inoltra", "forward"))
+                buttons.append(NSAttributedString(string: "     ", attributes: [.paragraphStyle: bp]))
+                buttons.append(button("Condividi", "share"))
                 buttons.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: bp]))
                 out.append(buttons)
             }
@@ -668,9 +672,17 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                 core.alert("Il file non si trova più in questa posizione:\n" + url.path)
                 return true
             }
-            if action == "open" {
+            switch action {
+            case "open":
                 NSWorkspace.shared.open(url)
-            } else {
+            case "forward":
+                showForwardMenu(url, at: rect(forChar: charIndex))
+            case "share":
+                // AirDrop, Mail, Messaggi… (servizi di condivisione di macOS)
+                let picker = NSSharingServicePicker(items: [url])
+                sharePicker = picker
+                picker.show(relativeTo: rect(forChar: charIndex), of: transcript, preferredEdge: .minY)
+            default:
                 NSWorkspace.shared.activateFileViewerSelecting([url])
             }
             return true
@@ -682,6 +694,59 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         guard let storage = textView.textStorage, charIndex < storage.length,
               let url = storage.attribute(.link, at: charIndex, effectiveRange: nil) as? URL else { return }
         reveal(url)
+    }
+
+    // MARK: - Inoltra
+
+    private var forwardURL: URL?
+    private var sharePicker: NSSharingServicePicker?
+
+    private func rect(forChar i: Int) -> NSRect {
+        guard let lm = transcript.layoutManager, let tc = transcript.textContainer else { return .zero }
+        let g = lm.glyphRange(forCharacterRange: NSRange(location: i, length: 1), actualCharacterRange: nil)
+        var r = lm.boundingRect(forGlyphRange: g, in: tc)
+        r.origin.x += transcript.textContainerOrigin.x
+        r.origin.y += transcript.textContainerOrigin.y
+        return r
+    }
+
+    private func showForwardMenu(_ url: URL, at r: NSRect) {
+        forwardURL = url
+        let m = NSMenu()
+        m.autoenablesItems = false
+        let head = NSMenuItem(title: "Inoltra \"\(url.lastPathComponent)\" a:", action: nil, keyEquivalent: "")
+        head.isEnabled = false
+        m.addItem(head)
+        m.addItem(.separator())
+        addForward(m, "Tutti (\(core.net.onlineIds.count) in rete)", .all)
+        let groups = core.sortedGroups()
+        if !groups.isEmpty {
+            m.addItem(.separator())
+            for g in groups { addForward(m, "Gruppo  " + g.name, ConvRef(kind: .group, id: g.id)) }
+        }
+        let peers = core.sortedPeers()
+        if !peers.isEmpty {
+            m.addItem(.separator())
+            for p in peers {
+                let on = core.net.isOnline(p.id)
+                addForward(m, (on ? "●  " : "○  ") + p.name + (on ? "" : "  (va in coda)"), ConvRef(kind: .direct, id: p.id))
+            }
+        }
+        m.popUp(positioning: nil, at: NSPoint(x: r.minX, y: r.maxY + 4), in: transcript)
+    }
+
+    private func addForward(_ m: NSMenu, _ title: String, _ c: ConvRef) {
+        let i = NSMenuItem(title: title, action: #selector(forwardTo(_:)), keyEquivalent: "")
+        i.target = self
+        i.representedObject = c.key
+        m.addItem(i)
+    }
+
+    @objc private func forwardTo(_ sender: NSMenuItem) {
+        guard let url = forwardURL, let key = sender.representedObject as? String, let c = ConvRef(key: key) else { return }
+        forwardURL = nil
+        core.sendFiles([url], to: c)
+        select(c)   // apre la conversazione dove è stato inoltrato
     }
 
     // MARK: - Finestra
