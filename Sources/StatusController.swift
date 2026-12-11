@@ -312,6 +312,8 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         menu.addItem(action("Nuovo gruppo…", #selector(newGroup), key: ""))
         menu.addItem(action("Rinomina questo computer…", #selector(rename), key: ""))
         menu.addItem(action(core.hasMyPhoto ? "Cambia la mia foto…" : "La mia foto…", #selector(choosePhoto), key: ""))
+        let bd = core.birthdayText
+        menu.addItem(action(bd.isEmpty ? "Il mio compleanno…" : "Il mio compleanno: " + bd + "…", #selector(editBirthday), key: ""))
         if core.hasMyPhoto { menu.addItem(action("Togli la mia foto", #selector(removePhoto), key: "")) }
         menu.addItem(action("Apri cartella file ricevuti", #selector(openFolder), key: ""))
         menu.addItem(action("Cambia cartella file ricevuti…", #selector(changeFolder), key: ""))
@@ -462,6 +464,13 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         p.message = "Scegli una tua foto: verrà ritagliata al centro in un quadrato."
         guard p.runModal() == .OK, let url = p.url, let img = NSImage(contentsOf: url) else { return }
         if !core.setMyPhoto(img) { core.alert("Non riesco a usare questa immagine.") }
+    }
+
+    @objc private func editBirthday() {
+        guard let t = Dialogs.askTextAllowEmpty(title: "Il mio compleanno",
+                                                message: "Giorno e mese, per esempio 12/03 (l'anno non serve). Quel giorno gli altri ricevono un avviso e l'app ti fa gli auguri. Lascia vuoto per toglierlo.",
+                                                value: core.birthdayText, ok: "Salva") else { return }
+        if !core.setBirthday(t) { core.alert("Data non valida. Scrivi giorno e mese, per esempio 12/03.") }
     }
 
     @objc private func removePhoto() {

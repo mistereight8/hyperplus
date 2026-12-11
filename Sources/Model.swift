@@ -8,6 +8,7 @@ struct Peer: Codable {
     var team: String? = nil   // società scelta con il logo (es. "signorotto")
     var color: Int? = nil     // colore personale (indice in Style.personColors)
     var avatarHash: String? = nil
+    var birthday: String? = nil
 }
 
 enum ConvKind: String, Codable {
@@ -73,6 +74,7 @@ struct WireHeader: Codable {
     var color: Int? = nil
     var avatar: Data? = nil        // foto personale (JPEG quadrato 160 px)
     var avatarHash: String? = nil  // "" = nessuna foto
+    var birthday: String? = nil    // "MM-dd" o "" se non indicato
     var db: [Rec]? = nil
 }
 
@@ -96,6 +98,7 @@ struct Settings: Codable {
     var alertsFired: [String]? = nil
     var colorIndex: Int? = nil
     var rings: Bool? = nil   // nil = chiamate vocali attive
+    var birthday: String? = nil   // "MM-dd", senza anno
 }
 
 // MARK: - Archivio locale (~/Library/Application Support/Hyperplus)

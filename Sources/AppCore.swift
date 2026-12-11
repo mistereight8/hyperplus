@@ -92,7 +92,11 @@ final class AppCore {
     private func announce(_ name: String) {
         guard ringsOn else { return }
         NSSound(named: "Hero")?.play()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) { [weak self] in
+        speak(name + " ti sta cercando", after: 1.3)
+    }
+
+    private func speak(_ text: String, after delay: Double) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             let s = NSSpeechSynthesizer()
             let italian = NSSpeechSynthesizer.availableVoices.first { v in
                 let loc = NSSpeechSynthesizer.attributes(forVoice: v)[NSSpeechSynthesizer.VoiceAttributeKey.localeIdentifier] as? String
@@ -100,7 +104,89 @@ final class AppCore {
             }
             if let v = italian { _ = s.setVoice(v) }
             self?.synth = s
-            _ = s.startSpeaking(name + " ti sta cercando")
+            _ = s.startSpeaking(text)
+        }
+    }
+
+    // MARK: - Compleanni
+
+    /// Compleanno come "gg/mm" per i dialoghi.
+    var birthdayText: String {
+        guard let b = store.settings.birthday, b.count == 5 else { return "" }
+        let parts = b.split(separator: "-")
+        return parts.count == 2 ? parts[1] + "/" + parts[0] : ""
+    }
+
+    /// Accetta "12/3", "12.03", "12-3"; vuoto = cancella. Restituisce false se non valido.
+    func setBirthday(_ text: String) -> Bool {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.isEmpty {
+            store.settings.birthday = nil
+        } else {
+            let parts = t.components(separatedBy: CharacterSet(charactersIn: "/.- ")).filter { !$0.isEmpty }
+            guard parts.count >= 2, let d = Int(parts[0]), let m = Int(parts[1]), (1...12).contains(m) else { return false }
+            let maxDay = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]
+            guard (1...maxDay).contains(d) else { return false }
+            store.settings.birthday = String(format: "%02d-%02d", m, d)
+        }
+        for id in net.onlineIds { sendHello(to: id) }
+        changed()
+        checkBirthdays()
+        return true
+    }
+
+    private func todayKeys() -> [String] {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "MM-dd"
+        let t = f.string(from: Date())
+        let y = Calendar.current.component(.year, from: Date())
+        let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0)
+        return (t == "02-28" && !leap) ? [t, "02-29"] : [t]   // chi è nato il 29 febbraio festeggia il 28
+    }
+
+    /// Una volta al giorno: auguri al festeggiato, avviso a tutti gli altri.
+    func checkBirthdays() {
+        let today = todayKeys()
+        let year = String(Calendar.current.component(.year, from: Date()))
+        var fired = Set(store.settings.alertsFired ?? [])
+        var any = false
+        if let b = store.settings.birthday, today.contains(b), !fired.contains("bday|me|" + year) {
+            fired.insert("bday|me|" + year)
+            any = true
+            celebrateMe()
+        }
+        for p in store.peers.values {
+            guard let b = p.birthday, !b.isEmpty, today.contains(b) else { continue }
+            let key = "bday|" + p.id + "|" + year
+            if fired.contains(key) { continue }
+            fired.insert(key)
+            any = true
+            let content = UNMutableNotificationContent()
+            content.title = "Oggi è il compleanno di " + p.name + " 🎂"
+            content.body = "Clic per fargli gli auguri in chat."
+            content.sound = soundsOn ? UNNotificationSound.default : nil
+            content.userInfo = ["conv": ConvRef(kind: .direct, id: p.id).key]
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil),
+                                                   withCompletionHandler: nil)
+        }
+        if any {
+            store.settings.alertsFired = Array(fired)
+            changed()
+        }
+    }
+
+    private func celebrateMe() {
+        let name = myName
+        NSSound(named: "Glass")?.play()
+        speak("Tanti auguri, " + name + "!", after: 1.0)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+            let a = NSAlert()
+            a.messageText = "Tanti auguri, " + name + "! 🎂"
+            a.informativeText = "Buon compleanno da tutto l'ufficio.\n\n— Hyper+"
+            a.addButton(withTitle: "Grazie!")
+            NSApp.activate(ignoringOtherApps: true)
+            a.runModal()
         }
     }
 
@@ -212,10 +298,12 @@ final class AppCore {
         timers.append(Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
             self?.checkDeadlines()
             self?.dailyBackup()
+            self?.checkBirthdays()
         })
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
             self?.checkDeadlines()
             self?.dailyBackup()
+            self?.checkBirthdays()
         }
         NotificationCenter.default.addObserver(forName: .dbChanged, object: nil, queue: .main) { [weak self] _ in
             self?.checkDeadlines()
@@ -309,6 +397,7 @@ final class AppCore {
         var h = WireHeader(type: "hello", fromId: myId, fromName: myName)
         h.team = myTeam
         h.color = myColor
+        h.birthday = store.settings.birthday ?? ""
         if let d = try? Data(contentsOf: avatarURL(myId)) {
             h.avatar = d
             h.avatarHash = AppCore.fnv(d)
@@ -602,6 +691,7 @@ final class AppCore {
         if h.type == "hello" {
             p.team = h.team ?? ""
             if let c = h.color { p.color = c }
+            if let b = h.birthday { p.birthday = b }
             applyAvatar(h, to: &p)
         }
         store.peers[h.fromId] = p
@@ -612,6 +702,7 @@ final class AppCore {
         switch h.type {
         case "hello":
             flushQueue(for: h.fromId)
+            DispatchQueue.main.async { [weak self] in self?.checkBirthdays() }
             sendDB(to: h.fromId, SharedDB.shared.all)   // riallinea pratiche e "Da fare"
         case "db":
             if let recs = h.db { receiveDB(recs) }

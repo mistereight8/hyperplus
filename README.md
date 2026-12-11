@@ -104,3 +104,10 @@ installata, oppure con una chiavetta o una cartella condivisa.
 - Copia di sicurezza automatica ogni giorno in `~/Library/Application Support/Hyperplus/Backup` (ultimi 30 giorni).
 - Sincronizzazione campo per campo: se due persone modificano campi diversi della stessa riga, restano entrambe le modifiche.
   Se modificano lo stesso campo mentre sono scollegate, vale l'ultima.
+
+## Chiamate e compleanni
+
+- **Chiama** (in alto nella chat di una persona o di un gruppo, oppure ⌥ sul nome nel menu "+"): il Mac dell'altro
+  suona e una voce dice "Giulio ti sta cercando". Si disattiva da *Ricevi chiamate vocali*. Serve il volume acceso.
+- **Il mio compleanno…** (menu "+"): giorno e mese. Quel giorno gli altri ricevono un avviso (clic per scrivere gli auguri)
+  e al festeggiato l'app suona, dice "Tanti auguri" e mostra un messaggio.

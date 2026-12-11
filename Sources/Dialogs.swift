@@ -21,6 +21,23 @@ enum Dialogs {
         return s.isEmpty ? nil : s
     }
 
+    /// Come askText, ma un campo vuoto è una risposta valida (nil solo se si annulla).
+    static func askTextAllowEmpty(title: String, message: String, value: String, ok: String) -> String? {
+        let a = NSAlert()
+        a.messageText = title
+        a.informativeText = message
+        a.addButton(withTitle: ok)
+        a.addButton(withTitle: "Annulla")
+        let f = NSTextField(frame: NSRect(x: 0, y: 0, width: 120, height: 24))
+        f.stringValue = value
+        f.placeholderString = "gg/mm"
+        a.accessoryView = f
+        a.window.initialFirstResponder = f
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn else { return nil }
+        return f.stringValue
+    }
+
     /// Crea o modifica un gruppo: nome + scelta dei computer.
     static func editGroup(_ existing: WorkGroup?) -> (name: String, members: [String])? {
         let core = AppCore.shared
