@@ -126,3 +126,7 @@ l'app lo apre in una finestra WebKit, passando le persone dell'ufficio con le lo
 - Segreto segreto "Impianto fognario": tombino nascosto dentro l'As built (porta al livello 3)
 
 I sorgenti per rigenerare la pagina sono in `tools/cantiere/` (`levels.py` crea i livelli, `engine.js` è il motore).
+
+## Timbratura presenze
+
+Icona a orologio a sé nella barra: "Timbra entrata" / "Timbra uscita". Registra l'ora attuale (niente date da inserire, quindi niente timbrature anticipate o retroattive), con conferma perché non è modificabile. Ogni Mac vede e scarica solo le proprie ore (le timbrature non viaggiano in rete). "Le mie presenze" mostra il mese con prima entrata, ultima uscita e ore, ed esporta un report mensile CSV che Excel apre direttamente.

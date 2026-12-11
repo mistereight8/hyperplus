@@ -80,7 +80,7 @@ final class SharedDB {
     }
 
     func records(_ col: String, deleted: Bool) -> [Rec] {
-        return recs.values.filter { $0.col == col && isDeleted($0) == deleted && teams.contains(SharedDB.teamOf($0)) }
+        return recs.values.filter { $0.col == col && isDeleted($0) == deleted && ($0.col == "timbrature" || teams.contains(SharedDB.teamOf($0))) }
     }
 
     var all: [Rec] { return Array(recs.values) }
@@ -103,6 +103,15 @@ final class SharedDB {
         onLocalChange?([r])
         NotificationCenter.default.post(name: .dbChanged, object: nil)
     }
+
+    /// Registra una timbratura: scritta una volta con l'ora attuale, mai modificabile.
+    func timbra(kind: String) {
+        let id = UUID().uuidString
+        let now = Date()
+        set(id, col: "timbrature", ["_del": "0", "persona": myId, "nome": myName,
+                                    "kind": kind, "ts": isoStampNow(now), "giorno": DateText.iso.string(from: now)])
+    }
+    private func isoStampNow(_ d: Date) -> String { return DateText.isoStamp.string(from: d) }
 
     func create(_ col: String, team: String) -> String {
         let id = UUID().uuidString
@@ -139,6 +148,13 @@ final class SharedDB {
 // MARK: - Date: salvate come aaaa-mm-gg, mostrate come gg/mm/aaaa
 
 enum DateText {
+    static let isoStamp: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+        return f
+    }()
+
     static let iso: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
@@ -182,6 +198,12 @@ enum DateText {
     }
 
     /// Giorni da oggi alla data (negativo = passata).
+    static func hhmm(_ ts: String) -> String {
+        guard let d = isoStamp.date(from: ts) else { return "" }
+        let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "HH:mm"
+        return f.string(from: d)
+    }
+
     static func days(_ s: String) -> Int? {
         guard let d = iso.date(from: s) else { return nil }
         let cal = Calendar.current

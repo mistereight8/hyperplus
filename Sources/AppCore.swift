@@ -597,6 +597,25 @@ final class AppCore {
         net.send(to: id, header: h, fileURL: nil, label: "") { _ in }
     }
 
+    // MARK: - Timbrature (presenze)
+
+    enum Timbro: String { case entrata, uscita }
+
+    func timbra(_ k: Timbro) {
+        SharedDB.shared.timbra(kind: k.rawValue)
+        changed()
+    }
+
+    /// Ultima timbratura di oggi di chi usa questo Mac (per mostrare lo stato nel menu).
+    func lastTimbroToday() -> (kind: String, time: String)? {
+        let today = DateText.iso.string(from: Date())
+        let mine = SharedDB.shared.records("timbrature", deleted: false)
+            .filter { SharedDB.val($0, "persona") == myId && SharedDB.val($0, "giorno") == today }
+            .sorted { SharedDB.val($0, "ts") < SharedDB.val($1, "ts") }
+        guard let last = mine.last else { return nil }
+        return (SharedDB.val(last, "kind"), SharedDB.hhmm(SharedDB.val(last, "ts")))
+    }
+
     // MARK: - Dati condivisi
 
     /// Le pratiche vanno solo ai Mac "Signorotto + Partners"; il "Da fare" a tutti.
@@ -604,7 +623,8 @@ final class AppCore {
         // ogni società riceve solo i propri dati (pratiche: solo Signorotto + Partners)
         let pt = peerTeams(id)
         guard !pt.isEmpty else { return }
-        let out = recs.filter { pt.contains(SharedDB.teamOf($0)) }
+        // le timbrature non si inviano mai: ogni Mac tiene solo le proprie
+        let out = recs.filter { $0.col != "timbrature" && pt.contains(SharedDB.teamOf($0)) }
         guard !out.isEmpty else { return }
         var h = WireHeader(type: "db", fromId: myId, fromName: myName)
         h.db = out
@@ -613,7 +633,7 @@ final class AppCore {
 
     private func receiveDB(_ recs: [Rec]) {
         let mine = Set(myTeams)
-        let accepted = recs.filter { mine.contains(SharedDB.teamOf($0)) }
+        let accepted = recs.filter { $0.col != "timbrature" && mine.contains(SharedDB.teamOf($0)) }
         SharedDB.shared.merge(accepted)
     }
 

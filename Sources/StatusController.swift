@@ -38,6 +38,8 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
 
     private var praticheItem: NSStatusItem?
     private var todoItem: NSStatusItem?
+    private var timbraItem: NSStatusItem?
+    private let timbraMenu = NSMenu()
 
     /// Le icone compaiono a sinistra del "+": prima "/" (solo Signorotto + Partners), poi "−".
     private func updateExtraIcons() {
@@ -61,6 +63,15 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
             t.button?.action = #selector(openTodo)
             t.button?.toolTip = "Hyper+ — Da fare"
             todoItem = t
+        }
+        if timbraItem == nil {
+            let t = bar.statusItem(withLength: NSStatusItem.squareLength)
+            t.button?.image = StatusController.clockIcon()
+            t.button?.toolTip = "Hyper+ — Timbratura presenze"
+            timbraMenu.delegate = self
+            timbraMenu.autoenablesItems = false
+            t.menu = timbraMenu
+            timbraItem = t
         }
         let db = SharedDB.shared
         let praticheDot = db.records("pratiche", deleted: false).contains { r in
@@ -109,12 +120,78 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         return img
     }
 
+    static func clockIcon() -> NSImage {
+        let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+            NSColor.black.setStroke()
+            let c = NSBezierPath(ovalIn: NSRect(x: 2.4, y: 2.4, width: 13.2, height: 13.2))
+            c.lineWidth = 1.7
+            c.stroke()
+            let h = NSBezierPath()
+            h.lineWidth = 1.7
+            h.lineCapStyle = .round
+            h.move(to: NSPoint(x: 9, y: 9)); h.line(to: NSPoint(x: 9, y: 13))     // lancetta ore
+            h.move(to: NSPoint(x: 9, y: 9)); h.line(to: NSPoint(x: 12, y: 9))     // lancetta minuti
+            h.stroke()
+            return true
+        }
+        img.isTemplate = true
+        return img
+    }
+
     @objc private func openPratiche() {
         RecordWindowController.pratiche.show()
     }
 
     @objc private func openTodo() {
         RecordWindowController.todo.show()
+    }
+
+    // MARK: - Timbratura (presenze)
+
+    private func buildTimbraMenu() {
+        let m = timbraMenu
+        m.removeAllItems()
+        m.addItem(disabled("Presenze — " + core.myName))
+        let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "EEEE d MMMM"
+        m.addItem(disabled(f.string(from: Date()).capitalized))
+        m.addItem(.separator())
+        if let last = core.lastTimbroToday() {
+            let word = last.kind == "entrata" ? "Entrata" : "Uscita"
+            m.addItem(disabled("Oggi: " + word.lowercased() + " alle " + last.time))
+        } else {
+            m.addItem(disabled("Oggi non hai ancora timbrato"))
+        }
+        m.addItem(timbra("Timbra entrata", #selector(timbraEntrata)))
+        m.addItem(timbra("Timbra uscita", #selector(timbraUscita)))
+        m.addItem(.separator())
+        m.addItem(timbra("Le mie presenze / report…", #selector(openPresenze)))
+    }
+
+    private func timbra(_ title: String, _ sel: Selector) -> NSMenuItem {
+        let i = NSMenuItem(title: title, action: sel, keyEquivalent: "")
+        i.target = self
+        return i
+    }
+
+    @objc private func timbraEntrata() { confirmTimbra(.entrata) }
+    @objc private func timbraUscita() { confirmTimbra(.uscita) }
+
+    private func confirmTimbra(_ k: AppCore.Timbro) {
+        let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "HH:mm"
+        let ora = f.string(from: Date())
+        let a = NSAlert()
+        a.messageText = (k == .entrata ? "Timbrare l'entrata" : "Timbrare l'uscita") + " alle " + ora + "?"
+        a.informativeText = "La timbratura registra l'ora attuale e non è modificabile."
+        a.addButton(withTitle: k == .entrata ? "Timbra entrata" : "Timbra uscita")
+        a.addButton(withTitle: "Annulla")
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        core.timbra(k)
+        if core.soundsOn { NSSound(named: "Tink")?.play() }
+    }
+
+    @objc private func openPresenze() {
+        PresenzeWindowController.shared.show()
     }
 
     private func updateIcon() {
@@ -262,6 +339,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
     // MARK: - Menu principale
 
     func menuNeedsUpdate(_ menu: NSMenu) {
+        if menu === timbraMenu { buildTimbraMenu(); return }
         guard menu === mainMenu else { return }
         menu.removeAllItems()
 
