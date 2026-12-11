@@ -127,6 +127,11 @@ final class AppCore {
         changed()
     }
 
+    func setLogo(_ choice: String) {
+        store.settings.logo = choice
+        changed()
+    }
+
     func forgetPeer(_ id: String) {
         store.peers.removeValue(forKey: id)
         store.queue.removeAll { $0.peerId == id }

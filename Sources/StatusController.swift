@@ -211,6 +211,30 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         menu.addItem(action("Rinomina questo computer…", #selector(rename), key: ""))
         menu.addItem(action("Apri cartella file ricevuti", #selector(openFolder), key: ""))
         menu.addItem(action("Cambia cartella file ricevuti…", #selector(changeFolder), key: ""))
+        let logoItem = NSMenuItem(title: "Logo nella finestra", action: nil, keyEquivalent: "")
+        let sub = NSMenu()
+        sub.autoenablesItems = false
+        let choice = core.store.settings.logo ?? Style.defaultLogo
+        for l in Style.bundledLogos {
+            let i = action(l.title, #selector(pickLogo(_:)), key: "")
+            i.representedObject = "bundle:" + l.id
+            i.state = choice == "bundle:" + l.id ? .on : .off
+            sub.addItem(i)
+        }
+        if choice.hasPrefix("file:") {
+            let i = action("Logo personale", #selector(pickLogo(_:)), key: "")
+            i.representedObject = choice
+            i.state = .on
+            sub.addItem(i)
+        }
+        let none = action("Nessun logo (scritta Hyper+)", #selector(pickLogo(_:)), key: "")
+        none.representedObject = "none"
+        none.state = choice == "none" ? .on : .off
+        sub.addItem(none)
+        sub.addItem(.separator())
+        sub.addItem(action("Scegli un file…", #selector(chooseLogoFile), key: ""))
+        logoItem.submenu = sub
+        menu.addItem(logoItem)
         let login = action("Avvia all'accensione", #selector(toggleLogin), key: "")
         login.state = LoginItem.isEnabled ? .on : .off
         menu.addItem(login)
@@ -276,6 +300,31 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         p.directoryURL = URL(fileURLWithPath: core.store.settings.receiveFolder)
         if p.runModal() == .OK, let u = p.url {
             core.setReceiveFolder(u)
+        }
+    }
+
+    @objc private func pickLogo(_ sender: NSMenuItem) {
+        guard let c = sender.representedObject as? String else { return }
+        core.setLogo(c)
+    }
+
+    @objc private func chooseLogoFile() {
+        NSApp.activate(ignoringOtherApps: true)
+        let p = NSOpenPanel()
+        p.canChooseFiles = true
+        p.canChooseDirectories = false
+        p.allowsMultipleSelection = false
+        p.allowedFileTypes = ["png", "jpg", "jpeg", "pdf", "tif", "tiff"]
+        p.prompt = "Usa come logo"
+        p.message = "Scegli il logo (meglio scuro su fondo bianco o trasparente)."
+        guard p.runModal() == .OK, let url = p.url, let img = NSImage(contentsOf: url),
+              let png = Style.makeLogoMask(from: img) else { return }
+        let dest = core.store.dir.appendingPathComponent("logo-personale.png")
+        do {
+            try png.write(to: dest, options: .atomic)
+            core.setLogo("file:" + dest.path)
+        } catch {
+            core.alert("Non riesco a salvare il logo scelto.")
         }
     }
 

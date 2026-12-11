@@ -107,14 +107,56 @@ enum Style {
         }
     }
 
-    /// Logo dello studio: Resources/Logo.(png|pdf) e, facoltativo, Logo-dark per il tema scuro.
-    /// Se manca la versione scura, il logo viene trattato come monocromatico e si adatta da solo.
-    static func logo(dark: Bool) -> NSImage? {
-        let darkLogo = Bundle.main.image(forResource: "Logo-dark")
-        if dark, let d = darkLogo { return d }
-        guard let l = Bundle.main.image(forResource: "Logo") else { return nil }
-        if darkLogo == nil { l.isTemplate = true }
-        return l
+    /// Loghi inclusi nell'app (Resources/Logo-*.png). Ognuno sceglie il suo dal menu dell'icona.
+    static let bundledLogos: [(title: String, id: String)] = [
+        ("Signorotto + Partners", "Logo-signorotto"),
+        ("Super Connective", "Logo-superconnective"),
+        ("eight o' clock", "Logo-eightoclock")
+    ]
+    static let defaultLogo = "bundle:Logo-signorotto"
+
+    /// Logo scelto su questo Mac (nil = scritta "Hyper+"). Monocromatico: si adatta a tema chiaro e scuro.
+    static func currentLogo() -> NSImage? {
+        let choice = Store.shared.settings.logo ?? defaultLogo
+        var img: NSImage?
+        if choice.hasPrefix("bundle:") {
+            img = Bundle.main.image(forResource: String(choice.dropFirst(7)))
+        } else if choice.hasPrefix("file:") {
+            img = NSImage(contentsOfFile: String(choice.dropFirst(5)))
+        }
+        img?.isTemplate = true
+        return img
+    }
+
+    /// Trasforma un'immagine qualsiasi (anche JPEG su fondo bianco) in un logo nero su trasparente, ritagliato.
+    static func makeLogoMask(from image: NSImage) -> Data? {
+        guard let tiff = image.tiffRepresentation, let src = NSBitmapImageRep(data: tiff) else { return nil }
+        let w = src.pixelsWide
+        let h = src.pixelsHigh
+        guard w > 0, h > 0,
+              let dst = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h, bitsPerSample: 8,
+                                         samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        var minX = w, minY = h, maxX = -1, maxY = -1
+        for y in 0..<h {
+            for x in 0..<w {
+                var a: CGFloat = 0
+                if let c = src.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) {
+                    let lum = 0.299 * c.redComponent + 0.587 * c.greenComponent + 0.114 * c.blueComponent
+                    a = c.alphaComponent * max(0, min(1, (0.85 - lum) / 0.7))
+                }
+                dst.setColor(NSColor(deviceRed: 0, green: 0, blue: 0, alpha: a), atX: x, y: y)
+                if a > 0.05 {
+                    if x < minX { minX = x }
+                    if x > maxX { maxX = x }
+                    if y < minY { minY = y }
+                    if y > maxY { maxY = y }
+                }
+            }
+        }
+        guard maxX >= minX, maxY >= minY, let cg = dst.cgImage,
+              let cropped = cg.cropping(to: CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)) else { return nil }
+        return NSBitmapImageRep(cgImage: cropped).representation(using: .png, properties: [:])
     }
 }
 

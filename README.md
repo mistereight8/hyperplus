@@ -21,11 +21,12 @@ Compatibile da **macOS 10.14.6 Mojave** fino all'ultimo macOS, su Mac Intel e Ap
 - Notifiche per messaggi e file in arrivo; pallino sull'icona quando c'è qualcosa da leggere.
 - *Avvia all'accensione* dal menu dell'icona.
 
-## Logo dello studio
+## Logo
 
-Metti in `Resources/` il file `Logo.png` (o `Logo.pdf`, vettoriale), con fondo trasparente e alto almeno 68 px.
-Se il logo è a un solo colore basta questo file: l'app lo adatta da sola al tema chiaro e scuro.
-Se è a più colori, aggiungi `Logo-dark.png` per il tema scuro. Senza logo compare la scritta "Hyperplus".
+Ognuno sceglie il logo che compare in alto a sinistra nella finestra dal menu dell'icona > *Logo nella finestra*:
+Signorotto + Partners (predefinito), Super Connective, eight o' clock, nessun logo, oppure *Scegli un file…*
+(PNG, JPEG, PDF: l'app lo converte in un logo monocromatico su fondo trasparente).
+I loghi inclusi sono in `Resources/Logo-*.png`; per aggiungerne uno fisso va aggiunto anche in `Style.bundledLogos`.
 
 ## Compilazione
 

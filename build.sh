@@ -31,7 +31,7 @@ cp Resources/Info.plist "$APPDIR/Contents/Info.plist"
 
 # Logo dello studio (facoltativo): Logo.png/.pdf e Logo-dark.png/.pdf
 shopt -s nullglob
-for f in Resources/Logo*.png Resources/Logo*.pdf; do
+for f in Resources/Logo-*.png Resources/Logo-*.pdf; do
   cp "$f" "$APPDIR/Contents/Resources/"
 done
 shopt -u nullglob

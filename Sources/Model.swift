@@ -82,6 +82,7 @@ struct Settings: Codable {
     var myId: String
     var myName: String
     var receiveFolder: String
+    var logo: String? = nil   // "bundle:<nome>", "file:<percorso>" o "none"
 }
 
 // MARK: - Archivio locale (~/Library/Application Support/Hyperplus)

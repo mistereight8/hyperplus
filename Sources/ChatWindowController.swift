@@ -119,7 +119,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         content = c
 
         // --- Colonna sinistra ---
-        logoView.frame = NSRect(x: 16, y: 48, width: sideW - 32, height: 14)
+        logoView.frame = NSRect(x: 16, y: 46, width: sideW - 32, height: 17)
         logoView.imageScaling = .scaleProportionallyDown
         logoView.imageAlignment = .alignLeft
         logoView.autoresizingMask = [.maxYMargin]
@@ -243,8 +243,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     }
 
     private func updateLogo() {
-        let dark = window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        if let img = Style.logo(dark: dark) {
+        if let img = Style.currentLogo() {
             logoView.image = img
             logoView.contentTintColor = Style.ink
             logoView.isHidden = false
@@ -277,6 +276,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             core.visibleConvKey = current.key
             core.store.unread.remove(current.key)
         }
+        updateLogo()
         myMeta.attributedStringValue = Style.label(core.myName + "  ·  " + "\(core.net.onlineIds.count) in rete", size: 11)
         buildSidebar()
         render()
