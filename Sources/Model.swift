@@ -5,6 +5,7 @@ import Foundation
 struct Peer: Codable {
     var id: String
     var name: String
+    var team: String? = nil   // "sp" = ha scelto il logo Signorotto + Partners
 }
 
 enum ConvKind: String, Codable {
@@ -66,6 +67,8 @@ struct WireHeader: Codable {
     var fileSize: Int64? = nil
     var group: WorkGroup? = nil
     var date: Date? = nil
+    var team: String? = nil
+    var db: [Rec]? = nil
 }
 
 /// Invio in attesa (destinatario offline o errore temporaneo).
@@ -85,6 +88,7 @@ struct Settings: Codable {
     var logo: String? = nil   // "bundle:<nome>", "file:<percorso>" o "none"
     var sounds: Bool? = nil   // nil = attivi
     var loginSetupDone: Bool? = nil
+    var alertsFired: [String]? = nil
 }
 
 // MARK: - Archivio locale (~/Library/Application Support/Hyperplus)

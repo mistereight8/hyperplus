@@ -1,0 +1,508 @@
+import Cocoa
+
+/// Colonna di una tabella condivisa.
+struct ColumnSpec {
+    enum Kind {
+        case text
+        case date
+        case check
+        case days(String)   // giorni mancanti alla data del campo indicato
+    }
+    let key: String
+    let title: String
+    let width: CGFloat
+    let kind: Kind
+
+    var isDate: Bool { if case .date = kind { return true }; return false }
+}
+
+final class PaperView: NSView {
+    override var isFlipped: Bool { return true }
+    override func draw(_ dirtyRect: NSRect) {
+        Style.paper.setFill()
+        NSBezierPath.fill(bounds)
+    }
+}
+
+final class RecordTable: NSTableView {
+    var onDelete: (() -> Void)?
+    override func keyDown(with event: NSEvent) {
+        if event.keyCode == 51 || event.keyCode == 117 {   // Backspace / Canc
+            onDelete?()
+        } else {
+            super.keyDown(with: event)
+        }
+    }
+}
+
+/// Finestra tabella condivisa: "Pratiche" e "Da fare".
+final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
+
+    static let praticheSpecs: [ColumnSpec] = [
+        ColumnSpec(key: "nome", title: "Nome", width: 150, kind: .text),
+        ColumnSpec(key: "progetto", title: "Progetto", width: 170, kind: .text),
+        ColumnSpec(key: "deposito", title: "Deposito", width: 86, kind: .date),
+        ColumnSpec(key: "approvazione", title: "Approvazione", width: 96, kind: .date),
+        ColumnSpec(key: "inizio", title: "Inizio lavori", width: 92, kind: .date),
+        ColumnSpec(key: "varianti", title: "Varianti successive", width: 180, kind: .text),
+        ColumnSpec(key: "fine", title: "Fine lavori", width: 86, kind: .date),
+        ColumnSpec(key: "mancano", title: "Scadenza", width: 110, kind: .days("fine")),
+        ColumnSpec(key: "note", title: "Note", width: 240, kind: .text)
+    ]
+
+    static let todoSpecs: [ColumnSpec] = [
+        ColumnSpec(key: "fatto", title: "Fatto", width: 40, kind: .check),
+        ColumnSpec(key: "lavoro", title: "Lavoro", width: 280, kind: .text),
+        ColumnSpec(key: "progetto", title: "Progetto", width: 170, kind: .text),
+        ColumnSpec(key: "assegnato", title: "Assegnato a", width: 120, kind: .text),
+        ColumnSpec(key: "entro", title: "Entro", width: 86, kind: .date),
+        ColumnSpec(key: "mancano", title: "", width: 100, kind: .days("entro")),
+        ColumnSpec(key: "note", title: "Note", width: 240, kind: .text)
+    ]
+
+    static let pratiche = RecordWindowController(col: "pratiche", title: "Pratiche", newLabel: "+  Nuova pratica",
+                                                 specs: praticheSpecs, defaultSort: ["fine"], doneKey: nil, warnDays: 30)
+    static let todo = RecordWindowController(col: "todo", title: "Da fare", newLabel: "+  Nuovo lavoro",
+                                             specs: todoSpecs, defaultSort: ["fatto", "entro"], doneKey: "fatto", warnDays: 1)
+
+    let col: String
+    let titleText: String
+    let newLabel: String
+    let specs: [ColumnSpec]
+    let defaultSort: [String]
+    let doneKey: String?
+    let warnDays: Int
+
+    private var window: NSWindow!
+    private let table = RecordTable()
+    private let titleLabel = NSTextField(labelWithString: "")
+    private let metaLabel = NSTextField(labelWithString: "")
+    private var trashButton: TextButton!
+    private var doneButton: TextButton?
+    private var rows: [Rec] = []
+    private var showDeleted = false
+    private var hideDone = false
+    private var sortKeys: [String]
+    private var sortAsc = true
+    private var reloadScheduled = false
+
+    private init(col: String, title: String, newLabel: String, specs: [ColumnSpec], defaultSort: [String], doneKey: String?, warnDays: Int) {
+        self.col = col
+        self.titleText = title
+        self.newLabel = newLabel
+        self.specs = specs
+        self.defaultSort = defaultSort
+        self.doneKey = doneKey
+        self.warnDays = warnDays
+        self.sortKeys = defaultSort
+        super.init()
+        build()
+        NotificationCenter.default.addObserver(self, selector: #selector(dbChanged), name: .dbChanged, object: nil)
+        reload()
+    }
+
+    // MARK: - Costruzione
+
+    private func build() {
+        let W: CGFloat = 1120
+        let H: CGFloat = 620
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H),
+                         styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                         backing: .buffered, defer: false)
+        w.title = titleText
+        w.titleVisibility = .hidden
+        w.titlebarAppearsTransparent = true
+        w.isReleasedWhenClosed = false
+        w.minSize = NSSize(width: 700, height: 360)
+        w.delegate = self
+        w.center()
+        w.setFrameAutosaveName("Hyperplus-" + col)
+        window = w
+
+        let c = PaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
+        c.autoresizingMask = [.width, .height]
+        w.contentView = c
+
+        titleLabel.frame = NSRect(x: 24, y: 34, width: 400, height: 28)
+        titleLabel.font = Style.font(21, medium: true)
+        titleLabel.textColor = Style.ink
+        titleLabel.stringValue = titleText
+        titleLabel.autoresizingMask = [.maxYMargin]
+        c.addSubview(titleLabel)
+
+        metaLabel.frame = NSRect(x: 24, y: 64, width: 520, height: 15)
+        metaLabel.autoresizingMask = [.maxYMargin]
+        c.addSubview(metaLabel)
+
+        // Pulsanti a destra
+        var x = W - 24
+        func place(_ text: String, _ width: CGFloat, _ action: @escaping () -> Void) -> TextButton {
+            x -= width
+            let b = TextButton(text, size: 12, frame: NSRect(x: x, y: 60, width: width, height: 22))
+            b.autoresizingMask = [.minXMargin, .maxYMargin]
+            b.onClick = action
+            c.addSubview(b)
+            x -= 22
+            return b
+        }
+        trashButton = place("Eliminate", 80) { [weak self] in self?.toggleDeleted() }
+        _ = place("Esporta per Excel", 120) { [weak self] in self?.exportCSV() }
+        if doneKey != nil {
+            doneButton = place("Nascondi fatti", 104) { [weak self] in self?.toggleDone() }
+        }
+        _ = place(newLabel, 130) { [weak self] in self?.newRecord() }
+
+        let line = RuleView(frame: NSRect(x: 0, y: 92, width: W, height: 1))
+        line.autoresizingMask = [.width, .maxYMargin]
+        c.addSubview(line)
+
+        let sv = NSScrollView(frame: NSRect(x: 0, y: 93, width: W, height: H - 93))
+        sv.autoresizingMask = [.width, .height]
+        sv.hasVerticalScroller = true
+        sv.hasHorizontalScroller = true
+        sv.autohidesScrollers = true
+        sv.borderType = .noBorder
+        sv.drawsBackground = false
+
+        for s in specs {
+            let tc = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(s.key))
+            tc.width = s.width
+            tc.minWidth = 30
+            tc.headerCell.attributedStringValue = Style.label(s.title, size: 11, color: Style.muted, spacing: 0.6)
+            switch s.kind {
+            case .check:
+                let cell = NSButtonCell()
+                cell.setButtonType(.switch)
+                cell.title = ""
+                cell.alignment = .center
+                tc.dataCell = cell
+                tc.isEditable = true
+            case .days:
+                let cell = NSTextFieldCell()
+                cell.font = Style.font(12.5)
+                cell.lineBreakMode = .byTruncatingTail
+                tc.dataCell = cell
+                tc.isEditable = false
+            default:
+                let cell = NSTextFieldCell()
+                cell.font = Style.font(12.5)
+                cell.isEditable = true
+                cell.lineBreakMode = .byTruncatingTail
+                tc.dataCell = cell
+                tc.isEditable = true
+            }
+            table.addTableColumn(tc)
+        }
+        table.rowHeight = 24
+        table.intercellSpacing = NSSize(width: 12, height: 2)
+        table.gridStyleMask = [.solidHorizontalGridLineMask]
+        table.gridColor = Style.rule
+        table.backgroundColor = Style.paper
+        table.columnAutoresizingStyle = .noColumnAutoresizing
+        table.allowsMultipleSelection = true
+        table.dataSource = self
+        table.delegate = self
+        table.onDelete = { [weak self] in self?.deleteSelected() }
+        let m = NSMenu()
+        m.delegate = self
+        table.menu = m
+        sv.documentView = table
+        c.addSubview(sv)
+    }
+
+    // MARK: - Apertura e aggiornamento
+
+    func show() {
+        reload()
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    @objc private func dbChanged() {
+        scheduleReload()
+    }
+
+    /// Non ricarica mentre si sta scrivendo in una cella (si perderebbe la modifica in corso).
+    private func scheduleReload() {
+        if reloadScheduled { return }
+        reloadScheduled = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            guard let self = self else { return }
+            self.reloadScheduled = false
+            if self.table.editedRow >= 0 {
+                self.scheduleReload()
+            } else {
+                self.reload()
+            }
+        }
+    }
+
+    private func reload() {
+        let db = SharedDB.shared
+        var list = db.records(col, deleted: showDeleted)
+        if hideDone, let dk = doneKey {
+            list = list.filter { SharedDB.val($0, dk) != "1" }
+        }
+        list.sort { a, b in
+            for k in sortKeys {
+                let x = sortValue(a, k), y = sortValue(b, k)
+                if x != y { return sortAsc ? x < y : x > y }
+            }
+            return SharedDB.val(a, "_creato") < SharedDB.val(b, "_creato")
+        }
+        rows = list
+        table.reloadData()
+        metaLabel.attributedStringValue = Style.label(metaText(), size: 11)
+        trashButton.text = showDeleted ? "Torna all'elenco" : "Eliminate"
+        doneButton?.text = hideDone ? "Mostra fatti" : "Nascondi fatti"
+    }
+
+    private func metaText() -> String {
+        let db = SharedDB.shared
+        let active = db.records(col, deleted: false)
+        if showDeleted { return "Cestino · \(rows.count) eliminate · tasto destro > Ripristina" }
+        if let dk = doneKey {
+            let done = active.filter { SharedDB.val($0, dk) == "1" }.count
+            return "\(active.count - done) da fare  ·  \(done) fatti  ·  doppio clic su una cella per modificarla"
+        }
+        let soon = active.filter { r in
+            guard let d = DateText.days(SharedDB.val(r, "fine")) else { return false }
+            return d >= 0 && d <= warnDays
+        }.count
+        return "\(active.count) pratiche  ·  \(soon) con fine lavori entro \(warnDays) giorni  ·  doppio clic su una cella per modificarla"
+    }
+
+    private func spec(_ c: NSTableColumn?) -> ColumnSpec? {
+        guard let id = c?.identifier.rawValue else { return nil }
+        return specs.first { $0.key == id }
+    }
+
+    private func isDateKey(_ k: String) -> Bool {
+        return specs.contains { $0.key == k && $0.isDate }
+    }
+
+    private func sortValue(_ r: Rec, _ k: String) -> String {
+        let v = SharedDB.val(r, k)
+        if isDateKey(k) { return v.isEmpty ? "9999-99-99" : v }
+        if let dk = doneKey, k == dk { return v == "1" ? "1" : "0" }
+        return v.lowercased()
+    }
+
+    // MARK: - Tabella
+
+    func numberOfRows(in tableView: NSTableView) -> Int {
+        return rows.count
+    }
+
+    func tableView(_ tableView: NSTableView, objectValueFor tableColumn: NSTableColumn?, row: Int) -> Any? {
+        guard row < rows.count, let s = spec(tableColumn) else { return nil }
+        let r = rows[row]
+        switch s.kind {
+        case .check: return NSNumber(value: SharedDB.val(r, s.key) == "1" ? 1 : 0)
+        case .date: return DateText.display(SharedDB.val(r, s.key))
+        case .days(let from): return DateText.daysText(SharedDB.val(r, from))
+        case .text: return SharedDB.val(r, s.key)
+        }
+    }
+
+    func tableView(_ tableView: NSTableView, setObjectValue object: Any?, for tableColumn: NSTableColumn?, row: Int) {
+        guard row < rows.count, let s = spec(tableColumn), !showDeleted else { return }
+        let r = rows[row]
+        let v: String
+        switch s.kind {
+        case .check:
+            v = ((object as? NSNumber)?.intValue ?? 0) != 0 ? "1" : "0"
+        case .date:
+            guard let p = DateText.parse((object as? String) ?? "") else {
+                NSSound.beep()
+                return
+            }
+            v = p
+        case .days:
+            return
+        case .text:
+            v = ((object as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        SharedDB.shared.set(r.id, col: col, [s.key: v])
+    }
+
+    func tableView(_ tableView: NSTableView, shouldEdit tableColumn: NSTableColumn?, row: Int) -> Bool {
+        guard let s = spec(tableColumn), !showDeleted else { return false }
+        if case .days = s.kind { return false }
+        return true
+    }
+
+    func tableView(_ tableView: NSTableView, willDisplayCell cell: Any, for tableColumn: NSTableColumn?, row: Int) {
+        guard row < rows.count, let s = spec(tableColumn), let tc = cell as? NSTextFieldCell else { return }
+        let r = rows[row]
+        var color = Style.ink
+        let done = doneKey.map { SharedDB.val(r, $0) == "1" } ?? false
+        if showDeleted || done {
+            color = Style.faint
+        } else if case .days(let from) = s.kind, let d = DateText.days(SharedDB.val(r, from)), d <= warnDays {
+            color = Style.accent
+        }
+        tc.textColor = color
+        let first = specs.first { if case .text = $0.kind { return true }; return false }?.key
+        tc.font = s.key == first ? Style.font(12.5, medium: true) : Style.font(12.5)
+    }
+
+    func tableView(_ tableView: NSTableView, didClick tableColumn: NSTableColumn) {
+        guard let s = spec(tableColumn) else { return }
+        var k = s.key
+        if case .days(let from) = s.kind { k = from }
+        if sortKeys.first == k {
+            sortAsc.toggle()
+        } else {
+            sortKeys = [k]
+            sortAsc = true
+        }
+        reload()
+    }
+
+    func tableView(_ tableView: NSTableView, toolTipFor cell: NSCell, rect: NSRectPointer, tableColumn: NSTableColumn?,
+                   row: Int, mouseLocation: NSPoint) -> String {
+        guard row < rows.count, let s = spec(tableColumn) else { return "" }
+        var k = s.key
+        if case .days(let from) = s.kind { k = from }
+        guard let fv = rows[row].f[k] else { return "" }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "it_IT")
+        f.dateFormat = "dd/MM/yyyy HH:mm"
+        return "Modificato da " + fv.by + " il " + f.string(from: fv.at)
+    }
+
+    // MARK: - Azioni
+
+    private func newRecord() {
+        if showDeleted { toggleDeleted() }
+        let id = SharedDB.shared.create(col)
+        reload()
+        guard let i = rows.firstIndex(where: { $0.id == id }) else { return }
+        table.selectRowIndexes(IndexSet(integer: i), byExtendingSelection: false)
+        table.scrollRowToVisible(i)
+        if let ci = specs.firstIndex(where: { if case .text = $0.kind { return true }; return false }) {
+            table.editColumn(ci, row: i, with: nil, select: true)
+        }
+    }
+
+    private func toggleDeleted() {
+        showDeleted.toggle()
+        reload()
+    }
+
+    private func toggleDone() {
+        hideDone.toggle()
+        reload()
+    }
+
+    private func selectedRecords() -> [Rec] {
+        var idx = table.selectedRowIndexes
+        if table.clickedRow >= 0 && !idx.contains(table.clickedRow) {
+            idx = IndexSet(integer: table.clickedRow)
+        }
+        return idx.filter { $0 < rows.count }.map { rows[$0] }
+    }
+
+    private func deleteSelected() {
+        let sel = selectedRecords()
+        guard !sel.isEmpty, !showDeleted else { return }
+        let a = NSAlert()
+        a.messageText = sel.count == 1 ? "Eliminare questa riga?" : "Eliminare \(sel.count) righe?"
+        a.informativeText = "L'eliminazione vale per tutti i Mac. Le righe restano in \"Eliminate\" e si possono ripristinare."
+        a.addButton(withTitle: "Elimina")
+        a.addButton(withTitle: "Annulla")
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        for r in sel { SharedDB.shared.set(r.id, col: col, ["_del": "1"]) }
+    }
+
+    @objc private func deleteFromMenu() {
+        deleteSelected()
+    }
+
+    @objc private func restoreSelected() {
+        for r in selectedRecords() { SharedDB.shared.set(r.id, col: col, ["_del": "0"]) }
+    }
+
+    @objc private func showHistory() {
+        guard let r = selectedRecords().first else { return }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "it_IT")
+        f.dateFormat = "dd/MM/yyyy HH:mm"
+        var lines: [String] = []
+        for s in specs {
+            if case .days = s.kind { continue }
+            guard let fv = r.f[s.key] else { continue }
+            let shown: String
+            switch s.kind {
+            case .date: shown = DateText.display(fv.v)
+            case .check: shown = fv.v == "1" ? "sì" : "no"
+            default: shown = fv.v
+            }
+            lines.append("\(s.title.isEmpty ? s.key : s.title): \(shown.isEmpty ? "—" : shown)\n    " + fv.by + ", " + f.string(from: fv.at))
+        }
+        if let c = r.f["_creato"] { lines.insert("Creata da " + c.by + ", " + f.string(from: c.at), at: 0) }
+        let a = NSAlert()
+        a.messageText = "Storico modifiche"
+        a.informativeText = lines.joined(separator: "\n")
+        a.runModal()
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        guard table.clickedRow >= 0 else { return }
+        if showDeleted {
+            add(menu, "Ripristina", #selector(restoreSelected))
+        } else {
+            add(menu, "Storico modifiche…", #selector(showHistory))
+            menu.addItem(.separator())
+            add(menu, "Elimina", #selector(deleteFromMenu))
+        }
+    }
+
+    private func add(_ m: NSMenu, _ title: String, _ sel: Selector) {
+        let i = NSMenuItem(title: title, action: sel, keyEquivalent: "")
+        i.target = self
+        m.addItem(i)
+    }
+
+    // MARK: - Esportazione CSV (si apre con Excel)
+
+    private func exportCSV() {
+        let p = NSSavePanel()
+        p.allowedFileTypes = ["csv"]
+        p.nameFieldStringValue = titleText + " " + DateText.iso.string(from: Date()) + ".csv"
+        p.beginSheetModal(for: window) { [weak self] resp in
+            guard let self = self, resp == .OK, let u = p.url else { return }
+            do {
+                try RecordWindowController.csv(col: self.col, specs: self.specs).write(to: u, options: .atomic)
+            } catch {
+                AppCore.shared.alert("Non riesco a salvare il file.")
+            }
+        }
+    }
+
+    /// CSV con ";" e BOM UTF-8: Excel in italiano lo apre direttamente con accenti e colonne giuste.
+    static func csv(col: String, specs: [ColumnSpec]) -> Data {
+        func esc(_ s: String) -> String {
+            if s.contains(";") || s.contains("\"") || s.contains("\n") {
+                return "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+            }
+            return s
+        }
+        var out = [specs.map { esc($0.title.isEmpty ? "Scadenza" : $0.title) }.joined(separator: ";")]
+        let recs = SharedDB.shared.records(col, deleted: false).sorted { SharedDB.val($0, "_creato") < SharedDB.val($1, "_creato") }
+        for r in recs {
+            out.append(specs.map { s -> String in
+                switch s.kind {
+                case .date: return esc(DateText.display(SharedDB.val(r, s.key)))
+                case .days(let from): return esc(DateText.daysText(SharedDB.val(r, from)))
+                case .check: return SharedDB.val(r, s.key) == "1" ? "sì" : ""
+                case .text: return esc(SharedDB.val(r, s.key))
+                }
+            }.joined(separator: ";"))
+        }
+        let text = "\u{FEFF}" + out.joined(separator: "\r\n") + "\r\n"
+        return text.data(using: .utf8) ?? Data()
+    }
+}

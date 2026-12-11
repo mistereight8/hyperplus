@@ -51,9 +51,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let info = response.notification.request.content.userInfo
         let key = info["conv"] as? String
         let path = info["file"] as? String
+        let win = info["window"] as? String
         let action = response.actionIdentifier
         DispatchQueue.main.async {
-            if let p = path, action == "reveal" || action == "open" {
+            if win == "pratiche" {
+                RecordWindowController.pratiche.show()
+            } else if win == "todo" {
+                RecordWindowController.todo.show()
+            } else if let p = path, action == "reveal" || action == "open" {
                 let url = URL(fileURLWithPath: p)
                 if action == "open" {
                     NSWorkspace.shared.open(url)

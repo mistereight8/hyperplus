@@ -225,7 +225,7 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
             guard let self = self, let d = d else { conn.cancel(); return }
             let b = [UInt8](d)
             let len = Int(b[0]) << 24 | Int(b[1]) << 16 | Int(b[2]) << 8 | Int(b[3])
-            guard len > 0, len < 4_000_000 else { conn.cancel(); return }
+            guard len > 0, len < 64_000_000 else { conn.cancel(); return }
             self.readExact(conn, len) { hd in
                 guard let hd = hd, let h = try? JSONDecoder().decode(WireHeader.self, from: hd) else {
                     conn.cancel()

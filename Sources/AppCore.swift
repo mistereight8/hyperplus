@@ -22,7 +22,35 @@ final class AppCore {
     var myId: String { return store.settings.myId }
     var myName: String { return store.settings.myName }
 
+    private var timers: [Timer] = []
+
+    /// La sezione Pratiche è solo per chi ha scelto il logo Signorotto + Partners.
+    var isSP: Bool { return (store.settings.logo ?? Style.defaultLogo) == Style.defaultLogo }
+
     func start() {
+        let db = SharedDB.shared
+        db.myId = myId
+        db.myName = myName
+        db.onLocalChange = { [weak self] recs in
+            guard let self = self else { return }
+            for id in self.net.onlineIds { self.sendDB(to: id, recs) }
+        }
+        timers.append(Timer.scheduledTimer(withTimeInterval: 600, repeats: true) { [weak self] _ in
+            // ogni 10 minuti riallinea tutto con i Mac in rete (copre eventuali invii persi)
+            guard let self = self else { return }
+            for id in self.net.onlineIds { self.sendDB(to: id, SharedDB.shared.all) }
+        })
+        timers.append(Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
+            self?.checkDeadlines()
+            self?.dailyBackup()
+        })
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            self?.checkDeadlines()
+            self?.dailyBackup()
+        }
+        NotificationCenter.default.addObserver(forName: .dbChanged, object: nil, queue: .main) { [weak self] _ in
+            self?.checkDeadlines()
+        }
         net.myId = myId
         net.receiveFolder = URL(fileURLWithPath: store.settings.receiveFolder, isDirectory: true)
         net.onFound = { [weak self] id in self?.peerFound(id) }
@@ -109,14 +137,104 @@ final class AppCore {
     }
 
     func sendHello(to id: String) {
-        let h = WireHeader(type: "hello", fromId: myId, fromName: myName)
+        var h = WireHeader(type: "hello", fromId: myId, fromName: myName)
+        h.team = isSP ? "sp" : ""
         net.send(to: id, header: h, fileURL: nil, label: "") { _ in }
+    }
+
+    // MARK: - Dati condivisi
+
+    /// Le pratiche vanno solo ai Mac "Signorotto + Partners"; il "Da fare" a tutti.
+    func sendDB(to id: String, _ recs: [Rec]) {
+        let peerSP = store.peers[id]?.team == "sp"
+        let out = recs.filter { $0.col != "pratiche" || (peerSP && isSP) }
+        guard !out.isEmpty else { return }
+        var h = WireHeader(type: "db", fromId: myId, fromName: myName)
+        h.db = out
+        net.send(to: id, header: h, fileURL: nil, label: "") { _ in }
+    }
+
+    private func receiveDB(_ recs: [Rec]) {
+        let accepted = recs.filter { $0.col != "pratiche" || isSP }
+        SharedDB.shared.merge(accepted)
+    }
+
+    /// Avvisi a tutti: pratiche a 30, 7, 1 giorno e il giorno stesso; "Da fare" il giorno prima e il giorno stesso.
+    func checkDeadlines() {
+        var fired = Set(store.settings.alertsFired ?? [])
+        let before = fired.count
+        let db = SharedDB.shared
+        func check(_ col: String, _ dateKey: String, _ thresholds: [Int], _ title: (Int) -> String, _ body: (Rec) -> String) {
+            for r in db.records(col, deleted: false) {
+                if col == "todo" && SharedDB.val(r, "fatto") == "1" { continue }
+                let date = SharedDB.val(r, dateKey)
+                guard let d = DateText.days(date), d >= 0, let t = thresholds.first(where: { d <= $0 }) else { continue }
+                let key = col + "|" + r.id + "|" + date + "|" + String(t)
+                if fired.contains(key) { continue }
+                fired.insert(key)
+                notifyWindow(title: title(d), body: body(r) + "  ·  " + DateText.display(date), window: col)
+            }
+        }
+        func when(_ d: Int) -> String { return d == 0 ? "oggi" : d == 1 ? "domani" : "tra \(d) giorni" }
+        if isSP {
+            check("pratiche", "fine", [0, 1, 7, 30], { "Fine lavori " + when($0) }) { r in
+                [SharedDB.val(r, "nome"), SharedDB.val(r, "progetto")].filter { !$0.isEmpty }.joined(separator: " — ")
+            }
+        }
+        check("todo", "entro", [0, 1], { "Da fare entro " + when($0) }) { r in
+            let who = SharedDB.val(r, "assegnato")
+            return SharedDB.val(r, "lavoro") + (who.isEmpty ? "" : " (" + who + ")")
+        }
+        if fired.count != before {
+            store.settings.alertsFired = Array(fired)
+            changed()
+        }
+    }
+
+    private func notifyWindow(title: String, body: String, window: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = soundsOn ? UNNotificationSound.default : nil
+        content.userInfo = ["window": window]
+        let req = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(req, withCompletionHandler: nil)
+    }
+
+    /// Copia di sicurezza giornaliera in ~/Library/Application Support/Hyperplus/Backup (ultime 30).
+    func dailyBackup() {
+        let fm = FileManager.default
+        let dir = store.dir.appendingPathComponent("Backup", isDirectory: true)
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        let today = DateText.iso.string(from: Date())
+        var sets: [(String, [ColumnSpec])] = [("todo", RecordWindowController.todoSpecs)]
+        if isSP { sets.append(("pratiche", RecordWindowController.praticheSpecs)) }
+        for (col, specs) in sets {
+            let url = dir.appendingPathComponent(col + "-" + today + ".csv")
+            if !fm.fileExists(atPath: url.path) {
+                try? RecordWindowController.csv(col: col, specs: specs).write(to: url, options: .atomic)
+            }
+            let old = ((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0.hasPrefix(col + "-") }.sorted()
+            if old.count > 30 {
+                for f in old.prefix(old.count - 30) { try? fm.removeItem(at: dir.appendingPathComponent(f)) }
+            }
+        }
+        // copia completa dei dati condivisi (per ripristino)
+        let raw = dir.appendingPathComponent("shared-" + today + ".json")
+        if !fm.fileExists(atPath: raw.path), let d = try? JSONEncoder().encode(SharedDB.shared.recs) {
+            try? d.write(to: raw, options: .atomic)
+        }
+        let olds = ((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0.hasPrefix("shared-") }.sorted()
+        if olds.count > 30 {
+            for f in olds.prefix(olds.count - 30) { try? fm.removeItem(at: dir.appendingPathComponent(f)) }
+        }
     }
 
     func rename(_ newName: String) {
         let n = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !n.isEmpty else { return }
         store.settings.myName = n
+        SharedDB.shared.myName = n
         for id in net.onlineIds { sendHello(to: id) }
         changed()
     }
@@ -129,6 +247,7 @@ final class AppCore {
 
     func setLogo(_ choice: String) {
         store.settings.logo = choice
+        for id in net.onlineIds { sendHello(to: id) }   // gli altri sanno se fai parte di Signorotto + Partners
         changed()
     }
 
@@ -300,7 +419,10 @@ final class AppCore {
 
     private func touchPeer(_ h: WireHeader) {
         guard h.fromId != myId else { return }
-        store.peers[h.fromId] = Peer(id: h.fromId, name: h.fromName)
+        var p = store.peers[h.fromId] ?? Peer(id: h.fromId, name: h.fromName)
+        p.name = h.fromName
+        if h.type == "hello" { p.team = h.team ?? "" }
+        store.peers[h.fromId] = p
     }
 
     private func handle(_ h: WireHeader) {
@@ -308,6 +430,9 @@ final class AppCore {
         switch h.type {
         case "hello":
             flushQueue(for: h.fromId)
+            sendDB(to: h.fromId, SharedDB.shared.all)   // riallinea pratiche e "Da fare"
+        case "db":
+            if let recs = h.db { receiveDB(recs) }
         case "text":
             let c = conv(for: h)
             let item = ChatItem(id: h.msgId ?? UUID().uuidString, date: h.date ?? Date(), fromId: h.fromId,

@@ -19,6 +19,8 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         setupDrop()
         DispatchQueue.main.async { self.setupDrop() }   // la finestra del pulsante a volte nasce dopo
         NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .pfChanged, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .dbChanged, object: nil)
+        updateExtraIcons()
     }
 
     private func setupDrop() {
@@ -29,6 +31,90 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
 
     @objc private func changed() {
         updateIcon()
+        updateExtraIcons()
+    }
+
+    // MARK: - Icone "/" (Pratiche) e "−" (Da fare)
+
+    private var praticheItem: NSStatusItem?
+    private var todoItem: NSStatusItem?
+
+    /// Le icone compaiono a sinistra del "+": prima "/" (solo Signorotto + Partners), poi "−".
+    private func updateExtraIcons() {
+        let bar = NSStatusBar.system
+        let wantPratiche = core.isSP
+        // l'ordine di creazione decide la posizione: se cambia "/" si ricrea anche "−"
+        if wantPratiche != (praticheItem != nil) {
+            if let t = todoItem { bar.removeStatusItem(t); todoItem = nil }
+            if let p = praticheItem { bar.removeStatusItem(p); praticheItem = nil }
+            if wantPratiche {
+                let p = bar.statusItem(withLength: NSStatusItem.squareLength)
+                p.button?.target = self
+                p.button?.action = #selector(openPratiche)
+                p.button?.toolTip = "Hyper+ — Pratiche"
+                praticheItem = p
+            }
+        }
+        if todoItem == nil {
+            let t = bar.statusItem(withLength: NSStatusItem.squareLength)
+            t.button?.target = self
+            t.button?.action = #selector(openTodo)
+            t.button?.toolTip = "Hyper+ — Da fare"
+            todoItem = t
+        }
+        let db = SharedDB.shared
+        let praticheDot = db.records("pratiche", deleted: false).contains { r in
+            guard let d = DateText.days(SharedDB.val(r, "fine")) else { return false }
+            return d >= 0 && d <= 7
+        }
+        let todoDot = db.records("todo", deleted: false).contains { r in
+            guard SharedDB.val(r, "fatto") != "1", let d = DateText.days(SharedDB.val(r, "entro")) else { return false }
+            return d <= 1
+        }
+        praticheItem?.button?.image = StatusController.slashIcon(dot: praticheDot)
+        todoItem?.button?.image = StatusController.dashIcon(dot: todoDot)
+    }
+
+    static func slashIcon(dot: Bool) -> NSImage {
+        let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+            NSColor.black.setStroke()
+            NSColor.black.setFill()
+            let p = NSBezierPath()
+            p.lineWidth = 1.7
+            p.lineCapStyle = .butt
+            p.move(to: NSPoint(x: 5, y: 2.5))
+            p.line(to: NSPoint(x: 12, y: 15.5))
+            p.stroke()
+            if dot { NSBezierPath(ovalIn: NSRect(x: 12.8, y: 1.5, width: 4.6, height: 4.6)).fill() }
+            return true
+        }
+        img.isTemplate = true
+        return img
+    }
+
+    static func dashIcon(dot: Bool) -> NSImage {
+        let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+            NSColor.black.setStroke()
+            NSColor.black.setFill()
+            let p = NSBezierPath()
+            p.lineWidth = 1.7
+            p.lineCapStyle = .butt
+            p.move(to: NSPoint(x: 3, y: 9))
+            p.line(to: NSPoint(x: 15, y: 9))
+            p.stroke()
+            if dot { NSBezierPath(ovalIn: NSRect(x: 12.8, y: 12.8, width: 4.6, height: 4.6)).fill() }
+            return true
+        }
+        img.isTemplate = true
+        return img
+    }
+
+    @objc private func openPratiche() {
+        RecordWindowController.pratiche.show()
+    }
+
+    @objc private func openTodo() {
+        RecordWindowController.todo.show()
     }
 
     private func updateIcon() {
@@ -192,6 +278,8 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         let unread = core.store.unread.count
         menu.addItem(action(unread > 0 ? "Apri chat (\(unread) da leggere)" : "Apri chat", #selector(openChat), key: "o"))
         menu.addItem(action("Invia file…", #selector(sendFilePanel), key: ""))
+        if core.isSP { menu.addItem(action("Pratiche", #selector(openPratiche), key: "")) }
+        menu.addItem(action("Da fare", #selector(openTodo), key: ""))
 
         if !core.transfers.isEmpty {
             menu.addItem(.separator())
