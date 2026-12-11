@@ -24,19 +24,57 @@ final class AppCore {
 
     private var timers: [Timer] = []
 
-    /// La sezione Pratiche è solo per chi ha scelto il logo Signorotto + Partners.
-    /// Società di questo Mac, ricavata dal logo scelto: "signorotto", "superconnective", "eightoclock" o "altro".
-    var myTeam: String {
+    // MARK: - Società
+
+    /// Tutte le società previste: quelle dei loghi inclusi + "Altro".
+    static let allTeams: [(id: String, title: String)] =
+        Style.bundledLogos.map { (id: String($0.id.dropFirst("Logo-".count)), title: $0.title) } + [(id: "altro", title: "Altro")]
+
+    static func teamTitle(_ t: String) -> String {
+        return allTeams.first { $0.id == t }?.title ?? t
+    }
+
+    /// Società suggerita dal logo (usata finché non si sceglie nulla in "Le mie società").
+    var logoTeam: String {
         let c = store.settings.logo ?? Style.defaultLogo
         let prefix = "bundle:Logo-"
         return c.hasPrefix(prefix) ? String(c.dropFirst(prefix.count)) : "altro"
     }
 
-    var teamTitle: String {
-        return Style.bundledLogos.first { $0.id == "Logo-" + myTeam }?.title ?? "Altro"
+    /// Società di cui fa parte chi usa questo Mac (anche più di una).
+    var myTeams: [String] {
+        if let t = store.settings.teams, !t.isEmpty { return t }
+        return [logoTeam]
     }
 
-    var isSP: Bool { return myTeam == "signorotto" }
+    /// Società principale: quella dei nuovi "Da fare" quando non se ne sceglie un'altra.
+    var myTeam: String { return myTeams.first ?? logoTeam }
+
+    var teamTitle: String { return myTeams.map { AppCore.teamTitle($0) }.joined(separator: ", ") }
+
+    /// La sezione Pratiche è solo per chi fa parte di Signorotto + Partners.
+    var isSP: Bool { return myTeams.contains("signorotto") }
+
+    func toggleTeam(_ t: String) {
+        var s = myTeams
+        if let i = s.firstIndex(of: t) {
+            guard s.count > 1 else { return }   // almeno una società
+            s.remove(at: i)
+        } else {
+            s.append(t)
+        }
+        store.settings.teams = s
+        SharedDB.shared.teams = Set(s)
+        for id in net.onlineIds { sendHello(to: id) }   // gli altri rispondono con i dati delle società aggiunte
+        changed()
+    }
+
+    func peerTeams(_ id: String) -> Set<String> {
+        guard let p = store.peers[id] else { return [] }
+        if let t = p.teams, !t.isEmpty { return Set(t) }
+        if let t = p.team, !t.isEmpty { return [t] }
+        return []
+    }
 
     // MARK: - Chiamata vocale ("Giulio ti sta cercando")
 
@@ -275,17 +313,17 @@ final class AppCore {
         return store.peers[id]?.name
     }
 
-    /// Persone della propria società (per assegnare i "Da fare").
-    func teamPeople() -> [(id: String, name: String)] {
-        let others = sortedPeers().filter { $0.team == myTeam }.map { (id: $0.id, name: $0.name) }
-        return [(id: myId, name: myName)] + others
+    /// Persone di una società (per assegnare i "Da fare").
+    func teamPeople(_ team: String) -> [(id: String, name: String)] {
+        let others = sortedPeers().filter { peerTeams($0.id).contains(team) }.map { (id: $0.id, name: $0.name) }
+        return (myTeams.contains(team) ? [(id: myId, name: myName)] : []) + others
     }
 
     func start() {
         let db = SharedDB.shared
         db.myId = myId
         db.myName = myName
-        db.team = myTeam
+        db.teams = Set(myTeams)
         db.onLocalChange = { [weak self] recs in
             guard let self = self else { return }
             for id in self.net.onlineIds { self.sendDB(to: id, recs) }
@@ -396,6 +434,7 @@ final class AppCore {
     func sendHello(to id: String) {
         var h = WireHeader(type: "hello", fromId: myId, fromName: myName)
         h.team = myTeam
+        h.teams = myTeams
         h.color = myColor
         h.birthday = store.settings.birthday ?? ""
         if let d = try? Data(contentsOf: avatarURL(myId)) {
@@ -412,8 +451,9 @@ final class AppCore {
     /// Le pratiche vanno solo ai Mac "Signorotto + Partners"; il "Da fare" a tutti.
     func sendDB(to id: String, _ recs: [Rec]) {
         // ogni società riceve solo i propri dati (pratiche: solo Signorotto + Partners)
-        guard let peerTeam = store.peers[id]?.team, !peerTeam.isEmpty else { return }
-        let out = recs.filter { SharedDB.teamOf($0) == peerTeam }
+        let pt = peerTeams(id)
+        guard !pt.isEmpty else { return }
+        let out = recs.filter { pt.contains(SharedDB.teamOf($0)) }
         guard !out.isEmpty else { return }
         var h = WireHeader(type: "db", fromId: myId, fromName: myName)
         h.db = out
@@ -421,7 +461,8 @@ final class AppCore {
     }
 
     private func receiveDB(_ recs: [Rec]) {
-        let accepted = recs.filter { SharedDB.teamOf($0) == myTeam }
+        let mine = Set(myTeams)
+        let accepted = recs.filter { mine.contains(SharedDB.teamOf($0)) }
         SharedDB.shared.merge(accepted)
     }
 
@@ -513,7 +554,7 @@ final class AppCore {
 
     func setLogo(_ choice: String) {
         store.settings.logo = choice
-        SharedDB.shared.team = myTeam
+        SharedDB.shared.teams = Set(myTeams)
         for id in net.onlineIds { sendHello(to: id) }   // gli altri Mac rispondono con i dati della nuova società   // gli altri sanno se fai parte di Signorotto + Partners
         changed()
     }
@@ -690,6 +731,7 @@ final class AppCore {
         p.name = h.fromName
         if h.type == "hello" {
             p.team = h.team ?? ""
+            p.teams = h.teams
             if let c = h.color { p.color = c }
             if let b = h.birthday { p.birthday = b }
             applyAvatar(h, to: &p)

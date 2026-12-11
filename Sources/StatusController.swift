@@ -317,6 +317,17 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         if core.hasMyPhoto { menu.addItem(action("Togli la mia foto", #selector(removePhoto), key: "")) }
         menu.addItem(action("Apri cartella file ricevuti", #selector(openFolder), key: ""))
         menu.addItem(action("Cambia cartella file ricevuti…", #selector(changeFolder), key: ""))
+        let teamsItem = NSMenuItem(title: "Le mie società", action: nil, keyEquivalent: "")
+        let tsub = NSMenu()
+        tsub.autoenablesItems = false
+        for t in AppCore.allTeams {
+            let i = action(t.title, #selector(toggleTeam(_:)), key: "")
+            i.representedObject = t.id
+            i.state = core.myTeams.contains(t.id) ? .on : .off
+            tsub.addItem(i)
+        }
+        teamsItem.submenu = tsub
+        menu.addItem(teamsItem)
         let logoItem = NSMenuItem(title: "Logo nella finestra", action: nil, keyEquivalent: "")
         let sub = NSMenu()
         sub.autoenablesItems = false
@@ -426,6 +437,11 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         if p.runModal() == .OK, let u = p.url {
             core.setReceiveFolder(u)
         }
+    }
+
+    @objc private func toggleTeam(_ sender: NSMenuItem) {
+        guard let t = sender.representedObject as? String else { return }
+        core.toggleTeam(t)
     }
 
     @objc private func pickLogo(_ sender: NSMenuItem) {

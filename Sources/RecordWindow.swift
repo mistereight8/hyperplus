@@ -8,6 +8,7 @@ struct ColumnSpec {
         case check
         case days(String)   // giorni mancanti alla data del campo indicato
         case person         // persona assegnata, con il suo colore
+        case team           // società (per chi ne segue più di una)
     }
     let key: String
     let title: String
@@ -54,6 +55,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
     static let todoSpecs: [ColumnSpec] = [
         ColumnSpec(key: "fatto", title: "Fatto", width: 40, kind: .check),
         ColumnSpec(key: "lavoro", title: "Lavoro", width: 280, kind: .text),
+        ColumnSpec(key: "_team", title: "Società", width: 150, kind: .team),
         ColumnSpec(key: "progetto", title: "Progetto", width: 170, kind: .text),
         ColumnSpec(key: "assegnato", title: "Assegnato a", width: 150, kind: .person),
         ColumnSpec(key: "entro", title: "Entro", width: 86, kind: .date),
@@ -85,6 +87,8 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
     private var hideDone = false
     private var onlyMine = false
     private var mineButton: TextButton?
+    private var companyFilter: String?          // nil = tutte le proprie società
+    private var companyButton: TextButton?
     private var sortKeys: [String]
     private var sortAsc = true
     private var reloadScheduled = false
@@ -153,6 +157,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         if doneKey != nil {
             doneButton = place("Nascondi fatti", 104) { [weak self] in self?.toggleDone() }
             mineButton = place("Solo i miei", 84) { [weak self] in self?.toggleMine() }
+            companyButton = place("Tutte le società", 150) { [weak self] in self?.chooseCompany() }
         }
         _ = place(newLabel, 130) { [weak self] in self?.newRecord() }
 
@@ -181,7 +186,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
                 cell.alignment = .center
                 tc.dataCell = cell
                 tc.isEditable = true
-            case .days, .person:
+            case .days, .person, .team:
                 let cell = NSTextFieldCell()
                 cell.font = Style.font(12.5)
                 cell.lineBreakMode = .byTruncatingTail
@@ -249,6 +254,11 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         if hideDone, let dk = doneKey {
             list = list.filter { SharedDB.val($0, dk) != "1" }
         }
+        let teams = AppCore.shared.myTeams
+        if let f = companyFilter, !teams.contains(f) { companyFilter = nil }
+        if let f = companyFilter, doneKey != nil {
+            list = list.filter { SharedDB.teamOf($0) == f }
+        }
         if onlyMine {
             let me = AppCore.shared.myId
             list = list.filter { SharedDB.val($0, "assegnatoId") == me }
@@ -266,6 +276,10 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         trashButton.text = showDeleted ? "Torna all'elenco" : "Eliminate"
         doneButton?.text = hideDone ? "Mostra fatti" : "Nascondi fatti"
         mineButton?.text = onlyMine ? "Tutti" : "Solo i miei"
+        let multi = teams.count > 1
+        companyButton?.isHidden = !multi
+        companyButton?.text = companyFilter.map { AppCore.teamTitle($0) + "  ▾" } ?? "Tutte le società  ▾"
+        table.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier("_team"))?.isHidden = !multi
     }
 
     private func metaText() -> String {
@@ -274,7 +288,8 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         if showDeleted { return "Cestino · \(rows.count) eliminate · tasto destro > Ripristina" }
         if let dk = doneKey {
             let done = active.filter { SharedDB.val($0, dk) == "1" }.count
-            return AppCore.shared.teamTitle + "  ·  \(active.count - done) da fare  ·  \(done) fatti  ·  doppio clic su una cella per modificarla"
+            let who = companyFilter.map { AppCore.teamTitle($0) } ?? AppCore.shared.teamTitle
+            return who + "  ·  \(active.count - done) da fare  ·  \(done) fatti  ·  doppio clic su una cella per modificarla"
         }
         let soon = active.filter { r in
             guard let d = DateText.days(SharedDB.val(r, "fine")) else { return false }
@@ -313,6 +328,8 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         case .date: return DateText.display(SharedDB.val(r, s.key))
         case .days(let from): return DateText.daysText(SharedDB.val(r, from))
         case .text: return SharedDB.val(r, s.key)
+        case .team:
+            return AppCore.teamTitle(SharedDB.teamOf(r))
         case .person:
             let pid = SharedDB.val(r, s.key + "Id")
             let name = (pid.isEmpty ? nil : AppCore.shared.personName(pid)) ?? SharedDB.val(r, s.key)
@@ -339,7 +356,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
                 return
             }
             v = p
-        case .days, .person:
+        case .days, .person, .team:
             return
         case .text:
             v = ((object as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -350,7 +367,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
     func tableView(_ tableView: NSTableView, shouldEdit tableColumn: NSTableColumn?, row: Int) -> Bool {
         guard let s = spec(tableColumn), !showDeleted else { return false }
         switch s.kind {
-        case .days, .person: return false
+        case .days, .person, .team: return false
         default: return true
         }
     }
@@ -400,7 +417,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
 
     private func newRecord() {
         if showDeleted { toggleDeleted() }
-        let id = SharedDB.shared.create(col)
+        let id = SharedDB.shared.create(col, team: col == "pratiche" ? "signorotto" : (companyFilter ?? AppCore.shared.myTeam))
         reload()
         guard let i = rows.firstIndex(where: { $0.id == id }) else { return }
         table.selectRowIndexes(IndexSet(integer: i), byExtendingSelection: false)
@@ -427,13 +444,26 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         let row = table.clickedRow, colIndex = table.clickedColumn
         guard !showDeleted, row >= 0, row < rows.count, colIndex >= 0, colIndex < table.tableColumns.count,
               let s = spec(table.tableColumns[colIndex]) else { return }
-        guard case .person = s.kind else { return }
         assignTarget = rows[row].id
         let m = NSMenu()
         m.autoenablesItems = false
         let core = AppCore.shared
+        if case .team = s.kind {
+            let cur = SharedDB.teamOf(rows[row])
+            for t in core.myTeams {
+                let i = NSMenuItem(title: AppCore.teamTitle(t), action: #selector(setTeam(_:)), keyEquivalent: "")
+                i.target = self
+                i.representedObject = t
+                i.state = t == cur ? .on : .off
+                m.addItem(i)
+            }
+            let r = table.frameOfCell(atColumn: colIndex, row: row)
+            m.popUp(positioning: nil, at: NSPoint(x: r.minX, y: r.maxY + 2), in: table)
+            return
+        }
+        guard case .person = s.kind else { return }
         let current = SharedDB.val(rows[row], "assegnatoId")
-        for p in core.teamPeople() {
+        for p in core.teamPeople(SharedDB.teamOf(rows[row])) {
             let i = NSMenuItem(title: p.id == core.myId ? p.name + " (tu)" : p.name, action: #selector(assign(_:)), keyEquivalent: "")
             i.target = self
             i.representedObject = p.id
@@ -448,6 +478,39 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         m.addItem(none)
         let r = table.frameOfCell(atColumn: colIndex, row: row)
         m.popUp(positioning: nil, at: NSPoint(x: r.minX, y: r.maxY + 2), in: table)
+    }
+
+    @objc private func setTeam(_ sender: NSMenuItem) {
+        guard let id = assignTarget, let t = sender.representedObject as? String else { return }
+        assignTarget = nil
+        SharedDB.shared.set(id, col: col, ["_team": t])
+    }
+
+    private func chooseCompany() {
+        let m = NSMenu()
+        m.autoenablesItems = false
+        let all = NSMenuItem(title: "Tutte le società", action: #selector(pickCompany(_:)), keyEquivalent: "")
+        all.target = self
+        all.representedObject = ""
+        all.state = companyFilter == nil ? .on : .off
+        m.addItem(all)
+        m.addItem(.separator())
+        for t in AppCore.shared.myTeams {
+            let i = NSMenuItem(title: AppCore.teamTitle(t), action: #selector(pickCompany(_:)), keyEquivalent: "")
+            i.target = self
+            i.representedObject = t
+            i.state = companyFilter == t ? .on : .off
+            m.addItem(i)
+        }
+        if let b = companyButton {
+            m.popUp(positioning: nil, at: NSPoint(x: 0, y: b.bounds.height + 2), in: b)
+        }
+    }
+
+    @objc private func pickCompany(_ sender: NSMenuItem) {
+        guard let t = sender.representedObject as? String else { return }
+        companyFilter = t.isEmpty ? nil : t
+        reload()
     }
 
     @objc private func assign(_ sender: NSMenuItem) {
@@ -565,6 +628,8 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
                 case .days(let from): return esc(DateText.daysText(SharedDB.val(r, from)))
                 case .check: return SharedDB.val(r, s.key) == "1" ? "sì" : ""
                 case .text: return esc(SharedDB.val(r, s.key))
+                case .team:
+                    return esc(AppCore.teamTitle(SharedDB.teamOf(r)))
                 case .person:
                     let pid = SharedDB.val(r, s.key + "Id")
                     return esc((pid.isEmpty ? nil : AppCore.shared.personName(pid)) ?? SharedDB.val(r, s.key))

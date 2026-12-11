@@ -5,7 +5,8 @@ import Foundation
 struct Peer: Codable {
     var id: String
     var name: String
-    var team: String? = nil   // società scelta con il logo (es. "signorotto")
+    var team: String? = nil   // società principale (es. "signorotto")
+    var teams: [String]? = nil // tutte le società di cui fa parte
     var color: Int? = nil     // colore personale (indice in Style.personColors)
     var avatarHash: String? = nil
     var birthday: String? = nil
@@ -71,6 +72,7 @@ struct WireHeader: Codable {
     var group: WorkGroup? = nil
     var date: Date? = nil
     var team: String? = nil
+    var teams: [String]? = nil
     var color: Int? = nil
     var avatar: Data? = nil        // foto personale (JPEG quadrato 160 px)
     var avatarHash: String? = nil  // "" = nessuna foto
@@ -99,6 +101,7 @@ struct Settings: Codable {
     var colorIndex: Int? = nil
     var rings: Bool? = nil   // nil = chiamate vocali attive
     var birthday: String? = nil   // "MM-dd", senza anno
+    var teams: [String]? = nil    // società di cui fa parte (nil = quella del logo)
 }
 
 // MARK: - Archivio locale (~/Library/Application Support/Hyperplus)

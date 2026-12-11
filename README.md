@@ -88,12 +88,12 @@ installata, oppure con una chiavetta o una cartella condivisa.
 
 ## Pratiche e Da fare (dati condivisi)
 
-- **/** nella barra in alto: registro **Pratiche**. Compare solo sui Mac che hanno scelto il logo Signorotto + Partners,
+- **/** nella barra in alto: registro **Pratiche**. Compare solo a chi ha spuntato Signorotto + Partners in *Le mie società*,
   e i dati delle pratiche viaggiano solo tra quei Mac. Nota: è una separazione pratica, non una protezione:
-  chiunque scelga quel logo entra nel gruppo.
-- **−** nella barra in alto: elenco **Da fare**, separato per società: ognuno vede e riceve solo quelli della società
-  del logo scelto (Signorotto + Partners, Super Connective, eight o' clock; chi usa un logo personale o nessuno
-  finisce nel gruppo "Altro").
+  chiunque spunti quella società entra nel gruppo.
+- **−** nella barra in alto: elenco **Da fare**, separato per società: ognuno vede e riceve solo quelli delle società
+  spuntate in menu "+" > *Le mie società* (anche più di una; all'inizio vale quella del logo). Chi ne segue più di una
+  ha la colonna *Società* e il filtro *Tutte le società*. Il logo è solo estetico.
 - Ognuno ha un **colore personale** (menu "+" > *Il mio colore*). Nei "Da fare" un clic sulla colonna *Assegnato a*
   apre l'elenco delle persone della società con il loro colore; *Solo i miei* mostra solo i lavori assegnati a te.
 - Doppio clic su una cella per modificarla; date come 3/5/2026 o 03/05/26. Ordinamento cliccando sull'intestazione.

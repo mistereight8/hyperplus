@@ -41,9 +41,9 @@ final class SharedDB {
     private let url: URL
     var myId = ""
     var myName = ""
-    /// Società di questo Mac (dal logo scelto): si vedono solo i dati della propria società.
-    var team = "signorotto" {
-        didSet { if team != oldValue { NotificationCenter.default.post(name: .dbChanged, object: nil) } }
+    /// Società di questo Mac: si vedono solo i dati delle proprie società.
+    var teams: Set<String> = ["signorotto"] {
+        didSet { if teams != oldValue { NotificationCenter.default.post(name: .dbChanged, object: nil) } }
     }
 
     /// Le pratiche sono di Signorotto + Partners; i "Da fare" della società che li ha creati.
@@ -80,7 +80,7 @@ final class SharedDB {
     }
 
     func records(_ col: String, deleted: Bool) -> [Rec] {
-        return recs.values.filter { $0.col == col && isDeleted($0) == deleted && SharedDB.teamOf($0) == team }
+        return recs.values.filter { $0.col == col && isDeleted($0) == deleted && teams.contains(SharedDB.teamOf($0)) }
     }
 
     var all: [Rec] { return Array(recs.values) }
@@ -104,7 +104,7 @@ final class SharedDB {
         NotificationCenter.default.post(name: .dbChanged, object: nil)
     }
 
-    func create(_ col: String) -> String {
+    func create(_ col: String, team: String) -> String {
         let id = UUID().uuidString
         set(id, col: col, ["_del": "0", "_creato": DateText.iso.string(from: Date()), "_team": team])
         return id
