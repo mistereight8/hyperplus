@@ -197,13 +197,14 @@ enum DateText {
         return iso.string(from: d)
     }
 
-    /// Giorni da oggi alla data (negativo = passata).
+    /// Ora "HH:mm" di una timbratura.
     static func hhmm(_ ts: String) -> String {
         guard let d = isoStamp.date(from: ts) else { return "" }
         let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "HH:mm"
         return f.string(from: d)
     }
 
+    /// Giorni da oggi alla data (negativo = passata).
     static func days(_ s: String) -> Int? {
         guard let d = iso.date(from: s) else { return nil }
         let cal = Calendar.current

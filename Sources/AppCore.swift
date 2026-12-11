@@ -613,7 +613,7 @@ final class AppCore {
             .filter { SharedDB.val($0, "persona") == myId && SharedDB.val($0, "giorno") == today }
             .sorted { SharedDB.val($0, "ts") < SharedDB.val($1, "ts") }
         guard let last = mine.last else { return nil }
-        return (SharedDB.val(last, "kind"), SharedDB.hhmm(SharedDB.val(last, "ts")))
+        return (SharedDB.val(last, "kind"), DateText.hhmm(SharedDB.val(last, "ts")))
     }
 
     // MARK: - Dati condivisi

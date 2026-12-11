@@ -144,7 +144,7 @@ final class PresenzeWindowController: NSObject, NSWindowDelegate, NSTableViewDat
                let a = DateText.isoStamp.date(from: inTs), let b = DateText.isoStamp.date(from: outTs) {
                 mins = Int(b.timeIntervalSince(a) / 60)
             }
-            return Row(day: day, entrata: SharedDB.hhmm(inTs), uscita: SharedDB.hhmm(outTs), minutes: mins)
+            return Row(day: day, entrata: DateText.hhmm(inTs), uscita: DateText.hhmm(outTs), minutes: mins)
         }
         let total = rows.compactMap { $0.minutes }.reduce(0, +)
         totalLabel.attributedStringValue = Style.label(rows.isEmpty ? "Nessuna timbratura in questo mese"
