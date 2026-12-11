@@ -88,11 +88,11 @@ installata, oppure con una chiavetta o una cartella condivisa.
 
 ## Pratiche e Da fare (dati condivisi)
 
-- **/** nella barra in alto: registro **Pratiche**. Compare solo a chi ha spuntato Signorotto + Partners in *I miei dipartimenti*,
+- **/** nella barra in alto: registro **Pratiche**. Compare solo a chi ha spuntato Signorotto + Partners in *Dipartimenti*,
   e i dati delle pratiche viaggiano solo tra quei Mac. Nota: è una separazione pratica, non una protezione:
   chiunque spunti quel dipartimento entra nel gruppo.
 - **−** nella barra in alto: elenco **Da fare**, separato per dipartimento: ognuno vede e riceve solo quelli dei dipartimenti
-  spuntati in menu "+" > *I miei dipartimenti* (anche più di una; all'inizio vale quella del logo). Chi ne segue più di una
+  spuntati in menu "+" > *Dipartimenti* (anche più di una; all'inizio vale quella del logo). Chi ne segue più di una
   ha la colonna *Dipartimento* e il filtro *Tutti i dipartimenti*. Il logo è solo estetico.
 - Ognuno ha un **colore personale** (menu "+" > *Il mio colore*). Nei "Da fare" un clic sulla colonna *Assegnato a*
   apre l'elenco delle persone della società con il loro colore; *Solo i miei* mostra solo i lavori assegnati a te.
