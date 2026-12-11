@@ -25,12 +25,24 @@ final class AppCore {
     private var timers: [Timer] = []
 
     /// La sezione Pratiche è solo per chi ha scelto il logo Signorotto + Partners.
-    var isSP: Bool { return (store.settings.logo ?? Style.defaultLogo) == Style.defaultLogo }
+    /// Società di questo Mac, ricavata dal logo scelto: "signorotto", "superconnective", "eightoclock" o "altro".
+    var myTeam: String {
+        let c = store.settings.logo ?? Style.defaultLogo
+        let prefix = "bundle:Logo-"
+        return c.hasPrefix(prefix) ? String(c.dropFirst(prefix.count)) : "altro"
+    }
+
+    var teamTitle: String {
+        return Style.bundledLogos.first { $0.id == "Logo-" + myTeam }?.title ?? "Altro"
+    }
+
+    var isSP: Bool { return myTeam == "signorotto" }
 
     func start() {
         let db = SharedDB.shared
         db.myId = myId
         db.myName = myName
+        db.team = myTeam
         db.onLocalChange = { [weak self] recs in
             guard let self = self else { return }
             for id in self.net.onlineIds { self.sendDB(to: id, recs) }
@@ -138,7 +150,7 @@ final class AppCore {
 
     func sendHello(to id: String) {
         var h = WireHeader(type: "hello", fromId: myId, fromName: myName)
-        h.team = isSP ? "sp" : ""
+        h.team = myTeam
         net.send(to: id, header: h, fileURL: nil, label: "") { _ in }
     }
 
@@ -146,8 +158,9 @@ final class AppCore {
 
     /// Le pratiche vanno solo ai Mac "Signorotto + Partners"; il "Da fare" a tutti.
     func sendDB(to id: String, _ recs: [Rec]) {
-        let peerSP = store.peers[id]?.team == "sp"
-        let out = recs.filter { $0.col != "pratiche" || (peerSP && isSP) }
+        // ogni società riceve solo i propri dati (pratiche: solo Signorotto + Partners)
+        guard let peerTeam = store.peers[id]?.team, !peerTeam.isEmpty else { return }
+        let out = recs.filter { SharedDB.teamOf($0) == peerTeam }
         guard !out.isEmpty else { return }
         var h = WireHeader(type: "db", fromId: myId, fromName: myName)
         h.db = out
@@ -155,7 +168,7 @@ final class AppCore {
     }
 
     private func receiveDB(_ recs: [Rec]) {
-        let accepted = recs.filter { $0.col != "pratiche" || isSP }
+        let accepted = recs.filter { SharedDB.teamOf($0) == myTeam }
         SharedDB.shared.merge(accepted)
     }
 
@@ -247,7 +260,8 @@ final class AppCore {
 
     func setLogo(_ choice: String) {
         store.settings.logo = choice
-        for id in net.onlineIds { sendHello(to: id) }   // gli altri sanno se fai parte di Signorotto + Partners
+        SharedDB.shared.team = myTeam
+        for id in net.onlineIds { sendHello(to: id) }   // gli altri Mac rispondono con i dati della nuova società   // gli altri sanno se fai parte di Signorotto + Partners
         changed()
     }
 

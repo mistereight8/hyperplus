@@ -41,6 +41,17 @@ final class SharedDB {
     private let url: URL
     var myId = ""
     var myName = ""
+    /// Società di questo Mac (dal logo scelto): si vedono solo i dati della propria società.
+    var team = "signorotto" {
+        didSet { if team != oldValue { NotificationCenter.default.post(name: .dbChanged, object: nil) } }
+    }
+
+    /// Le pratiche sono di Signorotto + Partners; i "Da fare" della società che li ha creati.
+    static func teamOf(_ r: Rec) -> String {
+        if r.col == "pratiche" { return "signorotto" }
+        let t = val(r, "_team")
+        return t.isEmpty ? "signorotto" : t
+    }
     /// Chiamata a ogni modifica locale: AppCore la inoltra agli altri Mac.
     var onLocalChange: (([Rec]) -> Void)?
 
@@ -69,7 +80,7 @@ final class SharedDB {
     }
 
     func records(_ col: String, deleted: Bool) -> [Rec] {
-        return recs.values.filter { $0.col == col && isDeleted($0) == deleted }
+        return recs.values.filter { $0.col == col && isDeleted($0) == deleted && SharedDB.teamOf($0) == team }
     }
 
     var all: [Rec] { return Array(recs.values) }
@@ -95,7 +106,7 @@ final class SharedDB {
 
     func create(_ col: String) -> String {
         let id = UUID().uuidString
-        set(id, col: col, ["_del": "0", "_creato": DateText.iso.string(from: Date())])
+        set(id, col: col, ["_del": "0", "_creato": DateText.iso.string(from: Date()), "_team": team])
         return id
     }
 

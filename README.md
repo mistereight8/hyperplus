@@ -90,7 +90,9 @@ installata, oppure con una chiavetta o una cartella condivisa.
 - **/** nella barra in alto: registro **Pratiche**. Compare solo sui Mac che hanno scelto il logo Signorotto + Partners,
   e i dati delle pratiche viaggiano solo tra quei Mac. Nota: è una separazione pratica, non una protezione:
   chiunque scelga quel logo entra nel gruppo.
-- **−** nella barra in alto: elenco **Da fare**, condiviso con tutti.
+- **−** nella barra in alto: elenco **Da fare**, separato per società: ognuno vede e riceve solo quelli della società
+  del logo scelto (Signorotto + Partners, Super Connective, eight o' clock; chi usa un logo personale o nessuno
+  finisce nel gruppo "Altro").
 - Doppio clic su una cella per modificarla; date come 3/5/2026 o 03/05/26. Ordinamento cliccando sull'intestazione.
 - Tasto destro: *Storico modifiche…* (chi ha cambiato cosa e quando), *Elimina*. Le righe eliminate restano in *Eliminate*
   e si ripristinano.

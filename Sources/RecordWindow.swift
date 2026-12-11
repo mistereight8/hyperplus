@@ -263,7 +263,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         if showDeleted { return "Cestino · \(rows.count) eliminate · tasto destro > Ripristina" }
         if let dk = doneKey {
             let done = active.filter { SharedDB.val($0, dk) == "1" }.count
-            return "\(active.count - done) da fare  ·  \(done) fatti  ·  doppio clic su una cella per modificarla"
+            return AppCore.shared.teamTitle + "  ·  \(active.count - done) da fare  ·  \(done) fatti  ·  doppio clic su una cella per modificarla"
         }
         let soon = active.filter { r in
             guard let d = DateText.days(SharedDB.val(r, "fine")) else { return false }

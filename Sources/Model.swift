@@ -5,7 +5,7 @@ import Foundation
 struct Peer: Codable {
     var id: String
     var name: String
-    var team: String? = nil   // "sp" = ha scelto il logo Signorotto + Partners
+    var team: String? = nil   // società scelta con il logo (es. "signorotto")
 }
 
 enum ConvKind: String, Codable {
