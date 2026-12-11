@@ -365,9 +365,6 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         }
         colorItem.submenu = colors
         menu.addItem(colorItem)
-        let rg = action("Ricevi chiamate vocali", #selector(toggleRings), key: "")
-        rg.state = core.ringsOn ? .on : .off
-        menu.addItem(rg)
         let snd = action("Suono all'arrivo di messaggi e file", #selector(toggleSounds), key: "")
         snd.state = core.soundsOn ? .on : .off
         menu.addItem(snd)

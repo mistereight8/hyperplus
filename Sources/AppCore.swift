@@ -127,10 +127,16 @@ final class AppCore {
     }
 
     /// Suono + voce italiana di macOS.
+    /// Sempre attiva. Se sei in call (fotocamera o microfono in uso) resta solo la notifica, senza suono.
+    /// Se il volume è sotto 1/4 (o in muto) lo alza a 1/4 per l'annuncio e poi lo rimette com'era.
     private func announce(_ name: String) {
-        guard ringsOn else { return }
+        if CallDetector.inCall() { return }
+        let previous = SystemVolume.ensureAtLeast(25)
         NSSound(named: "Hero")?.play()
         speak(name + " ti sta cercando", after: 1.3)
+        if let p = previous {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { SystemVolume.restore(p) }
+        }
     }
 
     private func speak(_ text: String, after delay: Double) {

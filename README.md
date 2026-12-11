@@ -108,6 +108,8 @@ installata, oppure con una chiavetta o una cartella condivisa.
 ## Chiamate e compleanni
 
 - **Chiama** (in alto nella chat di una persona o di un gruppo, oppure ⌥ sul nome nel menu "+"): il Mac dell'altro
-  suona e una voce dice "Giulio ti sta cercando". Si disattiva da *Ricevi chiamate vocali*. Serve il volume acceso.
+  suona e una voce dice "<nome di chi chiama> ti sta cercando". Non si disattiva. Se il volume è sotto 1/4 o in muto,
+  lo porta a 1/4 per l'annuncio e poi lo rimette com'era. Se la fotocamera o il microfono sono in uso (sei in call),
+  niente suono: arriva solo la notifica.
 - **Il mio compleanno…** (menu "+"): giorno e mese. Quel giorno gli altri ricevono un avviso (clic per scrivere gli auguri)
   e al festeggiato l'app suona, dice "Tanti auguri" e mostra un messaggio.
