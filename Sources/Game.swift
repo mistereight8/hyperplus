@@ -200,12 +200,20 @@ final class GameView: NSView {
         return map[ty][tx]
     }
 
-    private func collides(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> Bool {
+    /// Solai "#" sempre pieni. Travi "=" attraversabili da sotto: bloccano solo chi scende
+    /// e stava sopra il loro filo superiore (beamsBelow = quota dei piedi prima del movimento).
+    private func collides(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, beamsBelow: CGFloat? = nil) -> Bool {
         let x0 = Int(floor(x / T)), x1 = Int(floor((x + w - 0.01) / T))
-        let y0 = Int(floor(y / T)), y1 = Int(floor((y + h - 0.01) / T))
-        if y0 < 0 { return false }
+        let y0 = max(0, Int(floor(y / T))), y1 = Int(floor((y + h - 0.01) / T))
+        if y1 < y0 { return false }
         for ty in y0...y1 {
-            for tx in x0...x1 where solid(tx, ty) { return true }
+            for tx in x0...x1 {
+                if tx < 0 { return true }
+                guard ty < map.count, tx < map[ty].count else { continue }
+                let c = map[ty][tx]
+                if c == "#" { return true }
+                if c == "=", let feet = beamsBelow, CGFloat(ty) * T >= feet - 0.5 { return true }
+            }
         }
         return false
     }
@@ -232,7 +240,7 @@ final class GameView: NSView {
 
         // salto e gravità
         if pressed(126, 49, 13) && onGround {
-            vy = -9.4
+            vy = -10.5
             onGround = false
             NSSound(named: "Pop")?.play()
         }
@@ -240,7 +248,7 @@ final class GameView: NSView {
         vy = min(vy + 0.55, 10)
         var ny = py + vy
         onGround = false
-        if collides(px, ny, pw, ph) {
+        if collides(px, ny, pw, ph, beamsBelow: vy > 0 ? py + ph : nil) {
             if vy > 0 {
                 ny = floor((ny + ph) / T) * T - ph - 0.01
                 onGround = true
@@ -279,7 +287,7 @@ final class GameView: NSView {
         for i in enemies.indices where enemies[i].alive {
             var e = enemies[i]
             let ahead = e.vx > 0 ? e.x + 16 + e.vx : e.x + e.vx
-            let wall = collides(e.x + e.vx, e.y, 16, 16)
+            let wall = collides(e.x + e.vx, e.y, 16, 16, beamsBelow: nil)
             let gap = !solid(Int(floor(ahead / T)), Int(floor((e.y + 17) / T)))
             if wall || gap { e.vx = -e.vx } else { e.x += e.vx }
             enemies[i] = e
