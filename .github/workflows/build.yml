@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-15
@@ -12,7 +15,6 @@ jobs:
 
       - name: Seleziona Xcode 26 (o 16) - compatibili con macOS 10.14
         run: |
-          ls -d /Applications/Xcode*.app
           X=$(ls -d /Applications/Xcode_26*.app /Applications/Xcode_16*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
           if [ -z "$X" ]; then echo "Nessun Xcode 26/16 trovato"; exit 1; fi
           echo "Uso $X"
@@ -23,7 +25,20 @@ jobs:
           chmod +x build.sh
           ./build.sh
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Hyperplus
-          path: build/Hyperplus.zip
+      - name: Verifica lo zip (scompatta e controlla la firma)
+        run: |
+          rm -rf /tmp/check && mkdir -p /tmp/check
+          ditto -x -k build/Hyperplus.zip /tmp/check
+          ls -la /tmp/check
+          codesign --verify --deep --strict "/tmp/check/Hyper+.app"
+          test -x "/tmp/check/Hyper+.app/Contents/MacOS/Hyperplus"
+          echo "zip OK"
+
+      - name: Pubblica come release (download diretto)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          gh release create "$TAG" build/Hyperplus.zip -R "${{ github.repository }}" \
+            --title "Hyper+ $TAG" --notes "Scarica Hyperplus.zip, scompattalo e trascina Hyper+.app in Applicazioni." --latest
