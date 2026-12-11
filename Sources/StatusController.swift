@@ -317,7 +317,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         if core.hasMyPhoto { menu.addItem(action("Togli la mia foto", #selector(removePhoto), key: "")) }
         menu.addItem(action("Apri cartella file ricevuti", #selector(openFolder), key: ""))
         menu.addItem(action("Cambia cartella file ricevuti…", #selector(changeFolder), key: ""))
-        let teamsItem = NSMenuItem(title: "Le mie società", action: nil, keyEquivalent: "")
+        let teamsItem = NSMenuItem(title: "I miei dipartimenti", action: nil, keyEquivalent: "")
         let tsub = NSMenu()
         tsub.autoenablesItems = false
         for t in AppCore.allTeams {

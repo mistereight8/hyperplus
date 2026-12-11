@@ -34,7 +34,7 @@ final class AppCore {
         return allTeams.first { $0.id == t }?.title ?? t
     }
 
-    /// Società suggerita dal logo (usata finché non si sceglie nulla in "Le mie società").
+    /// Società suggerita dal logo (usata finché non si sceglie nulla in "I miei dipartimenti").
     var logoTeam: String {
         let c = store.settings.logo ?? Style.defaultLogo
         let prefix = "bundle:Logo-"

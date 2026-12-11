@@ -55,7 +55,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
     static let todoSpecs: [ColumnSpec] = [
         ColumnSpec(key: "fatto", title: "Fatto", width: 40, kind: .check),
         ColumnSpec(key: "lavoro", title: "Lavoro", width: 280, kind: .text),
-        ColumnSpec(key: "_team", title: "Società", width: 150, kind: .team),
+        ColumnSpec(key: "_team", title: "Dipartimento", width: 150, kind: .team),
         ColumnSpec(key: "progetto", title: "Progetto", width: 170, kind: .text),
         ColumnSpec(key: "assegnato", title: "Assegnato a", width: 150, kind: .person),
         ColumnSpec(key: "entro", title: "Entro", width: 86, kind: .date),
@@ -157,7 +157,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         if doneKey != nil {
             doneButton = place("Nascondi fatti", 104) { [weak self] in self?.toggleDone() }
             mineButton = place("Solo i miei", 84) { [weak self] in self?.toggleMine() }
-            companyButton = place("Tutte le società", 150) { [weak self] in self?.chooseCompany() }
+            companyButton = place("Tutti i dipartimenti", 150) { [weak self] in self?.chooseCompany() }
         }
         _ = place(newLabel, 130) { [weak self] in self?.newRecord() }
 
@@ -278,7 +278,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         mineButton?.text = onlyMine ? "Tutti" : "Solo i miei"
         let multi = teams.count > 1
         companyButton?.isHidden = !multi
-        companyButton?.text = companyFilter.map { AppCore.teamTitle($0) + "  ▾" } ?? "Tutte le società  ▾"
+        companyButton?.text = companyFilter.map { AppCore.teamTitle($0) + "  ▾" } ?? "Tutti i dipartimenti  ▾"
         table.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier("_team"))?.isHidden = !multi
     }
 
@@ -489,7 +489,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
     private func chooseCompany() {
         let m = NSMenu()
         m.autoenablesItems = false
-        let all = NSMenuItem(title: "Tutte le società", action: #selector(pickCompany(_:)), keyEquivalent: "")
+        let all = NSMenuItem(title: "Tutti i dipartimenti", action: #selector(pickCompany(_:)), keyEquivalent: "")
         all.target = self
         all.representedObject = ""
         all.state = companyFilter == nil ? .on : .off
