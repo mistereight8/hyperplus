@@ -35,6 +35,8 @@ for f in Resources/Logo-*.png Resources/Logo-*.pdf; do
   cp "$f" "$APPDIR/Contents/Resources/"
 done
 shopt -u nullglob
+# Easter egg: il gioco "Cantiere"
+cp Resources/cantiere.html "$APPDIR/Contents/Resources/"
 
 if [ -f Resources/AppIcon.png ]; then
   ICONSET="$OUT/AppIcon.iconset"

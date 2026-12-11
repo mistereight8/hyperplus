@@ -113,3 +113,16 @@ installata, oppure con una chiavetta o una cartella condivisa.
   niente suono: arriva solo la notifica.
 - **Il mio compleanno…** (menu "+"): giorno e mese. Quel giorno gli altri ricevono un avviso (clic per scrivere gli auguri)
   e al festeggiato l'app suona, dice "Tanti auguri" e mostra un messaggio.
+
+## Easter egg "Cantiere"
+
+Scrivi `cantiere di merda` in una chat. Il gioco è `Resources/cantiere.html` (un'unica pagina con motore e livelli) e
+l'app lo apre in una finestra WebKit, passando le persone dell'ufficio con le loro foto: il primo personaggio è chi usa il Mac.
+
+- Livello 1 · Permesso di costruire: bosco → studio → cantiere, boss il tecnico comunale
+- Livello 2 · Strutture: pallet della gru, boss il capo cantiere
+- Livello 3 · Finiture: ascensori di cantiere e cavi scoperti, boss il committente che vuole l'agibilità
+- Segreto "As built": porta nascosta in alto nel livello 1 (porta al livello 2)
+- Segreto segreto "Impianto fognario": tombino nascosto dentro l'As built (porta al livello 3)
+
+I sorgenti per rigenerare la pagina sono in `tools/cantiere/` (`levels.py` crea i livelli, `engine.js` è il motore).

@@ -243,6 +243,11 @@ final class AppCore {
         return avatarDir.appendingPathComponent(id + ".jpg")
     }
 
+    /// JPEG della foto (già ritagliata sul volto), per passarla al gioco.
+    func avatarJPEG(_ id: String) -> Data? {
+        return try? Data(contentsOf: avatarURL(id))
+    }
+
     func avatar(_ id: String) -> NSImage? {
         if let c = avatarCache[id] { return c }
         guard let img = NSImage(contentsOf: avatarURL(id)) else { return nil }
