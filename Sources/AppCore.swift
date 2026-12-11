@@ -38,6 +38,39 @@ final class AppCore {
 
     var isSP: Bool { return myTeam == "signorotto" }
 
+    // MARK: - Colori personali
+
+    /// Colore automatico stabile, finché la persona non ne sceglie uno.
+    func autoColor(_ id: String) -> Int {
+        let sum = id.unicodeScalars.reduce(0) { $0 + Int($1.value) }
+        return sum % Style.personColors.count
+    }
+
+    var myColor: Int { return store.settings.colorIndex ?? autoColor(myId) }
+
+    func colorOf(_ id: String) -> Int {
+        if id == myId { return myColor }
+        return store.peers[id]?.color ?? autoColor(id)
+    }
+
+    func setColor(_ i: Int) {
+        store.settings.colorIndex = i
+        for id in net.onlineIds { sendHello(to: id) }
+        changed()
+        NotificationCenter.default.post(name: .dbChanged, object: nil)
+    }
+
+    func personName(_ id: String) -> String? {
+        if id == myId { return myName }
+        return store.peers[id]?.name
+    }
+
+    /// Persone della propria società (per assegnare i "Da fare").
+    func teamPeople() -> [(id: String, name: String)] {
+        let others = sortedPeers().filter { $0.team == myTeam }.map { (id: $0.id, name: $0.name) }
+        return [(id: myId, name: myName)] + others
+    }
+
     func start() {
         let db = SharedDB.shared
         db.myId = myId
@@ -151,6 +184,7 @@ final class AppCore {
     func sendHello(to id: String) {
         var h = WireHeader(type: "hello", fromId: myId, fromName: myName)
         h.team = myTeam
+        h.color = myColor
         net.send(to: id, header: h, fileURL: nil, label: "") { _ in }
     }
 
@@ -435,7 +469,10 @@ final class AppCore {
         guard h.fromId != myId else { return }
         var p = store.peers[h.fromId] ?? Peer(id: h.fromId, name: h.fromName)
         p.name = h.fromName
-        if h.type == "hello" { p.team = h.team ?? "" }
+        if h.type == "hello" {
+            p.team = h.team ?? ""
+            if let c = h.color { p.color = c }
+        }
         store.peers[h.fromId] = p
     }
 

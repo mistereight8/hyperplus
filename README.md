@@ -93,6 +93,8 @@ installata, oppure con una chiavetta o una cartella condivisa.
 - **−** nella barra in alto: elenco **Da fare**, separato per società: ognuno vede e riceve solo quelli della società
   del logo scelto (Signorotto + Partners, Super Connective, eight o' clock; chi usa un logo personale o nessuno
   finisce nel gruppo "Altro").
+- Ognuno ha un **colore personale** (menu "+" > *Il mio colore*). Nei "Da fare" un clic sulla colonna *Assegnato a*
+  apre l'elenco delle persone della società con il loro colore; *Solo i miei* mostra solo i lavori assegnati a te.
 - Doppio clic su una cella per modificarla; date come 3/5/2026 o 03/05/26. Ordinamento cliccando sull'intestazione.
 - Tasto destro: *Storico modifiche…* (chi ha cambiato cosa e quando), *Elimina*. Le righe eliminate restano in *Eliminate*
   e si ripristinano.

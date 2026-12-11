@@ -14,6 +14,33 @@ enum Style {
     static var rule: NSColor { return blueprint ? NSColor(white: 1, alpha: 0.28) : NSColor.separatorColor }
     static var sidebar: NSColor { return blueprint ? NSColor(srgbRed: 0.086, green: 0.247, blue: 0.467, alpha: 1) : NSColor.windowBackgroundColor }
 
+    /// Colori personali per i "Da fare" (tinte sobrie, il vermiglio resta per gli avvisi).
+    static let personColors: [(name: String, color: NSColor)] = [
+        ("Blu", NSColor(srgbRed: 0.216, green: 0.541, blue: 0.867, alpha: 1)),
+        ("Verde acqua", NSColor(srgbRed: 0.114, green: 0.620, blue: 0.459, alpha: 1)),
+        ("Viola", NSColor(srgbRed: 0.498, green: 0.467, blue: 0.867, alpha: 1)),
+        ("Ocra", NSColor(srgbRed: 0.729, green: 0.459, blue: 0.090, alpha: 1)),
+        ("Rosa", NSColor(srgbRed: 0.831, green: 0.325, blue: 0.494, alpha: 1)),
+        ("Verde", NSColor(srgbRed: 0.388, green: 0.600, blue: 0.133, alpha: 1)),
+        ("Blu notte", NSColor(srgbRed: 0.094, green: 0.373, blue: 0.647, alpha: 1)),
+        ("Mattone", NSColor(srgbRed: 0.600, green: 0.235, blue: 0.114, alpha: 1)),
+        ("Oliva", NSColor(srgbRed: 0.470, green: 0.490, blue: 0.200, alpha: 1)),
+        ("Grigio", NSColor(srgbRed: 0.529, green: 0.529, blue: 0.529, alpha: 1))
+    ]
+
+    static func personColor(_ i: Int?) -> NSColor {
+        guard let i = i, i >= 0, i < personColors.count else { return faint }
+        return personColors[i].color
+    }
+
+    static func swatch(_ c: NSColor) -> NSImage {
+        return NSImage(size: NSSize(width: 12, height: 12), flipped: false) { r in
+            c.setFill()
+            NSBezierPath.fill(r.insetBy(dx: 1, dy: 1))
+            return true
+        }
+    }
+
     static func font(_ size: CGFloat, medium: Bool = false) -> NSFont {
         let name = medium ? "HelveticaNeue-Medium" : "HelveticaNeue"
         if let f = NSFont(name: name, size: size) { return f }

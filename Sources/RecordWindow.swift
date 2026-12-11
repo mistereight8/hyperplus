@@ -7,6 +7,7 @@ struct ColumnSpec {
         case date
         case check
         case days(String)   // giorni mancanti alla data del campo indicato
+        case person         // persona assegnata, con il suo colore
     }
     let key: String
     let title: String
@@ -54,7 +55,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         ColumnSpec(key: "fatto", title: "Fatto", width: 40, kind: .check),
         ColumnSpec(key: "lavoro", title: "Lavoro", width: 280, kind: .text),
         ColumnSpec(key: "progetto", title: "Progetto", width: 170, kind: .text),
-        ColumnSpec(key: "assegnato", title: "Assegnato a", width: 120, kind: .text),
+        ColumnSpec(key: "assegnato", title: "Assegnato a", width: 150, kind: .person),
         ColumnSpec(key: "entro", title: "Entro", width: 86, kind: .date),
         ColumnSpec(key: "mancano", title: "", width: 100, kind: .days("entro")),
         ColumnSpec(key: "note", title: "Note", width: 240, kind: .text)
@@ -82,6 +83,8 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
     private var rows: [Rec] = []
     private var showDeleted = false
     private var hideDone = false
+    private var onlyMine = false
+    private var mineButton: TextButton?
     private var sortKeys: [String]
     private var sortAsc = true
     private var reloadScheduled = false
@@ -149,6 +152,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         _ = place("Esporta per Excel", 120) { [weak self] in self?.exportCSV() }
         if doneKey != nil {
             doneButton = place("Nascondi fatti", 104) { [weak self] in self?.toggleDone() }
+            mineButton = place("Solo i miei", 84) { [weak self] in self?.toggleMine() }
         }
         _ = place(newLabel, 130) { [weak self] in self?.newRecord() }
 
@@ -177,7 +181,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
                 cell.alignment = .center
                 tc.dataCell = cell
                 tc.isEditable = true
-            case .days:
+            case .days, .person:
                 let cell = NSTextFieldCell()
                 cell.font = Style.font(12.5)
                 cell.lineBreakMode = .byTruncatingTail
@@ -203,6 +207,8 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         table.dataSource = self
         table.delegate = self
         table.onDelete = { [weak self] in self?.deleteSelected() }
+        table.target = self
+        table.action = #selector(tableClicked)
         let m = NSMenu()
         m.delegate = self
         table.menu = m
@@ -243,6 +249,10 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         if hideDone, let dk = doneKey {
             list = list.filter { SharedDB.val($0, dk) != "1" }
         }
+        if onlyMine {
+            let me = AppCore.shared.myId
+            list = list.filter { SharedDB.val($0, "assegnatoId") == me }
+        }
         list.sort { a, b in
             for k in sortKeys {
                 let x = sortValue(a, k), y = sortValue(b, k)
@@ -255,6 +265,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         metaLabel.attributedStringValue = Style.label(metaText(), size: 11)
         trashButton.text = showDeleted ? "Torna all'elenco" : "Eliminate"
         doneButton?.text = hideDone ? "Mostra fatti" : "Nascondi fatti"
+        mineButton?.text = onlyMine ? "Tutti" : "Solo i miei"
     }
 
     private func metaText() -> String {
@@ -302,6 +313,16 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         case .date: return DateText.display(SharedDB.val(r, s.key))
         case .days(let from): return DateText.daysText(SharedDB.val(r, from))
         case .text: return SharedDB.val(r, s.key)
+        case .person:
+            let pid = SharedDB.val(r, s.key + "Id")
+            let name = (pid.isEmpty ? nil : AppCore.shared.personName(pid)) ?? SharedDB.val(r, s.key)
+            if name.isEmpty {
+                return Style.label("scegli…", size: 12, color: Style.faint, spacing: 0.2)
+            }
+            let color = pid.isEmpty ? Style.faint : Style.personColor(AppCore.shared.colorOf(pid))
+            let out = NSMutableAttributedString(string: "■  ", attributes: [.font: Style.font(12), .foregroundColor: color])
+            out.append(NSAttributedString(string: name, attributes: [.font: Style.font(12.5, medium: true), .foregroundColor: Style.ink]))
+            return out
         }
     }
 
@@ -318,7 +339,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
                 return
             }
             v = p
-        case .days:
+        case .days, .person:
             return
         case .text:
             v = ((object as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -328,12 +349,15 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
 
     func tableView(_ tableView: NSTableView, shouldEdit tableColumn: NSTableColumn?, row: Int) -> Bool {
         guard let s = spec(tableColumn), !showDeleted else { return false }
-        if case .days = s.kind { return false }
-        return true
+        switch s.kind {
+        case .days, .person: return false
+        default: return true
+        }
     }
 
     func tableView(_ tableView: NSTableView, willDisplayCell cell: Any, for tableColumn: NSTableColumn?, row: Int) {
         guard row < rows.count, let s = spec(tableColumn), let tc = cell as? NSTextFieldCell else { return }
+        if case .person = s.kind { return }   // colori già nel testo
         let r = rows[row]
         var color = Style.ink
         let done = doneKey.map { SharedDB.val(r, $0) == "1" } ?? false
@@ -389,6 +413,48 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
     private func toggleDeleted() {
         showDeleted.toggle()
         reload()
+    }
+
+    private func toggleMine() {
+        onlyMine.toggle()
+        reload()
+    }
+
+    // Clic sulla colonna "Assegnato a": menu con le persone e il loro colore
+    private var assignTarget: String?
+
+    @objc private func tableClicked() {
+        let row = table.clickedRow, colIndex = table.clickedColumn
+        guard !showDeleted, row >= 0, row < rows.count, colIndex >= 0, colIndex < table.tableColumns.count,
+              let s = spec(table.tableColumns[colIndex]) else { return }
+        guard case .person = s.kind else { return }
+        assignTarget = rows[row].id
+        let m = NSMenu()
+        m.autoenablesItems = false
+        let core = AppCore.shared
+        let current = SharedDB.val(rows[row], "assegnatoId")
+        for p in core.teamPeople() {
+            let i = NSMenuItem(title: p.id == core.myId ? p.name + " (tu)" : p.name, action: #selector(assign(_:)), keyEquivalent: "")
+            i.target = self
+            i.representedObject = p.id
+            i.image = Style.swatch(Style.personColor(core.colorOf(p.id)))
+            i.state = p.id == current ? .on : .off
+            m.addItem(i)
+        }
+        m.addItem(.separator())
+        let none = NSMenuItem(title: "Nessuno", action: #selector(assign(_:)), keyEquivalent: "")
+        none.target = self
+        none.representedObject = ""
+        m.addItem(none)
+        let r = table.frameOfCell(atColumn: colIndex, row: row)
+        m.popUp(positioning: nil, at: NSPoint(x: r.minX, y: r.maxY + 2), in: table)
+    }
+
+    @objc private func assign(_ sender: NSMenuItem) {
+        guard let id = assignTarget, let pid = sender.representedObject as? String else { return }
+        assignTarget = nil
+        let name = pid.isEmpty ? "" : (AppCore.shared.personName(pid) ?? "")
+        SharedDB.shared.set(id, col: col, ["assegnatoId": pid, "assegnato": name])
     }
 
     private func toggleDone() {
@@ -499,6 +565,9 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
                 case .days(let from): return esc(DateText.daysText(SharedDB.val(r, from)))
                 case .check: return SharedDB.val(r, s.key) == "1" ? "sì" : ""
                 case .text: return esc(SharedDB.val(r, s.key))
+                case .person:
+                    let pid = SharedDB.val(r, s.key + "Id")
+                    return esc((pid.isEmpty ? nil : AppCore.shared.personName(pid)) ?? SharedDB.val(r, s.key))
                 }
             }.joined(separator: ";"))
         }

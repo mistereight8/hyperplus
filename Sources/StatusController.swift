@@ -330,6 +330,19 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         sub.addItem(action("Scegli un file…", #selector(chooseLogoFile), key: ""))
         logoItem.submenu = sub
         menu.addItem(logoItem)
+        let colorItem = NSMenuItem(title: "Il mio colore", action: nil, keyEquivalent: "")
+        colorItem.image = Style.swatch(Style.personColor(core.myColor))
+        let colors = NSMenu()
+        colors.autoenablesItems = false
+        for (i, c) in Style.personColors.enumerated() {
+            let it = action(c.name, #selector(pickColor(_:)), key: "")
+            it.representedObject = i
+            it.image = Style.swatch(c.color)
+            it.state = i == core.myColor ? .on : .off
+            colors.addItem(it)
+        }
+        colorItem.submenu = colors
+        menu.addItem(colorItem)
         let snd = action("Suono all'arrivo di messaggi e file", #selector(toggleSounds), key: "")
         snd.state = core.soundsOn ? .on : .off
         menu.addItem(snd)
@@ -424,6 +437,11 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         } catch {
             core.alert("Non riesco a salvare il logo scelto.")
         }
+    }
+
+    @objc private func pickColor(_ sender: NSMenuItem) {
+        guard let i = sender.representedObject as? Int else { return }
+        core.setColor(i)
     }
 
     @objc private func toggleSounds() {

@@ -6,6 +6,7 @@ struct Peer: Codable {
     var id: String
     var name: String
     var team: String? = nil   // società scelta con il logo (es. "signorotto")
+    var color: Int? = nil     // colore personale (indice in Style.personColors)
 }
 
 enum ConvKind: String, Codable {
@@ -68,6 +69,7 @@ struct WireHeader: Codable {
     var group: WorkGroup? = nil
     var date: Date? = nil
     var team: String? = nil
+    var color: Int? = nil
     var db: [Rec]? = nil
 }
 
@@ -89,6 +91,7 @@ struct Settings: Codable {
     var sounds: Bool? = nil   // nil = attivi
     var loginSetupDone: Bool? = nil
     var alertsFired: [String]? = nil
+    var colorIndex: Int? = nil
 }
 
 // MARK: - Archivio locale (~/Library/Application Support/Hyperplus)
