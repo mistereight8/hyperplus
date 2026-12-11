@@ -19,6 +19,7 @@ Compatibile da **macOS 10.14.6 Mojave** fino all'ultimo macOS, su Mac Intel e Ap
 - File ricevuti in `Download/Hyperplus` (cartella modificabile dal menu). Clic sul nome di un file
   nella chat per mostrarlo nel Finder.
 - Notifiche per messaggi e file in arrivo; pallino sull'icona quando c'è qualcosa da leggere.
+- Menu "+" > *La mia foto…*: la tua foto, ritagliata quadrata, sostituisce le iniziali nella chat degli altri.
 - *Apri all'avvio del Mac*: attivo di default, si disattiva dal menu dell'icona.
 - Suono all'arrivo di file (più marcato) e messaggi; si disattiva dal menu dell'icona.
 - Sotto ogni file nella chat: *Apri*, *Mostra nel Finder*, *Inoltra* (a un'altra persona o gruppo) e *Condividi* (AirDrop, Mail, Messaggi…). Gli stessi pulsanti compaiono nella notifica di un file ricevuto.

@@ -7,6 +7,7 @@ struct Peer: Codable {
     var name: String
     var team: String? = nil   // società scelta con il logo (es. "signorotto")
     var color: Int? = nil     // colore personale (indice in Style.personColors)
+    var avatarHash: String? = nil
 }
 
 enum ConvKind: String, Codable {
@@ -70,6 +71,8 @@ struct WireHeader: Codable {
     var date: Date? = nil
     var team: String? = nil
     var color: Int? = nil
+    var avatar: Data? = nil        // foto personale (JPEG quadrato 160 px)
+    var avatarHash: String? = nil  // "" = nessuna foto
     var db: [Rec]? = nil
 }
 

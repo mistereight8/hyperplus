@@ -337,6 +337,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             r.autoresizingMask = [.width]
             r.title = title
             r.badge = badge
+            if c.kind == .direct { r.avatar = core.avatar(c.id) }
             r.online = online
             r.selected = c == current
             r.unread = core.store.unread.contains(c.key)
@@ -480,7 +481,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         let headLine = NSMutableAttributedString()
         if !it.outgoing {
             let a = NSTextAttachment()
-            a.image = Style.badgeImage(Style.initials(it.fromName), size: 20)
+            a.image = core.avatar(it.fromId).map { Style.avatarBadge($0) } ?? Style.badgeImage(Style.initials(it.fromName), size: 20)
             a.bounds = NSRect(x: 0, y: -6, width: 20, height: 20)
             headLine.append(NSAttributedString(attachment: a))
             headLine.append(Style.label("   ", size: 11))

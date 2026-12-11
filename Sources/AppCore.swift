@@ -38,6 +38,64 @@ final class AppCore {
 
     var isSP: Bool { return myTeam == "signorotto" }
 
+    // MARK: - Foto personali
+
+    private var avatarCache: [String: NSImage] = [:]
+    private var avatarDir: URL { return store.dir.appendingPathComponent("Avatars", isDirectory: true) }
+
+    private func avatarURL(_ id: String) -> URL {
+        return avatarDir.appendingPathComponent(id + ".jpg")
+    }
+
+    func avatar(_ id: String) -> NSImage? {
+        if let c = avatarCache[id] { return c }
+        guard let img = NSImage(contentsOf: avatarURL(id)) else { return nil }
+        avatarCache[id] = img
+        return img
+    }
+
+    var hasMyPhoto: Bool { return FileManager.default.fileExists(atPath: avatarURL(myId).path) }
+
+    static func fnv(_ d: Data) -> String {
+        var h: UInt64 = 0xcbf29ce484222325
+        for b in d { h = (h ^ UInt64(b)) &* 0x100000001b3 }
+        return String(h, radix: 16)
+    }
+
+    func setMyPhoto(_ image: NSImage) -> Bool {
+        guard let d = Style.squareJPEG(image) else { return false }
+        try? FileManager.default.createDirectory(at: avatarDir, withIntermediateDirectories: true)
+        guard (try? d.write(to: avatarURL(myId), options: .atomic)) != nil else { return false }
+        avatarCache.removeValue(forKey: myId)
+        for id in net.onlineIds { sendHello(to: id) }
+        changed()
+        return true
+    }
+
+    func removeMyPhoto() {
+        try? FileManager.default.removeItem(at: avatarURL(myId))
+        avatarCache.removeValue(forKey: myId)
+        for id in net.onlineIds { sendHello(to: id) }
+        changed()
+    }
+
+    /// Salva o toglie la foto di un collega arrivata con il suo "hello".
+    private func applyAvatar(_ h: WireHeader, to p: inout Peer) {
+        guard let hash = h.avatarHash else { return }
+        if hash.isEmpty {
+            if p.avatarHash != nil && p.avatarHash != "" {
+                try? FileManager.default.removeItem(at: avatarURL(p.id))
+                avatarCache.removeValue(forKey: p.id)
+            }
+            p.avatarHash = ""
+        } else if p.avatarHash != hash, let d = h.avatar {
+            try? FileManager.default.createDirectory(at: avatarDir, withIntermediateDirectories: true)
+            try? d.write(to: avatarURL(p.id), options: .atomic)
+            avatarCache.removeValue(forKey: p.id)
+            p.avatarHash = hash
+        }
+    }
+
     // MARK: - Colori personali
 
     /// Colore automatico stabile, finché la persona non ne sceglie uno.
@@ -185,6 +243,12 @@ final class AppCore {
         var h = WireHeader(type: "hello", fromId: myId, fromName: myName)
         h.team = myTeam
         h.color = myColor
+        if let d = try? Data(contentsOf: avatarURL(myId)) {
+            h.avatar = d
+            h.avatarHash = AppCore.fnv(d)
+        } else {
+            h.avatarHash = ""
+        }
         net.send(to: id, header: h, fileURL: nil, label: "") { _ in }
     }
 
@@ -472,6 +536,7 @@ final class AppCore {
         if h.type == "hello" {
             p.team = h.team ?? ""
             if let c = h.color { p.color = c }
+            applyAvatar(h, to: &p)
         }
         store.peers[h.fromId] = p
     }

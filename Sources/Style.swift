@@ -41,6 +41,41 @@ enum Style {
         }
     }
 
+    /// Ritaglia al centro un quadrato e lo riduce a 160 px (JPEG leggero, ~10 KB).
+    static func squareJPEG(_ image: NSImage, size: Int = 160) -> Data? {
+        guard let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff), let cg = rep.cgImage else { return nil }
+        let w = cg.width, h = cg.height, side = min(w, h)
+        guard side > 0, let crop = cg.cropping(to: CGRect(x: (w - side) / 2, y: (h - side) / 2, width: side, height: side)),
+              let out = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: size, pixelsHigh: size, bitsPerSample: 8,
+                                         samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: out)
+        NSGraphicsContext.current?.imageInterpolation = .high
+        NSColor.white.setFill()
+        NSBezierPath.fill(NSRect(x: 0, y: 0, width: size, height: size))
+        NSImage(cgImage: crop, size: NSSize(width: side, height: side))
+            .draw(in: NSRect(x: 0, y: 0, width: size, height: size))
+        NSGraphicsContext.restoreGraphicsState()
+        return out.representation(using: .jpeg, properties: [.compressionFactor: 0.82])
+    }
+
+    /// Foto quadrata con filo sottile, al posto delle iniziali.
+    static func drawAvatar(_ img: NSImage, in r: NSRect, strong: Bool) {
+        img.draw(in: r, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        let p = NSBezierPath(rect: r.insetBy(dx: 0.5, dy: 0.5))
+        p.lineWidth = strong ? 1.5 : 1
+        (strong ? ink : rule).setStroke()
+        p.stroke()
+    }
+
+    static func avatarBadge(_ img: NSImage, size: CGFloat = 20) -> NSImage {
+        return NSImage(size: NSSize(width: size, height: size), flipped: false) { r in
+            Style.drawAvatar(img, in: r, strong: false)
+            return true
+        }
+    }
+
     static func font(_ size: CGFloat, medium: Bool = false) -> NSFont {
         let name = medium ? "HelveticaNeue-Medium" : "HelveticaNeue"
         if let f = NSFont(name: name, size: size) { return f }
@@ -252,6 +287,7 @@ final class SidebarRow: NSView {
     var selected = false
     var online = true
     var unread = false
+    var avatar: NSImage?
     var onClick: (() -> Void)?
     var menuProvider: (() -> NSMenu?)?
 
@@ -279,7 +315,15 @@ final class SidebarRow: NSView {
                 NSBezierPath.fill(NSRect(x: 0, y: 0, width: 2, height: bounds.height))
             }
             let b = NSRect(x: 16, y: floor((bounds.height - 20) / 2), width: 20, height: 20)
-            Style.drawBadge(c.kind == .all ? "∗" : badge, in: b, filled: selected, dashed: !online && !selected)
+            if let a = avatar, c.kind == .direct {
+                Style.drawAvatar(a, in: b, strong: selected)
+                if !online && !selected {   // non in rete: foto velata
+                    Style.sidebar.withAlphaComponent(0.55).setFill()
+                    NSBezierPath.fill(b)
+                }
+            } else {
+                Style.drawBadge(c.kind == .all ? "∗" : badge, in: b, filled: selected, dashed: !online && !selected)
+            }
 
             let p = NSMutableParagraphStyle()
             p.lineBreakMode = .byTruncatingTail
