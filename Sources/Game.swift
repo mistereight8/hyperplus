@@ -68,8 +68,8 @@ final class GameView: NSView {
         "                               o                  ##         o                                  o                            ####                                           ",
         "                              ###                 ##                                           ###                           ####                                           ",
         "  P  o o            x      o  ###    w          x ##                r         ^^          x    ###        e         w     o  ####       x                   B           F   ",
-        "##############O#######   ###############   ###########O###   #  ############O###   #################   ##########O####   ##########O######   ###############################",
-        "######################   ###############   ###############   #  ################   #################   ###############   #################   ###############################",
+        "##############O#######   ###############   ###########O###  ##  ############O###   #################   ##########O####   ##########O######   ###############################",
+        "######################   ###############   ###############  ##  ################   #################   ###############   #################   ###############################",
     ]
 
     private enum Phase { case select, play, win, over }
@@ -311,7 +311,7 @@ final class GameView: NSView {
         spawnPoop()
 
         if py > LH + 40 { hurt("Caduto nello scavo"); return }
-        if px > 40 * T && checkX < 40 * T { checkX = 40 * T }      // punti di ripartenza
+        if px > 27 * T && checkX < 27 * T { checkX = 27 * T }      // punti di ripartenza (sempre su solaio)
         if px > 83 * T && checkX < 84 * T { checkX = 84 * T }
         if px > 121 * T && checkX < 122 * T { checkX = 122 * T }
         if !bossActive && px > 143 * T {
@@ -410,7 +410,7 @@ final class GameView: NSView {
 
     private func touchTiles() {
         let pts = [(px + 2, py + 3), (px + pw - 2, py + 3), (px + 2, py + ph - 2), (px + pw - 2, py + ph - 2), (px + pw / 2, py + ph / 2)]
-        for (cx, cy) in pts {
+        for (i, (cx, cy)) in pts.enumerated() {
             let tx = Int(floor(cx / T)), ty = Int(floor(cy / T))
             switch tile(tx, ty) {
             case "o":
@@ -424,6 +424,8 @@ final class GameView: NSView {
                 if invulnerable == 0 { hurt("Caduto in un tombino aperto") } else { respawn() }
                 return
             case "R":
+                // conta solo con i piedi, camminando o scendendo (non saltando da sotto la trave)
+                guard (i == 2 || i == 3) && vy >= 0 else { continue }
                 if invulnerable == 0 { hurt("Appoggiato a un parapetto rotto") }
                 return
             case "F":
@@ -490,10 +492,14 @@ final class GameView: NSView {
                 } else if invulnerable == 0 {
                     hurt(m.kind == .deadline ? "Scadenza mancata" : "Placcato da un operaio"); return
                 }
-            case .roller:
-                if invulnerable == 0 { hurt("Spianato dal rullo"); return }
-            case .digger:
-                if invulnerable == 0 { hurt("Caricato dalla ruspa"); return }
+            case .roller, .digger:
+                // sulle macchine si rimbalza: si possono scavalcare saltandoci sopra
+                if stomp {
+                    vy = -8.5
+                    NSSound(named: "Pop")?.play()
+                } else if invulnerable == 0 {
+                    hurt(m.kind == .roller ? "Spianato dal rullo" : "Caricato dalla ruspa"); return
+                }
             case .boss:
                 if stomp && mobs[i].hit == 0 {
                     vy = -9
@@ -560,7 +566,7 @@ final class GameView: NSView {
     private func spawnPoop() {
         poopTimer -= 1
         guard poopTimer <= 0 else { return }
-        poopTimer = Int.random(in: 110...200)
+        poopTimer = Int.random(in: 150...260)
         let x = camX + CGFloat.random(in: 80...(LW - 40))
         projs.append(Proj(kind: .poop, x: x, y: -10, vx: 0, vy: 0))
     }
