@@ -95,6 +95,7 @@ struct Settings: Codable {
     var loginSetupDone: Bool? = nil
     var alertsFired: [String]? = nil
     var colorIndex: Int? = nil
+    var rings: Bool? = nil   // nil = chiamate vocali attive
 }
 
 // MARK: - Archivio locale (~/Library/Application Support/Hyperplus)

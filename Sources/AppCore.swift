@@ -38,6 +38,72 @@ final class AppCore {
 
     var isSP: Bool { return myTeam == "signorotto" }
 
+    // MARK: - Chiamata vocale ("Giulio ti sta cercando")
+
+    private var lastRingFrom: [String: Date] = [:]
+    private var lastRingSent: Date?
+    private var synth: NSSpeechSynthesizer?
+
+    var ringsOn: Bool { return store.settings.rings ?? true }
+
+    func setRings(_ on: Bool) {
+        store.settings.rings = on
+        changed()
+    }
+
+    /// Fa suonare i Mac in rete della conversazione (persona o gruppo).
+    func ring(_ c: ConvRef) {
+        if let l = lastRingSent, Date().timeIntervalSince(l) < 5 { return }   // niente raffiche
+        lastRingSent = Date()
+        let rcpts = recipients(for: c).filter { net.isOnline($0) }
+        for p in rcpts {
+            var h = WireHeader(type: "ring", fromId: myId, fromName: myName)
+            h.conv = c
+            if c.kind == .group { h.group = store.groups[c.id] }
+            net.send(to: p, header: h, fileURL: nil, label: "") { _ in }
+        }
+        var item = ChatItem(id: UUID().uuidString, date: Date(), fromId: myId, fromName: myName,
+                            text: rcpts.isEmpty ? "🔔  Chiamata: nessuno in rete" : "🔔  Chiamata",
+                            fileName: nil, filePath: nil, fileSize: nil, outgoing: true)
+        item.total = rcpts.count
+        item.delivered = rcpts.count
+        append(item, to: c)
+        changed()
+    }
+
+    private func receiveRing(_ h: WireHeader) {
+        if let l = lastRingFrom[h.fromId], Date().timeIntervalSince(l) < 10 { return }
+        lastRingFrom[h.fromId] = Date()
+        let c = conv(for: h)
+        let item = ChatItem(id: UUID().uuidString, date: Date(), fromId: h.fromId, fromName: h.fromName,
+                            text: "🔔  ti sta cercando", fileName: nil, filePath: nil, fileSize: nil, outgoing: false)
+        append(item, to: c)
+        if !(visibleConvKey == c.key && NSApp.isActive) { store.unread.insert(c.key) }
+        let content = UNMutableNotificationContent()
+        content.title = h.fromName + " ti sta cercando"
+        content.body = c.kind == .group ? "Gruppo " + title(c) : "Clic per rispondere in chat"
+        content.userInfo = ["conv": c.key]
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil),
+                                               withCompletionHandler: nil)
+        announce(h.fromName)
+    }
+
+    /// Suono + voce italiana di macOS.
+    private func announce(_ name: String) {
+        guard ringsOn else { return }
+        NSSound(named: "Hero")?.play()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) { [weak self] in
+            let s = NSSpeechSynthesizer()
+            let italian = NSSpeechSynthesizer.availableVoices.first { v in
+                let loc = NSSpeechSynthesizer.attributes(forVoice: v)[NSSpeechSynthesizer.VoiceAttributeKey.localeIdentifier] as? String
+                return loc?.hasPrefix("it") == true
+            }
+            if let v = italian { _ = s.setVoice(v) }
+            self?.synth = s
+            _ = s.startSpeaking(name + " ti sta cercando")
+        }
+    }
+
     // MARK: - Foto personali
 
     private var avatarCache: [String: NSImage] = [:]
@@ -555,6 +621,8 @@ final class AppCore {
                                 fromName: h.fromName, text: h.text, fileName: nil, filePath: nil,
                                 fileSize: nil, outgoing: false)
             receivedItem(item, in: c, body: h.text ?? "", filePath: nil)
+        case "ring":
+            receiveRing(h)
         case "group":
             if let g = h.group { applyGroup(g) }
         default:

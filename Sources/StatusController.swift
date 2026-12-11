@@ -299,6 +299,13 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
             i.target = self
             i.representedObject = p.id
             menu.addItem(i)
+            // tenendo premuto ⌥ la voce diventa "Chiama"
+            let alt = NSMenuItem(title: "🔔  Chiama " + p.name, action: #selector(ringPeer(_:)), keyEquivalent: "")
+            alt.target = self
+            alt.representedObject = p.id
+            alt.keyEquivalentModifierMask = [.option]
+            alt.isAlternate = true
+            menu.addItem(alt)
         }
 
         menu.addItem(.separator())
@@ -345,6 +352,9 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         }
         colorItem.submenu = colors
         menu.addItem(colorItem)
+        let rg = action("Ricevi chiamate vocali", #selector(toggleRings), key: "")
+        rg.state = core.ringsOn ? .on : .off
+        menu.addItem(rg)
         let snd = action("Suono all'arrivo di messaggi e file", #selector(toggleSounds), key: "")
         snd.state = core.soundsOn ? .on : .off
         menu.addItem(snd)
@@ -461,6 +471,15 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
     @objc private func pickColor(_ sender: NSMenuItem) {
         guard let i = sender.representedObject as? Int else { return }
         core.setColor(i)
+    }
+
+    @objc private func ringPeer(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        core.ring(ConvRef(kind: .direct, id: id))
+    }
+
+    @objc private func toggleRings() {
+        core.setRings(!core.ringsOn)
     }
 
     @objc private func toggleSounds() {

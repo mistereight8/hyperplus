@@ -56,6 +56,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     private let sideDoc = FlippedView(frame: .zero)
     private var sideScroll: NSScrollView!
 
+    private var callButton: TextButton?
     private let titleLabel = NSTextField(labelWithString: "")
     private let metaLabel = NSTextField(labelWithString: "")
     private let transcript = NSTextView()
@@ -186,6 +187,15 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         folder.autoresizingMask = [.minXMargin, .maxYMargin]
         folder.onClick = { [weak self] in self?.openReceived() }
         c.addSubview(folder)
+
+        let call = TextButton("🔔  Chiama", size: 11, frame: NSRect(x: W - 250, y: 62, width: 80, height: 18))
+        call.autoresizingMask = [.minXMargin, .maxYMargin]
+        call.onClick = { [weak self] in
+            guard let self = self else { return }
+            self.core.ring(self.current)
+        }
+        c.addSubview(call)
+        callButton = call
 
         let headLine = RuleView(frame: NSRect(x: x0, y: 92, width: mainW, height: 1))
         headLine.autoresizingMask = [.width, .maxYMargin]
@@ -400,6 +410,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     // MARK: - Conversazione
 
     private func render() {
+        callButton?.isHidden = current.kind == .all
         titleLabel.stringValue = core.title(current)
         metaLabel.attributedStringValue = Style.label(metaText(), size: 11)
         input.placeholderAttributedString = Style.label(placeholderText(), size: 13.5, color: Style.faint, spacing: 0)
