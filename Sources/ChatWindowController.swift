@@ -431,16 +431,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         transcript.scrollToEndOfDocument(nil)
     }
 
-    /// Easter egg: il venerdì pomeriggio e la sera tardi il campo di scrittura dice altro.
+    /// Testo del campo di scrittura (in modalità cianografia cambia).
     private func placeholderText() -> String {
-        let cal = Calendar.current
-        let now = Date()
-        let hour = cal.component(.hour, from: now)
-        let weekday = cal.component(.weekday, from: now)   // 1 = domenica … 6 = venerdì
         if Style.blueprint { return "Scrivi in bella copia a " + core.title(current) }
-        if hour >= 21 || hour < 6 { return "Ancora qui? Il render può aspettare." }
-        if weekday == 6 && hour >= 17 { return "È venerdì pomeriggio: salva e chiudi il CAD." }
-        if weekday == 2 && hour < 10 { return "Lunedì mattina. Prima il caffè: prova /caffè" }
         return "Scrivi a " + core.title(current)
     }
 
