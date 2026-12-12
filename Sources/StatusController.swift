@@ -617,7 +617,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         v.addSubview(f)
         let dip = NSButton(radioButtonWithTitle: "Dipendente", target: nil, action: nil)
         dip.frame = NSRect(x: 0, y: 28, width: 280, height: 20)
-        let col = NSButton(radioButtonWithTitle: "Collaboratore esterno (solo registro accessi)", target: nil, action: nil)
+        let col = NSButton(radioButtonWithTitle: "Collaboratore esterno", target: nil, action: nil)
         col.frame = NSRect(x: 0, y: 4, width: 280, height: 20)
         // i due radio stanno nella stessa vista con la stessa azione: si escludono a vicenda
         let pick = RadioPair(dip, col)   // resta in vita legata al primo bottone
@@ -646,7 +646,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
     private func askRole() -> Bool {
         let a = NSAlert()
         a.messageText = "Sei dipendente o collaboratore esterno?"
-        a.informativeText = "Per i collaboratori l'app registra solo gli accessi in ufficio, senza ore. Si può cambiare da \"Rinomina questo computer…\"."
+        a.informativeText = "Serve a distinguere i dipendenti dagli esterni nel registro accessi. Si può cambiare da \"Rinomina questo computer…\"."
         a.addButton(withTitle: "Dipendente")
         a.addButton(withTitle: "Collaboratore esterno")
         a.addButton(withTitle: "Annulla")

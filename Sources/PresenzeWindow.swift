@@ -184,7 +184,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         var uscita: String
         var minutes: Int?
         var note: String
-        var collab: Bool      // collaboratore esterno: solo registro accessi, niente ore
+        var collab: Bool      // collaboratore esterno: stessi orari e note, ma niente conteggio ore
     }
     private var rows: [Row] = []
     private var core: AppCore { return AppCore.shared }
@@ -337,14 +337,13 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
                 mins = Int(y.timeIntervalSince(x) / 60)
             }
             var notes: [String] = []
-            if !collab && inP == nil { notes.append("manca entrata") }
-            if !collab && outP == nil { notes.append("manca uscita") }
+            if inP == nil { notes.append("manca entrata") }
+            if outP == nil { notes.append("manca uscita") }
             for p in stamps {
                 if let m = p.manuale {
                     notes.append(p.kind + " " + m)
                     continue
                 }
-                if collab { continue }
                 guard let arr = p.arrivo, let t = DateText.isoStamp.date(from: p.ts),
                       let a = DateText.isoStamp.date(from: arr) else { continue }
                 let delta = Int(a.timeIntervalSince(t) / 60)   // arrivo − ora dichiarata
@@ -399,7 +398,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         let n = Set(rows.filter { !$0.collab }.map { $0.persona }).count
         let nc = Set(rows.filter { $0.collab }.map { $0.persona }).count
         var t = "Totale dipendenti: " + ResocontoWindowController.hm(total) + "  ·  \(n) " + (n == 1 ? "persona" : "persone")
-        if nc > 0 { t += "  ·  \(nc) " + (nc == 1 ? "collaboratore" : "collaboratori") + " (solo accessi)" }
+        if nc > 0 { t += "  ·  \(nc) " + (nc == 1 ? "collaboratore esterno" : "collaboratori esterni") }
         totalLabel.attributedStringValue = Style.label(rows.isEmpty ? "Nessun accesso in questo mese" : t,
                                                        size: 12, color: Style.ink, spacing: 0.2, medium: true)
         table.reloadData()
@@ -431,7 +430,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         cell.lineBreakMode = .byTruncatingTail
         cell.toolTip = id == "note" && !r.note.isEmpty ? r.note : nil
         cell.font = id == "h" ? Style.font(12, medium: true) : Style.font(12)
-        let missing = !r.collab && ((id == "in" && r.entrata.isEmpty) || (id == "out" && r.uscita.isEmpty) || (id == "note" && !r.note.isEmpty))
+        let missing = (id == "in" && r.entrata.isEmpty) || (id == "out" && r.uscita.isEmpty) || (id == "note" && !r.note.isEmpty)
         cell.textColor = missing ? Style.accent : Style.ink
         return cell
     }
@@ -517,7 +516,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
             let ext = self.rows.filter { $0.collab }
             if !ext.isEmpty {
                 out.append("")
-                out.append("Accessi collaboratori esterni (solo registro ingressi; nessun conteggio ore)")
+                out.append("Collaboratori esterni (registro accessi per sicurezza; nessun conteggio ore)")
                 out.append("Persona;Giorno;Entrata;Uscita;Note")
                 for r in ext {
                     out.append([esc(r.nome), DateText.display(r.day), r.entrata, r.uscita, esc(r.note)].joined(separator: ";"))
