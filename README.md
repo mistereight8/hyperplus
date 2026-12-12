@@ -146,8 +146,12 @@ Icona a orologio a sé nella barra: "Timbra entrata" / "Timbra uscita". Registra
 - **Timbratura dimenticata** (solo Mac abilitati): nel resoconto *+ Timbratura dimenticata* > persona, entrata/uscita,
   giorno e ora. Entra nel resoconto marcata "aggiunta a mano (chi, quando)", va agli altri Mac abilitati e al Mac della
   persona (che vede la spunta e non ha più l'avviso; se è spento, appena torna in rete). Le timbrature originali non cambiano.
-- **Resoconto**: solo sui Mac abilitati dal menu dell'orologio > *Abilita resoconto su questo Mac…* (serve la password).
-  Mostra tutte le persone del mese con entrata, uscita, ore e note, filtro per persona, ed *Esporta per Excel* (CSV con totale per persona).
+- **Resoconto accessi**: solo sui Mac abilitati dal menu dell'orologio > *Abilita resoconto su questo Mac…* (serve la password).
+  Tutte le persone del mese con entrata, uscita, ore (meno la pausa oltre le 6 ore) e note; per i **dipendenti** anche ritardo
+  e uscita anticipata, calcolati con *Orario e ritardi…* (inizio, fine, pausa, tolleranza, minuti effettivi o arrotondamento
+  se previsto dal CCNL). Filtro per persona, *Esporta per Excel* (CSV: dipendenti con totali e minuti da giustificare,
+  poi gli esterni a parte). Tasto destro: *Elimina* righe o tutto il mese mostrato (vale su tutti i Mac abilitati).
+- Chi segna gli accessi vede solo il **mese corrente** (*I miei accessi*).
 - Le timbrature viaggiano **cifrate** verso i Mac abilitati (chiave pubblica nell'app, chiave privata sbloccata dalla password):
   un Mac che si finge abilitato riceve solo dati illeggibili. Se il Mac abilitato è spento, arrivano quando torna in rete
   (riprova al suo arrivo e ogni 10 minuti, ultimi 62 giorni).

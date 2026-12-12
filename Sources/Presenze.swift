@@ -21,7 +21,8 @@ struct Punch: Codable {
     var giorno: String
     var arrivo: String?     // ora in cui l'ha ricevuta il primo Mac abilitato (orologio di quel Mac)
     var manuale: String? = nil   // timbratura dimenticata, aggiunta da un Mac abilitato: "chi, quando"
-    var ruolo: String? = nil     // "collaboratore" = solo registro accessi (niente ore); altrimenti dipendente
+    var ruolo: String? = nil     // "collaboratore" = esterno (a parte nel resoconto, niente ritardi); altrimenti dipendente
+    var deleted: Bool? = nil     // eliminata da un Mac abilitato: resta come segno, così non rientra se reinviata
 }
 
 enum PresenzeCrypto {
@@ -172,6 +173,7 @@ final class PresenzeAdmin {
                 var recChanged = false
                 if let a = p.arrivo, let b = cur.arrivo, a < b { cur.arrivo = a; recChanged = true }
                 if let r = p.ruolo, r != cur.ruolo { cur.ruolo = r; recChanged = true }
+                if p.deleted == true && cur.deleted != true { cur.deleted = true; recChanged = true }
                 if recChanged { punches[p.id] = cur; changed = true }
                 continue
             }
@@ -208,6 +210,23 @@ final class PresenzeAdmin {
             var q = p
             q.ruolo = r
             punches[id] = q
+            changed = true
+        }
+        if changed {
+            save()
+            NotificationCenter.default.post(name: .presenzeChanged, object: nil)
+        }
+    }
+
+    /// Eliminazione dal resoconto: i record restano come segno "eliminato" (si propaga agli altri Mac abilitati
+    /// e impedisce che il Mac della persona li faccia rientrare reinviandoli).
+    func delete(_ ids: [String]) {
+        guard isAdmin else { return }
+        var changed = false
+        for id in ids {
+            guard var p = punches[id], p.deleted != true else { continue }
+            p.deleted = true
+            punches[id] = p
             changed = true
         }
         if changed {

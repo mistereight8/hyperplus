@@ -635,11 +635,10 @@ final class AppCore {
         var list = myPunches(days: 62)
         let admin = PresenzeAdmin.shared
         if admin.isAdmin && everything {
-            var ids = Set(list.map { $0.id })
-            for p in admin.all where !ids.contains(p.id) {
-                list.append(p)
-                ids.insert(p.id)
-            }
+            // il resoconto ha la precedenza (porta i segni di eliminazione); si aggiungono le mie non ancora dentro
+            let all = admin.all
+            let ids = Set(all.map { $0.id })
+            list = all + list.filter { !ids.contains($0.id) }
         }
         guard !list.isEmpty, let plain = try? JSONEncoder().encode(list),
               let blob = PresenzeCrypto.encrypt(plain) else { return }
@@ -718,6 +717,12 @@ final class AppCore {
         PresenzeAdmin.shared.addOwn(myPunches(days: 62))
         sendPunchesToAdmins()
         changed()
+    }
+
+    /// Eliminazione dal resoconto (solo Mac abilitati): si propaga agli altri Mac abilitati.
+    func deletePunches(_ ids: [String]) {
+        PresenzeAdmin.shared.delete(ids)
+        for id in net.onlineIds where store.peers[id]?.admin == true { sendPunches(to: id, everything: true) }
     }
 
     /// Sul Mac della persona: la timbratura aggiunta dall'ufficio entra tra le sue (accettata solo da un Mac abilitato).

@@ -1,6 +1,6 @@
 import Cocoa
 
-/// Le timbrature di CHI USA QUESTO MAC: per il giorno corrente gli orari, per gli altri giorni solo
+/// Gli accessi di CHI USA QUESTO MAC, solo del mese corrente: per oggi gli orari, per gli altri giorni solo
 /// se ha timbrato entrata e uscita. Niente ore: il resoconto è solo sui Mac abilitati (ResocontoWindowController).
 final class PresenzeWindowController: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate {
     static let shared = PresenzeWindowController()
@@ -50,21 +50,12 @@ final class PresenzeWindowController: NSObject, NSWindowDelegate, NSTableViewDat
         who.autoresizingMask = [.width, .minYMargin]
         c.addSubview(who)
 
-        let prev = TextButton("‹", size: 20, frame: NSRect(x: 20, y: H - 78, width: 20, height: 24))
-        prev.autoresizingMask = [.minYMargin]
-        prev.onClick = { [weak self] in self?.step(-1) }
-        c.addSubview(prev)
-
-        monthLabel.frame = NSRect(x: 44, y: H - 76, width: 190, height: 20)
+        // solo il mese corrente: niente frecce per i mesi passati
+        monthLabel.frame = NSRect(x: 20, y: H - 76, width: 240, height: 20)
         monthLabel.font = Style.font(13, medium: true)
         monthLabel.textColor = Style.ink
         monthLabel.autoresizingMask = [.minYMargin]
         c.addSubview(monthLabel)
-
-        let next = TextButton("›", size: 20, frame: NSRect(x: 240, y: H - 78, width: 20, height: 24))
-        next.autoresizingMask = [.minYMargin]
-        next.onClick = { [weak self] in self?.step(1) }
-        c.addSubview(next)
 
         let scroll = NSScrollView(frame: NSRect(x: 20, y: 56, width: W - 40, height: H - 56 - 92))
         scroll.autoresizingMask = [.width, .height]
@@ -99,18 +90,10 @@ final class PresenzeWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     }
 
     func show() {
+        month = Calendar.current.dateComponents([.year, .month], from: Date())
         reload()
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
-    }
-
-    private func step(_ n: Int) {
-        var d = DateComponents(); d.month = n
-        if let base = Calendar.current.date(from: month),
-           let moved = Calendar.current.date(byAdding: d, to: base) {
-            month = Calendar.current.dateComponents([.year, .month], from: moved)
-        }
-        reload()
     }
 
     private func reload() {
@@ -132,8 +115,8 @@ final class PresenzeWindowController: NSObject, NSWindowDelegate, NSTableViewDat
                        uscita: list.contains { SharedDB.val($0, "kind") == "uscita" },
                        inTime: isToday ? (t.entrata ?? "") : "", outTime: isToday ? (t.uscita ?? "") : "")
         }
-        let text = rows.isEmpty ? "Nessuna timbratura in questo mese"
-            : "\(rows.count) " + (rows.count == 1 ? "giorno" : "giorni") + " con timbrature"
+        let text = rows.isEmpty ? "Nessun accesso in questo mese"
+            : "\(rows.count) " + (rows.count == 1 ? "giorno" : "giorni") + " con accessi"
         totalLabel.attributedStringValue = Style.label(text, size: 12, color: Style.ink, spacing: 0.2, medium: true)
         table.reloadData()
     }
@@ -163,8 +146,43 @@ final class PresenzeWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     }
 }
 
-/// Resoconto presenze di tutti: solo sui Mac abilitati con la password.
-final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate {
+/// Orario di riferimento per ritardi e uscite anticipate (solo dipendenti). Impostato sul Mac abilitato.
+enum Orario {
+    private static let d = UserDefaults.standard
+    static var inizio: Int { get { return d.object(forKey: "hp.orario.inizio") as? Int ?? 9 * 60 } set { d.set(newValue, forKey: "hp.orario.inizio") } }
+    static var fine: Int { get { return d.object(forKey: "hp.orario.fine") as? Int ?? 18 * 60 } set { d.set(newValue, forKey: "hp.orario.fine") } }
+    static var pausa: Int { get { return d.object(forKey: "hp.orario.pausa") as? Int ?? 60 } set { d.set(newValue, forKey: "hp.orario.pausa") } }
+    static var tolleranza: Int { get { return d.object(forKey: "hp.orario.tolleranza") as? Int ?? 0 } set { d.set(newValue, forKey: "hp.orario.tolleranza") } }
+    /// 1 = minuti effettivi; 15 / 30 = arrotondamento per eccesso (solo se lo prevede il CCNL)
+    static var passo: Int { get { return d.object(forKey: "hp.orario.passo") as? Int ?? 1 } set { d.set(newValue, forKey: "hp.orario.passo") } }
+
+    static func hhmm(_ m: Int) -> String { return String(format: "%02d:%02d", m / 60, m % 60) }
+    static func parse(_ s: String) -> Int? {
+        let p = s.trimmingCharacters(in: .whitespaces).components(separatedBy: CharacterSet(charactersIn: ":.,"))
+        guard let h = Int(p[0]), (0...23).contains(h) else { return nil }
+        let m = p.count > 1 ? Int(p[1]) ?? -1 : 0
+        guard (0...59).contains(m) else { return nil }
+        return h * 60 + m
+    }
+    static func minuteOfDay(_ ts: String) -> Int? {
+        guard let d = DateText.isoStamp.date(from: ts) else { return nil }
+        let c = Calendar.current.dateComponents([.hour, .minute], from: d)
+        return (c.hour ?? 0) * 60 + (c.minute ?? 0)
+    }
+    /// Minuti oltre la tolleranza; superata la tolleranza contano tutti, arrotondati per eccesso al passo.
+    static func count(_ raw: Int) -> Int {
+        guard raw > tolleranza, raw > 0 else { return 0 }
+        let p = max(1, passo)
+        return (raw + p - 1) / p * p
+    }
+    /// Ore lavorate: da prima entrata a ultima uscita, meno la pausa se si superano le 6 ore.
+    static func worked(_ span: Int) -> Int {
+        return span > 360 ? max(0, span - pausa) : span
+    }
+}
+
+/// Resoconto accessi di tutti: solo sui Mac abilitati con la password.
+final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
     static let shared = ResocontoWindowController()
 
     private var window: NSWindow!
@@ -183,8 +201,11 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         var entrata: String
         var uscita: String
         var minutes: Int?
+        var ritardo: Int?        // solo dipendenti
+        var anticipata: Int?     // solo dipendenti
         var note: String
-        var collab: Bool      // collaboratore esterno: stessi orari e note, ma niente conteggio ore
+        var collab: Bool
+        var ids: [String]
     }
     private var rows: [Row] = []
     private var core: AppCore { return AppCore.shared }
@@ -196,12 +217,12 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
     }
 
     private func build() {
-        let W: CGFloat = 820, H: CGFloat = 560
+        let W: CGFloat = 1000, H: CGFloat = 580
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable],
                          backing: .buffered, defer: false)
-        w.title = "Resoconto presenze"
-        w.minSize = NSSize(width: 640, height: 360)
+        w.title = "Resoconto accessi"
+        w.minSize = NSSize(width: 760, height: 360)
         w.delegate = self
         w.center()
         w.setFrameAutosaveName("HyperplusResoconto")
@@ -211,7 +232,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         c.autoresizingMask = [.width, .height]
         w.contentView = c
 
-        let title = NSTextField(labelWithString: "Resoconto presenze")
+        let title = NSTextField(labelWithString: "Resoconto accessi")
         title.frame = NSRect(x: 20, y: H - 44, width: 300, height: 24)
         title.font = Style.font(17, medium: true)
         title.textColor = Style.ink
@@ -240,15 +261,20 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         personPopup.action = #selector(personChanged)
         c.addSubview(personPopup)
 
-        let export = TextButton("Esporta per Excel  ↓", size: 11.5, frame: NSRect(x: W - 180, y: H - 74, width: 160, height: 18))
-        export.autoresizingMask = [.minXMargin, .minYMargin]
-        export.onClick = { [weak self] in self?.exportCSV() }
-        c.addSubview(export)
-
-        let add = TextButton("+ Timbratura dimenticata", size: 11.5, frame: NSRect(x: W - 370, y: H - 74, width: 180, height: 18))
-        add.autoresizingMask = [.minXMargin, .minYMargin]
-        add.onClick = { [weak self] in self?.addForgotten() }
-        c.addSubview(add)
+        let buttons: [(String, CGFloat, () -> Void)] = [
+            ("Esporta per Excel  ↓", 160, { [weak self] in self?.exportCSV() }),
+            ("+ Timbratura dimenticata", 180, { [weak self] in self?.addForgotten() }),
+            ("Orario e ritardi…", 130, { [weak self] in self?.editOrario() })
+        ]
+        var x = W - 20
+        for (t, width, action) in buttons {
+            x -= width
+            let b = TextButton(t, size: 11.5, frame: NSRect(x: x, y: H - 74, width: width, height: 18))
+            b.autoresizingMask = [.minXMargin, .minYMargin]
+            b.onClick = action
+            c.addSubview(b)
+            x -= 16
+        }
 
         let scroll = NSScrollView(frame: NSRect(x: 20, y: 56, width: W - 40, height: H - 56 - 96))
         scroll.autoresizingMask = [.width, .height]
@@ -260,12 +286,13 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         table.rowHeight = 24
         table.gridStyleMask = []
         table.usesAlternatingRowBackgroundColors = false
+        table.allowsMultipleSelection = true
         table.headerView = NSTableHeaderView()
         table.dataSource = self
         table.delegate = self
-        let cols: [(String, String, CGFloat)] = [("team", "Società", 120), ("nome", "Persona", 140), ("day", "Giorno", 90),
-                                                 ("in", "Entrata", 60), ("out", "Uscita", 60), ("h", "Ore", 70),
-                                                 ("note", "Note", 220)]
+        let cols: [(String, String, CGFloat)] = [("team", "Società", 120), ("nome", "Persona", 130), ("day", "Giorno", 80),
+                                                 ("in", "Entrata", 58), ("out", "Uscita", 58), ("h", "Ore", 68),
+                                                 ("rit", "Ritardo", 62), ("ant", "Usc. ant.", 62), ("note", "Note", 260)]
         for (key, t, width) in cols {
             let col = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(key))
             col.title = t
@@ -273,6 +300,9 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
             col.headerCell.attributedStringValue = Style.label(t, size: 11, color: Style.muted, spacing: 0.6)
             table.addTableColumn(col)
         }
+        let menu = NSMenu()
+        menu.delegate = self
+        table.menu = menu
         scroll.documentView = table
         c.addSubview(scroll)
 
@@ -313,10 +343,11 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         return String(format: "%04d-%02d", month.year ?? 2026, month.month ?? 1)
     }
 
-    /// Righe del mese: una per persona e giorno. Ore = prima entrata → ultima uscita.
-    static func rows(_ punches: [Punch], monthPrefix: String) -> [Row] {
+    /// Righe del mese: una per persona e giorno. Ore = prima entrata → ultima uscita (meno la pausa oltre le 6 ore).
+    static func rows(_ all: [Punch], monthPrefix: String) -> [Row] {
+        let punches = all.filter { $0.deleted != true }
         let inMonth = punches.filter { $0.giorno.hasPrefix(monthPrefix) }
-        // nome e società più recenti di ogni persona (un Mac può essere stato rinominato)
+        // nome, società e ruolo più recenti di ogni persona
         var latest: [String: Punch] = [:]
         for p in punches where (latest[p.persona]?.ts ?? "") < p.ts { latest[p.persona] = p }
         var groups: [String: [Punch]] = [:]
@@ -325,16 +356,19 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         for (_, list) in groups {
             let stamps = list.sorted { $0.ts < $1.ts }
             guard let first = stamps.first else { continue }
-            let entrate = stamps.filter { $0.kind == "entrata" }
-            let uscite = stamps.filter { $0.kind == "uscita" }
-            let inP = entrate.first
-            let outP = uscite.last
             let who = latest[first.persona] ?? first
             let collab = who.ruolo == "collaboratore"
+            let inP = stamps.first { $0.kind == "entrata" }
+            let outP = stamps.last { $0.kind == "uscita" }
             var mins: Int? = nil
-            if !collab, let a = inP, let b = outP, b.ts > a.ts,
+            if let a = inP, let b = outP, b.ts > a.ts,
                let x = DateText.isoStamp.date(from: a.ts), let y = DateText.isoStamp.date(from: b.ts) {
-                mins = Int(y.timeIntervalSince(x) / 60)
+                mins = Orario.worked(Int(y.timeIntervalSince(x) / 60))
+            }
+            var rit: Int? = nil, ant: Int? = nil
+            if !collab {
+                if let a = inP, let m = Orario.minuteOfDay(a.ts) { rit = Orario.count(m - Orario.inizio) }
+                if let b = outP, let m = Orario.minuteOfDay(b.ts) { ant = Orario.count(Orario.fine - m) }
             }
             var notes: [String] = []
             if inP == nil { notes.append("manca entrata") }
@@ -357,10 +391,11 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
                            persona: first.persona, nome: who.nome, day: first.giorno,
                            entrata: inP.map { DateText.hhmm($0.ts) } ?? "",
                            uscita: outP.map { DateText.hhmm($0.ts) } ?? "",
-                           minutes: mins, note: notes.joined(separator: "; "), collab: collab))
+                           minutes: mins, ritardo: rit, anticipata: ant,
+                           note: notes.joined(separator: "; "), collab: collab, ids: stamps.map { $0.id }))
         }
         return out.sorted {
-            if $0.collab != $1.collab { return !$0.collab }   // collaboratori in fondo
+            if $0.collab != $1.collab { return !$0.collab }   // esterni in fondo
             if $0.team != $1.team { return $0.team < $1.team }
             if $0.nome != $1.nome { return $0.nome.localizedCaseInsensitiveCompare($1.nome) == .orderedAscending }
             return $0.day < $1.day
@@ -379,7 +414,8 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         }
         let all = ResocontoWindowController.rows(PresenzeAdmin.shared.all, monthPrefix: monthPrefix())
         if !keepPeople {
-            let selected = personPopup.indexOfSelectedItem > 0 ? people[personPopup.indexOfSelectedItem - 1].id : nil
+            let i0 = personPopup.indexOfSelectedItem
+            let selected = i0 > 0 && i0 - 1 < people.count ? people[i0 - 1].id : nil
             var seen = Set<String>()
             people = []
             for r in all where !seen.contains(r.persona) {
@@ -394,11 +430,14 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         }
         let i = personPopup.indexOfSelectedItem
         rows = i > 0 && i - 1 < people.count ? all.filter { $0.persona == people[i - 1].id } : all
-        let total = rows.compactMap { $0.minutes }.reduce(0, +)
-        let n = Set(rows.filter { !$0.collab }.map { $0.persona }).count
+        let dip = rows.filter { !$0.collab }
+        let total = dip.compactMap { $0.minutes }.reduce(0, +)
+        let rit = dip.compactMap { $0.ritardo }.reduce(0, +) + dip.compactMap { $0.anticipata }.reduce(0, +)
+        let n = Set(dip.map { $0.persona }).count
         let nc = Set(rows.filter { $0.collab }.map { $0.persona }).count
-        var t = "Totale dipendenti: " + ResocontoWindowController.hm(total) + "  ·  \(n) " + (n == 1 ? "persona" : "persone")
-        if nc > 0 { t += "  ·  \(nc) " + (nc == 1 ? "collaboratore esterno" : "collaboratori esterni") }
+        var t = "Dipendenti: " + ResocontoWindowController.hm(total) + " · \(n) " + (n == 1 ? "persona" : "persone")
+        if rit > 0 { t += " · da giustificare \(rit) min" }
+        if nc > 0 { t += "   ·   esterni: \(nc)" }
         totalLabel.attributedStringValue = Style.label(rows.isEmpty ? "Nessun accesso in questo mese" : t,
                                                        size: 12, color: Style.ink, spacing: 0.2, medium: true)
         table.reloadData()
@@ -423,16 +462,104 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
                 .map { PresenzeWindowController.dayFmt.string(from: $0).capitalized } ?? r.day
         case "in": text = r.entrata.isEmpty ? "—" : r.entrata
         case "out": text = r.uscita.isEmpty ? "—" : r.uscita
-        case "h": text = r.collab ? "" : ResocontoWindowController.hm(r.minutes ?? 0)
+        case "h": text = ResocontoWindowController.hm(r.minutes ?? 0)
+        case "rit": text = (r.ritardo ?? 0) > 0 ? "\(r.ritardo!) min" : ""
+        case "ant": text = (r.anticipata ?? 0) > 0 ? "\(r.anticipata!) min" : ""
         default: text = r.note
         }
         let cell = NSTextField(labelWithString: text)
         cell.lineBreakMode = .byTruncatingTail
         cell.toolTip = id == "note" && !r.note.isEmpty ? r.note : nil
         cell.font = id == "h" ? Style.font(12, medium: true) : Style.font(12)
-        let missing = (id == "in" && r.entrata.isEmpty) || (id == "out" && r.uscita.isEmpty) || (id == "note" && !r.note.isEmpty)
-        cell.textColor = missing ? Style.accent : Style.ink
+        let warn = (id == "in" && r.entrata.isEmpty) || (id == "out" && r.uscita.isEmpty)
+            || (id == "note" && !r.note.isEmpty) || id == "rit" || id == "ant"
+        cell.textColor = warn ? Style.accent : Style.ink
         return cell
+    }
+
+    // MARK: - Eliminazione (solo da qui, cioè da un Mac abilitato)
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        let clicked = table.clickedRow
+        if clicked >= 0 && !table.selectedRowIndexes.contains(clicked) {
+            table.selectRowIndexes(IndexSet(integer: clicked), byExtendingSelection: false)
+        }
+        let n = table.selectedRowIndexes.count
+        if n > 0 {
+            let i = NSMenuItem(title: n == 1 ? "Elimina questa riga…" : "Elimina \(n) righe…", action: #selector(deleteSelected), keyEquivalent: "")
+            i.target = self
+            menu.addItem(i)
+        }
+        let m = NSMenuItem(title: "Elimina tutto il mese mostrato…", action: #selector(deleteShown), keyEquivalent: "")
+        m.target = self
+        m.isEnabled = !rows.isEmpty
+        menu.addItem(m)
+    }
+
+    @objc private func deleteSelected() {
+        let sel = table.selectedRowIndexes.filter { $0 < rows.count }.map { rows[$0] }
+        confirmDelete(sel, what: sel.count == 1 ? "gli accessi di " + sel[0].nome + " del " + DateText.display(sel[0].day)
+                                                : "\(sel.count) righe")
+    }
+
+    @objc private func deleteShown() {
+        let who = personPopup.indexOfSelectedItem > 0 ? " di " + (personPopup.titleOfSelectedItem ?? "") : ""
+        confirmDelete(rows, what: "tutti gli accessi" + who + " di " + monthLabel.stringValue)
+    }
+
+    private func confirmDelete(_ list: [Row], what: String) {
+        guard !list.isEmpty else { return }
+        let a = NSAlert()
+        a.messageText = "Eliminare " + what + "?"
+        a.informativeText = "Spariscono dal resoconto su tutti i Mac abilitati e non tornano anche se il Mac della persona li reinvia. Non si può annullare."
+        a.addButton(withTitle: "Elimina")
+        a.addButton(withTitle: "Annulla")
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        core.deletePunches(list.flatMap { $0.ids })
+    }
+
+    // MARK: - Orario e ritardi
+
+    private func editOrario() {
+        let v = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 156))
+        func field(_ label: String, _ value: String, _ y: CGFloat) -> NSTextField {
+            let l = NSTextField(labelWithString: label)
+            l.frame = NSRect(x: 0, y: y + 3, width: 170, height: 18)
+            v.addSubview(l)
+            let f = NSTextField(frame: NSRect(x: 176, y: y, width: 70, height: 24))
+            f.stringValue = value
+            v.addSubview(f)
+            return f
+        }
+        let fi = field("Inizio (hh:mm)", Orario.hhmm(Orario.inizio), 128)
+        let ff = field("Fine (hh:mm)", Orario.hhmm(Orario.fine), 98)
+        let fp = field("Pausa oltre 6 ore (min)", String(Orario.pausa), 68)
+        let ft = field("Tolleranza (min)", String(Orario.tolleranza), 38)
+        let step = NSPopUpButton(frame: NSRect(x: 0, y: 2, width: 300, height: 26), pullsDown: false)
+        step.addItems(withTitles: ["Minuti effettivi", "Per quarti d'ora (solo se lo prevede il CCNL)",
+                                   "Per mezz'ore (solo se lo prevede il CCNL)"])
+        step.selectItem(at: Orario.passo == 15 ? 1 : Orario.passo == 30 ? 2 : 0)
+        v.addSubview(step)
+        let a = NSAlert()
+        a.messageText = "Orario e ritardi (solo dipendenti)"
+        a.informativeText = "Ritardo = entrata dopo l'inizio oltre la tolleranza (superata la tolleranza contano tutti i minuti). Uscita anticipata = uscita prima della fine. Vale per il calcolo su questo Mac."
+        a.addButton(withTitle: "Salva")
+        a.addButton(withTitle: "Annulla")
+        a.accessoryView = v
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        guard let i = Orario.parse(fi.stringValue), let f = Orario.parse(ff.stringValue), f > i,
+              let p = Int(fp.stringValue.trimmingCharacters(in: .whitespaces)), p >= 0,
+              let t = Int(ft.stringValue.trimmingCharacters(in: .whitespaces)), t >= 0 else {
+            core.alert("Valori non validi: orari come 09:00 e 18:00 (fine dopo l'inizio), minuti come numeri interi.")
+            return
+        }
+        Orario.inizio = i
+        Orario.fine = f
+        Orario.pausa = p
+        Orario.tolleranza = t
+        Orario.passo = [1, 15, 30][max(0, step.indexOfSelectedItem)]
+        reload(keepPeople: true)
     }
 
     /// Aggiunge una timbratura dimenticata: persona, entrata/uscita, giorno e ora.
@@ -480,47 +607,67 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         core.addForgottenPunch(persona: p.id, nome: p.name, team: p.team, kind: k, at: date)
     }
 
-    /// CSV per Excel: tutte le righe del mese (o della persona scelta), con il totale di ogni persona.
+    /// CSV per Excel: dipendenti (con ore, ritardi, uscite anticipate e totali) e, a parte, gli esterni.
     private func exportCSV() {
         let p = NSSavePanel()
         p.allowedFileTypes = ["csv"]
         let who = personPopup.indexOfSelectedItem > 0 ? " " + (personPopup.titleOfSelectedItem ?? "") : ""
-        p.nameFieldStringValue = "Presenze " + monthPrefix() + who + ".csv"
+        p.nameFieldStringValue = "Accessi " + monthPrefix() + who + ".csv"
         p.beginSheetModal(for: window) { [weak self] resp in
             guard let self = self, resp == .OK, let u = p.url else { return }
             func esc(_ s: String) -> String {
                 return s.contains(";") || s.contains("\"") ? "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : s
             }
-            var out = ["Società;Persona;Giorno;Entrata;Uscita;Ore;Minuti;Note"]
-            var currentId = ""
-            var currentName = ""
-            var sum = 0
-            func closePerson() {
-                guard !currentId.isEmpty else { return }
-                out.append(";" + esc("Totale " + currentName) + ";;;;" + ResocontoWindowController.hm(sum) + ";\(sum);")
-                out.append("")
-            }
-            for r in self.rows where !r.collab {
-                if r.persona != currentId {
-                    closePerson()
-                    currentId = r.persona
-                    currentName = r.nome
-                    sum = 0
+            func n(_ v: Int?) -> String { return (v ?? 0) > 0 ? String(v!) : "" }
+            var out = ["Orario di riferimento " + Orario.hhmm(Orario.inizio) + "-" + Orario.hhmm(Orario.fine)
+                       + "; tolleranza \(Orario.tolleranza) min; pausa \(Orario.pausa) min oltre 6 ore"
+                       + (Orario.passo > 1 ? "; arrotondamento \(Orario.passo) min" : "; minuti effettivi"), ""]
+
+            func section(_ list: [Row], ritardi: Bool) {
+                out.append(ritardi ? "Società;Persona;Giorno;Entrata;Uscita;Ore;Minuti;Ritardo (min);Uscita anticipata (min);Da giustificare (min);Note"
+                                   : "Persona;Giorno;Entrata;Uscita;Ore;Minuti;Note")
+                var currentId = "", currentName = ""
+                var sum = 0, sumR = 0, sumA = 0
+                func close() {
+                    guard !currentId.isEmpty else { return }
+                    let tot = ResocontoWindowController.hm(sum)
+                    if ritardi {
+                        out.append(";" + esc("Totale " + currentName) + ";;;;" + tot + ";\(sum);\(sumR);\(sumA);\(sumR + sumA);")
+                    } else {
+                        out.append(esc("Totale " + currentName) + ";;;;" + tot + ";\(sum);")
+                    }
+                    out.append("")
                 }
-                sum += r.minutes ?? 0
-                out.append([esc(r.team), esc(r.nome), DateText.display(r.day), r.entrata, r.uscita,
-                            ResocontoWindowController.hm(r.minutes ?? 0), r.minutes.map { String($0) } ?? "",
-                            esc(r.note)].joined(separator: ";"))
+                for r in list {
+                    if r.persona != currentId {
+                        close()
+                        currentId = r.persona; currentName = r.nome
+                        sum = 0; sumR = 0; sumA = 0
+                    }
+                    sum += r.minutes ?? 0
+                    sumR += r.ritardo ?? 0
+                    sumA += r.anticipata ?? 0
+                    let h = ResocontoWindowController.hm(r.minutes ?? 0)
+                    let m = r.minutes.map { String($0) } ?? ""
+                    if ritardi {
+                        let g = (r.ritardo ?? 0) + (r.anticipata ?? 0)
+                        out.append([esc(r.team), esc(r.nome), DateText.display(r.day), r.entrata, r.uscita, h, m,
+                                    n(r.ritardo), n(r.anticipata), g > 0 ? String(g) : "", esc(r.note)].joined(separator: ";"))
+                    } else {
+                        out.append([esc(r.nome), DateText.display(r.day), r.entrata, r.uscita, h, m, esc(r.note)].joined(separator: ";"))
+                    }
+                }
+                close()
             }
-            closePerson()
+            let dip = self.rows.filter { !$0.collab }
             let ext = self.rows.filter { $0.collab }
+            if !dip.isEmpty {
+                out.append("DIPENDENTI")
+                section(dip, ritardi: true)
+            }
             if !ext.isEmpty {
-                out.append("")
-                out.append("Collaboratori esterni (registro accessi per sicurezza; nessun conteggio ore)")
-                out.append("Persona;Giorno;Entrata;Uscita;Note")
-                for r in ext {
-                    out.append([esc(r.nome), DateText.display(r.day), r.entrata, r.uscita, esc(r.note)].joined(separator: ";"))
-                }
+                out.append("COLLABORATORI ESTERNI")
+                section(ext, ritardi: false)
             }
             let text = "\u{FEFF}" + out.joined(separator: "\r\n") + "\r\n"
             do { try text.data(using: .utf8)?.write(to: u, options: .atomic) }
