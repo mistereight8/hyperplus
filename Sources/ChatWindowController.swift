@@ -761,10 +761,24 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                 guard let who = r[e], !who.isEmpty else { continue }
                 let mine = who.contains(core.myId)
                 let names = who.map { $0 == core.myId ? "tu" : core.peerName($0) }.joined(separator: ", ")
-                line.append(NSAttributedString(string: " " + e + " \(who.count) ", attributes: [
+                    + (e == "nutria" ? " (la nutria approva)" : "")
+                let attrs: [NSAttributedString.Key: Any] = [
                     .font: Style.font(12, medium: mine), .foregroundColor: mine ? Style.accent : Style.ink,
                     .backgroundColor: Style.accent.withAlphaComponent(mine ? 0.14 : 0.06),
-                    .link: "react|" + it.id + "|" + e, .toolTip: names, .paragraphStyle: rp]))
+                    .link: "react|" + it.id + "|" + e, .toolTip: names, .paragraphStyle: rp]
+                if e == "nutria" {
+                    let chip = NSMutableAttributedString(string: " ", attributes: attrs)
+                    let a = NSTextAttachment()
+                    a.image = ChatWindowController.nutriaImage(16)
+                    a.bounds = NSRect(x: 0, y: -3, width: 16, height: 16)
+                    let img = NSMutableAttributedString(attachment: a)
+                    img.addAttributes(attrs, range: NSRange(location: 0, length: img.length))
+                    chip.append(img)
+                    chip.append(NSAttributedString(string: " \(who.count) ", attributes: attrs))
+                    line.append(chip)
+                } else {
+                    line.append(NSAttributedString(string: " " + e + " \(who.count) ", attributes: attrs))
+                }
                 line.append(NSAttributedString(string: "  ", attributes: [.paragraphStyle: rp]))
             }
             line.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: rp]))
@@ -1017,7 +1031,8 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         let react = NSMenuItem(title: "Reazione", action: nil, keyEquivalent: "")
         let rm = NSMenu()
         for e in AppCore.reactionEmoji {
-            let i = NSMenuItem(title: e, action: #selector(reactFromMenu(_:)), keyEquivalent: "")
+            let i = NSMenuItem(title: e == "nutria" ? "La nutria approva" : e, action: #selector(reactFromMenu(_:)), keyEquivalent: "")
+            if e == "nutria" { i.image = ChatWindowController.nutriaImage(16) }
             i.target = self
             i.representedObject = id + "|" + e
             i.state = (it.reactions?[e]?.contains(core.myId) ?? false) ? .on : .off
@@ -1156,6 +1171,59 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         NSApp.activate(ignoringOtherApps: true)
         guard a.runModal() == .alertFirstButtonReturn else { return nil }
         return picker.dateValue
+    }
+
+    /// La nutria che approva (disegnata dall'app: funziona su tutti i macOS, anche Mojave).
+    static func nutriaImage(_ size: CGFloat) -> NSImage {
+        let img = NSImage(size: NSSize(width: size, height: size), flipped: false) { r in
+            let s = r.width / 32
+            func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> NSRect {
+                return NSRect(x: x * s, y: y * s, width: w * s, height: h * s)
+            }
+            let fur = NSColor(calibratedRed: 0.52, green: 0.36, blue: 0.22, alpha: 1)
+            let dark = NSColor(calibratedRed: 0.30, green: 0.20, blue: 0.12, alpha: 1)
+            // orecchie
+            fur.setFill()
+            NSBezierPath(ovalIn: rect(5, 21, 7, 7)).fill()
+            NSBezierPath(ovalIn: rect(17, 21, 7, 7)).fill()
+            // testa
+            NSBezierPath(ovalIn: rect(3, 4, 23, 22)).fill()
+            // muso più chiaro
+            NSColor(calibratedRed: 0.72, green: 0.58, blue: 0.44, alpha: 1).setFill()
+            NSBezierPath(ovalIn: rect(8, 6, 13, 10)).fill()
+            // occhi
+            NSColor.black.setFill()
+            NSBezierPath(ovalIn: rect(9, 17, 3, 3.4)).fill()
+            NSBezierPath(ovalIn: rect(17, 17, 3, 3.4)).fill()
+            // naso
+            dark.setFill()
+            NSBezierPath(roundedRect: rect(12.2, 12.6, 4.6, 3), xRadius: 1.4 * s, yRadius: 1.4 * s).fill()
+            // i famosi denti arancioni
+            NSColor(calibratedRed: 0.96, green: 0.52, blue: 0.10, alpha: 1).setFill()
+            NSBezierPath(roundedRect: rect(12.4, 6.6, 2, 4.6), xRadius: 0.5 * s, yRadius: 0.5 * s).fill()
+            NSBezierPath(roundedRect: rect(14.6, 6.6, 2, 4.6), xRadius: 0.5 * s, yRadius: 0.5 * s).fill()
+            // baffi
+            dark.setStroke()
+            let w = NSBezierPath()
+            w.lineWidth = 0.7 * s
+            for (y1, y2) in [(12.0, 13.0), (10.5, 10.0)] {
+                w.move(to: NSPoint(x: 9 * s, y: CGFloat(y1) * s)); w.line(to: NSPoint(x: 3 * s, y: CGFloat(y2) * s))
+                w.move(to: NSPoint(x: 20 * s, y: CGFloat(y1) * s)); w.line(to: NSPoint(x: 26 * s, y: CGFloat(y2) * s))
+            }
+            w.stroke()
+            // pollice in su
+            let thumb = NSColor(calibratedRed: 1.0, green: 0.80, blue: 0.30, alpha: 1)
+            thumb.setFill()
+            dark.setStroke()
+            let fist = NSBezierPath(roundedRect: rect(22, 2, 9, 8), xRadius: 2 * s, yRadius: 2 * s)
+            let up = NSBezierPath(roundedRect: rect(23, 8, 3.6, 8), xRadius: 1.6 * s, yRadius: 1.6 * s)
+            fist.lineWidth = 0.8 * s
+            up.lineWidth = 0.8 * s
+            up.fill(); up.stroke()
+            fist.fill(); fist.stroke()
+            return true
+        }
+        return img
     }
 
     // MARK: - Messaggi programmati

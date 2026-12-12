@@ -1191,7 +1191,9 @@ final class AppCore {
         sendMessageOp("pin", itemId, in: c) { h in h.pin = on }
     }
 
-    static let reactionEmoji = ["👍", "✅", "👀", "❤️", "😂", "🙏"]
+    /// Reazioni. Solo emoji che esistono anche su Mojave (Emoji 11), più la nutria disegnata dall'app ("nutria").
+    static let reactionEmoji = ["👍", "nutria", "✅", "👀", "❤️", "😂", "🤣", "🙏", "🔥", "🎉", "🥳", "🤔", "😅",
+                                "🙄", "😱", "🤬", "🖕", "💩", "☕", "🍺", "🏗️"]
 
     /// Aggiunge o toglie la mia reazione.
     func toggleReaction(_ itemId: String, in c: ConvRef, _ emoji: String) {
