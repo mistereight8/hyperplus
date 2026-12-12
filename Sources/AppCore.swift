@@ -463,6 +463,7 @@ final class AppCore {
             // ogni 10 minuti riallinea tutto con i Mac in rete (copre eventuali invii persi)
             guard let self = self else { return }
             for id in self.net.onlineIds { self.sendDB(to: id, SharedDB.shared.all) }
+            self.sendPunchesToAdmins()   // timbrature non ancora arrivate (Mac abilitato spento, rete caduta)
         })
         timers.append(Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
             self?.checkDeadlines()
@@ -589,6 +590,7 @@ final class AppCore {
         h.teams = myTeams
         h.color = myColor
         h.birthday = store.settings.birthday ?? ""
+        h.admin = PresenzeAdmin.shared.isAdmin ? true : nil
         if let d = try? Data(contentsOf: avatarURL(myId)) {
             h.avatar = d
             h.avatarHash = AppCore.fnv(d)
@@ -604,17 +606,72 @@ final class AppCore {
 
     func timbra(_ k: Timbro) {
         SharedDB.shared.timbra(kind: k.rawValue)
+        PresenzeAdmin.shared.addOwn(myPunches(days: 62))
+        sendPunchesToAdmins()
         changed()
     }
 
-    /// Ultima timbratura di oggi di chi usa questo Mac (per mostrare lo stato nel menu).
-    func lastTimbroToday() -> (kind: String, time: String)? {
+    /// Timbrature di chi usa questo Mac negli ultimi `days` giorni (nil = tutte).
+    func myPunches(days: Int?) -> [Punch] {
+        var from = ""
+        if let n = days, let d = Calendar.current.date(byAdding: .day, value: -n, to: Date()) {
+            from = DateText.iso.string(from: d)
+        }
+        return SharedDB.shared.records("timbrature", deleted: false)
+            .filter { SharedDB.val($0, "persona") == myId && SharedDB.val($0, "giorno") >= from }
+            .map { r in
+                Punch(id: r.id, persona: myId, nome: SharedDB.val(r, "nome"), team: myTeam,
+                      kind: SharedDB.val(r, "kind"), ts: SharedDB.val(r, "ts"), giorno: SharedDB.val(r, "giorno"),
+                      arrivo: nil)
+            }
+    }
+
+    /// Invia, cifrate, le timbrature a un Mac abilitato al resoconto. Se anche questo Mac è abilitato
+    /// e `everything`, manda tutto il resoconto (due Mac abilitati si riallineano tra loro).
+    func sendPunches(to id: String, everything: Bool = false) {
+        var list = myPunches(days: 62)
+        let admin = PresenzeAdmin.shared
+        if admin.isAdmin && everything {
+            var ids = Set(list.map { $0.id })
+            for p in admin.all where !ids.contains(p.id) {
+                list.append(p)
+                ids.insert(p.id)
+            }
+        }
+        guard !list.isEmpty, let plain = try? JSONEncoder().encode(list),
+              let blob = PresenzeCrypto.encrypt(plain) else { return }
+        var h = WireHeader(type: "punch", fromId: myId, fromName: myName)
+        h.blob = blob
+        net.send(to: id, header: h, fileURL: nil, label: "") { _ in }
+    }
+
+    /// Le mie timbrature a tutti i Mac abilitati in rete (chi è spento le riceve quando torna).
+    func sendPunchesToAdmins() {
+        for id in net.onlineIds where store.peers[id]?.admin == true { sendPunches(to: id) }
+    }
+
+    /// Abilitazione al resoconto con la password: lo si annuncia agli altri, che mandano le loro timbrature.
+    func enableResoconto(password: String) -> Bool {
+        guard PresenzeAdmin.shared.enable(password: password) else { return false }
+        PresenzeAdmin.shared.addOwn(myPunches(days: nil))
+        for id in net.onlineIds { sendHello(to: id) }
+        changed()
+        return true
+    }
+
+    func disableResoconto() {
+        PresenzeAdmin.shared.disable()
+        for id in net.onlineIds { sendHello(to: id) }
+        changed()
+    }
+
+    /// Oggi: ha timbrato entrata / uscita? (il dipendente vede solo questo, non le ore)
+    func todayFlags() -> (entrata: Bool, uscita: Bool) {
         let today = DateText.iso.string(from: Date())
         let mine = SharedDB.shared.records("timbrature", deleted: false)
             .filter { SharedDB.val($0, "persona") == myId && SharedDB.val($0, "giorno") == today }
-            .sorted { SharedDB.val($0, "ts") < SharedDB.val($1, "ts") }
-        guard let last = mine.last else { return nil }
-        return (SharedDB.val(last, "kind"), DateText.hhmm(SharedDB.val(last, "ts")))
+        return (mine.contains { SharedDB.val($0, "kind") == "entrata" },
+                mine.contains { SharedDB.val($0, "kind") == "uscita" })
     }
 
     // MARK: - Dati condivisi
@@ -624,7 +681,7 @@ final class AppCore {
         // ogni società riceve solo i propri dati (pratiche: solo Signorotto + Partners)
         let pt = peerTeams(id)
         guard !pt.isEmpty else { return }
-        // le timbrature non si inviano mai: ogni Mac tiene solo le proprie
+        // le timbrature non viaggiano con i dati condivisi: vanno cifrate ai soli Mac abilitati (sendPunches)
         let out = recs.filter { $0.col != "timbrature" && pt.contains(SharedDB.teamOf($0)) }
         guard !out.isEmpty else { return }
         var h = WireHeader(type: "db", fromId: myId, fromName: myName)
@@ -948,6 +1005,7 @@ final class AppCore {
             if let c = h.color { p.color = c }
             if let b = h.birthday { p.birthday = b }
             p.ver = h.ver
+            p.admin = h.admin
             if let v = h.ver { checkNewer(v, from: h.fromName) }
             applyAvatar(h, to: &p)
         }
@@ -961,6 +1019,7 @@ final class AppCore {
             flushQueue(for: h.fromId)
             DispatchQueue.main.async { [weak self] in self?.checkBirthdays() }
             sendDB(to: h.fromId, SharedDB.shared.all)   // riallinea pratiche e "Da fare"
+            if h.admin == true { sendPunches(to: h.fromId, everything: true) }
         case "db":
             if let recs = h.db { receiveDB(recs) }
         case "text":
@@ -982,6 +1041,8 @@ final class AppCore {
                 }
                 store.history[c.key] = list
             }
+        case "punch":
+            if let b = h.blob { PresenzeAdmin.shared.receive(b) }
         case "ring":
             receiveRing(h)
         case "group":

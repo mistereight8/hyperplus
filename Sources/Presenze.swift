@@ -1,0 +1,202 @@
+import Foundation
+import Security
+import CommonCrypto
+
+// MARK: - Timbrature verso i Mac abilitati al resoconto
+//
+// Ogni Mac tiene le proprie timbrature (SharedDB, collezione "timbrature") e le invia,
+// cifrate con la chiave pubblica di AdminKey, ai Mac che si annunciano come abilitati.
+// Solo chi ha la chiave privata (sbloccata con la password) le può leggere: un Mac che
+// si finge abilitato riceve solo dati illeggibili.
+// Il dipendente vede solo se ha timbrato entrata e uscita, non le ore.
+
+/// Una timbratura come viaggia e come la salva il Mac abilitato.
+struct Punch: Codable {
+    var id: String
+    var persona: String     // id del Mac
+    var nome: String
+    var team: String        // società principale di chi timbra
+    var kind: String        // entrata | uscita
+    var ts: String          // ora della timbratura (orologio del Mac di chi timbra)
+    var giorno: String
+    var arrivo: String?     // ora in cui l'ha ricevuta il primo Mac abilitato (orologio di quel Mac)
+}
+
+enum PresenzeCrypto {
+    static let algorithm = SecKeyAlgorithm.eciesEncryptionCofactorX963SHA256AESGCM
+
+    private static func key(_ raw: Data, isPrivate: Bool) -> SecKey? {
+        let attrs: [String: Any] = [
+            kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
+            kSecAttrKeyClass as String: isPrivate ? kSecAttrKeyClassPrivate : kSecAttrKeyClassPublic,
+            kSecAttrKeySizeInBits as String: 256
+        ]
+        return SecKeyCreateWithData(raw as CFData, attrs as CFDictionary, nil)
+    }
+
+    static func publicKey() -> SecKey? {
+        guard let d = Data(base64Encoded: AdminKey.publicKey) else { return nil }
+        return key(d, isPrivate: false)
+    }
+
+    static func privateKey(_ raw: Data) -> SecKey? {
+        return key(raw, isPrivate: true)
+    }
+
+    static func encrypt(_ d: Data) -> Data? {
+        guard let k = publicKey() else { return nil }
+        var err: Unmanaged<CFError>?
+        guard let out = SecKeyCreateEncryptedData(k, algorithm, d as CFData, &err) else { return nil }
+        return out as Data
+    }
+
+    static func decrypt(_ d: Data, with k: SecKey) -> Data? {
+        var err: Unmanaged<CFError>?
+        guard let out = SecKeyCreateDecryptedData(k, algorithm, d as CFData, &err) else { return nil }
+        return out as Data
+    }
+
+    /// Password → chiave privata (byte X9.63). nil se la password è sbagliata.
+    static func unlock(_ password: String) -> Data? {
+        guard let b = Data(base64Encoded: AdminKey.blob), b.count > 64 + 16 else { return nil }
+        let bytes = [UInt8](b)
+        let salt = Array(bytes[0..<16])
+        let iv = Array(bytes[16..<32])
+        let ct = Array(bytes[32..<(bytes.count - 32)])
+        let mac = Array(bytes[(bytes.count - 32)...])
+        let body = Array(bytes[0..<(bytes.count - 32)])
+        guard let dk = pbkdf2(password, salt: salt, rounds: AdminKey.iterations, length: 64) else { return nil }
+        let encKey = Array(dk[0..<32])
+        let macKey = Array(dk[32..<64])
+        guard equal(hmacSHA256(key: macKey, body), mac) else { return nil }
+        guard let plain = aesDecrypt(ct, key: encKey, iv: iv) else { return nil }
+        return Data(plain)
+    }
+
+    private static func pbkdf2(_ password: String, salt: [UInt8], rounds: UInt32, length: Int) -> [UInt8]? {
+        let pw = Array(password.utf8).map { Int8(bitPattern: $0) }
+        var out = [UInt8](repeating: 0, count: length)
+        let st = CCKeyDerivationPBKDF(CCPBKDFAlgorithm(kCCPBKDF2), pw, pw.count, salt, salt.count,
+                                      CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256), rounds, &out, out.count)
+        return Int(st) == kCCSuccess ? out : nil
+    }
+
+    private static func hmacSHA256(key: [UInt8], _ msg: [UInt8]) -> [UInt8] {
+        var out = [UInt8](repeating: 0, count: Int(CC_SHA256_DIGEST_LENGTH))
+        CCHmac(CCHmacAlgorithm(kCCHmacAlgSHA256), key, key.count, msg, msg.count, &out)
+        return out
+    }
+
+    private static func aesDecrypt(_ input: [UInt8], key: [UInt8], iv: [UInt8]) -> [UInt8]? {
+        var out = [UInt8](repeating: 0, count: input.count + kCCBlockSizeAES128)
+        var moved = 0
+        let st = CCCrypt(CCOperation(kCCDecrypt), CCAlgorithm(kCCAlgorithmAES), CCOptions(kCCOptionPKCS7Padding),
+                         key, key.count, iv, input, input.count, &out, out.count, &moved)
+        guard Int(st) == kCCSuccess else { return nil }
+        return Array(out[0..<moved])
+    }
+
+    /// Confronto a tempo costante.
+    private static func equal(_ a: [UInt8], _ b: [UInt8]) -> Bool {
+        guard a.count == b.count else { return false }
+        var d: UInt8 = 0
+        for i in 0..<a.count { d |= a[i] ^ b[i] }
+        return d == 0
+    }
+}
+
+extension Notification.Name {
+    static let presenzeChanged = Notification.Name("HyperplusPresenzeChanged")
+}
+
+/// Archivio del resoconto: esiste solo sui Mac abilitati con la password.
+final class PresenzeAdmin {
+    static let shared = PresenzeAdmin()
+
+    private let keyURL: URL
+    private let dataURL: URL
+    private(set) var key: SecKey?
+    private(set) var punches: [String: Punch] = [:]
+
+    var isAdmin: Bool { return key != nil }
+
+    private init() {
+        keyURL = Store.shared.dir.appendingPathComponent("admin.key")
+        dataURL = Store.shared.dir.appendingPathComponent("presenze-resoconto.json")
+        if let raw = try? Data(contentsOf: keyURL), let k = PresenzeCrypto.privateKey(raw) {
+            key = k
+            if let d = try? Data(contentsOf: dataURL), let p = try? JSONDecoder().decode([String: Punch].self, from: d) {
+                punches = p
+            }
+        }
+    }
+
+    /// Abilita questo Mac. false = password sbagliata.
+    func enable(password: String) -> Bool {
+        guard let raw = PresenzeCrypto.unlock(password), let k = PresenzeCrypto.privateKey(raw) else { return false }
+        let fm = FileManager.default
+        fm.createFile(atPath: keyURL.path, contents: raw, attributes: [.posixPermissions: 0o600])
+        try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: keyURL.path)
+        key = k
+        NotificationCenter.default.post(name: .presenzeChanged, object: nil)
+        return true
+    }
+
+    /// Disabilita questo Mac: toglie la chiave e il resoconto salvato qui.
+    func disable() {
+        try? FileManager.default.removeItem(at: keyURL)
+        try? FileManager.default.removeItem(at: dataURL)
+        key = nil
+        punches = [:]
+        NotificationCenter.default.post(name: .presenzeChanged, object: nil)
+    }
+
+    private func save() {
+        guard let d = try? JSONEncoder().encode(punches) else { return }
+        try? d.write(to: dataURL, options: .atomic)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: dataURL.path)
+    }
+
+    /// Timbrature arrivate cifrate da un altro Mac. Una timbratura già ricevuta non viene mai
+    /// sovrascritta (non si può correggere a posteriori); si tiene solo l'ora di arrivo più vecchia.
+    func receive(_ blob: Data) {
+        guard let k = key, let plain = PresenzeCrypto.decrypt(blob, with: k),
+              let list = try? JSONDecoder().decode([Punch].self, from: plain) else { return }
+        let now = DateText.isoStamp.string(from: Date())
+        var changed = false
+        for var p in list {
+            if var cur = punches[p.id] {
+                if let a = p.arrivo, let b = cur.arrivo, a < b {
+                    cur.arrivo = a
+                    punches[p.id] = cur
+                    changed = true
+                }
+                continue
+            }
+            if p.arrivo == nil { p.arrivo = now }
+            punches[p.id] = p
+            changed = true
+        }
+        if changed {
+            save()
+            NotificationCenter.default.post(name: .presenzeChanged, object: nil)
+        }
+    }
+
+    /// Le timbrature di questo Mac, aggiunte al resoconto (ricevute "subito").
+    func addOwn(_ list: [Punch]) {
+        guard isAdmin else { return }
+        var changed = false
+        for var p in list where punches[p.id] == nil {
+            if p.arrivo == nil { p.arrivo = p.ts }
+            punches[p.id] = p
+            changed = true
+        }
+        if changed {
+            save()
+            NotificationCenter.default.post(name: .presenzeChanged, object: nil)
+        }
+    }
+
+    var all: [Punch] { return Array(punches.values) }
+}

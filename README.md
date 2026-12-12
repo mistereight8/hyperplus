@@ -129,4 +129,16 @@ I sorgenti per rigenerare la pagina sono in `tools/cantiere/` (`levels.py` crea 
 
 ## Timbratura presenze
 
-Icona a orologio a sé nella barra: "Timbra entrata" / "Timbra uscita". Registra l'ora attuale (niente date da inserire, quindi niente timbrature anticipate o retroattive), con conferma perché non è modificabile. Ogni Mac vede e scarica solo le proprie ore (le timbrature non viaggiano in rete). "Le mie presenze" mostra il mese con prima entrata, ultima uscita e ore, ed esporta un report mensile CSV che Excel apre direttamente.
+Icona a orologio a sé nella barra: "Timbra entrata" / "Timbra uscita". Registra l'ora attuale (niente date da inserire, quindi niente timbrature anticipate o retroattive), con conferma perché non è modificabile.
+
+- **Chi timbra** vede solo se ha timbrato entrata e uscita (✓ / —), oggi nel menu e per mese in *Le mie timbrature*. Niente orari né ore.
+- **Resoconto**: solo sui Mac abilitati dal menu dell'orologio > *Abilita resoconto su questo Mac…* (serve la password).
+  Mostra tutte le persone del mese con entrata, uscita, ore e note, filtro per persona, ed *Esporta per Excel* (CSV con totale per persona).
+- Le timbrature viaggiano **cifrate** verso i Mac abilitati (chiave pubblica nell'app, chiave privata sbloccata dalla password):
+  un Mac che si finge abilitato riceve solo dati illeggibili. Se il Mac abilitato è spento, arrivano quando torna in rete
+  (riprova al suo arrivo e ogni 10 minuti, ultimi 62 giorni).
+- Una timbratura già ricevuta non viene più modificata. Il Mac abilitato annota l'ora di arrivo: nelle *Note* compaiono
+  "orologio del Mac avanti di N min" (ora dichiarata nel futuro) e "ricevuta il …" (arrivata più di 15 minuti dopo, per esempio
+  perché il Mac era fuori rete o l'orologio era indietro).
+- Password e chiavi: `tools/presenze/genkey.py` genera una nuova coppia e riscrive `Sources/AdminKey.swift`; la password non
+  è salvata da nessuna parte. Cambiare password = nuova coppia: dopo l'aggiornamento i Mac abilitati vanno riabilitati.

@@ -11,6 +11,7 @@ struct Peer: Codable {
     var avatarHash: String? = nil
     var birthday: String? = nil
     var ver: Int? = nil       // numero di build di Hyper+
+    var admin: Bool? = nil    // Mac abilitato al resoconto presenze
 }
 
 enum ConvKind: String, Codable {
@@ -90,6 +91,8 @@ struct WireHeader: Codable {
     var fmod: Double? = nil        // data di modifica del file inviato
     var ids: [String]? = nil       // conferme di lettura: messaggi letti
     var names: [String]? = nil     // chiamata multipla: chi altro viene cercato
+    var admin: Bool? = nil         // hello: questo Mac è abilitato al resoconto presenze
+    var blob: Data? = nil          // timbrature cifrate per i Mac abilitati
 }
 
 /// Invio in attesa (destinatario offline o errore temporaneo).

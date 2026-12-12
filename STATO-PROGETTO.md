@@ -34,13 +34,20 @@ con dentro `Hyperplus.zip`.
 - Chat: ricerca (⌘F), menzioni @nome con Tab, conferma "Letto", aggiunta persone ai gruppi.
 - Avviso (solo avviso) quando in rete c'è una versione più nuova.
 - Timbrature presenze: icona orologio a sé, entrata/uscita non modificabili (registrano l'ora del
-  momento), **ogni Mac vede solo le proprie ore, non sincronizzate in rete**, report mensile Excel.
+  momento). **Il dipendente vede solo ✓ entrata / ✓ uscita, non le ore.** Le timbrature vanno cifrate
+  (ECIES P-256, Security framework) ai soli Mac abilitati con password (`Sources/Presenze.swift`,
+  `Sources/AdminKey.swift`, generatore `tools/presenze/genkey.py`); lì c'è il resoconto mensile con ore,
+  note su orologio/arrivo in ritardo ed export Excel. Decisione di Giulio (dic. 2026): sostituisce il foglio
+  Excel compilato a mano. Da fare prima dell'uso: informativa scritta ai dipendenti (art. 4 c. 3 L. 300/1970,
+  art. 13 GDPR); timbratura solo per i dipendenti, non per i collaboratori a partita IVA.
+  Password scelta a 6 cifre: ferma i curiosi, non chi estrae la chiave dall'app e la attacca con un PC.
 - Gioco "Cantiere": 3 livelli (boss tecnico comunale, capo cantiere, committente) + 2 segreti
   (As built, Impianto fognario), in WKWebView; sorgenti in `tools/cantiere/`.
 
 ## Da provare sul primo Mac (ordine consigliato)
 1. Due Mac si vedono in rete e si scambiano file + messaggi.
-2. Timbratura entrata/uscita e "Le mie presenze" (apertura ed export Excel).
+2. Timbratura entrata/uscita, "Le mie timbrature" (solo spunte), abilitazione con password e resoconto
+   (le timbrature di un altro Mac devono arrivare; export Excel).
 3. Ripresa di un file grosso interrotto a metà (staccare il Wi-Fi).
 4. Notifiche, voce "ti sta cercando", avvio automatico al login.
 5. Il gioco nella finestra WebKit.

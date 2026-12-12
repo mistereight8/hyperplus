@@ -155,16 +155,52 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "EEEE d MMMM"
         m.addItem(disabled(f.string(from: Date()).capitalized))
         m.addItem(.separator())
-        if let last = core.lastTimbroToday() {
-            let word = last.kind == "entrata" ? "Entrata" : "Uscita"
-            m.addItem(disabled("Oggi: " + word.lowercased() + " alle " + last.time))
-        } else {
-            m.addItem(disabled("Oggi non hai ancora timbrato"))
-        }
+        let flags = core.todayFlags()
+        m.addItem(disabled("Oggi:  entrata " + (flags.entrata ? "✓" : "—") + "   ·   uscita " + (flags.uscita ? "✓" : "—")))
         m.addItem(timbra("Timbra entrata", #selector(timbraEntrata)))
         m.addItem(timbra("Timbra uscita", #selector(timbraUscita)))
         m.addItem(.separator())
-        m.addItem(timbra("Le mie presenze / report…", #selector(openPresenze)))
+        m.addItem(timbra("Le mie timbrature…", #selector(openPresenze)))
+        m.addItem(.separator())
+        if PresenzeAdmin.shared.isAdmin {
+            m.addItem(timbra("Resoconto presenze…", #selector(openResoconto)))
+            m.addItem(timbra("Disabilita resoconto su questo Mac…", #selector(disableResoconto)))
+        } else {
+            m.addItem(timbra("Abilita resoconto su questo Mac…", #selector(enableResoconto)))
+        }
+    }
+
+    @objc private func openResoconto() {
+        ResocontoWindowController.shared.show()
+    }
+
+    @objc private func enableResoconto() {
+        let a = NSAlert()
+        a.messageText = "Abilita il resoconto presenze"
+        a.informativeText = "Inserisci la password. Questo Mac riceverà le timbrature di tutti e potrà esportare il resoconto mensile."
+        a.addButton(withTitle: "Abilita")
+        a.addButton(withTitle: "Annulla")
+        let f = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+        a.accessoryView = f
+        a.window.initialFirstResponder = f
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn, !f.stringValue.isEmpty else { return }
+        if core.enableResoconto(password: f.stringValue) {
+            core.alert("Resoconto abilitato su questo Mac. Le timbrature degli altri arrivano appena i loro Mac sono in rete.")
+        } else {
+            core.alert("Password non corretta.")
+        }
+    }
+
+    @objc private func disableResoconto() {
+        let a = NSAlert()
+        a.messageText = "Disabilitare il resoconto su questo Mac?"
+        a.informativeText = "Il resoconto salvato su questo Mac viene cancellato. Gli altri Mac abilitati lo conservano; per riabilitare serve la password."
+        a.addButton(withTitle: "Disabilita")
+        a.addButton(withTitle: "Annulla")
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        core.disableResoconto()
     }
 
     private func timbra(_ title: String, _ sel: Selector) -> NSMenuItem {
