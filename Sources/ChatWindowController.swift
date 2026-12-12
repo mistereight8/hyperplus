@@ -709,6 +709,20 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         }
 
         if let fname = it.fileName {
+            // anteprima (PDF, immagini, documenti): clic = apri il file
+            if let path = it.filePath, it.deleted != true,
+               let img = Anteprime.thumbnail(for: path, ready: { [weak self] in self?.scheduleRender() }) {
+                let a = NSTextAttachment()
+                a.image = img
+                a.bounds = NSRect(x: 0, y: 0, width: img.size.width, height: img.size.height)
+                let pv = body.mutableCopy() as! NSMutableParagraphStyle
+                pv.paragraphSpacingBefore = 6
+                let thumb = NSMutableAttributedString(attachment: a)
+                thumb.addAttributes([.paragraphStyle: pv, .link: "open|" + path, .toolTip: "Apri " + fname],
+                                    range: NSRange(location: 0, length: thumb.length))
+                thumb.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: pv]))
+                out.append(thumb)
+            }
             var detail = it.fileSize.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? ""
             if detail.isEmpty { detail = "File" }
             let a = NSTextAttachment()
@@ -1318,9 +1332,30 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     }
 
     func textView(_ textView: NSTextView, clickedOn cell: NSTextAttachmentCellProtocol, in cellFrame: NSRect, at charIndex: Int) {
-        guard let storage = textView.textStorage, charIndex < storage.length,
-              let url = storage.attribute(.link, at: charIndex, effectiveRange: nil) as? URL else { return }
-        reveal(url)
+        guard let storage = textView.textStorage, charIndex < storage.length else { return }
+        let link = storage.attribute(.link, at: charIndex, effectiveRange: nil)
+        if let url = link as? URL { reveal(url); return }
+        // anteprima: apre il file
+        if let s = link as? String, s.hasPrefix("open|") {
+            let path = String(s.dropFirst(5))
+            if FileManager.default.fileExists(atPath: path) {
+                NSWorkspace.shared.open(URL(fileURLWithPath: path))
+            } else {
+                core.alert("Il file non si trova più in questa posizione:\n" + path)
+            }
+        }
+    }
+
+    /// Più anteprime pronte insieme = un solo ridisegno.
+    private var renderScheduled = false
+    private func scheduleRender() {
+        guard !renderScheduled else { return }
+        renderScheduled = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            guard let self = self else { return }
+            self.renderScheduled = false
+            if self.window.isVisible { self.render() }
+        }
     }
 
     // MARK: - Inoltra

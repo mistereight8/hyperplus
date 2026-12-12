@@ -22,6 +22,8 @@ Compatibile da **macOS 10.14.6 Mojave** fino all'ultimo macOS, su Mac Intel e Ap
   (serve che anche il tuo Mac sia acceso in quel momento).
 - File ricevuti in `Download/Hyper+` (cartella modificabile dal menu). Clic sul nome di un file
   nella chat per mostrarlo nel Finder.
+- **Anteprime dei file** in chat: prima pagina dei PDF, immagini e, tramite Quick Look, i formati che il Mac sa
+  mostrare (Word, Excel, video; DWG solo se c'è un plugin). Clic sull'anteprima = apri il file. Generate in background.
 - **Clic destro su un messaggio**: *Modifica messaggio…* e *Elimina per tutti…* (solo i propri; compare "(modificato)" o
   "Messaggio eliminato"), *Fissa in alto* / *Togli dai fissati* (chiunque, vale per tutta la conversazione: barra 📌 sopra
   i messaggi, clic per andarci), *Copia testo*.
