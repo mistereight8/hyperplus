@@ -466,11 +466,13 @@ final class AppCore {
             self.sendPunchesToAdmins()   // timbrature non ancora arrivate (Mac abilitato spento, rete caduta)
         })
         timers.append(Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
+            self?.checkMissingPunches()
             self?.checkDeadlines()
             self?.dailyBackup()
             self?.checkBirthdays()
         })
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            self?.checkMissingPunches()
             self?.checkDeadlines()
             self?.dailyBackup()
             self?.checkBirthdays()
@@ -663,6 +665,55 @@ final class AppCore {
         PresenzeAdmin.shared.disable()
         for id in net.onlineIds { sendHello(to: id) }
         changed()
+    }
+
+    /// Giorni passati (ultimi 7, oggi escluso) con l'entrata ma senza l'uscita, o viceversa.
+    /// Il più recente è il "giorno lavorativo precedente": di lunedì è il venerdì (o il sabato, se si è lavorato).
+    func missingPunches() -> [(day: String, missing: String)] {
+        let today = DateText.iso.string(from: Date())
+        guard let from = Calendar.current.date(byAdding: .day, value: -7, to: Date()) else { return [] }
+        let start = DateText.iso.string(from: from)
+        var byDay: [String: Set<String>] = [:]
+        for r in SharedDB.shared.records("timbrature", deleted: false) where SharedDB.val(r, "persona") == myId {
+            let g = SharedDB.val(r, "giorno")
+            if g >= start && g < today { byDay[g, default: []].insert(SharedDB.val(r, "kind")) }
+        }
+        return byDay.keys.sorted(by: >).compactMap { day in
+            let k = byDay[day] ?? []
+            if k.contains("entrata") && !k.contains("uscita") { return (day, "uscita") }
+            if k.contains("uscita") && !k.contains("entrata") { return (day, "entrata") }
+            return nil
+        }
+    }
+
+    static func dayName(_ iso: String) -> String {
+        guard let d = DateText.iso.date(from: iso) else { return iso }
+        let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "EEEE d MMMM"
+        return f.string(from: d)
+    }
+
+    /// Avvisa chi usa questo Mac (una volta per giorno) se ha dimenticato di timbrare l'uscita o l'entrata.
+    /// Parte all'avvio e ogni ora: di fatto il primo giorno in cui riaccende il Mac.
+    func checkMissingPunches() {
+        var fired = Set(store.settings.alertsFired ?? [])
+        var any = false
+        for m in missingPunches() {
+            let key = "timbro|" + m.day + "|" + m.missing
+            if fired.contains(key) { continue }
+            fired.insert(key)
+            any = true
+            let content = UNMutableNotificationContent()
+            content.title = "Timbratura: manca " + (m.missing == "uscita" ? "l'uscita" : "l'entrata")
+            content.body = AppCore.dayName(m.day).capitalized + " non hai timbrato "
+                + (m.missing == "uscita" ? "l'uscita" : "l'entrata") + ". Avvisa l'ufficio con l'orario giusto."
+            content.sound = soundsOn ? UNNotificationSound.default : nil
+            let req = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+            UNUserNotificationCenter.current().add(req, withCompletionHandler: nil)
+        }
+        if any {
+            store.settings.alertsFired = Array(fired)
+            changed()
+        }
     }
 
     /// Oggi: ora della prima entrata e dell'ultima uscita (nil = non timbrata).

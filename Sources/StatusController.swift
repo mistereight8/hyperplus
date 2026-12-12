@@ -157,6 +157,11 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         m.addItem(.separator())
         let t = core.todayTimes()
         m.addItem(disabled("Oggi:  entrata " + (t.entrata ?? "—") + "   ·   uscita " + (t.uscita ?? "—")))
+        for miss in core.missingPunches().prefix(3) {
+            let i = disabled("⚠︎ " + AppCore.dayName(miss.day).capitalized + ": manca " + (miss.missing == "uscita" ? "l'uscita" : "l'entrata"))
+            i.attributedTitle = NSAttributedString(string: i.title, attributes: [.foregroundColor: Style.accent, .font: NSFont.menuFont(ofSize: 0)])
+            m.addItem(i)
+        }
         m.addItem(timbra("Timbra entrata", #selector(timbraEntrata)))
         m.addItem(timbra("Timbra uscita", #selector(timbraUscita)))
         m.addItem(.separator())
