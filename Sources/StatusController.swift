@@ -67,7 +67,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         if timbraItem == nil {
             let t = bar.statusItem(withLength: NSStatusItem.squareLength)
             t.button?.image = StatusController.clockIcon()
-            t.button?.toolTip = "Hyper+ — Timbratura presenze"
+            t.button?.toolTip = "Hyper+ — Accessi"
             timbraMenu.delegate = self
             timbraMenu.autoenablesItems = false
             t.menu = timbraMenu
@@ -151,7 +151,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
     private func buildTimbraMenu() {
         let m = timbraMenu
         m.removeAllItems()
-        m.addItem(disabled("Presenze — " + core.myName))
+        m.addItem(disabled("Accessi — " + core.myName + (core.isCollaboratore ? " (collaboratore)" : "")))
         let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "EEEE d MMMM"
         m.addItem(disabled(f.string(from: Date()).capitalized))
         m.addItem(.separator())
@@ -168,16 +168,16 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
             red("⚠︎ " + AppCore.dayName(miss.day).capitalized + ": manca " + (miss.missing == "uscita" ? "l'uscita" : "l'entrata"))
         }
         if missing.count > 3 {
-            red("⚠︎ e altri \(missing.count - 3) giorni: vedi Le mie timbrature")
+            red("⚠︎ e altri \(missing.count - 3) giorni: vedi I miei accessi")
         }
         if let d = core.declarableMissing() {
             m.addItem(timbra("Dichiara " + (d.missing == .uscita ? "l'uscita" : "l'entrata") + " dimenticata di "
                              + AppCore.dayName(d.day) + "…", #selector(declareForgotten)))
         }
-        m.addItem(timbra("Timbra entrata", #selector(timbraEntrata)))
-        m.addItem(timbra("Timbra uscita", #selector(timbraUscita)))
+        m.addItem(timbra("Segna entrata", #selector(timbraEntrata)))
+        m.addItem(timbra("Segna uscita", #selector(timbraUscita)))
         m.addItem(.separator())
-        m.addItem(timbra("Le mie timbrature…", #selector(openPresenze)))
+        m.addItem(timbra("I miei accessi…", #selector(openPresenze)))
         m.addItem(.separator())
         if PresenzeAdmin.shared.isAdmin {
             m.addItem(timbra("Resoconto presenze…", #selector(openResoconto)))
@@ -267,12 +267,13 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
     @objc private func timbraUscita() { confirmTimbra(.uscita) }
 
     private func confirmTimbra(_ k: AppCore.Timbro) {
+        if core.myRole == nil && !askRole() { return }
         let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "HH:mm"
         let ora = f.string(from: Date())
         let a = NSAlert()
-        a.messageText = (k == .entrata ? "Timbrare l'entrata" : "Timbrare l'uscita") + " alle " + ora + "?"
-        a.informativeText = "La timbratura registra l'ora attuale e non è modificabile."
-        a.addButton(withTitle: k == .entrata ? "Timbra entrata" : "Timbra uscita")
+        a.messageText = (k == .entrata ? "Segnare l'entrata" : "Segnare l'uscita") + " alle " + ora + "?"
+        a.informativeText = "Registra l'ora attuale e non è modificabile."
+        a.addButton(withTitle: k == .entrata ? "Segna entrata" : "Segna uscita")
         a.addButton(withTitle: "Annulla")
         NSApp.activate(ignoringOtherApps: true)
         guard a.runModal() == .alertFirstButtonReturn else { return }
@@ -610,10 +611,50 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
     }
 
     @objc private func rename() {
-        if let n = Dialogs.askText(title: "Rinomina questo computer",
-                                   message: "Questo nome è quello che vedranno gli altri (es. \"Giulio\" o \"Marco – Ufficio tecnico\").",
-                                   value: core.myName, ok: "Rinomina") {
-            core.rename(n)
+        let v = NSView(frame: NSRect(x: 0, y: 0, width: 280, height: 84))
+        let f = NSTextField(frame: NSRect(x: 0, y: 58, width: 280, height: 24))
+        f.stringValue = core.myName
+        v.addSubview(f)
+        let dip = NSButton(radioButtonWithTitle: "Dipendente", target: nil, action: nil)
+        dip.frame = NSRect(x: 0, y: 28, width: 280, height: 20)
+        let col = NSButton(radioButtonWithTitle: "Collaboratore esterno (solo registro accessi)", target: nil, action: nil)
+        col.frame = NSRect(x: 0, y: 4, width: 280, height: 20)
+        // i due radio stanno nella stessa vista con la stessa azione: si escludono a vicenda
+        let pick = RadioPair(dip, col)   // resta in vita legata al primo bottone
+        dip.target = pick; dip.action = #selector(RadioPair.clicked(_:))
+        col.target = pick; col.action = #selector(RadioPair.clicked(_:))
+        dip.state = core.isCollaboratore ? .off : (core.myRole == nil ? .off : .on)
+        col.state = core.isCollaboratore ? .on : .off
+        v.addSubview(dip)
+        v.addSubview(col)
+        let a = NSAlert()
+        a.messageText = "Rinomina questo computer"
+        a.informativeText = "Il nome è quello che vedranno gli altri (es. \"Giulio\" o \"Marco – Ufficio tecnico\")."
+        a.addButton(withTitle: "Salva")
+        a.addButton(withTitle: "Annulla")
+        a.accessoryView = v
+        a.window.initialFirstResponder = f
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        let n = f.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !n.isEmpty && n != core.myName { core.rename(n) }
+        if dip.state == .on { core.setRole("dipendente") }
+        if col.state == .on { core.setRole("collaboratore") }
+    }
+
+    /// Chiede se si è dipendente o collaboratore (la prima volta che si usa il registro accessi).
+    private func askRole() -> Bool {
+        let a = NSAlert()
+        a.messageText = "Sei dipendente o collaboratore esterno?"
+        a.informativeText = "Per i collaboratori l'app registra solo gli accessi in ufficio, senza ore. Si può cambiare da \"Rinomina questo computer…\"."
+        a.addButton(withTitle: "Dipendente")
+        a.addButton(withTitle: "Collaboratore esterno")
+        a.addButton(withTitle: "Annulla")
+        NSApp.activate(ignoringOtherApps: true)
+        switch a.runModal() {
+        case .alertFirstButtonReturn: core.setRole("dipendente"); return true
+        case .alertSecondButtonReturn: core.setRole("collaboratore"); return true
+        default: return false
         }
     }
 
@@ -775,5 +816,22 @@ enum LoginItem {
         } else {
             try? fm.removeItem(at: plistURL)
         }
+    }
+}
+
+/// Due radio button che si escludono a vicenda (dentro un NSAlert non c'è un gruppo automatico).
+final class RadioPair: NSObject {
+    private static var key: UInt8 = 0
+    let a: NSButton
+    let b: NSButton
+    init(_ a: NSButton, _ b: NSButton) {
+        self.a = a
+        self.b = b
+        super.init()
+        objc_setAssociatedObject(a, &RadioPair.key, self, .OBJC_ASSOCIATION_RETAIN)
+    }
+    @objc func clicked(_ sender: NSButton) {
+        a.state = sender === a ? .on : .off
+        b.state = sender === b ? .on : .off
     }
 }

@@ -21,6 +21,7 @@ struct Punch: Codable {
     var giorno: String
     var arrivo: String?     // ora in cui l'ha ricevuta il primo Mac abilitato (orologio di quel Mac)
     var manuale: String? = nil   // timbratura dimenticata, aggiunta da un Mac abilitato: "chi, quando"
+    var ruolo: String? = nil     // "collaboratore" = solo registro accessi (niente ore); altrimenti dipendente
 }
 
 enum PresenzeCrypto {
@@ -167,11 +168,11 @@ final class PresenzeAdmin {
         var changed = false
         for var p in list {
             if var cur = punches[p.id] {
-                if let a = p.arrivo, let b = cur.arrivo, a < b {
-                    cur.arrivo = a
-                    punches[p.id] = cur
-                    changed = true
-                }
+                // orari e tipo non cambiano mai; si aggiornano solo l'ora di arrivo più vecchia e il ruolo
+                var recChanged = false
+                if let a = p.arrivo, let b = cur.arrivo, a < b { cur.arrivo = a; recChanged = true }
+                if let r = p.ruolo, r != cur.ruolo { cur.ruolo = r; recChanged = true }
+                if recChanged { punches[p.id] = cur; changed = true }
                 continue
             }
             if p.arrivo == nil { p.arrivo = now }
@@ -191,6 +192,22 @@ final class PresenzeAdmin {
         for var p in list where punches[p.id] == nil {
             if p.arrivo == nil { p.arrivo = p.ts }
             punches[p.id] = p
+            changed = true
+        }
+        if changed {
+            save()
+            NotificationCenter.default.post(name: .presenzeChanged, object: nil)
+        }
+    }
+
+    /// Ruolo cambiato su questo Mac: vale per tutte le sue timbrature nel resoconto.
+    func updateOwnRole(_ persona: String, _ r: String) {
+        guard isAdmin else { return }
+        var changed = false
+        for (id, p) in punches where p.persona == persona && p.ruolo != r {
+            var q = p
+            q.ruolo = r
+            punches[id] = q
             changed = true
         }
         if changed {

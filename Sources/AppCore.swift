@@ -624,7 +624,8 @@ final class AppCore {
             .map { r in
                 Punch(id: r.id, persona: myId, nome: SharedDB.val(r, "nome"), team: myTeam,
                       kind: SharedDB.val(r, "kind"), ts: SharedDB.val(r, "ts"), giorno: SharedDB.val(r, "giorno"),
-                      arrivo: nil, manuale: SharedDB.val(r, "manuale").isEmpty ? nil : SharedDB.val(r, "manuale"))
+                      arrivo: nil, manuale: SharedDB.val(r, "manuale").isEmpty ? nil : SharedDB.val(r, "manuale"),
+                      ruolo: myRole)
             }
     }
 
@@ -697,7 +698,7 @@ final class AppCore {
     /// Timbratura dimenticata che il dipendente può ancora dichiarare: solo quella del giorno lavorativo
     /// precedente, quindi entro il giorno lavorativo successivo (di lunedì per il venerdì).
     func declarableMissing() -> (day: String, missing: Timbro, other: String?)? {
-        guard let day = previousWorkday() else { return nil }
+        guard !isCollaboratore, let day = previousWorkday() else { return nil }
         let recs = SharedDB.shared.records("timbrature", deleted: false)
             .filter { SharedDB.val($0, "persona") == myId && SharedDB.val($0, "giorno") == day }
         let kinds = Set(recs.map { SharedDB.val($0, "kind") })
@@ -768,6 +769,7 @@ final class AppCore {
     /// Irregolarità del mese in corso (oggi escluso), dalla più recente. Per l'avviso rosso nel menu.
     /// Comprende anche il giorno lavorativo precedente quando cade nel mese prima (es. il 1° del mese).
     func missingPunches() -> [(day: String, missing: String)] {
+        if isCollaboratore { return [] }
         var start = String(DateText.iso.string(from: Date()).prefix(7)) + "-01"
         if let prev = previousWorkday(), prev < start { start = prev }
         let byDay = myPunchKinds(from: start)
@@ -792,7 +794,7 @@ final class AppCore {
     /// Notifica (una volta sola) se nel giorno lavorativo precedente manca l'uscita o l'entrata.
     /// Parte all'avvio e ogni ora: di fatto il primo giorno in cui riaccende il Mac.
     func checkMissingPunches() {
-        guard let day = previousWorkday() else { return }
+        guard !isCollaboratore, let day = previousWorkday() else { return }
         let byDay = myPunchKinds(from: day)
         guard let missing = AppCore.missingKind(byDay[day] ?? []) else { return }
         var fired = Set(store.settings.alertsFired ?? [])
@@ -921,6 +923,19 @@ final class AppCore {
         if olds.count > 30 {
             for f in olds.prefix(olds.count - 30) { try? fm.removeItem(at: dir.appendingPathComponent(f)) }
         }
+    }
+
+    /// Dipendente o collaboratore esterno: per i collaboratori l'app è solo un registro degli accessi
+    /// (niente ore, niente avvisi di timbratura mancante, fuori dal resoconto presenze).
+    var myRole: String? { return store.settings.ruolo }
+    var isCollaboratore: Bool { return store.settings.ruolo == "collaboratore" }
+
+    func setRole(_ r: String) {
+        guard r == "dipendente" || r == "collaboratore", store.settings.ruolo != r else { return }
+        store.settings.ruolo = r
+        PresenzeAdmin.shared.updateOwnRole(myId, r)
+        sendPunchesToAdmins()
+        changed()
     }
 
     func rename(_ newName: String) {

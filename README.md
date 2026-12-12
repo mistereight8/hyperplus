@@ -127,7 +127,11 @@ l'app lo apre in una finestra WebKit, passando le persone dell'ufficio con le lo
 
 I sorgenti per rigenerare la pagina sono in `tools/cantiere/` (`levels.py` crea i livelli, `engine.js` è il motore).
 
-## Timbratura presenze
+## Accessi (timbratura)
+
+**Dipendente o collaboratore**: si indica in *Rinomina questo computer…* (e la prima volta che si segna un accesso).
+Per i **collaboratori esterni** l'app è solo un registro degli accessi in ufficio: niente ore, niente avvisi di uscita mancante,
+nel resoconto stanno in fondo come "Collaboratore esterno" e nel CSV in una sezione a parte senza conteggio ore.
 
 Icona a orologio a sé nella barra: "Timbra entrata" / "Timbra uscita". Registra l'ora attuale (niente date da inserire, quindi niente timbrature anticipate o retroattive), con conferma perché non è modificabile.
 

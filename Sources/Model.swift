@@ -121,6 +121,7 @@ struct Settings: Codable {
     var calendar: String? = nil   // calendario in cui scrivere le scadenze (solo sul Mac incaricato)
     var folderMigrated: Bool? = nil
     var sidebarAdded: Bool? = nil
+    var ruolo: String? = nil      // "dipendente" | "collaboratore" (indicato da chi usa il Mac); nil = non ancora indicato
 }
 
 // MARK: - Archivio locale (~/Library/Application Support/Hyperplus)

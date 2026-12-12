@@ -32,7 +32,7 @@ final class PresenzeWindowController: NSObject, NSWindowDelegate, NSTableViewDat
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable],
                          backing: .buffered, defer: false)
-        w.title = "Le mie timbrature"
+        w.title = "I miei accessi"
         w.minSize = NSSize(width: 380, height: 340)
         w.delegate = self
         w.center()
@@ -184,6 +184,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         var uscita: String
         var minutes: Int?
         var note: String
+        var collab: Bool      // collaboratore esterno: solo registro accessi, niente ore
     }
     private var rows: [Row] = []
     private var core: AppCore { return AppCore.shared }
@@ -328,19 +329,22 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
             let uscite = stamps.filter { $0.kind == "uscita" }
             let inP = entrate.first
             let outP = uscite.last
+            let who = latest[first.persona] ?? first
+            let collab = who.ruolo == "collaboratore"
             var mins: Int? = nil
-            if let a = inP, let b = outP, b.ts > a.ts,
+            if !collab, let a = inP, let b = outP, b.ts > a.ts,
                let x = DateText.isoStamp.date(from: a.ts), let y = DateText.isoStamp.date(from: b.ts) {
                 mins = Int(y.timeIntervalSince(x) / 60)
             }
             var notes: [String] = []
-            if inP == nil { notes.append("manca entrata") }
-            if outP == nil { notes.append("manca uscita") }
+            if !collab && inP == nil { notes.append("manca entrata") }
+            if !collab && outP == nil { notes.append("manca uscita") }
             for p in stamps {
                 if let m = p.manuale {
                     notes.append(p.kind + " " + m)
                     continue
                 }
+                if collab { continue }
                 guard let arr = p.arrivo, let t = DateText.isoStamp.date(from: p.ts),
                       let a = DateText.isoStamp.date(from: arr) else { continue }
                 let delta = Int(a.timeIntervalSince(t) / 60)   // arrivo − ora dichiarata
@@ -350,13 +354,14 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
                     notes.append(p.kind + ": ricevuta " + ResocontoWindowController.when(arr))
                 }
             }
-            let who = latest[first.persona] ?? first
-            out.append(Row(team: AppCore.teamTitle(who.team), persona: first.persona, nome: who.nome, day: first.giorno,
+            out.append(Row(team: collab ? "Collaboratore esterno" : AppCore.teamTitle(who.team),
+                           persona: first.persona, nome: who.nome, day: first.giorno,
                            entrata: inP.map { DateText.hhmm($0.ts) } ?? "",
                            uscita: outP.map { DateText.hhmm($0.ts) } ?? "",
-                           minutes: mins, note: notes.joined(separator: "; ")))
+                           minutes: mins, note: notes.joined(separator: "; "), collab: collab))
         }
         return out.sorted {
+            if $0.collab != $1.collab { return !$0.collab }   // collaboratori in fondo
             if $0.team != $1.team { return $0.team < $1.team }
             if $0.nome != $1.nome { return $0.nome.localizedCaseInsensitiveCompare($1.nome) == .orderedAscending }
             return $0.day < $1.day
@@ -391,10 +396,12 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         let i = personPopup.indexOfSelectedItem
         rows = i > 0 && i - 1 < people.count ? all.filter { $0.persona == people[i - 1].id } : all
         let total = rows.compactMap { $0.minutes }.reduce(0, +)
-        let n = Set(rows.map { $0.persona }).count
-        totalLabel.attributedStringValue = Style.label(rows.isEmpty ? "Nessuna timbratura in questo mese"
-            : "Totale: " + ResocontoWindowController.hm(total) + "  ·  \(n) " + (n == 1 ? "persona" : "persone")
-              + "  ·  \(rows.count) giorni", size: 12, color: Style.ink, spacing: 0.2, medium: true)
+        let n = Set(rows.filter { !$0.collab }.map { $0.persona }).count
+        let nc = Set(rows.filter { $0.collab }.map { $0.persona }).count
+        var t = "Totale dipendenti: " + ResocontoWindowController.hm(total) + "  ·  \(n) " + (n == 1 ? "persona" : "persone")
+        if nc > 0 { t += "  ·  \(nc) " + (nc == 1 ? "collaboratore" : "collaboratori") + " (solo accessi)" }
+        totalLabel.attributedStringValue = Style.label(rows.isEmpty ? "Nessun accesso in questo mese" : t,
+                                                       size: 12, color: Style.ink, spacing: 0.2, medium: true)
         table.reloadData()
     }
 
@@ -417,14 +424,14 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
                 .map { PresenzeWindowController.dayFmt.string(from: $0).capitalized } ?? r.day
         case "in": text = r.entrata.isEmpty ? "—" : r.entrata
         case "out": text = r.uscita.isEmpty ? "—" : r.uscita
-        case "h": text = ResocontoWindowController.hm(r.minutes ?? 0)
+        case "h": text = r.collab ? "" : ResocontoWindowController.hm(r.minutes ?? 0)
         default: text = r.note
         }
         let cell = NSTextField(labelWithString: text)
         cell.lineBreakMode = .byTruncatingTail
         cell.toolTip = id == "note" && !r.note.isEmpty ? r.note : nil
         cell.font = id == "h" ? Style.font(12, medium: true) : Style.font(12)
-        let missing = (id == "in" && r.entrata.isEmpty) || (id == "out" && r.uscita.isEmpty) || (id == "note" && !r.note.isEmpty)
+        let missing = !r.collab && ((id == "in" && r.entrata.isEmpty) || (id == "out" && r.uscita.isEmpty) || (id == "note" && !r.note.isEmpty))
         cell.textColor = missing ? Style.accent : Style.ink
         return cell
     }
@@ -494,7 +501,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
                 out.append(";" + esc("Totale " + currentName) + ";;;;" + ResocontoWindowController.hm(sum) + ";\(sum);")
                 out.append("")
             }
-            for r in self.rows {
+            for r in self.rows where !r.collab {
                 if r.persona != currentId {
                     closePerson()
                     currentId = r.persona
@@ -507,6 +514,15 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
                             esc(r.note)].joined(separator: ";"))
             }
             closePerson()
+            let ext = self.rows.filter { $0.collab }
+            if !ext.isEmpty {
+                out.append("")
+                out.append("Accessi collaboratori esterni (solo registro ingressi; nessun conteggio ore)")
+                out.append("Persona;Giorno;Entrata;Uscita;Note")
+                for r in ext {
+                    out.append([esc(r.nome), DateText.display(r.day), r.entrata, r.uscita, esc(r.note)].joined(separator: ";"))
+                }
+            }
             let text = "\u{FEFF}" + out.joined(separator: "\r\n") + "\r\n"
             do { try text.data(using: .utf8)?.write(to: u, options: .atomic) }
             catch { self.core.alert("Non riesco a salvare il file.") }
