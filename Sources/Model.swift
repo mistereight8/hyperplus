@@ -111,6 +111,8 @@ struct WireHeader: Codable {
     var punch: Punch? = nil        // timbratura dimenticata aggiunta da un Mac abilitato, per il Mac di quella persona
     var pin: Bool? = nil           // "pin": true = fissa, false = togli; "react": true = aggiungi, false = togli
     var replyTo: String? = nil     // messaggio in thread: id del messaggio iniziale
+    var absence: Absence? = nil    // decisione firmata su ferie/permesso/malattia, per il Mac della persona
+    var closures: [Closure]? = nil // chiusure collettive firmate
 }
 
 /// Invio in attesa (destinatario offline o errore temporaneo).

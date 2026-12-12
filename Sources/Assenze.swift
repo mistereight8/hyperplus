@@ -1,0 +1,701 @@
+import Cocoa
+import UserNotifications
+
+// MARK: - Ferie, permessi, malattia e chiusure collettive
+//
+// - Il dipendente chiede ferie / permesso / altro; la malattia la segna (anche a posteriori), senza dettagli medici.
+// - Le richieste vanno cifrate ai soli Mac abilitati (come le timbrature).
+// - Le decisioni (approvata / rifiutata / eliminata) le prende un Mac abilitato e sono FIRMATE: il dipendente
+//   e gli altri Mac abilitati le accettano solo con firma valida, così nessuno si approva le ferie da solo.
+// - Le chiusure collettive (Natale, agosto…) le mette un Mac abilitato, firmate, e arrivano a tutti.
+// - I colleghi non vedono le assenze degli altri.
+
+struct Absence: Codable {
+    var id: String
+    var persona: String
+    var nome: String
+    var team: String
+    var ruolo: String?
+    var tipo: String            // ferie | permesso | malattia | altro
+    var dal: String             // aaaa-mm-gg
+    var al: String
+    var oraDa: String?          // solo permesso, "HH:mm"
+    var oraA: String?
+    var motivo: String?
+    var creata: String          // aaaa-mm-ggTHH:mm:ss
+    var stato: String           // in attesa | approvata | rifiutata | annullata | comunicata (malattia)
+    var decisoDa: String? = nil
+    var decisoIl: String? = nil
+    var nota: String? = nil
+    var deleted: Bool? = nil
+    var sig: String? = nil
+
+    var signedText: Data {
+        return [id, persona, tipo, dal, al, oraDa ?? "", oraA ?? "", stato, decisoDa ?? "", decisoIl ?? "",
+                nota ?? "", deleted == true ? "1" : "0"].joined(separator: "|").data(using: .utf8) ?? Data()
+    }
+
+    /// Decisione presa da un Mac abilitato (firma valida).
+    var decisionVerified: Bool {
+        guard decisoIl != nil, let s = sig, let d = Data(base64Encoded: s) else { return false }
+        return PresenzeCrypto.verify(signedText, signature: d)
+    }
+
+    /// Conta come assenza nel resoconto.
+    var valid: Bool { return deleted != true && (stato == "approvata" || stato == "comunicata") }
+
+    static func tipoTitle(_ t: String) -> String {
+        switch t {
+        case "ferie": return "Ferie"
+        case "permesso": return "Permesso"
+        case "malattia": return "Malattia"
+        default: return "Altro"
+        }
+    }
+
+    var periodText: String {
+        if tipo == "permesso" { return DateText.display(dal) + "  " + (oraDa ?? "") + "–" + (oraA ?? "") }
+        return dal == al ? DateText.display(dal) : DateText.display(dal) + " – " + DateText.display(al)
+    }
+
+    var label: String {
+        if tipo == "permesso" { return "Permesso " + (oraDa ?? "") + "–" + (oraA ?? "") }
+        if tipo == "altro" { return "Assenza" + ((motivo ?? "").isEmpty ? "" : ": " + (motivo ?? "")) }
+        return Absence.tipoTitle(tipo)
+    }
+
+    func covers(_ day: String) -> Bool { return day >= dal && day <= al }
+}
+
+struct Closure: Codable {
+    var id: String
+    var nome: String
+    var dal: String
+    var al: String
+    var by: String
+    var at: String
+    var deleted: Bool? = nil
+    var sig: String? = nil
+
+    var signedText: Data {
+        return [id, nome, dal, al, by, at, deleted == true ? "1" : "0"].joined(separator: "|").data(using: .utf8) ?? Data()
+    }
+    var verified: Bool {
+        guard let s = sig, let d = Data(base64Encoded: s) else { return false }
+        return PresenzeCrypto.verify(signedText, signature: d)
+    }
+}
+
+extension Notification.Name {
+    static let assenzeChanged = Notification.Name("HyperplusAssenzeChanged")
+}
+
+final class Assenze {
+    static let shared = Assenze()
+
+    private let mineURL: URL
+    private let allURL: URL
+    private let closuresURL: URL
+    private(set) var mine: [String: Absence] = [:]       // le mie richieste (su ogni Mac)
+    private(set) var all: [String: Absence] = [:]        // tutte (solo sui Mac abilitati)
+    private(set) var closures: [String: Closure] = [:]   // chiusure collettive (su tutti i Mac)
+
+    private init() {
+        let d = Store.shared.dir
+        mineURL = d.appendingPathComponent("assenze-mie.json")
+        allURL = d.appendingPathComponent("assenze-resoconto.json")
+        closuresURL = d.appendingPathComponent("chiusure.json")
+        if let x = try? Data(contentsOf: mineURL), let v = try? JSONDecoder().decode([String: Absence].self, from: x) { mine = v }
+        if let x = try? Data(contentsOf: allURL), let v = try? JSONDecoder().decode([String: Absence].self, from: x) { all = v }
+        if let x = try? Data(contentsOf: closuresURL), let v = try? JSONDecoder().decode([String: Closure].self, from: x) { closures = v }
+    }
+
+    private func save() {
+        let e = JSONEncoder()
+        if let d = try? e.encode(mine) { try? d.write(to: mineURL, options: .atomic) }
+        if PresenzeAdmin.shared.isAdmin, let d = try? e.encode(all) {
+            try? d.write(to: allURL, options: .atomic)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: allURL.path)
+        }
+        if let d = try? e.encode(closures) { try? d.write(to: closuresURL, options: .atomic) }
+        NotificationCenter.default.post(name: .assenzeChanged, object: nil)
+    }
+
+    /// Mac disabilitato: via le assenze di tutti.
+    func adminClear() {
+        all = [:]
+        try? FileManager.default.removeItem(at: allURL)
+        NotificationCenter.default.post(name: .assenzeChanged, object: nil)
+    }
+
+    // MARK: Dipendente
+
+    func addMine(_ a: Absence) {
+        mine[a.id] = a
+        save()
+    }
+
+    /// Annulla una mia richiesta ancora da decidere (o una malattia segnata per errore).
+    func cancelMine(_ id: String) -> Bool {
+        guard var a = mine[id], a.stato == "in attesa" || a.stato == "comunicata" else { return false }
+        a.stato = "annullata"
+        mine[id] = a
+        save()
+        return true
+    }
+
+    /// Decisione arrivata da un Mac abilitato: valida solo se firmata. Restituisce il testo per la notifica.
+    func receiveDecision(_ a: Absence, myId: String) -> String? {
+        guard a.persona == myId, a.decisionVerified, var cur = mine[a.id] else { return nil }
+        if let old = cur.decisoIl, let new = a.decisoIl, new <= old { return nil }
+        cur.stato = a.stato
+        cur.decisoDa = a.decisoDa
+        cur.decisoIl = a.decisoIl
+        cur.nota = a.nota
+        cur.deleted = a.deleted
+        cur.sig = a.sig
+        mine[a.id] = cur
+        save()
+        if a.deleted == true { return Absence.tipoTitle(a.tipo) + " " + a.periodText + ": eliminata da " + (a.decisoDa ?? "ufficio") }
+        return Absence.tipoTitle(a.tipo) + " " + a.periodText + ": " + a.stato + " da " + (a.decisoDa ?? "ufficio")
+            + ((a.nota ?? "").isEmpty ? "" : " — " + (a.nota ?? ""))
+    }
+
+    // MARK: Mac abilitato
+
+    /// Richieste arrivate (cifrate) da un dipendente o da un altro Mac abilitato.
+    /// Restituisce le nuove richieste da decidere (per la notifica).
+    @discardableResult
+    func adminMerge(_ list: [Absence]) -> [Absence] {
+        guard PresenzeAdmin.shared.isAdmin else { return [] }
+        var fresh: [Absence] = []
+        var changed = false
+        for var a in list {
+            if var cur = all[a.id] {
+                if a.decisionVerified, let n = a.decisoIl, (cur.decisoIl ?? "") < n {
+                    cur.stato = a.stato; cur.decisoDa = a.decisoDa; cur.decisoIl = n
+                    cur.nota = a.nota; cur.deleted = a.deleted; cur.sig = a.sig
+                    all[a.id] = cur
+                    changed = true
+                } else if a.stato == "annullata" && (cur.stato == "in attesa" || cur.stato == "comunicata") && cur.decisoIl == nil {
+                    cur.stato = "annullata"
+                    all[a.id] = cur
+                    changed = true
+                }
+                continue
+            }
+            // prima volta: una decisione senza firma valida non conta (es. file modificato a mano)
+            if (a.stato == "approvata" || a.stato == "rifiutata" || a.decisoIl != nil) && !a.decisionVerified {
+                a.stato = a.tipo == "malattia" ? "comunicata" : "in attesa"
+                a.decisoDa = nil; a.decisoIl = nil; a.nota = nil; a.sig = nil; a.deleted = nil
+            }
+            all[a.id] = a
+            changed = true
+            if a.stato == "in attesa" || (a.stato == "comunicata" && a.decisoIl == nil) { fresh.append(a) }
+        }
+        if changed { save() }
+        return fresh
+    }
+
+    /// Decisione presa qui: firmata con la chiave dei Mac abilitati.
+    func decide(_ id: String, stato: String?, deleted: Bool, nota: String?, by: String) -> Absence? {
+        guard let k = PresenzeAdmin.shared.key, var a = all[id] else { return nil }
+        if let s = stato { a.stato = s }
+        if deleted { a.deleted = true }
+        a.decisoDa = by
+        a.decisoIl = DateText.isoStamp.string(from: Date())
+        a.nota = (nota ?? "").isEmpty ? nil : nota
+        a.sig = PresenzeCrypto.sign(a.signedText, with: k)?.base64EncodedString()
+        guard a.sig != nil else { return nil }
+        all[id] = a
+        save()
+        return a
+    }
+
+    var pending: [Absence] { return all.values.filter { $0.stato == "in attesa" && $0.deleted != true } }
+
+    // MARK: Chiusure collettive
+
+    func addClosure(nome: String, dal: String, al: String, by: String) -> Closure? {
+        guard let k = PresenzeAdmin.shared.key else { return nil }
+        var c = Closure(id: UUID().uuidString, nome: nome, dal: dal, al: al, by: by, at: DateText.isoStamp.string(from: Date()))
+        c.sig = PresenzeCrypto.sign(c.signedText, with: k)?.base64EncodedString()
+        guard c.sig != nil else { return nil }
+        closures[c.id] = c
+        save()
+        return c
+    }
+
+    func deleteClosure(_ id: String, by: String) -> Closure? {
+        guard let k = PresenzeAdmin.shared.key, var c = closures[id] else { return nil }
+        c.deleted = true
+        c.by = by
+        c.at = DateText.isoStamp.string(from: Date())
+        c.sig = PresenzeCrypto.sign(c.signedText, with: k)?.base64EncodedString()
+        guard c.sig != nil else { return nil }
+        closures[id] = c
+        save()
+        return c
+    }
+
+    /// Chiusure arrivate da un altro Mac: solo con firma valida; vince la più recente.
+    func mergeClosures(_ list: [Closure]) {
+        var changed = false
+        for c in list where c.verified {
+            if let cur = closures[c.id], cur.at >= c.at { continue }
+            closures[c.id] = c
+            changed = true
+        }
+        if changed { save() }
+    }
+
+    var activeClosures: [Closure] {
+        return closures.values.filter { $0.deleted != true }.sorted { $0.dal < $1.dal }
+    }
+
+    /// Chiusura in corso o entro 30 giorni (per il menu).
+    func upcomingClosure() -> Closure? {
+        let today = DateText.iso.string(from: Date())
+        let limit = DateText.iso.string(from: Date().addingTimeInterval(30 * 86400))
+        return activeClosures.first { $0.al >= today && $0.dal <= limit }
+    }
+
+    func closure(on day: String) -> Closure? {
+        return activeClosures.first { day >= $0.dal && day <= $0.al }
+    }
+
+    // MARK: Utilità date
+
+    static func days(_ from: String, _ to: String) -> [String] {
+        guard var d = DateText.iso.date(from: from), let end = DateText.iso.date(from: to), d <= end else { return [] }
+        var out: [String] = []
+        let cal = Calendar.current
+        while d <= end && out.count < 400 {
+            out.append(DateText.iso.string(from: d))
+            guard let n = cal.date(byAdding: .day, value: 1, to: d) else { break }
+            d = n
+        }
+        return out
+    }
+
+    static func isWeekend(_ day: String) -> Bool {
+        guard let d = DateText.iso.date(from: day) else { return false }
+        let w = Calendar.current.component(.weekday, from: d)
+        return w == 1 || w == 7
+    }
+}
+
+// MARK: - Finestre
+
+/// Riquadro con selettori di data per le finestre di richiesta.
+private func datePicker(_ date: Date, time: Bool) -> NSDatePicker {
+    let p = NSDatePicker(frame: .zero)
+    p.datePickerStyle = .textFieldAndStepper
+    p.datePickerElements = time ? [.hourMinute] : [.yearMonthDay]
+    p.locale = Locale(identifier: "it_IT")
+    p.dateValue = date
+    return p
+}
+
+private func label(_ s: String) -> NSTextField {
+    let l = NSTextField(labelWithString: s)
+    l.font = Style.font(12)
+    return l
+}
+
+private func hhmm(_ d: Date) -> String {
+    let c = Calendar.current.dateComponents([.hour, .minute], from: d)
+    return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+}
+
+enum AssenzeDialogs {
+    /// Richiesta di ferie, permesso o altro (dal giorno corrente in poi).
+    static func request() {
+        let core = AppCore.shared
+        let v = NSView(frame: NSRect(x: 0, y: 0, width: 320, height: 176))
+        let tipo = NSPopUpButton(frame: NSRect(x: 0, y: 148, width: 200, height: 26), pullsDown: false)
+        tipo.addItems(withTitles: ["Ferie", "Permesso (ore)", "Altro"])
+        v.addSubview(tipo)
+        let l1 = label("Dal"); l1.frame = NSRect(x: 0, y: 118, width: 60, height: 18); v.addSubview(l1)
+        let dal = datePicker(Date(), time: false); dal.frame = NSRect(x: 64, y: 114, width: 130, height: 26); v.addSubview(dal)
+        let l2 = label("Al"); l2.frame = NSRect(x: 0, y: 88, width: 60, height: 18); v.addSubview(l2)
+        let al = datePicker(Date(), time: false); al.frame = NSRect(x: 64, y: 84, width: 130, height: 26); v.addSubview(al)
+        var c9 = Calendar.current.dateComponents([.year, .month, .day], from: Date()); c9.hour = 9; c9.minute = 0
+        var c11 = c9; c11.hour = 11
+        let l3 = label("Ore (permesso)"); l3.frame = NSRect(x: 0, y: 58, width: 100, height: 18); v.addSubview(l3)
+        let da = datePicker(Calendar.current.date(from: c9) ?? Date(), time: true); da.frame = NSRect(x: 104, y: 54, width: 80, height: 26); v.addSubview(da)
+        let a2 = datePicker(Calendar.current.date(from: c11) ?? Date(), time: true); a2.frame = NSRect(x: 196, y: 54, width: 80, height: 26); v.addSubview(a2)
+        let l4 = label("Motivo (facoltativo per ferie e permesso)"); l4.frame = NSRect(x: 0, y: 30, width: 320, height: 18); v.addSubview(l4)
+        let motivo = NSTextField(frame: NSRect(x: 0, y: 2, width: 320, height: 24)); v.addSubview(motivo)
+
+        let a = NSAlert()
+        a.messageText = "Richiedi ferie o permesso"
+        a.informativeText = "La richiesta va all'ufficio, che la approva o la rifiuta. Per un permesso conta solo il giorno \"Dal\" con le ore indicate."
+        a.addButton(withTitle: "Invia richiesta")
+        a.addButton(withTitle: "Annulla")
+        a.accessoryView = v
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        let today = DateText.iso.string(from: Date())
+        let d1 = DateText.iso.string(from: dal.dateValue)
+        var d2 = DateText.iso.string(from: al.dateValue)
+        let kind = ["ferie", "permesso", "altro"][max(0, tipo.indexOfSelectedItem)]
+        let why = motivo.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard d1 >= today else { core.alert("Le richieste si fanno da oggi in poi. Per un'assenza già passata parla con l'ufficio."); return }
+        if kind == "permesso" { d2 = d1 }
+        guard d2 >= d1 else { core.alert("La data \"Al\" deve essere uguale o successiva a \"Dal\"."); return }
+        var from: String? = nil, to: String? = nil
+        if kind == "permesso" {
+            from = hhmm(da.dateValue); to = hhmm(a2.dateValue)
+            guard let f = from, let t = to, f < t else { core.alert("L'ora di fine del permesso deve essere dopo quella di inizio."); return }
+        }
+        if kind == "altro" && why.isEmpty { core.alert("Per \"Altro\" indica il motivo."); return }
+        core.submitAbsence(tipo: kind, dal: d1, al: d2, oraDa: from, oraA: to, motivo: why.isEmpty ? nil : why)
+    }
+
+    /// Malattia: si può segnare anche a posteriori. Nessun dettaglio medico.
+    static func malattia() {
+        let core = AppCore.shared
+        let v = NSView(frame: NSRect(x: 0, y: 0, width: 260, height: 62))
+        let l1 = label("Dal"); l1.frame = NSRect(x: 0, y: 38, width: 40, height: 18); v.addSubview(l1)
+        let dal = datePicker(Date(), time: false); dal.frame = NSRect(x: 44, y: 34, width: 130, height: 26); v.addSubview(dal)
+        let l2 = label("Al"); l2.frame = NSRect(x: 0, y: 6, width: 40, height: 18); v.addSubview(l2)
+        let al = datePicker(Date(), time: false); al.frame = NSRect(x: 44, y: 2, width: 130, height: 26); v.addSubview(al)
+        let a = NSAlert()
+        a.messageText = "Segna malattia"
+        a.informativeText = "Indica solo le date (anche passate). Non scrivere la diagnosi o altri dati sanitari: all'ufficio non servono. Il certificato segue la procedura INPS."
+        a.addButton(withTitle: "Segna")
+        a.addButton(withTitle: "Annulla")
+        a.accessoryView = v
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        let d1 = DateText.iso.string(from: dal.dateValue)
+        let d2 = DateText.iso.string(from: al.dateValue)
+        guard d2 >= d1 else { core.alert("La data \"Al\" deve essere uguale o successiva a \"Dal\"."); return }
+        guard Assenze.days(d1, d2).count <= 120 else { core.alert("Periodo troppo lungo: controlla le date."); return }
+        core.submitAbsence(tipo: "malattia", dal: d1, al: d2, oraDa: nil, oraA: nil, motivo: nil)
+    }
+}
+
+/// Le mie richieste (dipendente): elenco con stato e annullamento delle richieste ancora da decidere.
+final class MieRichiesteWindowController: NSObject, NSTableViewDataSource, NSTableViewDelegate {
+    static let shared = MieRichiesteWindowController()
+    private var window: NSWindow!
+    private let table = NSTableView()
+    private var rows: [Absence] = []
+
+    override init() {
+        super.init()
+        let W: CGFloat = 620, H: CGFloat = 400
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H), styleMask: [.titled, .closable, .resizable],
+                         backing: .buffered, defer: false)
+        w.title = "Le mie richieste"
+        w.center()
+        w.setFrameAutosaveName("HyperplusMieRichieste")
+        window = w
+        let c = PaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
+        c.autoresizingMask = [.width, .height]
+        w.contentView = c
+        let cancel = TextButton("Annulla la richiesta selezionata", size: 11.5, frame: NSRect(x: 20, y: H - 36, width: 240, height: 18))
+        cancel.autoresizingMask = [.minYMargin]
+        cancel.onClick = { [weak self] in self?.cancelSelected() }
+        c.addSubview(cancel)
+        let scroll = NSScrollView(frame: NSRect(x: 20, y: 20, width: W - 40, height: H - 70))
+        scroll.autoresizingMask = [.width, .height]
+        scroll.hasVerticalScroller = true
+        scroll.drawsBackground = false
+        table.backgroundColor = .clear
+        table.rowHeight = 24
+        table.dataSource = self
+        table.delegate = self
+        for (k, t, wd) in [("tipo", "Tipo", CGFloat(90)), ("per", "Periodo", 170), ("stato", "Stato", 100), ("nota", "Note", 200)] {
+            let col = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(k))
+            col.title = t
+            col.width = wd
+            col.headerCell.attributedStringValue = Style.label(t, size: 11, color: Style.muted, spacing: 0.6)
+            table.addTableColumn(col)
+        }
+        scroll.documentView = table
+        c.addSubview(scroll)
+        NotificationCenter.default.addObserver(self, selector: #selector(reload), name: .assenzeChanged, object: nil)
+    }
+
+    func show() {
+        reload()
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    @objc private func reload() {
+        rows = Assenze.shared.mine.values.filter { $0.deleted != true }.sorted { $0.dal > $1.dal }
+        table.reloadData()
+    }
+
+    private func cancelSelected() {
+        let i = table.selectedRow
+        guard i >= 0, i < rows.count else { return }
+        let a = rows[i]
+        guard a.stato == "in attesa" || a.stato == "comunicata" else {
+            AppCore.shared.alert("Questa richiesta è già stata decisa: per cambiarla parla con l'ufficio.")
+            return
+        }
+        AppCore.shared.cancelAbsence(a.id)
+    }
+
+    func numberOfRows(in tableView: NSTableView) -> Int { return rows.count }
+
+    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        let a = rows[row]
+        let id = tableColumn?.identifier.rawValue ?? ""
+        let text: String
+        switch id {
+        case "tipo": text = Absence.tipoTitle(a.tipo)
+        case "per": text = a.periodText
+        case "stato": text = a.stato
+        default:
+            var parts: [String] = []
+            if let m = a.motivo, !m.isEmpty { parts.append(m) }
+            if let d = a.decisoDa { parts.append("da " + d) }
+            if let n = a.nota, !n.isEmpty { parts.append(n) }
+            text = parts.joined(separator: " · ")
+        }
+        let cell = NSTextField(labelWithString: text)
+        cell.font = Style.font(12)
+        cell.lineBreakMode = .byTruncatingTail
+        cell.textColor = id == "stato" && a.stato == "rifiutata" ? Style.accent : Style.ink
+        return cell
+    }
+}
+
+/// Richieste di tutti (solo Mac abilitati): approva, rifiuta, elimina.
+final class RichiesteWindowController: NSObject, NSTableViewDataSource, NSTableViewDelegate {
+    static let shared = RichiesteWindowController()
+    private var window: NSWindow!
+    private let table = NSTableView()
+    private let filter = NSSegmentedControl(labels: ["Da decidere", "Tutte"], trackingMode: .selectOne, target: nil, action: nil)
+    private var rows: [Absence] = []
+
+    override init() {
+        super.init()
+        let W: CGFloat = 860, H: CGFloat = 460
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H), styleMask: [.titled, .closable, .resizable],
+                         backing: .buffered, defer: false)
+        w.title = "Ferie, permessi e malattie"
+        w.center()
+        w.setFrameAutosaveName("HyperplusRichieste")
+        window = w
+        let c = PaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
+        c.autoresizingMask = [.width, .height]
+        w.contentView = c
+        filter.frame = NSRect(x: 20, y: H - 40, width: 200, height: 24)
+        filter.selectedSegment = 0
+        filter.target = self
+        filter.action = #selector(reload)
+        filter.autoresizingMask = [.minYMargin]
+        c.addSubview(filter)
+        var x = W - 20
+        for (t, wd, act) in [("Elimina…", CGFloat(70), #selector(deleteSel)), ("Rifiuta…", 70, #selector(rejectSel)), ("Approva", 70, #selector(approveSel))] {
+            x -= wd
+            let b = NSButton(title: t, target: self, action: act)
+            b.bezelStyle = .rounded
+            b.frame = NSRect(x: x, y: H - 42, width: wd, height: 28)
+            b.autoresizingMask = [.minXMargin, .minYMargin]
+            c.addSubview(b)
+            x -= 8
+        }
+        let scroll = NSScrollView(frame: NSRect(x: 20, y: 20, width: W - 40, height: H - 74))
+        scroll.autoresizingMask = [.width, .height]
+        scroll.hasVerticalScroller = true
+        scroll.drawsBackground = false
+        table.backgroundColor = .clear
+        table.rowHeight = 24
+        table.allowsMultipleSelection = true
+        table.dataSource = self
+        table.delegate = self
+        for (k, t, wd) in [("nome", "Persona", CGFloat(130)), ("tipo", "Tipo", 80), ("per", "Periodo", 170), ("motivo", "Motivo", 170),
+                           ("stato", "Stato", 90), ("creata", "Inviata", 110), ("dec", "Decisione", 110)] {
+            let col = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(k))
+            col.title = t
+            col.width = wd
+            col.headerCell.attributedStringValue = Style.label(t, size: 11, color: Style.muted, spacing: 0.6)
+            table.addTableColumn(col)
+        }
+        scroll.documentView = table
+        c.addSubview(scroll)
+        NotificationCenter.default.addObserver(self, selector: #selector(reload), name: .assenzeChanged, object: nil)
+    }
+
+    func show() {
+        guard PresenzeAdmin.shared.isAdmin else { return }
+        reload()
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    @objc private func reload() {
+        let list = Assenze.shared.all.values.filter { $0.deleted != true }
+        rows = (filter.selectedSegment == 0 ? list.filter { $0.stato == "in attesa" } : list).sorted { $0.creata > $1.creata }
+        table.reloadData()
+    }
+
+    private var selected: [Absence] {
+        return table.selectedRowIndexes.filter { $0 < rows.count }.map { rows[$0] }
+    }
+
+    @objc private func approveSel() {
+        let sel = selected.filter { $0.tipo != "malattia" }
+        guard !sel.isEmpty else { return }
+        for a in sel { AppCore.shared.decideAbsence(a.id, stato: "approvata", deleted: false, nota: nil) }
+    }
+
+    @objc private func rejectSel() {
+        let sel = selected.filter { $0.tipo != "malattia" }
+        guard !sel.isEmpty else {
+            AppCore.shared.alert("La malattia non si approva né si rifiuta: si può solo eliminare se segnata per errore.")
+            return
+        }
+        guard let nota = Dialogs.askTextAllowEmpty(title: "Rifiuta " + (sel.count == 1 ? "la richiesta" : "\(sel.count) richieste"),
+                                                   message: "Nota per il dipendente (facoltativa).", value: "", ok: "Rifiuta") else { return }
+        for a in sel { AppCore.shared.decideAbsence(a.id, stato: "rifiutata", deleted: false, nota: nota) }
+    }
+
+    @objc private func deleteSel() {
+        let sel = selected
+        guard !sel.isEmpty else { return }
+        let a = NSAlert()
+        a.messageText = "Eliminare " + (sel.count == 1 ? "la richiesta selezionata" : "\(sel.count) richieste") + "?"
+        a.informativeText = "Sparisce dal resoconto su tutti i Mac abilitati; il dipendente vede che è stata eliminata."
+        a.addButton(withTitle: "Elimina")
+        a.addButton(withTitle: "Annulla")
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        for x in sel { AppCore.shared.decideAbsence(x.id, stato: nil, deleted: true, nota: nil) }
+    }
+
+    func numberOfRows(in tableView: NSTableView) -> Int { return rows.count }
+
+    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        let a = rows[row]
+        let id = tableColumn?.identifier.rawValue ?? ""
+        let text: String
+        switch id {
+        case "nome": text = a.nome + (a.ruolo == "collaboratore" ? " (esterno)" : "")
+        case "tipo": text = Absence.tipoTitle(a.tipo)
+        case "per": text = a.periodText
+        case "motivo": text = a.motivo ?? ""
+        case "stato": text = a.stato
+        case "creata": text = ResocontoWindowController.when(a.creata)
+        default: text = a.decisoDa.map { $0 + ((a.nota ?? "").isEmpty ? "" : ": " + (a.nota ?? "")) } ?? ""
+        }
+        let cell = NSTextField(labelWithString: text)
+        cell.font = Style.font(12)
+        cell.lineBreakMode = .byTruncatingTail
+        cell.toolTip = text
+        cell.textColor = id == "stato" && a.stato == "in attesa" ? Style.accent : Style.ink
+        return cell
+    }
+}
+
+/// Chiusure collettive (solo Mac abilitati): Natale, agosto, ponti.
+final class ChiusureWindowController: NSObject, NSTableViewDataSource, NSTableViewDelegate {
+    static let shared = ChiusureWindowController()
+    private var window: NSWindow!
+    private let table = NSTableView()
+    private var rows: [Closure] = []
+
+    override init() {
+        super.init()
+        let W: CGFloat = 520, H: CGFloat = 360
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H), styleMask: [.titled, .closable, .resizable],
+                         backing: .buffered, defer: false)
+        w.title = "Chiusure collettive"
+        w.center()
+        window = w
+        let c = PaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
+        c.autoresizingMask = [.width, .height]
+        w.contentView = c
+        let add = TextButton("+ Nuova chiusura", size: 11.5, frame: NSRect(x: 20, y: H - 36, width: 130, height: 18))
+        add.autoresizingMask = [.minYMargin]
+        add.onClick = { [weak self] in self?.addClosure() }
+        c.addSubview(add)
+        let del = TextButton("Elimina selezionata", size: 11.5, frame: NSRect(x: 170, y: H - 36, width: 150, height: 18))
+        del.autoresizingMask = [.minYMargin]
+        del.onClick = { [weak self] in self?.deleteSelected() }
+        c.addSubview(del)
+        let scroll = NSScrollView(frame: NSRect(x: 20, y: 20, width: W - 40, height: H - 70))
+        scroll.autoresizingMask = [.width, .height]
+        scroll.hasVerticalScroller = true
+        scroll.drawsBackground = false
+        table.backgroundColor = .clear
+        table.rowHeight = 24
+        table.dataSource = self
+        table.delegate = self
+        for (k, t, wd) in [("nome", "Nome", CGFloat(180)), ("dal", "Dal", 100), ("al", "Al", 100), ("by", "Inserita da", 100)] {
+            let col = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(k))
+            col.title = t
+            col.width = wd
+            col.headerCell.attributedStringValue = Style.label(t, size: 11, color: Style.muted, spacing: 0.6)
+            table.addTableColumn(col)
+        }
+        scroll.documentView = table
+        c.addSubview(scroll)
+        NotificationCenter.default.addObserver(self, selector: #selector(reload), name: .assenzeChanged, object: nil)
+    }
+
+    func show() {
+        guard PresenzeAdmin.shared.isAdmin else { return }
+        reload()
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    @objc private func reload() {
+        rows = Assenze.shared.activeClosures.reversed()
+        table.reloadData()
+    }
+
+    private func addClosure() {
+        let v = NSView(frame: NSRect(x: 0, y: 0, width: 280, height: 92))
+        let nome = NSTextField(frame: NSRect(x: 0, y: 66, width: 280, height: 24))
+        nome.placeholderString = "Nome (es. Natale)"
+        v.addSubview(nome)
+        let l1 = label("Dal"); l1.frame = NSRect(x: 0, y: 38, width: 40, height: 18); v.addSubview(l1)
+        let dal = datePicker(Date(), time: false); dal.frame = NSRect(x: 44, y: 34, width: 130, height: 26); v.addSubview(dal)
+        let l2 = label("Al"); l2.frame = NSRect(x: 0, y: 6, width: 40, height: 18); v.addSubview(l2)
+        let al = datePicker(Date(), time: false); al.frame = NSRect(x: 44, y: 2, width: 130, height: 26); v.addSubview(al)
+        let a = NSAlert()
+        a.messageText = "Nuova chiusura collettiva"
+        a.informativeText = "Vale per tutti i dipendenti: compare nel loro menu e nel resoconto come ferie collettive."
+        a.addButton(withTitle: "Aggiungi")
+        a.addButton(withTitle: "Annulla")
+        a.accessoryView = v
+        a.window.initialFirstResponder = nome
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        let n = nome.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let d1 = DateText.iso.string(from: dal.dateValue), d2 = DateText.iso.string(from: al.dateValue)
+        guard !n.isEmpty, d2 >= d1 else { AppCore.shared.alert("Indica un nome e un periodo valido (\"Al\" uguale o dopo \"Dal\")."); return }
+        AppCore.shared.addClosure(nome: n, dal: d1, al: d2)
+    }
+
+    private func deleteSelected() {
+        let i = table.selectedRow
+        guard i >= 0, i < rows.count else { return }
+        AppCore.shared.deleteClosure(rows[i].id)
+    }
+
+    func numberOfRows(in tableView: NSTableView) -> Int { return rows.count }
+
+    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        let c = rows[row]
+        let id = tableColumn?.identifier.rawValue ?? ""
+        let text: String
+        switch id {
+        case "nome": text = c.nome
+        case "dal": text = DateText.display(c.dal)
+        case "al": text = DateText.display(c.al)
+        default: text = c.by
+        }
+        let cell = NSTextField(labelWithString: text)
+        cell.font = Style.font(12)
+        return cell
+    }
+}

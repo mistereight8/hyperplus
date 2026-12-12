@@ -464,6 +464,7 @@ final class AppCore {
             guard let self = self else { return }
             for id in self.net.onlineIds { self.sendDB(to: id, SharedDB.shared.all) }
             self.sendPunchesToAdmins()   // timbrature non ancora arrivate (Mac abilitato spento, rete caduta)
+            self.sendAbsencesToAdmins()
         })
         timers.append(Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
             self?.checkMissingPunches()
@@ -655,6 +656,101 @@ final class AppCore {
         for id in net.onlineIds where store.peers[id]?.admin == true { sendPunches(to: id) }
     }
 
+    // MARK: - Ferie, permessi, malattia, chiusure
+
+    func submitAbsence(tipo: String, dal: String, al: String, oraDa: String?, oraA: String?, motivo: String?) {
+        let a = Absence(id: UUID().uuidString, persona: myId, nome: myName, team: myTeam, ruolo: myRole, tipo: tipo,
+                        dal: dal, al: al, oraDa: oraDa, oraA: oraA, motivo: motivo,
+                        creata: DateText.isoStamp.string(from: Date()), stato: tipo == "malattia" ? "comunicata" : "in attesa")
+        Assenze.shared.addMine(a)
+        Assenze.shared.adminMerge([a])
+        sendAbsencesToAdmins()
+        let admins = net.onlineIds.filter { store.peers[$0]?.admin == true }.count
+        alert((tipo == "malattia" ? "Malattia segnata." : "Richiesta inviata.")
+              + (admins == 0 && !PresenzeAdmin.shared.isAdmin ? " Nessun Mac dell'ufficio è in rete ora: arriverà appena se ne accende uno." : ""))
+    }
+
+    func cancelAbsence(_ id: String) {
+        guard Assenze.shared.cancelMine(id), let a = Assenze.shared.mine[id] else { return }
+        Assenze.shared.adminMerge([a])
+        sendAbsencesToAdmins()
+    }
+
+    /// Le mie richieste (cifrate) a un Mac abilitato; tra due Mac abilitati, tutte.
+    func sendAbsences(to id: String, everything: Bool = false) {
+        var list = Array(Assenze.shared.mine.values)
+        if PresenzeAdmin.shared.isAdmin && everything {
+            let all = Array(Assenze.shared.all.values)
+            let ids = Set(all.map { $0.id })
+            list = all + list.filter { !ids.contains($0.id) }
+        }
+        guard !list.isEmpty, let plain = try? JSONEncoder().encode(list), let blob = PresenzeCrypto.encrypt(plain) else { return }
+        var h = WireHeader(type: "absreq", fromId: myId, fromName: myName)
+        h.blob = blob
+        net.send(to: id, header: h, fileURL: nil, label: "") { _ in }
+    }
+
+    func sendAbsencesToAdmins() {
+        for id in net.onlineIds where store.peers[id]?.admin == true { sendAbsences(to: id) }
+    }
+
+    private func receiveAbsences(_ h: WireHeader) {
+        guard let b = h.blob, let k = PresenzeAdmin.shared.key, let plain = PresenzeCrypto.decrypt(b, with: k),
+              let list = try? JSONDecoder().decode([Absence].self, from: plain) else { return }
+        let fresh = Assenze.shared.adminMerge(list)
+        var fired = Set(store.settings.alertsFired ?? [])
+        for a in fresh where !fired.contains("abs|" + a.id) {
+            fired.insert("abs|" + a.id)
+            notifySimple(title: a.tipo == "malattia" ? "Malattia segnata" : "Nuova richiesta",
+                         body: a.nome + " — " + Absence.tipoTitle(a.tipo) + " " + a.periodText)
+        }
+        store.settings.alertsFired = Array(fired)
+        changed()
+    }
+
+    /// Decisione presa su questo Mac abilitato: firmata, va alla persona e agli altri Mac abilitati.
+    func decideAbsence(_ id: String, stato: String?, deleted: Bool, nota: String?) {
+        guard let a = Assenze.shared.decide(id, stato: stato, deleted: deleted, nota: nota, by: myName) else { return }
+        if a.persona == myId {
+            _ = Assenze.shared.receiveDecision(a, myId: myId)
+        } else {
+            var h = WireHeader(type: "absdec", fromId: myId, fromName: myName)
+            h.absence = a
+            h.admin = true
+            deliver(QueuedSend(id: UUID().uuidString, peerId: a.persona, header: h, filePath: nil, convKey: "", itemId: ""))
+        }
+        for p in net.onlineIds where store.peers[p]?.admin == true { sendAbsences(to: p, everything: true) }
+        changed()
+    }
+
+    func addClosure(nome: String, dal: String, al: String) {
+        guard Assenze.shared.addClosure(nome: nome, dal: dal, al: al, by: myName) != nil else { return }
+        for id in net.onlineIds { sendClosures(to: id) }
+    }
+
+    func deleteClosure(_ id: String) {
+        guard Assenze.shared.deleteClosure(id, by: myName) != nil else { return }
+        for p in net.onlineIds { sendClosures(to: p) }
+    }
+
+    /// Chiusure collettive (firmate, comprese quelle eliminate) a un Mac: le vedono tutti.
+    func sendClosures(to id: String) {
+        let list = Array(Assenze.shared.closures.values)
+        guard !list.isEmpty else { return }
+        var h = WireHeader(type: "closures", fromId: myId, fromName: myName)
+        h.closures = list
+        net.send(to: id, header: h, fileURL: nil, label: "") { _ in }
+    }
+
+    func notifySimple(title: String, body: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = soundsOn ? UNNotificationSound.default : nil
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil),
+                                               withCompletionHandler: nil)
+    }
+
     /// Persone che compaiono nel resoconto o tra i Mac conosciuti (per aggiungere una timbratura dimenticata).
     func resocontoPeople() -> [(id: String, name: String, team: String)] {
         var out: [String: (id: String, name: String, team: String)] = [:]
@@ -750,6 +846,7 @@ final class AppCore {
     func enableResoconto(password: String) -> Bool {
         guard PresenzeAdmin.shared.enable(password: password) else { return false }
         PresenzeAdmin.shared.addOwn(myPunches(days: nil))
+        Assenze.shared.adminMerge(Array(Assenze.shared.mine.values))
         for id in net.onlineIds { sendHello(to: id) }
         changed()
         return true
@@ -757,6 +854,7 @@ final class AppCore {
 
     func disableResoconto() {
         PresenzeAdmin.shared.disable()
+        Assenze.shared.adminClear()
         for id in net.onlineIds { sendHello(to: id) }
         changed()
     }
@@ -1351,7 +1449,11 @@ final class AppCore {
             flushQueue(for: h.fromId)
             DispatchQueue.main.async { [weak self] in self?.checkBirthdays() }
             sendDB(to: h.fromId, SharedDB.shared.all)   // riallinea pratiche e "Da fare"
-            if h.admin == true { sendPunches(to: h.fromId, everything: true) }
+            if h.admin == true {
+                sendPunches(to: h.fromId, everything: true)
+                sendAbsences(to: h.fromId, everything: true)
+            }
+            if !Assenze.shared.closures.isEmpty { sendClosures(to: h.fromId) }
         case "db":
             if let recs = h.db { receiveDB(recs) }
         case "text":
@@ -1381,6 +1483,14 @@ final class AppCore {
             if let b = h.blob { PresenzeAdmin.shared.receive(b) }
         case "punchfix":
             receivePunchFix(h)
+        case "absreq":
+            receiveAbsences(h)
+        case "absdec":
+            if let a = h.absence, let msg = Assenze.shared.receiveDecision(a, myId: myId) {
+                notifySimple(title: "Ferie e permessi", body: msg)
+            }
+        case "closures":
+            if let list = h.closures { Assenze.shared.mergeClosures(list) }
         case "ring":
             receiveRing(h)
         case "group":

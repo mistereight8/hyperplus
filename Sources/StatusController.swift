@@ -178,9 +178,18 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         m.addItem(timbra("Segna uscita", #selector(timbraUscita)))
         m.addItem(.separator())
         m.addItem(timbra("I miei accessi…", #selector(openPresenze)))
+        m.addItem(timbra("Richiedi ferie o permesso…", #selector(requestAbsence)))
+        m.addItem(timbra("Segna malattia…", #selector(markSick)))
+        m.addItem(timbra("Le mie richieste…", #selector(openMyRequests)))
+        if let cl = Assenze.shared.upcomingClosure() {
+            m.addItem(disabled("Chiusura " + cl.nome + ": " + DateText.display(cl.dal) + " – " + DateText.display(cl.al)))
+        }
         m.addItem(.separator())
         if PresenzeAdmin.shared.isAdmin {
             m.addItem(timbra("Resoconto accessi…", #selector(openResoconto)))
+            let n = Assenze.shared.pending.count
+            m.addItem(timbra("Ferie, permessi e malattie…" + (n > 0 ? "  (\(n) da decidere)" : ""), #selector(openRequests)))
+            m.addItem(timbra("Chiusure collettive…", #selector(openClosures)))
             m.addItem(timbra("Disabilita resoconto su questo Mac…", #selector(disableResoconto)))
         } else {
             m.addItem(timbra("Abilita resoconto su questo Mac…", #selector(enableResoconto)))
@@ -223,6 +232,12 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         }
         core.declareForgotten(d.missing, at: date)
     }
+
+    @objc private func requestAbsence() { AssenzeDialogs.request() }
+    @objc private func markSick() { AssenzeDialogs.malattia() }
+    @objc private func openMyRequests() { MieRichiesteWindowController.shared.show() }
+    @objc private func openRequests() { RichiesteWindowController.shared.show() }
+    @objc private func openClosures() { ChiusureWindowController.shared.show() }
 
     @objc private func openResoconto() {
         ResocontoWindowController.shared.show()

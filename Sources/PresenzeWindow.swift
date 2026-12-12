@@ -206,6 +206,8 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         var note: String
         var collab: Bool
         var ids: [String]
+        var assenza: String = ""     // ferie, permesso, malattia, chiusura collettiva
+        var permesso: Int? = nil     // minuti di permesso approvato nel giorno
     }
     private var rows: [Row] = []
     private var core: AppCore { return AppCore.shared }
@@ -214,10 +216,11 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         super.init()
         build()
         NotificationCenter.default.addObserver(self, selector: #selector(dataChanged), name: .presenzeChanged, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(dataChanged), name: .assenzeChanged, object: nil)
     }
 
     private func build() {
-        let W: CGFloat = 1000, H: CGFloat = 580
+        let W: CGFloat = 1100, H: CGFloat = 580
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable],
                          backing: .buffered, defer: false)
@@ -292,7 +295,8 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         table.delegate = self
         let cols: [(String, String, CGFloat)] = [("team", "Società", 120), ("nome", "Persona", 130), ("day", "Giorno", 80),
                                                  ("in", "Entrata", 58), ("out", "Uscita", 58), ("h", "Ore", 68),
-                                                 ("rit", "Ritardo", 62), ("ant", "Usc. ant.", 62), ("note", "Note", 260)]
+                                                 ("rit", "Ritardo", 62), ("ant", "Usc. ant.", 62), ("ass", "Assenza", 140),
+                                                 ("note", "Note", 220)]
         for (key, t, width) in cols {
             let col = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(key))
             col.title = t
@@ -310,9 +314,18 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         line.autoresizingMask = [.width, .maxYMargin]
         c.addSubview(line)
 
-        totalLabel.frame = NSRect(x: 20, y: 16, width: W - 40, height: 20)
+        totalLabel.frame = NSRect(x: 20, y: 16, width: W - 400, height: 20)
         totalLabel.autoresizingMask = [.width, .maxYMargin]
         c.addSubview(totalLabel)
+
+        let req = TextButton("Ferie, permessi e malattie…", size: 11.5, frame: NSRect(x: W - 380, y: 17, width: 200, height: 18))
+        req.autoresizingMask = [.minXMargin, .maxYMargin]
+        req.onClick = { RichiesteWindowController.shared.show() }
+        c.addSubview(req)
+        let clo = TextButton("Chiusure collettive…", size: 11.5, frame: NSRect(x: W - 170, y: 17, width: 150, height: 18))
+        clo.autoresizingMask = [.minXMargin, .maxYMargin]
+        clo.onClick = { ChiusureWindowController.shared.show() }
+        c.addSubview(clo)
     }
 
     func show() {
@@ -343,21 +356,47 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         return String(format: "%04d-%02d", month.year ?? 2026, month.month ?? 1)
     }
 
-    /// Righe del mese: una per persona e giorno. Ore = prima entrata → ultima uscita (meno la pausa oltre le 6 ore).
-    static func rows(_ all: [Punch], monthPrefix: String) -> [Row] {
+    /// Righe del mese: una per persona e giorno (accessi, assenze approvate, malattie, chiusure collettive).
+    /// Ore = prima entrata → ultima uscita (meno la pausa oltre le 6 ore). Un permesso approvato copre
+    /// il ritardo o l'uscita anticipata nelle stesse ore.
+    static func rows(_ all: [Punch], monthPrefix: String, absences: [Absence] = [], closures: [Closure] = []) -> [Row] {
         let punches = all.filter { $0.deleted != true }
         let inMonth = punches.filter { $0.giorno.hasPrefix(monthPrefix) }
         // nome, società e ruolo più recenti di ogni persona
-        var latest: [String: Punch] = [:]
-        for p in punches where (latest[p.persona]?.ts ?? "") < p.ts { latest[p.persona] = p }
+        var info: [String: (nome: String, team: String, collab: Bool)] = [:]
+        var latestTs: [String: String] = [:]
+        for p in punches where (latestTs[p.persona] ?? "") < p.ts {
+            latestTs[p.persona] = p.ts
+            info[p.persona] = (p.nome, p.team, p.ruolo == "collaboratore")
+        }
+        for a in absences where info[a.persona] == nil {
+            info[a.persona] = (a.nome, a.team, a.ruolo == "collaboratore")
+        }
+        let abs = absences.filter { $0.valid }
+        func absenceLabels(_ persona: String, _ day: String) -> [String] {
+            var out = abs.filter { $0.persona == persona && $0.covers(day) }.map { $0.label }
+            if let c = closures.first(where: { $0.deleted != true && day >= $0.dal && day <= $0.al }),
+               info[persona]?.collab != true {
+                out.append("Chiusura: " + c.nome)
+            }
+            return out
+        }
+        func permessi(_ persona: String, _ day: String) -> [(Int, Int)] {
+            return abs.filter { $0.persona == persona && $0.tipo == "permesso" && $0.dal == day }.compactMap { a in
+                guard let f = a.oraDa.flatMap({ Orario.parse($0) }), let t = a.oraA.flatMap({ Orario.parse($0) }), t > f else { return nil }
+                return (f, t)
+            }
+        }
+        func overlap(_ a: (Int, Int), _ b: (Int, Int)) -> Int { return max(0, min(a.1, b.1) - max(a.0, b.0)) }
+
         var groups: [String: [Punch]] = [:]
         for p in inMonth { groups[p.persona + "|" + p.giorno, default: []].append(p) }
         var out: [Row] = []
         for (_, list) in groups {
             let stamps = list.sorted { $0.ts < $1.ts }
             guard let first = stamps.first else { continue }
-            let who = latest[first.persona] ?? first
-            let collab = who.ruolo == "collaboratore"
+            let who = info[first.persona] ?? (first.nome, first.team, first.ruolo == "collaboratore")
+            let collab = who.collab
             let inP = stamps.first { $0.kind == "entrata" }
             let outP = stamps.last { $0.kind == "uscita" }
             var mins: Int? = nil
@@ -365,10 +404,18 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
                let x = DateText.isoStamp.date(from: a.ts), let y = DateText.isoStamp.date(from: b.ts) {
                 mins = Orario.worked(Int(y.timeIntervalSince(x) / 60))
             }
+            let perm = permessi(first.persona, first.giorno)
+            let permMin = perm.reduce(0) { $0 + ($1.1 - $1.0) }
             var rit: Int? = nil, ant: Int? = nil
             if !collab {
-                if let a = inP, let m = Orario.minuteOfDay(a.ts) { rit = Orario.count(m - Orario.inizio) }
-                if let b = outP, let m = Orario.minuteOfDay(b.ts) { ant = Orario.count(Orario.fine - m) }
+                if let a = inP, let m = Orario.minuteOfDay(a.ts) {
+                    let covered = perm.reduce(0) { $0 + overlap($1, (Orario.inizio, m)) }
+                    rit = max(0, Orario.count(m - Orario.inizio) - covered)
+                }
+                if let b = outP, let m = Orario.minuteOfDay(b.ts) {
+                    let covered = perm.reduce(0) { $0 + overlap($1, (m, Orario.fine)) }
+                    ant = max(0, Orario.count(Orario.fine - m) - covered)
+                }
             }
             var notes: [String] = []
             if inP == nil { notes.append("manca entrata") }
@@ -379,7 +426,6 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
                     continue
                 }
                 if p.manuale != nil {
-                    // dichiarata dal dipendente (o testo non verificabile): conta l'ora di arrivo vista qui
                     notes.append(p.kind + " dichiarata dal dipendente" + (p.arrivo.map { ", ricevuta " + ResocontoWindowController.when($0) } ?? ""))
                     continue
                 }
@@ -397,8 +443,32 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
                            entrata: inP.map { DateText.hhmm($0.ts) } ?? "",
                            uscita: outP.map { DateText.hhmm($0.ts) } ?? "",
                            minutes: mins, ritardo: rit, anticipata: ant,
-                           note: notes.joined(separator: "; "), collab: collab, ids: stamps.map { $0.id }))
+                           note: notes.joined(separator: "; "), collab: collab, ids: stamps.map { $0.id },
+                           assenza: absenceLabels(first.persona, first.giorno).joined(separator: ", "),
+                           permesso: permMin > 0 ? permMin : nil))
         }
+
+        // giorni senza accessi ma con assenza approvata, malattia o chiusura collettiva (weekend esclusi)
+        var have = Set(out.map { $0.persona + "|" + $0.day })
+        func addEmpty(_ persona: String, _ day: String) {
+            guard day.hasPrefix(monthPrefix), !Assenze.isWeekend(day), !have.contains(persona + "|" + day),
+                  let who = info[persona] else { return }
+            let labels = absenceLabels(persona, day)
+            guard !labels.isEmpty else { return }
+            let perm = permessi(persona, day).reduce(0) { $0 + ($1.1 - $1.0) }
+            have.insert(persona + "|" + day)
+            out.append(Row(team: who.collab ? "Collaboratore esterno" : AppCore.teamTitle(who.team), persona: persona,
+                           nome: who.nome, day: day, entrata: "", uscita: "", minutes: nil, ritardo: nil, anticipata: nil,
+                           note: "", collab: who.collab, ids: [], assenza: labels.joined(separator: ", "),
+                           permesso: perm > 0 ? perm : nil))
+        }
+        for a in abs { for d in Assenze.days(a.dal, a.al) { addEmpty(a.persona, d) } }
+        for c in closures where c.deleted != true {
+            for d in Assenze.days(c.dal, c.al) {
+                for (persona, who) in info where !who.collab { addEmpty(persona, d) }
+            }
+        }
+
         return out.sorted {
             if $0.collab != $1.collab { return !$0.collab }   // esterni in fondo
             if $0.team != $1.team { return $0.team < $1.team }
@@ -417,7 +487,9 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         if let d = Calendar.current.date(from: month) {
             monthLabel.stringValue = PresenzeWindowController.monthFmt.string(from: d).capitalized
         }
-        let all = ResocontoWindowController.rows(PresenzeAdmin.shared.all, monthPrefix: monthPrefix())
+        let all = ResocontoWindowController.rows(PresenzeAdmin.shared.all, monthPrefix: monthPrefix(),
+                                                 absences: Array(Assenze.shared.all.values),
+                                                 closures: Assenze.shared.activeClosures)
         if !keepPeople {
             let i0 = personPopup.indexOfSelectedItem
             let selected = i0 > 0 && i0 - 1 < people.count ? people[i0 - 1].id : nil
@@ -470,13 +542,15 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         case "h": text = ResocontoWindowController.hm(r.minutes ?? 0)
         case "rit": text = (r.ritardo ?? 0) > 0 ? "\(r.ritardo!) min" : ""
         case "ant": text = (r.anticipata ?? 0) > 0 ? "\(r.anticipata!) min" : ""
+        case "ass": text = r.assenza
         default: text = r.note
         }
         let cell = NSTextField(labelWithString: text)
         cell.lineBreakMode = .byTruncatingTail
-        cell.toolTip = id == "note" && !r.note.isEmpty ? r.note : nil
+        cell.toolTip = (id == "note" && !r.note.isEmpty) ? r.note : (id == "ass" && !r.assenza.isEmpty ? r.assenza : nil)
         cell.font = id == "h" ? Style.font(12, medium: true) : Style.font(12)
-        let warn = (id == "in" && r.entrata.isEmpty) || (id == "out" && r.uscita.isEmpty)
+        let absent = !r.assenza.isEmpty && r.ids.isEmpty
+        let warn = (!absent && id == "in" && r.entrata.isEmpty) || (!absent && id == "out" && r.uscita.isEmpty)
             || (id == "note" && !r.note.isEmpty) || id == "rit" || id == "ant"
         cell.textColor = warn ? Style.accent : Style.ink
         return cell
@@ -629,17 +703,21 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
                        + (Orario.passo > 1 ? "arrotondamento \(Orario.passo) min" : "minuti effettivi")), ""]
 
             func section(_ list: [Row], ritardi: Bool) {
-                out.append(ritardi ? "Società;Persona;Giorno;Entrata;Uscita;Ore;Minuti;Ritardo (min);Uscita anticipata (min);Da giustificare (min);Note"
-                                   : "Persona;Giorno;Entrata;Uscita;Ore;Minuti;Note")
+                out.append(ritardi ? "Società;Persona;Giorno;Entrata;Uscita;Ore;Minuti;Ritardo (min);Uscita anticipata (min);Da giustificare (min);Assenza;Permesso (min);Note"
+                                   : "Persona;Giorno;Entrata;Uscita;Ore;Minuti;Assenza;Note")
                 var currentId = "", currentName = ""
-                var sum = 0, sumR = 0, sumA = 0
+                var sum = 0, sumR = 0, sumA = 0, sumP = 0
+                var gg: [String: Int] = [:]
                 func close() {
                     guard !currentId.isEmpty else { return }
                     let tot = ResocontoWindowController.hm(sum)
+                    let days = ["Ferie", "Malattia", "Chiusura", "Assenza"].compactMap { k in gg[k].map { k + " \($0) gg" } }
+                        .joined(separator: ", ")
                     if ritardi {
-                        out.append(";" + esc("Totale " + currentName) + ";;;;" + tot + ";\(sum);\(sumR);\(sumA);\(sumR + sumA);")
+                        out.append(";" + esc("Totale " + currentName) + ";;;;" + tot + ";\(sum);\(sumR);\(sumA);\(sumR + sumA);"
+                                   + esc(days) + ";" + (sumP > 0 ? String(sumP) : "") + ";")
                     } else {
-                        out.append(esc("Totale " + currentName) + ";;;;" + tot + ";\(sum);")
+                        out.append(esc("Totale " + currentName) + ";;;;" + tot + ";\(sum);" + esc(days) + ";")
                     }
                     out.append("")
                 }
@@ -647,19 +725,25 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
                     if r.persona != currentId {
                         close()
                         currentId = r.persona; currentName = r.nome
-                        sum = 0; sumR = 0; sumA = 0
+                        sum = 0; sumR = 0; sumA = 0; sumP = 0; gg = [:]
                     }
                     sum += r.minutes ?? 0
                     sumR += r.ritardo ?? 0
                     sumA += r.anticipata ?? 0
+                    sumP += r.permesso ?? 0
+                    if r.ids.isEmpty {   // giorno intero di assenza
+                        for k in ["Ferie", "Malattia", "Chiusura", "Assenza"] where r.assenza.hasPrefix(k) { gg[k, default: 0] += 1 }
+                    }
                     let h = ResocontoWindowController.hm(r.minutes ?? 0)
                     let m = r.minutes.map { String($0) } ?? ""
                     if ritardi {
                         let g = (r.ritardo ?? 0) + (r.anticipata ?? 0)
                         out.append([esc(r.team), esc(r.nome), DateText.display(r.day), r.entrata, r.uscita, h, m,
-                                    n(r.ritardo), n(r.anticipata), g > 0 ? String(g) : "", esc(r.note)].joined(separator: ";"))
+                                    n(r.ritardo), n(r.anticipata), g > 0 ? String(g) : "", esc(r.assenza), n(r.permesso),
+                                    esc(r.note)].joined(separator: ";"))
                     } else {
-                        out.append([esc(r.nome), DateText.display(r.day), r.entrata, r.uscita, h, m, esc(r.note)].joined(separator: ";"))
+                        out.append([esc(r.nome), DateText.display(r.day), r.entrata, r.uscita, h, m, esc(r.assenza),
+                                    esc(r.note)].joined(separator: ";"))
                     }
                 }
                 close()
