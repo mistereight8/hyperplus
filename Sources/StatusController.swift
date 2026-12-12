@@ -157,10 +157,18 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         m.addItem(.separator())
         let t = core.todayTimes()
         m.addItem(disabled("Oggi:  entrata " + (t.entrata ?? "—") + "   ·   uscita " + (t.uscita ?? "—")))
-        for miss in core.missingPunches().prefix(3) {
-            let i = disabled("⚠︎ " + AppCore.dayName(miss.day).capitalized + ": manca " + (miss.missing == "uscita" ? "l'uscita" : "l'entrata"))
-            i.attributedTitle = NSAttributedString(string: i.title, attributes: [.foregroundColor: Style.accent, .font: NSFont.menuFont(ofSize: 0)])
+        // avviso rosso: timbrature incomplete del mese (le più recenti; le altre in "Le mie timbrature")
+        let missing = core.missingPunches()
+        func red(_ text: String) {
+            let i = disabled(text)
+            i.attributedTitle = NSAttributedString(string: text, attributes: [.foregroundColor: Style.accent, .font: NSFont.menuFont(ofSize: 0)])
             m.addItem(i)
+        }
+        for miss in missing.prefix(3) {
+            red("⚠︎ " + AppCore.dayName(miss.day).capitalized + ": manca " + (miss.missing == "uscita" ? "l'uscita" : "l'entrata"))
+        }
+        if missing.count > 3 {
+            red("⚠︎ e altri \(missing.count - 3) giorni: vedi Le mie timbrature")
         }
         m.addItem(timbra("Timbra entrata", #selector(timbraEntrata)))
         m.addItem(timbra("Timbra uscita", #selector(timbraUscita)))

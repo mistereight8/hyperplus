@@ -667,23 +667,39 @@ final class AppCore {
         changed()
     }
 
-    /// Giorni passati (ultimi 7, oggi escluso) con l'entrata ma senza l'uscita, o viceversa.
-    /// Il più recente è il "giorno lavorativo precedente": di lunedì è il venerdì (o il sabato, se si è lavorato).
-    func missingPunches() -> [(day: String, missing: String)] {
+    /// Tipi di timbratura (entrata/uscita) di chi usa questo Mac per giorno, da `start` a ieri.
+    private func myPunchKinds(from start: String) -> [String: Set<String>] {
         let today = DateText.iso.string(from: Date())
-        guard let from = Calendar.current.date(byAdding: .day, value: -7, to: Date()) else { return [] }
-        let start = DateText.iso.string(from: from)
         var byDay: [String: Set<String>] = [:]
         for r in SharedDB.shared.records("timbrature", deleted: false) where SharedDB.val(r, "persona") == myId {
             let g = SharedDB.val(r, "giorno")
             if g >= start && g < today { byDay[g, default: []].insert(SharedDB.val(r, "kind")) }
         }
+        return byDay
+    }
+
+    private static func missingKind(_ k: Set<String>) -> String? {
+        if k.contains("entrata") && !k.contains("uscita") { return "uscita" }
+        if k.contains("uscita") && !k.contains("entrata") { return "entrata" }
+        return nil
+    }
+
+    /// Irregolarità del mese in corso (oggi escluso), dalla più recente. Per l'avviso rosso nel menu.
+    /// Comprende anche il giorno lavorativo precedente quando cade nel mese prima (es. il 1° del mese).
+    func missingPunches() -> [(day: String, missing: String)] {
+        var start = String(DateText.iso.string(from: Date()).prefix(7)) + "-01"
+        if let prev = previousWorkday(), prev < start { start = prev }
+        let byDay = myPunchKinds(from: start)
         return byDay.keys.sorted(by: >).compactMap { day in
-            let k = byDay[day] ?? []
-            if k.contains("entrata") && !k.contains("uscita") { return (day, "uscita") }
-            if k.contains("uscita") && !k.contains("entrata") { return (day, "entrata") }
-            return nil
+            AppCore.missingKind(byDay[day] ?? []).map { (day, $0) }
         }
+    }
+
+    /// Giorno lavorativo precedente: l'ultimo giorno prima di oggi con almeno una timbratura
+    /// (di lunedì è il venerdì, o il sabato se si è lavorato; dopo le ferie l'ultimo giorno lavorato).
+    func previousWorkday() -> String? {
+        guard let from = Calendar.current.date(byAdding: .day, value: -45, to: Date()) else { return nil }
+        return myPunchKinds(from: DateText.iso.string(from: from)).keys.max()
     }
 
     static func dayName(_ iso: String) -> String {
@@ -692,12 +708,15 @@ final class AppCore {
         return f.string(from: d)
     }
 
-    /// Avvisa chi usa questo Mac (una volta per giorno) se ha dimenticato di timbrare l'uscita o l'entrata.
+    /// Notifica (una volta sola) se nel giorno lavorativo precedente manca l'uscita o l'entrata.
     /// Parte all'avvio e ogni ora: di fatto il primo giorno in cui riaccende il Mac.
     func checkMissingPunches() {
+        guard let day = previousWorkday() else { return }
+        let byDay = myPunchKinds(from: day)
+        guard let missing = AppCore.missingKind(byDay[day] ?? []) else { return }
         var fired = Set(store.settings.alertsFired ?? [])
         var any = false
-        for m in missingPunches() {
+        for m in [(day: day, missing: missing)] {
             let key = "timbro|" + m.day + "|" + m.missing
             if fired.contains(key) { continue }
             fired.insert(key)
