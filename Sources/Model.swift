@@ -64,6 +64,10 @@ struct ChatItem: Codable {
     var mention: Bool? = nil      // mi hanno menzionato con @nome
     var system: Bool? = nil       // riga di servizio ("Giulio ha aggiunto Marco")
     var lost: Int? = nil          // invii saltati: file spostato o cancellato prima della consegna
+    var edited: Bool? = nil       // testo modificato dall'autore
+    var deleted: Bool? = nil      // eliminato dall'autore (resta la riga "Messaggio eliminato")
+    var pinned: Bool? = nil       // fissato in alto nella conversazione
+    var pinnedBy: String? = nil
 }
 
 /// Intestazione JSON che precede ogni trasmissione in rete.
@@ -94,6 +98,7 @@ struct WireHeader: Codable {
     var admin: Bool? = nil         // hello: questo Mac è abilitato al resoconto presenze
     var blob: Data? = nil          // timbrature cifrate per i Mac abilitati
     var punch: Punch? = nil        // timbratura dimenticata aggiunta da un Mac abilitato, per il Mac di quella persona
+    var pin: Bool? = nil           // "pin": true = fissa, false = togli
 }
 
 /// Invio in attesa (destinatario offline o errore temporaneo).

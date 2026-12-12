@@ -1027,6 +1027,91 @@ final class AppCore {
         changed()
     }
 
+    // MARK: - Modifica, eliminazione e messaggi fissati
+
+    /// Operazioni arrivate prima del messaggio a cui si riferiscono (ordine di consegna non garantito).
+    private var pendingOps: [String: [WireHeader]] = [:]
+
+    func editMessage(_ itemId: String, in c: ConvRef, text: String) {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        sendMessageOp("edit", itemId, in: c) { h in h.text = t }
+    }
+
+    func deleteMessage(_ itemId: String, in c: ConvRef) {
+        sendMessageOp("delete", itemId, in: c) { _ in }
+    }
+
+    func setPinned(_ itemId: String, in c: ConvRef, _ on: Bool) {
+        sendMessageOp("pin", itemId, in: c) { h in h.pin = on }
+    }
+
+    /// Applica l'operazione qui e la manda agli altri della conversazione. Chi non ha ancora ricevuto
+    /// il messaggio originale (ancora in coda) riceve direttamente la versione aggiornata.
+    private func sendMessageOp(_ type: String, _ itemId: String, in c: ConvRef, _ fill: (inout WireHeader) -> Void) {
+        guard let item = store.history[c.key]?.first(where: { $0.id == itemId }) else { return }
+        if type != "pin" && !(item.outgoing && item.fromId == myId) { return }   // modifica/elimina solo l'autore
+        var h = WireHeader(type: type, fromId: myId, fromName: myName)
+        h.conv = c
+        h.msgId = itemId
+        fill(&h)
+        if c.kind == .group { h.group = store.groups[c.id] }
+        applyLocally(h, convKey: c.key, author: item.fromId)
+
+        var pendingOriginal = Set<String>()
+        if type != "pin" {
+            for i in store.queue.indices where store.queue[i].itemId == itemId {
+                pendingOriginal.insert(store.queue[i].peerId)
+                if type == "edit" { store.queue[i].header.text = h.text }
+            }
+            if type == "delete" {
+                store.queue.removeAll { $0.itemId == itemId }   // chi non l'aveva ancora ricevuto non lo riceve più
+            }
+        }
+        for p in recipients(for: c) where !pendingOriginal.contains(p) {
+            deliver(QueuedSend(id: UUID().uuidString, peerId: p, header: h, filePath: nil, convKey: c.key, itemId: ""))
+        }
+        changed()
+    }
+
+    private func applyMessageOp(_ h: WireHeader) {
+        guard let id = h.msgId else { return }
+        let c = conv(for: h)
+        guard let item = store.history[c.key]?.first(where: { $0.id == id }) else {
+            pendingOps[id, default: []].append(h)   // il messaggio non è ancora arrivato
+            return
+        }
+        // modifica ed eliminazione valgono solo se arrivano dall'autore del messaggio
+        if h.type != "pin" && item.fromId != h.fromId { return }
+        applyLocally(h, convKey: c.key, author: item.fromId)
+    }
+
+    private func applyLocally(_ h: WireHeader, convKey: String, author: String) {
+        guard let id = h.msgId else { return }
+        updateItem(convKey, id) { it in
+            switch h.type {
+            case "edit":
+                if it.deleted != true, let t = h.text { it.text = t; it.edited = true }
+            case "delete":
+                it.deleted = true
+                it.text = nil
+                it.pinned = nil
+            case "pin":
+                if it.deleted != true {
+                    it.pinned = h.pin == true ? true : nil
+                    it.pinnedBy = h.pin == true ? (h.fromId == myId ? "te" : h.fromName) : nil
+                }
+            default: break
+            }
+        }
+    }
+
+    /// Dopo l'arrivo di un messaggio: applica le operazioni che lo avevano preceduto.
+    private func flushPendingOps(_ id: String) {
+        guard let ops = pendingOps.removeValue(forKey: id) else { return }
+        for h in ops { applyMessageOp(h) }
+    }
+
     func sendFiles(_ urls: [URL], to c: ConvRef) {
         for url in urls {
             var isDir: ObjCBool = false
@@ -1208,6 +1293,7 @@ final class AppCore {
                                 fileSize: nil, outgoing: false)
             if let t = h.text, mentionsMe(t) { item.mention = true }
             receivedItem(item, in: c, body: h.text ?? "", filePath: nil)
+            flushPendingOps(item.id)
         case "read":
             let c = conv(for: h)
             let ids = Set(h.ids ?? [])
@@ -1219,6 +1305,8 @@ final class AppCore {
                 }
                 store.history[c.key] = list
             }
+        case "edit", "delete", "pin":
+            applyMessageOp(h)
         case "punch":
             if let b = h.blob { PresenzeAdmin.shared.receive(b) }
         case "punchfix":
@@ -1246,6 +1334,7 @@ final class AppCore {
                             fromName: h.fromName, text: nil, fileName: url.lastPathComponent,
                             filePath: url.path, fileSize: h.fileSize, outgoing: false)
         receivedItem(item, in: c, body: "📎 " + url.lastPathComponent, filePath: url.path)
+        flushPendingOps(item.id)
         changed()
     }
 

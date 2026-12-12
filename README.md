@@ -18,6 +18,9 @@ Compatibile da **macOS 10.14.6 Mojave** fino all'ultimo macOS, su Mac Intel e Ap
   (serve che anche il tuo Mac sia acceso in quel momento).
 - File ricevuti in `Download/Hyper+` (cartella modificabile dal menu). Clic sul nome di un file
   nella chat per mostrarlo nel Finder.
+- **Clic destro su un messaggio**: *Modifica messaggio…* e *Elimina per tutti…* (solo i propri; compare "(modificato)" o
+  "Messaggio eliminato"), *Fissa in alto* / *Togli dai fissati* (chiunque, vale per tutta la conversazione: barra 📌 sopra
+  i messaggi, clic per andarci), *Copia testo*.
 - Notifiche per messaggi e file in arrivo; pallino sull'icona quando c'è qualcosa da leggere.
 - Menu "+" > *La mia foto…*: la tua foto, ritagliata quadrata, sostituisce le iniziali nella chat degli altri.
 - *Apri all'avvio del Mac*: attivo di default, si disattiva dal menu dell'icona.

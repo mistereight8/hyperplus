@@ -62,6 +62,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     private var query = ""
     private let titleLabel = NSTextField(labelWithString: "")
     private let metaLabel = NSTextField(labelWithString: "")
+    private let pinBar = NSTextField(labelWithString: "")      // messaggi fissati, sopra i messaggi
+    private var transcriptScroll: NSScrollView?
+    private var pinIndex = 0
     private let transcript = NSTextView()
     private let input = NSTextField()
 
@@ -253,6 +256,15 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         transcript.unregisterDraggedTypes()
         ts.documentView = transcript
         c.addSubview(ts)
+        transcriptScroll = ts
+
+        // barra dei messaggi fissati (compare solo se ce ne sono): clic = vai al messaggio
+        pinBar.frame = NSRect(x: x0 + 24, y: 97, width: mainW - 48, height: 18)
+        pinBar.lineBreakMode = .byTruncatingTail
+        pinBar.autoresizingMask = [.width, .maxYMargin]
+        pinBar.isHidden = true
+        pinBar.addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(pinBarClicked)))
+        c.addSubview(pinBar)
 
         // --- Scrittura ---
         let compLine = RuleView(frame: NSRect(x: x0, y: H - composerH, width: mainW, height: 1))
@@ -479,6 +491,48 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         if !q.isEmpty { highlight(q, in: out) }
         transcript.textStorage?.setAttributedString(out)
         transcript.scrollToEndOfDocument(nil)
+        updatePinBar()
+    }
+
+    private func pinnedItems() -> [ChatItem] {
+        return (core.store.history[current.key] ?? []).filter { $0.pinned == true && $0.deleted != true }
+    }
+
+    private func updatePinBar() {
+        let pins = pinnedItems()
+        let show = !pins.isEmpty
+        if show {
+            let it = pins[pins.count - 1]
+            var t = it.text ?? it.fileName.map { "📎 " + $0 } ?? ""
+            t = t.replacingOccurrences(of: "\n", with: " ")
+            let line = NSMutableAttributedString()
+            line.append(Style.label("📌  " + (pins.count > 1 ? "\(pins.count) fissati · " : "Fissato · ") + (it.outgoing ? "Tu" : it.fromName) + ":  ",
+                                    size: 11, color: Style.muted, spacing: 0.3, medium: true))
+            line.append(NSAttributedString(string: t, attributes: [.font: Style.font(12), .foregroundColor: Style.ink]))
+            pinBar.attributedStringValue = line
+            pinBar.toolTip = "Clic per andare al messaggio" + (pins.count > 1 ? " (clic di nuovo per il successivo)" : "")
+        }
+        guard pinBar.isHidden == show, let ts = transcriptScroll else { return }
+        pinBar.isHidden = !show
+        // fa spazio alla barra spostando l'area dei messaggi
+        var f = ts.frame
+        let d: CGFloat = 24
+        if show { f.origin.y += d; f.size.height -= d } else { f.origin.y -= d; f.size.height += d }
+        ts.frame = f
+    }
+
+    @objc private func pinBarClicked() {
+        let pins = pinnedItems()
+        guard !pins.isEmpty, let storage = transcript.textStorage else { return }
+        pinIndex = (pinIndex + 1) % pins.count
+        let id = pins[pins.count - 1 - pinIndex].id
+        var found: NSRange?
+        storage.enumerateAttribute(ChatWindowController.msgKey, in: NSRange(location: 0, length: storage.length), options: []) { v, r, stop in
+            if (v as? String) == id { found = r; stop.pointee = true }
+        }
+        guard let r = found else { return }
+        transcript.scrollRangeToVisible(r)
+        transcript.showFindIndicator(for: r)
     }
 
     private func highlight(_ q: String, in out: NSMutableAttributedString) {
@@ -550,7 +604,18 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         out.append(s)
     }
 
+    /// Attributo che lega il testo al messaggio (per il menu del clic destro).
+    static let msgKey = NSAttributedString.Key("hpMessageId")
+
     private func appendItem(_ it: ChatItem, to out: NSMutableAttributedString) {
+        let start = out.length
+        appendItemBody(it, to: out)
+        if it.system != true && out.length > start {
+            out.addAttribute(ChatWindowController.msgKey, value: it.id, range: NSRange(location: start, length: out.length - start))
+        }
+    }
+
+    private func appendItemBody(_ it: ChatItem, to out: NSMutableAttributedString) {
         if it.system == true {
             let p = NSMutableParagraphStyle()
             p.alignment = .center
@@ -572,7 +637,8 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             headLine.append(NSAttributedString(attachment: a))
             headLine.append(Style.label("   ", size: 11))
         }
-        headLine.append(Style.label((it.outgoing ? "Tu" : it.fromName) + "  —  " + timeFormatter.string(from: it.date), size: 11, color: Style.muted, spacing: 0.4))
+        headLine.append(Style.label((it.outgoing ? "Tu" : it.fromName) + "  —  " + timeFormatter.string(from: it.date)
+                                    + (it.pinned == true ? "  ·  📌" : ""), size: 11, color: Style.muted, spacing: 0.4))
         headLine.append(NSAttributedString(string: "\n"))
         headLine.addAttribute(.paragraphStyle, value: head, range: NSRange(location: 0, length: headLine.length))
         out.append(headLine)
@@ -587,8 +653,15 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             body.tailIndent = -80
         }
 
+        if it.deleted == true {
+            out.append(NSAttributedString(string: "Messaggio eliminato\n", attributes: [
+                .font: NSFontManager.shared.convert(Style.font(13), toHaveTrait: .italicFontMask),
+                .foregroundColor: Style.muted, .paragraphStyle: body]))
+            return
+        }
+
         if let t = it.text {
-            let msg = NSMutableAttributedString(string: t + "\n", attributes: [
+            let msg = NSMutableAttributedString(string: t + (it.edited == true ? "  (modificato)" : "") + "\n", attributes: [
                 .font: Style.font(13.5), .foregroundColor: Style.ink, .paragraphStyle: body])
             // le menzioni (@nome) in evidenza; se riguardano me, tutto il messaggio
             if let re = try? NSRegularExpression(pattern: "@[\\p{L}][\\p{L}\\p{N}]*", options: []) {
@@ -598,6 +671,12 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             }
             if it.mention == true {
                 msg.addAttribute(.backgroundColor, value: Style.accent.withAlphaComponent(0.10), range: NSRange(location: 0, length: msg.length - 1))
+            }
+            if it.edited == true {
+                let r = (msg.string as NSString).range(of: "  (modificato)", options: .backwards)
+                if r.location != NSNotFound {
+                    msg.addAttributes([.font: Style.font(11), .foregroundColor: Style.muted], range: r)
+                }
             }
             out.append(msg)
         }
@@ -835,6 +914,79 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             return true
         }
         return false
+    }
+
+    // MARK: - Clic destro su un messaggio: modifica, elimina, fissa
+
+    func textView(_ view: NSTextView, menu: NSMenu, for event: NSEvent, at charIndex: Int) -> NSMenu? {
+        guard let storage = view.textStorage, charIndex >= 0, charIndex < storage.length,
+              let id = storage.attribute(ChatWindowController.msgKey, at: charIndex, effectiveRange: nil) as? String,
+              let it = (core.store.history[current.key] ?? []).first(where: { $0.id == id }), it.deleted != true else { return menu }
+        let m = NSMenu()
+        func add(_ title: String, _ sel: Selector) {
+            let i = NSMenuItem(title: title, action: sel, keyEquivalent: "")
+            i.target = self
+            i.representedObject = id
+            m.addItem(i)
+        }
+        if it.outgoing && it.text != nil { add("Modifica messaggio…", #selector(editMessage(_:))) }
+        if it.outgoing { add("Elimina per tutti…", #selector(deleteMessage(_:))) }
+        add(it.pinned == true ? "Togli dai fissati" : "Fissa in alto", #selector(togglePin(_:)))
+        if let t = it.text {
+            let i = NSMenuItem(title: "Copia testo", action: #selector(copyText(_:)), keyEquivalent: "")
+            i.target = self
+            i.representedObject = t
+            m.addItem(i)
+        }
+        return m
+    }
+
+    @objc private func editMessage(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String,
+              let it = (core.store.history[current.key] ?? []).first(where: { $0.id == id }), let old = it.text else { return }
+        let a = NSAlert()
+        a.messageText = "Modifica messaggio"
+        a.informativeText = "Gli altri vedranno il testo nuovo con l'indicazione \"modificato\"."
+        a.addButton(withTitle: "Salva")
+        a.addButton(withTitle: "Annulla")
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 360, height: 110))
+        scroll.hasVerticalScroller = true
+        scroll.borderType = .bezelBorder
+        let tv = NSTextView(frame: scroll.bounds)
+        tv.isRichText = false
+        tv.font = Style.font(13)
+        tv.string = old
+        tv.autoresizingMask = [.width]
+        scroll.documentView = tv
+        a.accessoryView = scroll
+        a.window.initialFirstResponder = tv
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        let t = tv.string.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, t != old else { return }
+        core.editMessage(id, in: current, text: t)
+    }
+
+    @objc private func deleteMessage(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        let a = NSAlert()
+        a.messageText = "Eliminare il messaggio per tutti?"
+        a.informativeText = "Al suo posto comparirà \"Messaggio eliminato\". Se era un file, chi l'ha già ricevuto lo conserva nella sua cartella."
+        a.addButton(withTitle: "Elimina")
+        a.addButton(withTitle: "Annulla")
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        core.deleteMessage(id, in: current)
+    }
+
+    @objc private func togglePin(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String,
+              let it = (core.store.history[current.key] ?? []).first(where: { $0.id == id }) else { return }
+        core.setPinned(id, in: current, it.pinned != true)
+    }
+
+    @objc private func copyText(_ sender: NSMenuItem) {
+        guard let t = sender.representedObject as? String else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(t, forType: .string)
     }
 
     func textView(_ textView: NSTextView, clickedOn cell: NSTextAttachmentCellProtocol, in cellFrame: NSRect, at charIndex: Int) {
