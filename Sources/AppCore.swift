@@ -624,7 +624,7 @@ final class AppCore {
             .map { r in
                 Punch(id: r.id, persona: myId, nome: SharedDB.val(r, "nome"), team: myTeam,
                       kind: SharedDB.val(r, "kind"), ts: SharedDB.val(r, "ts"), giorno: SharedDB.val(r, "giorno"),
-                      arrivo: nil)
+                      arrivo: nil, manuale: SharedDB.val(r, "manuale").isEmpty ? nil : SharedDB.val(r, "manuale"))
             }
     }
 
@@ -650,6 +650,58 @@ final class AppCore {
     /// Le mie timbrature a tutti i Mac abilitati in rete (chi è spento le riceve quando torna).
     func sendPunchesToAdmins() {
         for id in net.onlineIds where store.peers[id]?.admin == true { sendPunches(to: id) }
+    }
+
+    /// Persone che compaiono nel resoconto o tra i Mac conosciuti (per aggiungere una timbratura dimenticata).
+    func resocontoPeople() -> [(id: String, name: String, team: String)] {
+        var out: [String: (id: String, name: String, team: String)] = [:]
+        var latestTs: [String: String] = [:]
+        for p in PresenzeAdmin.shared.all where (latestTs[p.persona] ?? "") < p.ts {
+            latestTs[p.persona] = p.ts
+            out[p.persona] = (p.persona, p.nome, p.team)
+        }
+        for (id, peer) in store.peers where out[id] == nil {
+            out[id] = (id, peer.name, peerTeams(id).first ?? "")
+        }
+        if out[myId] == nil { out[myId] = (myId, myName, myTeam) }
+        return out.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    /// Timbratura dimenticata, aggiunta da un Mac abilitato: va nel resoconto (marcata "a mano"),
+    /// agli altri Mac abilitati e al Mac della persona (che così non vede più l'avviso).
+    func addForgottenPunch(persona: String, nome: String, team: String, kind: Timbro, at date: Date) {
+        let admin = PresenzeAdmin.shared
+        guard admin.isAdmin else { return }
+        let now = DateText.isoStamp.string(from: Date())
+        let fmt = DateFormatter(); fmt.locale = Locale(identifier: "it_IT"); fmt.dateFormat = "d/M 'alle' HH:mm"
+        let p = Punch(id: UUID().uuidString, persona: persona, nome: nome, team: team, kind: kind.rawValue,
+                      ts: DateText.isoStamp.string(from: date), giorno: DateText.iso.string(from: date),
+                      arrivo: now, manuale: myName + ", " + fmt.string(from: Date()))
+        admin.addManual(p)
+        if persona == myId {
+            storeOwnFix(p)
+        } else {
+            var h = WireHeader(type: "punchfix", fromId: myId, fromName: myName)
+            h.punch = p
+            h.admin = true
+            deliver(QueuedSend(id: UUID().uuidString, peerId: persona, header: h, filePath: nil, convKey: "", itemId: ""))
+        }
+        for id in net.onlineIds where store.peers[id]?.admin == true { sendPunches(to: id, everything: true) }
+        changed()
+    }
+
+    /// Sul Mac della persona: la timbratura aggiunta dall'ufficio entra tra le sue (accettata solo da un Mac abilitato).
+    private func receivePunchFix(_ h: WireHeader) {
+        // il mittente si dichiara abilitato (anche se il suo "hello" non è ancora arrivato); tocca solo
+        // ciò che vede questa persona, non il resoconto, che sta solo sui Mac abilitati
+        guard store.peers[h.fromId]?.admin == true || h.admin == true, let p = h.punch, p.persona == myId else { return }
+        storeOwnFix(p)
+    }
+
+    private func storeOwnFix(_ p: Punch) {
+        guard SharedDB.shared.recs[p.id] == nil else { return }
+        SharedDB.shared.set(p.id, col: "timbrature", ["_del": "0", "persona": myId, "nome": p.nome, "kind": p.kind,
+                                                      "ts": p.ts, "giorno": p.giorno, "manuale": p.manuale ?? "ufficio"])
     }
 
     /// Abilitazione al resoconto con la password: lo si annuncia agli altri, che mandano le loro timbrature.
@@ -1116,6 +1168,8 @@ final class AppCore {
             }
         case "punch":
             if let b = h.blob { PresenzeAdmin.shared.receive(b) }
+        case "punchfix":
+            receivePunchFix(h)
         case "ring":
             receiveRing(h)
         case "group":

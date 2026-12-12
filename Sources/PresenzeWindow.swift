@@ -244,6 +244,11 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         export.onClick = { [weak self] in self?.exportCSV() }
         c.addSubview(export)
 
+        let add = TextButton("+ Timbratura dimenticata", size: 11.5, frame: NSRect(x: W - 370, y: H - 74, width: 180, height: 18))
+        add.autoresizingMask = [.minXMargin, .minYMargin]
+        add.onClick = { [weak self] in self?.addForgotten() }
+        c.addSubview(add)
+
         let scroll = NSScrollView(frame: NSRect(x: 20, y: 56, width: W - 40, height: H - 56 - 96))
         scroll.autoresizingMask = [.width, .height]
         scroll.hasVerticalScroller = true
@@ -332,6 +337,10 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
             if inP == nil { notes.append("manca entrata") }
             if outP == nil { notes.append("manca uscita") }
             for p in stamps {
+                if let m = p.manuale {
+                    notes.append(p.kind + " aggiunta a mano (" + m + ")")
+                    continue
+                }
                 guard let arr = p.arrivo, let t = DateText.isoStamp.date(from: p.ts),
                       let a = DateText.isoStamp.date(from: arr) else { continue }
                 let delta = Int(a.timeIntervalSince(t) / 60)   // arrivo − ora dichiarata
@@ -418,6 +427,51 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         let missing = (id == "in" && r.entrata.isEmpty) || (id == "out" && r.uscita.isEmpty) || (id == "note" && !r.note.isEmpty)
         cell.textColor = missing ? Style.accent : Style.ink
         return cell
+    }
+
+    /// Aggiunge una timbratura dimenticata: persona, entrata/uscita, giorno e ora.
+    private func addForgotten() {
+        let list = core.resocontoPeople()
+        guard !list.isEmpty else { return }
+        let v = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 100))
+        let who = NSPopUpButton(frame: NSRect(x: 0, y: 72, width: 300, height: 26), pullsDown: false)
+        for p in list { who.addItem(withTitle: p.name) }
+        let i = personPopup.indexOfSelectedItem
+        if i > 0, i - 1 < people.count, let j = list.firstIndex(where: { $0.id == people[i - 1].id }) { who.selectItem(at: j) }
+        v.addSubview(who)
+        let kind = NSSegmentedControl(labels: ["Entrata", "Uscita"], trackingMode: .selectOne, target: nil, action: nil)
+        kind.frame = NSRect(x: 0, y: 38, width: 200, height: 26)
+        kind.selectedSegment = 1
+        v.addSubview(kind)
+        let when = NSDatePicker(frame: NSRect(x: 0, y: 2, width: 220, height: 26))
+        when.datePickerStyle = .textFieldAndStepper
+        when.datePickerElements = [.yearMonthDay, .hourMinute]
+        when.locale = Locale(identifier: "it_IT")
+        when.maxDate = Date()
+        // proposta: ieri alle 18:00
+        var comps = Calendar.current.dateComponents([.year, .month, .day], from: Date().addingTimeInterval(-86400))
+        comps.hour = 18; comps.minute = 0
+        when.dateValue = Calendar.current.date(from: comps) ?? Date()
+        v.addSubview(when)
+
+        let a = NSAlert()
+        a.messageText = "Timbratura dimenticata"
+        a.informativeText = "Viene aggiunta al resoconto marcata come inserita a mano da te. Le timbrature originali non cambiano."
+        a.addButton(withTitle: "Aggiungi")
+        a.addButton(withTitle: "Annulla")
+        a.accessoryView = v
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        let p = list[max(0, who.indexOfSelectedItem)]
+        let k: AppCore.Timbro = kind.selectedSegment == 0 ? .entrata : .uscita
+        let date = min(when.dateValue, Date())
+        let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "EEEE d MMMM 'alle' HH:mm"
+        let c = NSAlert()
+        c.messageText = "Aggiungere " + (k == .entrata ? "l'entrata" : "l'uscita") + " di " + p.name + "?"
+        c.informativeText = f.string(from: date).capitalized + ". Non si potrà modificare."
+        c.addButton(withTitle: "Aggiungi")
+        c.addButton(withTitle: "Annulla")
+        guard c.runModal() == .alertFirstButtonReturn else { return }
+        core.addForgottenPunch(persona: p.id, nome: p.name, team: p.team, kind: k, at: date)
     }
 
     /// CSV per Excel: tutte le righe del mese (o della persona scelta), con il totale di ogni persona.

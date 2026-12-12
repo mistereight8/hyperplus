@@ -135,7 +135,10 @@ Icona a orologio a sé nella barra: "Timbra entrata" / "Timbra uscita". Registra
   per gli altri giorni del mese solo se ha timbrato (✓ / —). Niente ore né totali.
 - **Timbratura dimenticata**: se nel giorno lavorativo precedente (di lunedì il venerdì) manca l'uscita o l'entrata,
   al primo avvio arriva una notifica, una sola volta. Nel menu dell'orologio un avviso rosso ⚠︎ elenca le timbrature
-  incomplete del mese in corso. La timbratura non si corregge dall'app: il dipendente avvisa l'ufficio con l'orario giusto.
+  incomplete del mese in corso. Il dipendente non può correggerla: avvisa l'ufficio.
+- **Timbratura dimenticata** (solo Mac abilitati): nel resoconto *+ Timbratura dimenticata* > persona, entrata/uscita,
+  giorno e ora. Entra nel resoconto marcata "aggiunta a mano (chi, quando)", va agli altri Mac abilitati e al Mac della
+  persona (che vede la spunta e non ha più l'avviso; se è spento, appena torna in rete). Le timbrature originali non cambiano.
 - **Resoconto**: solo sui Mac abilitati dal menu dell'orologio > *Abilita resoconto su questo Mac…* (serve la password).
   Mostra tutte le persone del mese con entrata, uscita, ore e note, filtro per persona, ed *Esporta per Excel* (CSV con totale per persona).
 - Le timbrature viaggiano **cifrate** verso i Mac abilitati (chiave pubblica nell'app, chiave privata sbloccata dalla password):

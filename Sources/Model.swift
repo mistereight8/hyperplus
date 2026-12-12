@@ -93,6 +93,7 @@ struct WireHeader: Codable {
     var names: [String]? = nil     // chiamata multipla: chi altro viene cercato
     var admin: Bool? = nil         // hello: questo Mac è abilitato al resoconto presenze
     var blob: Data? = nil          // timbrature cifrate per i Mac abilitati
+    var punch: Punch? = nil        // timbratura dimenticata aggiunta da un Mac abilitato, per il Mac di quella persona
 }
 
 /// Invio in attesa (destinatario offline o errore temporaneo).

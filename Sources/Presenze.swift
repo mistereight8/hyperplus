@@ -20,6 +20,7 @@ struct Punch: Codable {
     var ts: String          // ora della timbratura (orologio del Mac di chi timbra)
     var giorno: String
     var arrivo: String?     // ora in cui l'ha ricevuta il primo Mac abilitato (orologio di quel Mac)
+    var manuale: String? = nil   // timbratura dimenticata, aggiunta da un Mac abilitato: "chi, quando"
 }
 
 enum PresenzeCrypto {
@@ -196,6 +197,14 @@ final class PresenzeAdmin {
             save()
             NotificationCenter.default.post(name: .presenzeChanged, object: nil)
         }
+    }
+
+    /// Timbratura dimenticata, aggiunta a mano da questo Mac abilitato.
+    func addManual(_ p: Punch) {
+        guard isAdmin, punches[p.id] == nil else { return }
+        punches[p.id] = p
+        save()
+        NotificationCenter.default.post(name: .presenzeChanged, object: nil)
     }
 
     var all: [Punch] { return Array(punches.values) }
