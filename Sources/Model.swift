@@ -62,6 +62,7 @@ struct ChatItem: Codable {
     var readSent: Bool? = nil     // conferma di lettura già spedita (solo ricevuti)
     var mention: Bool? = nil      // mi hanno menzionato con @nome
     var system: Bool? = nil       // riga di servizio ("Giulio ha aggiunto Marco")
+    var lost: Int? = nil          // invii saltati: file spostato o cancellato prima della consegna
 }
 
 /// Intestazione JSON che precede ogni trasmissione in rete.

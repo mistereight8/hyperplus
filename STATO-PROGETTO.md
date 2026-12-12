@@ -15,7 +15,7 @@ su GitHub Actions (`.github/workflows/build.yml`): ogni push crea la release `v1
 con dentro `Hyperplus.zip`.
 
 ## Stato attuale
-- Ultima release: **v1.0.29**.
+- Ultima release: **v1.0.30**.
 - **Compila e si pubblica. NON è mai stata provata su un Mac vero** (qui non c'è un Mac).
   Compilare non vuol dire funzionare.
 
@@ -28,6 +28,9 @@ con dentro `Hyperplus.zip`.
 - "Da fare" diviso per dipartimento, con colore per persona.
 - Foto persona ritagliata sul volto, compleanni, chiamata vocale "ti sta cercando" (anche multipla).
 - Trasferimenti robusti: ripresa dei file interrotti, barra con velocità/tempo, ritentativi.
+  Dalla 1.0.30: lettura/scrittura file con funzioni POSIX (un errore di disco non chiude più l'app),
+  controllo spazio libero prima di ricevere (+200 MB di margine, avviso max ogni 30 min),
+  scarto dei doppioni per msgId (conferma persa → ritentativo), invii con file sparito segnati in chat.
 - Chat: ricerca (⌘F), menzioni @nome con Tab, conferma "Letto", aggiunta persone ai gruppi.
 - Avviso (solo avviso) quando in rete c'è una versione più nuova.
 - Timbrature presenze: icona orologio a sé, entrata/uscita non modificabili (registrano l'ora del

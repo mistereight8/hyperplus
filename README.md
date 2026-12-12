@@ -16,7 +16,7 @@ Compatibile da **macOS 10.14.6 Mojave** fino all'ultimo macOS, su Mac Intel e Ap
 - **Nome del computer**: menu dell'icona > *Rinomina questo computer…*. Gli altri vedono quel nome.
 - **Coda**: se un destinatario ha il Mac spento, l'invio resta in coda e parte quando torna in rete
   (serve che anche il tuo Mac sia acceso in quel momento).
-- File ricevuti in `Download/Hyperplus` (cartella modificabile dal menu). Clic sul nome di un file
+- File ricevuti in `Download/Hyper+` (cartella modificabile dal menu). Clic sul nome di un file
   nella chat per mostrarlo nel Finder.
 - Notifiche per messaggi e file in arrivo; pallino sull'icona quando c'è qualcosa da leggere.
 - Menu "+" > *La mia foto…*: la tua foto, ritagliata quadrata, sostituisce le iniziali nella chat degli altri.

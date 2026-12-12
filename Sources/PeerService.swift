@@ -32,6 +32,7 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
     var onHeader: ((WireHeader) -> Void)?
     var onFile: ((WireHeader, URL) -> Void)?
     var onProgress: ((String, String, Int64, Int64, Bool) -> Void)?   // chiave, etichetta, byte fatti, totale, finito
+    var onDiskProblem: ((String) -> Void)?   // spazio insufficiente o errore di scrittura in ricezione
 
     var receiveFolder: URL {
         get { folderLock.lock(); defer { folderLock.unlock() }; return _receiveFolder }
@@ -171,7 +172,11 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
                 wd.touch()
                 if let self = self { self.watch(conn, wd) }
                 self?.transmit(conn, header: header, fileURL: fileURL, key: key, label: label, wd: wd, finish: finish)
-            case .failed(_), .waiting(_):
+            case .waiting(_):
+                // attesa passeggera (rete che cambia, nome non ancora risolto): prima della connessione
+                // lascia decidere al timeout di 10 secondi; dopo, è una connessione persa
+                if started.value { finish(false) }
+            case .failed(_):
                 finish(false)
             case .cancelled:
                 finish(false)
@@ -188,16 +193,18 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
     private func transmit(_ conn: NWConnection, header: WireHeader, fileURL: URL?, key: String, label: String,
                           wd: Watchdog, finish: @escaping (Bool) -> Void) {
         var h = header
-        var handle: FileHandle? = nil
+        var handle: Int32? = nil
         var total: Int64 = 0
         if let f = fileURL {
-            guard let fh = try? FileHandle(forReadingFrom: f),
-                  let attrs = try? FileManager.default.attributesOfItem(atPath: f.path),
+            let fd = open(f.path, O_RDONLY)
+            guard fd >= 0 else { finish(false); return }
+            guard let attrs = try? FileManager.default.attributesOfItem(atPath: f.path),
                   let size = (attrs[.size] as? NSNumber)?.int64Value else {
+                close(fd)
                 finish(false)
                 return
             }
-            handle = fh
+            handle = fd
             total = size
             h.fileSize = size
             let mod = (attrs[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
@@ -206,7 +213,7 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
             if h.resume == true { h.xfer = (h.xfer ?? key) + "-" + String(size) + "-" + String(Int(mod)) }
         }
         guard let head = PeerService.frame(h) else {
-            handle?.closeFile()
+            if let fd = handle { close(fd) }
             finish(false)
             return
         }
@@ -215,25 +222,24 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
         let resume = h.resume == true
         conn.send(content: head, completion: .contentProcessed { [weak self] err in
             guard let self = self, err == nil else {
-                fileHandle?.closeFile()
+                if let fd = fileHandle { close(fd) }
                 finish(false)
                 return
             }
-            guard let fh = fileHandle else {
+            guard let fd = fileHandle else {
                 self.awaitAck(conn, finish)
                 return
             }
             let body: (Int64) -> Void = { offset in
-                fh.seek(toFileOffset: UInt64(offset))
-                self.sendBody(conn, fh, sent: offset, total: fileTotal, key: key, label: label, wd: wd) { ok in
-                    fh.closeFile()
+                self.sendBody(conn, fd, sent: offset, total: fileTotal, key: key, label: label, wd: wd) { ok in
+                    close(fd)
                     if ok { self.awaitAck(conn, finish) } else { finish(false) }
                 }
             }
             if resume {
                 // il ricevente dice da che byte ripartire (0 = da capo)
                 self.readExact(conn, 8) { d in
-                    guard let d = d else { fh.closeFile(); finish(false); return }
+                    guard let d = d else { close(fd); finish(false); return }
                     var off: Int64 = 0
                     for b in d { off = off << 8 | Int64(b) }
                     body(off >= 0 && off <= fileTotal ? off : 0)
@@ -244,9 +250,14 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
         })
     }
 
-    private func sendBody(_ conn: NWConnection, _ fh: FileHandle, sent: Int64, total: Int64, key: String, label: String,
+    private func sendBody(_ conn: NWConnection, _ fd: Int32, sent: Int64, total: Int64, key: String, label: String,
                           wd: Watchdog, done: @escaping (Bool) -> Void) {
-        let chunk = fh.readData(ofLength: PeerService.chunkSize)
+        // lettura con pread: un errore (file su disco staccato, permessi) torna come fallimento
+        // invece di far chiudere l'app come le vecchie funzioni di FileHandle
+        guard let chunk = PeerService.readChunk(fd, at: sent, max: PeerService.chunkSize) else {
+            done(false)
+            return
+        }
         if chunk.isEmpty {
             done(sent == total)
             return
@@ -256,7 +267,7 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
             wd.touch()
             let now = sent + Int64(chunk.count)
             DispatchQueue.main.async { self.onProgress?(key, label, now, total, false) }
-            self.sendBody(conn, fh, sent: now, total: total, key: key, label: label, wd: wd, done: done)
+            self.sendBody(conn, fd, sent: now, total: total, key: key, label: label, wd: wd, done: done)
         })
     }
 
@@ -332,27 +343,42 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
         let safe = PeerService.sanitize(name)
         let resumable = PeerService.partName(h)
         let tmp = folder.appendingPathComponent(resumable ?? ("." + UUID().uuidString + ".part"))
+        let label = safe + " da " + h.fromName
         var offset: Int64 = 0
         if resumable != nil, let attrs = try? fm.attributesOfItem(atPath: tmp.path),
            let have = (attrs[.size] as? NSNumber)?.int64Value, have <= size {
             offset = have
-        } else {
-            fm.createFile(atPath: tmp.path, contents: nil)
         }
-        guard let fh = try? FileHandle(forWritingTo: tmp) else {
+        // spazio libero: quanto manca del file più un margine di 200 MB per il sistema
+        if let free = PeerService.freeSpace(folder), free < (size - offset) + 200_000_000 {
             wd.stopped = true
             conn.cancel()
+            let msg = "Spazio su disco insufficiente per ricevere " + label + " ("
+                + ByteCountFormatter.string(fromByteCount: size - offset, countStyle: .file)
+                + "). Libera spazio: l'invio riprenderà da solo."
+            DispatchQueue.main.async { self.onDiskProblem?(msg) }
             return
         }
-        fh.truncateFile(atOffset: UInt64(offset))
-        fh.seekToEndOfFile()
+        let fd = open(tmp.path, O_WRONLY | O_CREAT, 0o644)
+        guard fd >= 0, ftruncate(fd, off_t(offset)) == 0, lseek(fd, off_t(offset), SEEK_SET) >= 0 else {
+            if fd >= 0 { close(fd) }
+            wd.stopped = true
+            conn.cancel()
+            DispatchQueue.main.async { self.onDiskProblem?("Impossibile scrivere nella cartella dei file ricevuti (" + folder.path + ").") }
+            return
+        }
         let key = resumable ?? UUID().uuidString
-        let label = safe + " da " + h.fromName
+        let writeFailed = Flag()
         let start: () -> Void = {
-            self.readBody(conn, fh, remaining: size - offset, total: size, key: key, label: label, wd: wd) { [weak self] ok in
-                fh.closeFile()
+            self.readBody(conn, fd, remaining: size - offset, total: size, key: key, label: label, wd: wd,
+                          writeFailed: writeFailed) { [weak self] ok in
+                close(fd)
                 wd.stopped = true
                 guard let self = self else { return }
+                if writeFailed.value {
+                    let msg = "Errore di scrittura ricevendo " + label + " (disco pieno?). L'invio riprenderà da solo."
+                    DispatchQueue.main.async { self.onDiskProblem?(msg) }
+                }
                 if ok {
                     let dest = PeerService.uniqueURL(folder.appendingPathComponent(safe))
                     do {
@@ -381,7 +407,7 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
             var bytes = [UInt8](repeating: 0, count: 8)
             for i in (0..<8).reversed() { bytes[i] = UInt8(o & 0xff); o >>= 8 }
             conn.send(content: Data(bytes), completion: .contentProcessed { err in
-                if err != nil { fh.closeFile(); wd.stopped = true; conn.cancel(); return }
+                if err != nil { close(fd); wd.stopped = true; conn.cancel(); return }
                 start()
             })
         } else {
@@ -389,8 +415,8 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
         }
     }
 
-    private func readBody(_ conn: NWConnection, _ fh: FileHandle, remaining: Int64, total: Int64, key: String, label: String,
-                          wd: Watchdog, done: @escaping (Bool) -> Void) {
+    private func readBody(_ conn: NWConnection, _ fd: Int32, remaining: Int64, total: Int64, key: String, label: String,
+                          wd: Watchdog, writeFailed: Flag, done: @escaping (Bool) -> Void) {
         if remaining <= 0 {
             done(true)
             return
@@ -399,17 +425,24 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
         conn.receive(minimumIncompleteLength: 1, maximumLength: maxLen) { [weak self] data, _, isComplete, error in
             guard let self = self else { done(false); return }
             if let data = data, !data.isEmpty {
-                fh.write(data)
+                // write POSIX: con disco pieno torna un errore invece di far chiudere l'app
+                guard PeerService.writeAll(fd, data) else {
+                    writeFailed.value = true
+                    done(false)
+                    return
+                }
                 wd.touch()
                 let left = remaining - Int64(data.count)
                 DispatchQueue.main.async { self.onProgress?(key, label, total - left, total, false) }
-                self.readBody(conn, fh, remaining: left, total: total, key: key, label: label, wd: wd, done: done)
+                self.readBody(conn, fd, remaining: left, total: total, key: key, label: label, wd: wd,
+                              writeFailed: writeFailed, done: done)
                 return
             }
             if error != nil || isComplete {
                 done(false)
             } else {
-                self.readBody(conn, fh, remaining: remaining, total: total, key: key, label: label, wd: wd, done: done)
+                self.readBody(conn, fd, remaining: remaining, total: total, key: key, label: label, wd: wd,
+                              writeFailed: writeFailed, done: done)
             }
         }
     }
@@ -428,6 +461,55 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
                 }
             }
         }
+    }
+
+    // MARK: - Lettura e scrittura su disco (POSIX: gli errori tornano come valori, non chiudono l'app)
+
+    /// Legge fino a `max` byte dalla posizione `offset`. nil = errore di lettura; vuoto = fine del file.
+    static func readChunk(_ fd: Int32, at offset: Int64, max: Int) -> Data? {
+        var d = Data(count: max)
+        let got = d.withUnsafeMutableBytes { (raw: UnsafeMutableRawBufferPointer) -> Int in
+            guard let base = raw.baseAddress else { return 0 }
+            var n = 0
+            while n < max {
+                let r = pread(fd, base + n, max - n, off_t(offset) + off_t(n))
+                if r < 0 {
+                    if errno == EINTR { continue }
+                    return -1
+                }
+                if r == 0 { break }
+                n += r
+            }
+            return n
+        }
+        if got < 0 { return nil }
+        d.count = got
+        return d
+    }
+
+    /// Scrive tutto il blocco. false = errore (es. disco pieno).
+    static func writeAll(_ fd: Int32, _ data: Data) -> Bool {
+        return data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) -> Bool in
+            guard let base = raw.baseAddress else { return true }
+            var n = 0
+            while n < raw.count {
+                let r = write(fd, base + n, raw.count - n)
+                if r < 0 {
+                    if errno == EINTR { continue }
+                    return false
+                }
+                n += r
+            }
+            return true
+        }
+    }
+
+    /// Spazio libero sul volume della cartella (nil se non si riesce a leggerlo: in quel caso non si blocca).
+    static func freeSpace(_ folder: URL) -> Int64? {
+        guard let v = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity else {
+            return nil
+        }
+        return Int64(v)
     }
 
     // MARK: - Utilità nomi file

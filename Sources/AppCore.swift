@@ -483,6 +483,7 @@ final class AppCore {
         net.onLost = { [weak self] _ in self?.changed(save: false) }
         net.onHeader = { [weak self] h in self?.handle(h) }
         net.onFile = { [weak self] h, url in self?.handleFile(h, url) }
+        net.onDiskProblem = { [weak self] msg in self?.diskProblem(msg) }
         net.onProgress = { [weak self] key, label, done, total, finished in
             guard let self = self else { return }
             if finished {
@@ -857,8 +858,10 @@ final class AppCore {
     /// Invia subito se il destinatario è in rete, altrimenti mette in coda.
     private func deliver(_ q: QueuedSend) {
         if let path = q.filePath, !FileManager.default.fileExists(atPath: path) {
-            // file originale spostato o cancellato: l'invio non è più possibile
+            // file originale spostato o cancellato: l'invio non è più possibile, lo si segna nella chat
             store.queue.removeAll { $0.id == q.id }
+            updateItem(q.convKey, q.itemId) { $0.lost = ($0.lost ?? 0) + 1 }
+            changed()
             return
         }
         guard net.isOnline(q.peerId) else {
@@ -962,6 +965,7 @@ final class AppCore {
             if let recs = h.db { receiveDB(recs) }
         case "text":
             let c = conv(for: h)
+            if alreadyReceived(h, in: c) { break }   // stesso messaggio ritentato dopo una conferma persa
             var item = ChatItem(id: h.msgId ?? UUID().uuidString, date: h.date ?? Date(), fromId: h.fromId,
                                 fromName: h.fromName, text: h.text, fileName: nil, filePath: nil,
                                 fileSize: nil, outgoing: false)
@@ -991,11 +995,36 @@ final class AppCore {
     private func handleFile(_ h: WireHeader, _ url: URL) {
         touchPeer(h)
         let c = conv(for: h)
+        if alreadyReceived(h, in: c) {
+            // doppione (conferma persa e invio ritentato): url è una copia nuova "nome (2)", si toglie
+            try? FileManager.default.removeItem(at: url)
+            changed()
+            return
+        }
         let item = ChatItem(id: h.msgId ?? UUID().uuidString, date: h.date ?? Date(), fromId: h.fromId,
                             fromName: h.fromName, text: nil, fileName: url.lastPathComponent,
                             filePath: url.path, fileSize: h.fileSize, outgoing: false)
         receivedItem(item, in: c, body: "📎 " + url.lastPathComponent, filePath: url.path)
         changed()
+    }
+
+    /// Il mittente ritenta se non riceve la conferma: se il messaggio era già arrivato, non va mostrato di nuovo.
+    private func alreadyReceived(_ h: WireHeader, in c: ConvRef) -> Bool {
+        guard let id = h.msgId, let list = store.history[c.key] else { return false }
+        return list.contains { !$0.outgoing && $0.id == id && $0.fromId == h.fromId }
+    }
+
+    private var lastDiskWarning: Date?
+
+    /// Problema di disco in ricezione: avviso al massimo ogni 30 minuti (il mittente ritenta ogni 20 secondi).
+    private func diskProblem(_ msg: String) {
+        if let t = lastDiskWarning, Date().timeIntervalSince(t) < 1800 { return }
+        lastDiskWarning = Date()
+        let content = UNMutableNotificationContent()
+        content.title = "Hyper+ · file non ricevuto"
+        content.body = msg
+        let req = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(req, withCompletionHandler: nil)
     }
 
     var soundsOn: Bool { return store.settings.sounds ?? true }

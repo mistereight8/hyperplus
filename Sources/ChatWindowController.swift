@@ -660,9 +660,14 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                 s.append(Style.label(it.total == 1 ? "Consegnato" : "Consegnato a tutti  ·  \(it.total)", size: 10.5, color: Style.faint, spacing: 0.4))
             } else {
                 s.append(Style.label("Consegnato \(it.delivered)/\(it.total)", size: 10.5, color: Style.faint, spacing: 0.4))
+                let lost = it.lost ?? 0
+                if lost > 0 {
+                    let who = it.total == 1 ? "" : " (\(lost))"
+                    s.append(Style.label("  ·  non inviato\(who): file spostato o cancellato", size: 10.5, color: Style.accent, spacing: 0.4))
+                }
                 if queued > 0 {
                     s.append(Style.label("  ·  \(queued) in coda", size: 10.5, color: Style.accent, spacing: 0.4))
-                } else {
+                } else if it.delivered + lost < it.total {
                     s.append(Style.label("  ·  invio in corso", size: 10.5, color: Style.faint, spacing: 0.4))
                 }
             }
