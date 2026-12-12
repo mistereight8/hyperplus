@@ -69,6 +69,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     private let input = NSTextField()
 
     private var current = ConvRef.all
+    private var threadRoot: String?      // vista thread: id del messaggio iniziale
     private var core: AppCore { return AppCore.shared }
 
     private let timeFormatter: DateFormatter = {
@@ -276,7 +277,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         plus.onClick = { [weak self] in self?.attachFiles() }
         c.addSubview(plus)
 
-        input.frame = NSRect(x: x0 + 54, y: H - composerH + 18, width: mainW - 54 - 70, height: 22)
+        input.frame = NSRect(x: x0 + 54, y: H - composerH + 18, width: mainW - 54 - 100, height: 22)
         input.isBordered = false
         input.drawsBackground = false
         input.focusRingType = .none
@@ -287,6 +288,12 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         input.delegate = self
         input.autoresizingMask = [.width, .minYMargin]
         c.addSubview(input)
+
+        let later = TextButton("⏱", size: 16, frame: NSRect(x: W - 86, y: H - composerH + 16, width: 24, height: 26))
+        later.autoresizingMask = [.minXMargin, .minYMargin]
+        later.toolTip = "Programma l'invio del messaggio"
+        later.onClick = { [weak self] in self?.scheduleCurrentText() }
+        c.addSubview(later)
 
         let send = SendButton(frame: NSRect(x: W - 54, y: H - composerH + 13, width: 32, height: 32))
         send.autoresizingMask = [.minXMargin, .minYMargin]
@@ -418,7 +425,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     }
 
     private func select(_ c: ConvRef) {
-        if c != current { query = ""; search.stringValue = "" }
+        if c != current { query = ""; search.stringValue = ""; threadRoot = nil }
         current = c
         core.visibleConvKey = c.key
         core.markRead(c)
@@ -456,12 +463,29 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         metaLabel.attributedStringValue = Style.label(metaText(), size: 11)
         input.placeholderAttributedString = Style.label(placeholderText(), size: 13.5, color: Style.faint, spacing: 0)
 
-        var items = core.store.history[current.key] ?? []
+        let all = core.store.history[current.key] ?? []
+        if let r = threadRoot, !all.contains(where: { $0.id == r }) { threadRoot = nil }
+        var items = all
         let q = query.lowercased()
         if !q.isEmpty {
             items = items.filter { ($0.text ?? "").lowercased().contains(q) || ($0.fileName ?? "").lowercased().contains(q) }
+        } else if let r = threadRoot {
+            items = items.filter { $0.id == r || $0.replyTo == r }
+        } else {
+            items = items.filter { $0.replyTo == nil }   // le risposte stanno nel loro thread
         }
         let out = NSMutableAttributedString()
+        if let r = threadRoot, q.isEmpty, let root = all.first(where: { $0.id == r }) {
+            let p = NSMutableParagraphStyle()
+            p.paragraphSpacing = 4
+            let bar = NSMutableAttributedString()
+            bar.append(Style.label("THREAD  ·  " + (root.outgoing ? "tuo messaggio" : root.fromName) + "     ", size: 10.5, color: Style.muted, spacing: 1.0, medium: true))
+            bar.append(NSAttributedString(string: "← Torna alla chat", attributes: [
+                .font: Style.font(11.5, medium: true), .foregroundColor: Style.accent, .link: "back|"]))
+            bar.append(NSAttributedString(string: "\n"))
+            bar.addAttribute(.paragraphStyle, value: p, range: NSRange(location: 0, length: bar.length))
+            out.append(bar)
+        }
         if items.isEmpty && !q.isEmpty {
             let p = NSMutableParagraphStyle()
             p.alignment = .center
@@ -488,6 +512,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             }
             appendItem(it, to: out)
         }
+        appendScheduled(to: out)
         if !q.isEmpty { highlight(q, in: out) }
         transcript.textStorage?.setAttributedString(out)
         transcript.scrollToEndOfDocument(nil)
@@ -558,6 +583,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
     /// Testo del campo di scrittura (in modalità cianografia cambia).
     private func placeholderText() -> String {
+        if threadRoot != nil { return "Rispondi nel thread   ·   *grassetto*  _corsivo_  `codice`" }
         if Style.blueprint { return "Scrivi in bella copia a " + core.title(current) }
         return "Scrivi a " + core.title(current) + (current.kind == .direct ? "" : "   ·   @ e Tab per menzionare")
     }
@@ -661,11 +687,12 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         }
 
         if let t = it.text {
-            let msg = NSMutableAttributedString(string: t + (it.edited == true ? "  (modificato)" : "") + "\n", attributes: [
-                .font: Style.font(13.5), .foregroundColor: Style.ink, .paragraphStyle: body])
+            let msg = ChatWindowController.formatted(t, body: body)
+            msg.append(NSAttributedString(string: (it.edited == true ? "  (modificato)" : "") + "\n", attributes: [
+                .font: Style.font(13.5), .foregroundColor: Style.ink, .paragraphStyle: body]))
             // le menzioni (@nome) in evidenza; se riguardano me, tutto il messaggio
             if let re = try? NSRegularExpression(pattern: "@[\\p{L}][\\p{L}\\p{N}]*", options: []) {
-                for m in re.matches(in: t, options: [], range: NSRange(location: 0, length: (t as NSString).length)) {
+                for m in re.matches(in: msg.string, options: [], range: NSRange(location: 0, length: (msg.string as NSString).length)) {
                     msg.addAttributes([.font: Style.font(13.5, medium: true), .foregroundColor: Style.accent], range: m.range)
                 }
             }
@@ -725,6 +752,39 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             }
         }
 
+        // reazioni: clic per aggiungere/togliere la propria
+        if let r = it.reactions, !r.isEmpty {
+            let rp = body.mutableCopy() as! NSMutableParagraphStyle
+            rp.paragraphSpacingBefore = 4
+            let line = NSMutableAttributedString()
+            for e in AppCore.reactionEmoji {
+                guard let who = r[e], !who.isEmpty else { continue }
+                let mine = who.contains(core.myId)
+                let names = who.map { $0 == core.myId ? "tu" : core.peerName($0) }.joined(separator: ", ")
+                line.append(NSAttributedString(string: " " + e + " \(who.count) ", attributes: [
+                    .font: Style.font(12, medium: mine), .foregroundColor: mine ? Style.accent : Style.ink,
+                    .backgroundColor: Style.accent.withAlphaComponent(mine ? 0.14 : 0.06),
+                    .link: "react|" + it.id + "|" + e, .toolTip: names, .paragraphStyle: rp]))
+                line.append(NSAttributedString(string: "  ", attributes: [.paragraphStyle: rp]))
+            }
+            line.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: rp]))
+            out.append(line)
+        }
+
+        // risposte in thread (nella chat principale)
+        if threadRoot == nil && query.isEmpty && it.replyTo == nil {
+            let reps = core.replies(to: it.id, in: current.key)
+            if let last = reps.last {
+                let tp = body.mutableCopy() as! NSMutableParagraphStyle
+                tp.paragraphSpacingBefore = 4
+                let unreadMention = reps.contains { $0.mention == true && !$0.outgoing }
+                out.append(NSAttributedString(string: "💬 \(reps.count) " + (reps.count == 1 ? "risposta" : "risposte")
+                                              + " · ultima " + timeFormatter.string(from: last.date) + (unreadMention ? " · @te" : "") + "\n",
+                                              attributes: [.font: Style.font(11.5, medium: true), .foregroundColor: Style.accent,
+                                                           .link: "thread|" + it.id, .paragraphStyle: tp]))
+            }
+        }
+
         if it.outgoing {
             let p = NSMutableParagraphStyle()
             p.alignment = .right
@@ -772,7 +832,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             t = AppCore.coffeeText   // easter egg: invito al caffè, con un suono tutto suo
         }
         input.stringValue = ""
-        core.sendText(t, to: current)
+        core.sendText(t, to: current, replyTo: threadRoot)
         window.makeFirstResponder(input)
     }
 
@@ -891,6 +951,30 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             reveal(url)
             return true
         }
+        if let url = link as? URL {
+            NSWorkspace.shared.open(url)   // link web nel testo
+            return true
+        }
+        if let s = link as? String {
+            let parts = s.components(separatedBy: "|")
+            switch parts[0] {
+            case "thread":
+                if parts.count > 1 { openThread(parts[1]) }
+                return true
+            case "back":
+                threadRoot = nil
+                render()
+                return true
+            case "react":
+                if parts.count > 2 { core.toggleReaction(parts[1], in: current, parts[2]) }
+                return true
+            case "unsched":
+                if parts.count > 1 { core.cancelScheduled(parts[1]) }
+                return true
+            default:
+                break
+            }
+        }
         if let s = link as? String, let bar = s.firstIndex(of: "|") {
             let action = String(s[s.startIndex..<bar])
             let url = URL(fileURLWithPath: String(s[s.index(after: bar)...]))
@@ -929,6 +1013,31 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             i.representedObject = id
             m.addItem(i)
         }
+        if it.replyTo == nil && threadRoot == nil { add("Rispondi nel thread", #selector(replyInThread(_:))) }
+        let react = NSMenuItem(title: "Reazione", action: nil, keyEquivalent: "")
+        let rm = NSMenu()
+        for e in AppCore.reactionEmoji {
+            let i = NSMenuItem(title: e, action: #selector(reactFromMenu(_:)), keyEquivalent: "")
+            i.target = self
+            i.representedObject = id + "|" + e
+            i.state = (it.reactions?[e]?.contains(core.myId) ?? false) ? .on : .off
+            rm.addItem(i)
+        }
+        react.submenu = rm
+        m.addItem(react)
+        let remind = NSMenuItem(title: "Ricordamelo", action: nil, keyEquivalent: "")
+        let rem = NSMenu()
+        for (title, tag) in [("Tra 1 ora", 1), ("Oggi alle 15:00", 2), ("Domani alle 9:00", 3), ("Lunedì alle 9:00", 4), ("Scegli giorno e ora…", 5)] {
+            let i = NSMenuItem(title: title, action: #selector(remindFromMenu(_:)), keyEquivalent: "")
+            i.target = self
+            i.tag = tag
+            i.representedObject = id
+            if tag == 2 && Calendar.current.component(.hour, from: Date()) >= 15 { i.isEnabled = false }
+            rem.addItem(i)
+        }
+        remind.submenu = rem
+        m.addItem(remind)
+        m.addItem(.separator())
         if it.outgoing && it.text != nil { add("Modifica messaggio…", #selector(editMessage(_:))) }
         if it.outgoing { add("Elimina per tutti…", #selector(deleteMessage(_:))) }
         add(it.pinned == true ? "Togli dai fissati" : "Fissa in alto", #selector(togglePin(_:)))
@@ -981,6 +1090,144 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         guard let id = sender.representedObject as? String,
               let it = (core.store.history[current.key] ?? []).first(where: { $0.id == id }) else { return }
         core.setPinned(id, in: current, it.pinned != true)
+    }
+
+    @objc private func replyInThread(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        openThread(id)
+    }
+
+    private func openThread(_ id: String) {
+        threadRoot = id
+        query = ""
+        search.stringValue = ""
+        render()
+        window.makeFirstResponder(input)
+    }
+
+    @objc private func reactFromMenu(_ sender: NSMenuItem) {
+        guard let s = sender.representedObject as? String else { return }
+        let p = s.components(separatedBy: "|")
+        if p.count == 2 { core.toggleReaction(p[0], in: current, p[1]) }
+    }
+
+    @objc private func remindFromMenu(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        let cal = Calendar.current
+        let now = Date()
+        func at(_ day: Date, _ h: Int) -> Date? {
+            var c = cal.dateComponents([.year, .month, .day], from: day)
+            c.hour = h; c.minute = 0
+            return cal.date(from: c)
+        }
+        var when: Date?
+        switch sender.tag {
+        case 1: when = now.addingTimeInterval(3600)
+        case 2: when = at(now, 15)
+        case 3: when = cal.date(byAdding: .day, value: 1, to: now).flatMap { at($0, 9) }
+        case 4:
+            var d = cal.date(byAdding: .day, value: 1, to: now) ?? now
+            while cal.component(.weekday, from: d) != 2 { d = cal.date(byAdding: .day, value: 1, to: d) ?? d }
+            when = at(d, 9)
+        default:
+            when = ChatWindowController.askDate(title: "Ricordamelo", message: "Quando vuoi il promemoria?",
+                                               initial: now.addingTimeInterval(3600))
+        }
+        guard let w = when, w > now else { return }
+        core.remind(id, in: current, at: w)
+        let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "EEEE d MMMM 'alle' HH:mm"
+        metaLabel.attributedStringValue = Style.label("Promemoria impostato: " + f.string(from: w), size: 11, color: Style.accent)
+    }
+
+    /// Chiede giorno e ora (nil = annullato).
+    static func askDate(title: String, message: String, initial: Date) -> Date? {
+        let picker = NSDatePicker(frame: NSRect(x: 0, y: 0, width: 220, height: 26))
+        picker.datePickerStyle = .textFieldAndStepper
+        picker.datePickerElements = [.yearMonthDay, .hourMinute]
+        picker.locale = Locale(identifier: "it_IT")
+        picker.minDate = Date()
+        picker.dateValue = initial
+        let a = NSAlert()
+        a.messageText = title
+        a.informativeText = message
+        a.addButton(withTitle: "OK")
+        a.addButton(withTitle: "Annulla")
+        a.accessoryView = picker
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn else { return nil }
+        return picker.dateValue
+    }
+
+    // MARK: - Messaggi programmati
+
+    private func scheduleCurrentText() {
+        let t = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else {
+            core.alert("Scrivi prima il messaggio, poi scegli quando inviarlo.")
+            return
+        }
+        var c = Calendar.current.dateComponents([.year, .month, .day], from: Date().addingTimeInterval(86400))
+        c.hour = 9; c.minute = 0
+        guard let when = ChatWindowController.askDate(title: "Programma l'invio",
+                                                      message: "Il messaggio parte da questo Mac all'ora scelta: il Mac deve essere acceso (se è spento, parte appena si riaccende).",
+                                                      initial: Calendar.current.date(from: c) ?? Date()) else { return }
+        if when <= Date() {
+            sendText()
+            return
+        }
+        core.schedule(t, to: current, at: when, replyTo: threadRoot)
+        input.stringValue = ""
+    }
+
+    private func appendScheduled(to out: NSMutableAttributedString) {
+        let list = core.store.scheduled.filter { $0.convKey == current.key }.sorted { $0.at < $1.at }
+        guard !list.isEmpty else { return }
+        let p = NSMutableParagraphStyle()
+        p.alignment = .right
+        p.paragraphSpacingBefore = 12
+        let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "EEE d/M 'alle' HH:mm"
+        for m in list {
+            let line = NSMutableAttributedString()
+            line.append(Style.label("⏱ Programmato " + f.string(from: m.at) + ":  ", size: 11, color: Style.muted, spacing: 0.3, medium: true))
+            line.append(NSAttributedString(string: m.text + "   ", attributes: [.font: Style.font(12.5), .foregroundColor: Style.muted]))
+            line.append(NSAttributedString(string: "Annulla", attributes: [.font: Style.font(11.5, medium: true),
+                                                                          .foregroundColor: Style.accent, .link: "unsched|" + m.id]))
+            line.append(NSAttributedString(string: "\n"))
+            line.addAttribute(.paragraphStyle, value: p, range: NSRange(location: 0, length: line.length))
+            out.append(line)
+        }
+    }
+
+    // MARK: - Formattazione: *grassetto*, _corsivo_, `codice`, elenchi con "- ", link
+
+    static func formatted(_ text: String, body: NSParagraphStyle) -> NSMutableAttributedString {
+        let base: [NSAttributedString.Key: Any] = [.font: Style.font(13.5), .foregroundColor: Style.ink, .paragraphStyle: body]
+        // elenchi: "- " o "* " a inizio riga diventano "•  "
+        let lines = text.components(separatedBy: "\n").map { l -> String in
+            if l.hasPrefix("- ") || l.hasPrefix("* ") { return "•  " + l.dropFirst(2) }
+            return l
+        }
+        let s = NSMutableAttributedString(string: lines.joined(separator: "\n"), attributes: base)
+        func apply(_ pattern: String, _ attrs: [NSAttributedString.Key: Any]) {
+            guard let re = try? NSRegularExpression(pattern: pattern, options: []) else { return }
+            while let m = re.firstMatch(in: s.string, options: [], range: NSRange(location: 0, length: s.length)) {
+                let inner = m.range(at: 1)
+                let content = s.attributedSubstring(from: inner).mutableCopy() as! NSMutableAttributedString
+                content.addAttributes(attrs, range: NSRange(location: 0, length: content.length))
+                s.replaceCharacters(in: m.range, with: content)
+            }
+        }
+        apply("`([^`\n]+)`", [.font: NSFont.userFixedPitchFont(ofSize: 12.5) ?? Style.font(12.5),
+                               .backgroundColor: Style.accent.withAlphaComponent(0.08)])
+        apply("(?<![\\w*])\\*([^*\n]+)\\*(?![\\w*])", [.font: Style.font(13.5, medium: true)])
+        apply("(?<![\\w_])_([^_\n]+)_(?![\\w_])", [.font: NSFontManager.shared.convert(Style.font(13.5), toHaveTrait: .italicFontMask)])
+        // link cliccabili
+        if let det = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) {
+            for m in det.matches(in: s.string, options: [], range: NSRange(location: 0, length: s.length)) {
+                if let u = m.url { s.addAttributes([.link: u, .underlineStyle: NSUnderlineStyle.single.rawValue], range: m.range) }
+            }
+        }
+        return s
     }
 
     @objc private func copyText(_ sender: NSMenuItem) {

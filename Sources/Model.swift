@@ -68,6 +68,17 @@ struct ChatItem: Codable {
     var deleted: Bool? = nil      // eliminato dall'autore (resta la riga "Messaggio eliminato")
     var pinned: Bool? = nil       // fissato in alto nella conversazione
     var pinnedBy: String? = nil
+    var reactions: [String: [String]]? = nil   // emoji -> id di chi ha reagito
+    var replyTo: String? = nil    // risposta in thread: id del messaggio iniziale
+}
+
+/// Messaggio da inviare più tardi (parte dal Mac di chi lo programma, che deve essere acceso).
+struct ScheduledMsg: Codable {
+    var id: String
+    var convKey: String
+    var text: String
+    var at: Date
+    var replyTo: String?
 }
 
 /// Intestazione JSON che precede ogni trasmissione in rete.
@@ -98,7 +109,8 @@ struct WireHeader: Codable {
     var admin: Bool? = nil         // hello: questo Mac è abilitato al resoconto presenze
     var blob: Data? = nil          // timbrature cifrate per i Mac abilitati
     var punch: Punch? = nil        // timbratura dimenticata aggiunta da un Mac abilitato, per il Mac di quella persona
-    var pin: Bool? = nil           // "pin": true = fissa, false = togli
+    var pin: Bool? = nil           // "pin": true = fissa, false = togli; "react": true = aggiungi, false = togli
+    var replyTo: String? = nil     // messaggio in thread: id del messaggio iniziale
 }
 
 /// Invio in attesa (destinatario offline o errore temporaneo).
@@ -142,6 +154,7 @@ final class Store {
     var history: [String: [ChatItem]]
     var queue: [QueuedSend]
     var unread: Set<String>
+    var scheduled: [ScheduledMsg]
 
     private init() {
         let fm = FileManager.default
@@ -168,6 +181,8 @@ final class Store {
         queue = q ?? []
         let u: [String]? = Store.load("unread.json", in: d)
         unread = Set(u ?? [])
+        let sc: [ScheduledMsg]? = Store.load("scheduled.json", in: d)
+        scheduled = sc ?? []
 
         // Cartella ricevuti: da Download/Hyperplus a Download/Hyper+ (una volta sola, con tutto il contenuto)
         if settings.folderMigrated != true {
@@ -208,5 +223,6 @@ final class Store {
         write(history, "history.json")
         write(queue, "queue.json")
         write(Array(unread), "unread.json")
+        write(scheduled, "scheduled.json")
     }
 }

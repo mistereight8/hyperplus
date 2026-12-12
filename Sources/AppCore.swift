@@ -503,6 +503,9 @@ final class AppCore {
         }
         net.start()
         net.cleanupParts()
+        timers.append(Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+            self?.sendDueScheduled()
+        })
         timers.append(Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
             // ritenta gli invii rimasti in coda verso chi è in rete (riprendono dal punto in cui si erano fermati)
             guard let self = self else { return }
@@ -1005,7 +1008,7 @@ final class AppCore {
 
     // MARK: - Invio
 
-    func sendText(_ text: String, to c: ConvRef) {
+    func sendText(_ text: String, to c: ConvRef, replyTo: String? = nil) {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
         let rcpts = recipients(for: c)
@@ -1014,6 +1017,7 @@ final class AppCore {
         var item = ChatItem(id: msgId, date: now, fromId: myId, fromName: myName, text: t,
                             fileName: nil, filePath: nil, fileSize: nil, outgoing: true)
         item.total = rcpts.count
+        item.replyTo = replyTo
         append(item, to: c)
         for p in rcpts {
             var h = WireHeader(type: "text", fromId: myId, fromName: myName)
@@ -1021,8 +1025,51 @@ final class AppCore {
             h.msgId = msgId
             h.text = t
             h.date = now
+            h.replyTo = replyTo
             if c.kind == .group { h.group = store.groups[c.id] }
             deliver(QueuedSend(id: UUID().uuidString, peerId: p, header: h, filePath: nil, convKey: c.key, itemId: msgId))
+        }
+        changed()
+    }
+
+    // MARK: - Promemoria e messaggi programmati
+
+    /// Promemoria su un messaggio: notifica di sistema all'ora scelta (arriva anche con l'app in secondo piano;
+    /// serve che il Mac sia acceso).
+    func remind(_ itemId: String, in c: ConvRef, at date: Date) {
+        guard let it = store.history[c.key]?.first(where: { $0.id == itemId }) else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "Promemoria · " + title(c)
+        let who = it.outgoing ? "Tu" : it.fromName
+        content.body = who + ": " + (it.text ?? it.fileName.map { "📎 " + $0 } ?? "")
+        content.sound = UNNotificationSound.default
+        content.userInfo = ["conv": c.key]
+        let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "remind-" + UUID().uuidString,
+                                                                     content: content, trigger: trigger), withCompletionHandler: nil)
+    }
+
+    func schedule(_ text: String, to c: ConvRef, at date: Date, replyTo: String? = nil) {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        store.scheduled.append(ScheduledMsg(id: UUID().uuidString, convKey: c.key, text: t, at: date, replyTo: replyTo))
+        changed()
+    }
+
+    func cancelScheduled(_ id: String) {
+        store.scheduled.removeAll { $0.id == id }
+        changed()
+    }
+
+    /// Invia i messaggi programmati scaduti (anche in ritardo, se il Mac era spento all'ora prevista).
+    func sendDueScheduled() {
+        let now = Date()
+        let due = store.scheduled.filter { $0.at <= now }
+        guard !due.isEmpty else { return }
+        store.scheduled.removeAll { $0.at <= now }
+        for m in due {
+            if let c = ConvRef(key: m.convKey) { sendText(m.text, to: c, replyTo: m.replyTo) }
         }
         changed()
     }
@@ -1046,11 +1093,25 @@ final class AppCore {
         sendMessageOp("pin", itemId, in: c) { h in h.pin = on }
     }
 
+    static let reactionEmoji = ["👍", "✅", "👀", "❤️", "😂", "🙏"]
+
+    /// Aggiunge o toglie la mia reazione.
+    func toggleReaction(_ itemId: String, in c: ConvRef, _ emoji: String) {
+        guard let item = store.history[c.key]?.first(where: { $0.id == itemId }) else { return }
+        let on = !(item.reactions?[emoji]?.contains(myId) ?? false)
+        sendMessageOp("react", itemId, in: c) { h in h.text = emoji; h.pin = on }
+    }
+
+    /// Risposte in thread a un messaggio.
+    func replies(to id: String, in convKey: String) -> [ChatItem] {
+        return (store.history[convKey] ?? []).filter { $0.replyTo == id }
+    }
+
     /// Applica l'operazione qui e la manda agli altri della conversazione. Chi non ha ancora ricevuto
     /// il messaggio originale (ancora in coda) riceve direttamente la versione aggiornata.
     private func sendMessageOp(_ type: String, _ itemId: String, in c: ConvRef, _ fill: (inout WireHeader) -> Void) {
         guard let item = store.history[c.key]?.first(where: { $0.id == itemId }) else { return }
-        if type != "pin" && !(item.outgoing && item.fromId == myId) { return }   // modifica/elimina solo l'autore
+        if type != "pin" && type != "react" && !(item.outgoing && item.fromId == myId) { return }   // modifica/elimina solo l'autore
         var h = WireHeader(type: type, fromId: myId, fromName: myName)
         h.conv = c
         h.msgId = itemId
@@ -1059,7 +1120,7 @@ final class AppCore {
         applyLocally(h, convKey: c.key, author: item.fromId)
 
         var pendingOriginal = Set<String>()
-        if type != "pin" {
+        if type == "edit" || type == "delete" {
             for i in store.queue.indices where store.queue[i].itemId == itemId {
                 pendingOriginal.insert(store.queue[i].peerId)
                 if type == "edit" { store.queue[i].header.text = h.text }
@@ -1082,7 +1143,7 @@ final class AppCore {
             return
         }
         // modifica ed eliminazione valgono solo se arrivano dall'autore del messaggio
-        if h.type != "pin" && item.fromId != h.fromId { return }
+        if (h.type == "edit" || h.type == "delete") && item.fromId != h.fromId { return }
         applyLocally(h, convKey: c.key, author: item.fromId)
     }
 
@@ -1101,6 +1162,14 @@ final class AppCore {
                     it.pinned = h.pin == true ? true : nil
                     it.pinnedBy = h.pin == true ? (h.fromId == myId ? "te" : h.fromName) : nil
                 }
+            case "react":
+                guard let e = h.text, AppCore.reactionEmoji.contains(e), it.deleted != true else { break }
+                var r = it.reactions ?? [:]
+                var who = r[e] ?? []
+                who.removeAll { $0 == h.fromId }
+                if h.pin == true { who.append(h.fromId) }
+                r[e] = who.isEmpty ? nil : who
+                it.reactions = r.isEmpty ? nil : r
             default: break
             }
         }
@@ -1292,7 +1361,8 @@ final class AppCore {
                                 fromName: h.fromName, text: h.text, fileName: nil, filePath: nil,
                                 fileSize: nil, outgoing: false)
             if let t = h.text, mentionsMe(t) { item.mention = true }
-            receivedItem(item, in: c, body: h.text ?? "", filePath: nil)
+            item.replyTo = h.replyTo
+            receivedItem(item, in: c, body: (h.replyTo != nil ? "↪ " : "") + (h.text ?? ""), filePath: nil)
             flushPendingOps(item.id)
         case "read":
             let c = conv(for: h)
@@ -1305,7 +1375,7 @@ final class AppCore {
                 }
                 store.history[c.key] = list
             }
-        case "edit", "delete", "pin":
+        case "edit", "delete", "pin", "react":
             applyMessageOp(h)
         case "punch":
             if let b = h.blob { PresenzeAdmin.shared.receive(b) }
