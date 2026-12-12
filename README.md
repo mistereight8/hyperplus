@@ -13,6 +13,10 @@ Compatibile da **macOS 10.14.6 Mojave** fino all'ultimo macOS, su Mac Intel e Ap
   Puoi anche trascinare file direttamente nella finestra o usare *Allega…*.
 - **Gruppi**: *Nuovo gruppo…* > nome + computer. Il gruppo compare anche sui Mac dei membri.
   Tasto destro su un gruppo: *Modifica gruppo…* / *Esci dal gruppo*.
+- **Reset di questo Mac…** (menu dell'icona, serve la password dei Mac abilitati): per cambio postazione o dipendente
+  che va via. Prima consegna accessi e richieste ai Mac abilitati (avvisa se nessuno conferma), poi cancella nome, ruolo,
+  foto, chat, gruppi, programmati, promemoria, accessi, richieste ed eventuale abilitazione; restano pratiche e "Da fare".
+  Gli altri Mac tolgono la postazione dall'elenco. Facoltativo: file ricevuti nel Cestino. L'app riparte come nuova.
 - **Nome del computer**: menu dell'icona > *Rinomina questo computer…*. Gli altri vedono quel nome.
 - **Coda**: se un destinatario ha il Mac spento, l'invio resta in coda e parte quando torna in rete
   (serve che anche il tuo Mac sia acceso in quel momento).

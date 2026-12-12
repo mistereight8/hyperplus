@@ -500,6 +500,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         menu.addItem(.separator())
         menu.addItem(action("Nuovo gruppo…", #selector(newGroup), key: ""))
         menu.addItem(action("Rinomina questo computer…", #selector(rename), key: ""))
+        menu.addItem(action("Reset di questo Mac…", #selector(resetMac), key: ""))
         menu.addItem(action(core.hasMyPhoto ? "Cambia la mia foto…" : "La mia foto…", #selector(choosePhoto), key: ""))
         let bd = core.birthdayText
         menu.addItem(action(bd.isEmpty ? "Il mio compleanno…" : "Il mio compleanno: " + bd + "…", #selector(editBirthday), key: ""))
@@ -799,6 +800,58 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
 
     @objc private func toggleLogin() {
         LoginItem.setEnabled(!LoginItem.isEnabled)
+    }
+
+    /// Reset per cambio postazione o dipendente uscito: serve la password dei Mac abilitati.
+    @objc private func resetMac() {
+        let v = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 56))
+        let pw = NSSecureTextField(frame: NSRect(x: 0, y: 30, width: 240, height: 24))
+        pw.placeholderString = "Password"
+        v.addSubview(pw)
+        let files = NSButton(checkboxWithTitle: "Sposta nel Cestino anche i file ricevuti", target: nil, action: nil)
+        files.frame = NSRect(x: 0, y: 2, width: 300, height: 20)
+        v.addSubview(files)
+        let a = NSAlert()
+        a.messageText = "Reset di questo Mac"
+        a.informativeText = "Per un cambio di postazione o un dipendente che va via. Si cancellano: nome, ruolo, foto, chat, gruppi, "
+            + "messaggi programmati, promemoria, accessi e richieste di ferie salvati qui"
+            + (PresenzeAdmin.shared.isAdmin ? ", e l'abilitazione al resoconto con il resoconto salvato su questo Mac" : "")
+            + ". Restano pratiche e \"Da fare\". Gli altri Mac smettono di vedere questa postazione; l'app riparte come nuova."
+        a.alertStyle = .critical
+        a.addButton(withTitle: "Reset")
+        a.addButton(withTitle: "Annulla")
+        a.accessoryView = v
+        a.window.initialFirstResponder = pw
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        guard core.verifyAdminPassword(pw.stringValue) else {
+            core.alert("Password non corretta.")
+            return
+        }
+        let trash = files.state == .on
+        if PresenzeAdmin.shared.isAdmin && core.onlineAdmins.isEmpty {
+            let w = NSAlert()
+            w.messageText = "Questo è l'unico Mac abilitato in rete"
+            w.informativeText = "Il resoconto (accessi, ferie, chiusure) salvato qui potrebbe esistere solo su questo Mac. "
+                + "Abilita prima un altro Mac e lascialo in rete qualche minuto, poi fai il reset."
+            w.addButton(withTitle: "Annulla")
+            w.addButton(withTitle: "Reset comunque")
+            guard w.runModal() == .alertSecondButtonReturn else { return }
+        }
+        // prima consegna accessi e richieste ai Mac abilitati: dopo il reset non sarebbero più recuperabili
+        core.flushToAdmins { [weak self] ok in
+            guard let self = self else { return }
+            if !ok && !PresenzeAdmin.shared.isAdmin {
+                let w = NSAlert()
+                w.messageText = "Nessun Mac abilitato ha confermato di aver ricevuto gli accessi di questo Mac"
+                w.informativeText = "Se continui, gli accessi e le richieste non ancora arrivati all'ufficio si perdono. "
+                    + "Meglio accendere un Mac abilitato e riprovare."
+                w.addButton(withTitle: "Annulla")
+                w.addButton(withTitle: "Reset comunque")
+                guard w.runModal() == .alertSecondButtonReturn else { return }
+            }
+            self.core.resetThisMac(trashReceived: trash)
+        }
     }
 
     @objc private func quit() {

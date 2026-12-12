@@ -635,7 +635,7 @@ final class AppCore {
 
     /// Invia, cifrate, le timbrature a un Mac abilitato al resoconto. Se anche questo Mac è abilitato
     /// e `everything`, manda tutto il resoconto (due Mac abilitati si riallineano tra loro).
-    func sendPunches(to id: String, everything: Bool = false) {
+    func sendPunches(to id: String, everything: Bool = false, completion: ((Bool) -> Void)? = nil) {
         var list = myPunches(days: 62)
         let admin = PresenzeAdmin.shared
         if admin.isAdmin && everything {
@@ -644,11 +644,11 @@ final class AppCore {
             let ids = Set(all.map { $0.id })
             list = all + list.filter { !ids.contains($0.id) }
         }
-        guard !list.isEmpty, let plain = try? JSONEncoder().encode(list),
-              let blob = PresenzeCrypto.encrypt(plain) else { return }
+        guard !list.isEmpty else { completion?(true); return }
+        guard let plain = try? JSONEncoder().encode(list), let blob = PresenzeCrypto.encrypt(plain) else { completion?(false); return }
         var h = WireHeader(type: "punch", fromId: myId, fromName: myName)
         h.blob = blob
-        net.send(to: id, header: h, fileURL: nil, label: "") { _ in }
+        net.send(to: id, header: h, fileURL: nil, label: "") { ok in completion?(ok) }
     }
 
     /// Le mie timbrature a tutti i Mac abilitati in rete (chi è spento le riceve quando torna).
@@ -677,17 +677,18 @@ final class AppCore {
     }
 
     /// Le mie richieste (cifrate) a un Mac abilitato; tra due Mac abilitati, tutte.
-    func sendAbsences(to id: String, everything: Bool = false) {
+    func sendAbsences(to id: String, everything: Bool = false, completion: ((Bool) -> Void)? = nil) {
         var list = Array(Assenze.shared.mine.values)
         if PresenzeAdmin.shared.isAdmin && everything {
             let all = Array(Assenze.shared.all.values)
             let ids = Set(all.map { $0.id })
             list = all + list.filter { !ids.contains($0.id) }
         }
-        guard !list.isEmpty, let plain = try? JSONEncoder().encode(list), let blob = PresenzeCrypto.encrypt(plain) else { return }
+        guard !list.isEmpty else { completion?(true); return }
+        guard let plain = try? JSONEncoder().encode(list), let blob = PresenzeCrypto.encrypt(plain) else { completion?(false); return }
         var h = WireHeader(type: "absreq", fromId: myId, fromName: myName)
         h.blob = blob
-        net.send(to: id, header: h, fileURL: nil, label: "") { _ in }
+        net.send(to: id, header: h, fileURL: nil, label: "") { ok in completion?(ok) }
     }
 
     func sendAbsencesToAdmins() {
@@ -1097,6 +1098,69 @@ final class AppCore {
         changed()
     }
 
+    // MARK: - Reset di questo Mac (protetto dalla password dei Mac abilitati)
+
+    func verifyAdminPassword(_ pw: String) -> Bool {
+        return PresenzeCrypto.unlock(pw) != nil
+    }
+
+    var onlineAdmins: [String] {
+        return net.onlineIds.filter { store.peers[$0]?.admin == true }
+    }
+
+    /// Consegna accessi e richieste di questo Mac ai Mac abilitati in rete.
+    /// completion(true) se almeno uno ha confermato di aver ricevuto tutto.
+    func flushToAdmins(completion: @escaping (Bool) -> Void) {
+        let admins = onlineAdmins
+        guard !admins.isEmpty else { completion(false); return }
+        var pending = admins.count
+        var anyOK = false
+        for id in admins {
+            sendPunches(to: id) { [weak self] ok1 in
+                self?.sendAbsences(to: id) { ok2 in
+                    DispatchQueue.main.async {
+                        if ok1 && ok2 { anyOK = true }
+                        pending -= 1
+                        if pending == 0 { completion(anyOK) }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Azzera questo Mac: nuova identità, niente chat, gruppi, foto, accessi, richieste, chiave del resoconto.
+    /// Restano pratiche e "Da fare" (dati dell'ufficio). Poi l'app si riavvia come nuova.
+    func resetThisMac(trashReceived: Bool) {
+        for id in net.onlineIds {
+            let h = WireHeader(type: "bye", fromId: myId, fromName: myName)
+            net.send(to: id, header: h, fileURL: nil, label: "") { _ in }
+        }
+        let center = UNUserNotificationCenter.current()
+        center.removeAllPendingNotificationRequests()   // promemoria programmati
+        center.removeAllDeliveredNotifications()
+        let fm = FileManager.default
+        if trashReceived {
+            try? fm.trashItem(at: URL(fileURLWithPath: store.settings.receiveFolder, isDirectory: true), resultingItemURL: nil)
+        }
+        // dati dell'ufficio: si tengono, senza gli accessi di chi lasciava la postazione
+        let keep = SharedDB.shared.recs.filter { $0.value.col != "timbrature" }
+        let shared = try? JSONEncoder().encode(keep)
+        // un attimo per far partire i "bye", poi via tutto e riavvio
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self = self else { return }
+            let dir = self.store.dir
+            for f in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] {
+                try? fm.removeItem(at: dir.appendingPathComponent(f))
+            }
+            if let d = shared { try? d.write(to: dir.appendingPathComponent("shared.json"), options: .atomic) }
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/bin/sh")
+            p.arguments = ["-c", "sleep 2; /usr/bin/open \"$0\"", Bundle.main.bundlePath]
+            try? p.run()
+            exit(0)   // niente salvataggi in uscita: i file sono già stati azzerati
+        }
+    }
+
     func forgetPeer(_ id: String) {
         store.peers.removeValue(forKey: id)
         store.queue.removeAll { $0.peerId == id }
@@ -1493,6 +1557,9 @@ final class AppCore {
             }
         case "closures":
             if let list = h.closures { Assenze.shared.mergeClosures(list) }
+        case "bye":
+            // quel Mac è stato azzerato (cambio postazione o dipendente uscito): sparisce dall'elenco
+            if h.fromId != myId { forgetPeer(h.fromId) }
         case "ring":
             receiveRing(h)
         case "group":
