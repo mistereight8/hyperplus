@@ -170,6 +170,10 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         if missing.count > 3 {
             red("⚠︎ e altri \(missing.count - 3) giorni: vedi Le mie timbrature")
         }
+        if let d = core.declarableMissing() {
+            m.addItem(timbra("Dichiara " + (d.missing == .uscita ? "l'uscita" : "l'entrata") + " dimenticata di "
+                             + AppCore.dayName(d.day) + "…", #selector(declareForgotten)))
+        }
         m.addItem(timbra("Timbra entrata", #selector(timbraEntrata)))
         m.addItem(timbra("Timbra uscita", #selector(timbraUscita)))
         m.addItem(.separator())
@@ -181,6 +185,43 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         } else {
             m.addItem(timbra("Abilita resoconto su questo Mac…", #selector(enableResoconto)))
         }
+    }
+
+    @objc private func declareForgotten() {
+        guard let d = core.declarableMissing(), let dayDate = DateText.iso.date(from: d.day) else { return }
+        let word = d.missing == .uscita ? "l'uscita" : "l'entrata"
+        let picker = NSDatePicker(frame: NSRect(x: 0, y: 0, width: 120, height: 26))
+        picker.datePickerStyle = .textFieldAndStepper
+        picker.datePickerElements = [.hourMinute]
+        picker.locale = Locale(identifier: "it_IT")
+        var comps = Calendar.current.dateComponents([.year, .month, .day], from: dayDate)
+        comps.hour = d.missing == .uscita ? 18 : 9
+        comps.minute = 0
+        picker.dateValue = Calendar.current.date(from: comps) ?? dayDate
+        let a = NSAlert()
+        a.messageText = "Dichiara " + word + " di " + AppCore.dayName(d.day)
+        a.informativeText = "Indica l'orario. Nel resoconto comparirà come dichiarata da te oggi, non come timbratura, e non si potrà modificare."
+        a.addButton(withTitle: "Dichiara")
+        a.addButton(withTitle: "Annulla")
+        a.accessoryView = picker
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        // stesso giorno della timbratura mancante, ora scelta
+        let hm = Calendar.current.dateComponents([.hour, .minute], from: picker.dateValue)
+        comps.hour = hm.hour
+        comps.minute = hm.minute
+        guard let date = Calendar.current.date(from: comps) else { return }
+        if let o = d.other, let od = DateText.isoStamp.date(from: o) {
+            if d.missing == .uscita && date <= od {
+                core.alert("L'uscita deve essere dopo l'entrata (" + DateText.hhmm(o) + ").")
+                return
+            }
+            if d.missing == .entrata && date >= od {
+                core.alert("L'entrata deve essere prima dell'uscita (" + DateText.hhmm(o) + ").")
+                return
+            }
+        }
+        core.declareForgotten(d.missing, at: date)
     }
 
     @objc private func openResoconto() {

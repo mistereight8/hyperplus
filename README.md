@@ -135,7 +135,9 @@ Icona a orologio a sé nella barra: "Timbra entrata" / "Timbra uscita". Registra
   per gli altri giorni del mese solo se ha timbrato (✓ / —). Niente ore né totali.
 - **Timbratura dimenticata**: se nel giorno lavorativo precedente (di lunedì il venerdì) manca l'uscita o l'entrata,
   al primo avvio arriva una notifica, una sola volta. Nel menu dell'orologio un avviso rosso ⚠︎ elenca le timbrature
-  incomplete del mese in corso. Il dipendente non può correggerla: avvisa l'ufficio.
+  incomplete del mese in corso. Entro il giorno lavorativo successivo il dipendente può *dichiarare* l'orario dimenticato
+  (solo per il giorno lavorativo precedente, una volta): nel resoconto compare "dichiarata dal dipendente il …", non come
+  timbratura, e non è modificabile. Dopo, solo l'ufficio può aggiungerla.
 - **Timbratura dimenticata** (solo Mac abilitati): nel resoconto *+ Timbratura dimenticata* > persona, entrata/uscita,
   giorno e ora. Entra nel resoconto marcata "aggiunta a mano (chi, quando)", va agli altri Mac abilitati e al Mac della
   persona (che vede la spunta e non ha più l'avviso; se è spento, appena torna in rete). Le timbrature originali non cambiano.

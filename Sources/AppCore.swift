@@ -673,10 +673,9 @@ final class AppCore {
         let admin = PresenzeAdmin.shared
         guard admin.isAdmin else { return }
         let now = DateText.isoStamp.string(from: Date())
-        let fmt = DateFormatter(); fmt.locale = Locale(identifier: "it_IT"); fmt.dateFormat = "d/M 'alle' HH:mm"
         let p = Punch(id: UUID().uuidString, persona: persona, nome: nome, team: team, kind: kind.rawValue,
                       ts: DateText.isoStamp.string(from: date), giorno: DateText.iso.string(from: date),
-                      arrivo: now, manuale: myName + ", " + fmt.string(from: Date()))
+                      arrivo: now, manuale: "aggiunta da " + myName + " il " + AppCore.nowText())
         admin.addManual(p)
         if persona == myId {
             storeOwnFix(p)
@@ -687,6 +686,36 @@ final class AppCore {
             deliver(QueuedSend(id: UUID().uuidString, peerId: persona, header: h, filePath: nil, convKey: "", itemId: ""))
         }
         for id in net.onlineIds where store.peers[id]?.admin == true { sendPunches(to: id, everything: true) }
+        changed()
+    }
+
+    static func nowText() -> String {
+        let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "d/M 'alle' HH:mm"
+        return f.string(from: Date())
+    }
+
+    /// Timbratura dimenticata che il dipendente può ancora dichiarare: solo quella del giorno lavorativo
+    /// precedente, quindi entro il giorno lavorativo successivo (di lunedì per il venerdì).
+    func declarableMissing() -> (day: String, missing: Timbro, other: String?)? {
+        guard let day = previousWorkday() else { return nil }
+        let recs = SharedDB.shared.records("timbrature", deleted: false)
+            .filter { SharedDB.val($0, "persona") == myId && SharedDB.val($0, "giorno") == day }
+        let kinds = Set(recs.map { SharedDB.val($0, "kind") })
+        guard let m = AppCore.missingKind(kinds), let k = Timbro(rawValue: m) else { return nil }
+        // orario dell'altra timbratura del giorno, per non accettare un'uscita prima dell'entrata
+        let other = recs.map { SharedDB.val($0, "ts") }.sorted()
+        return (day, k, k == .uscita ? other.first : other.last)
+    }
+
+    /// Il dipendente dichiara la timbratura dimenticata: segnata come dichiarata a posteriori, non modificabile.
+    func declareForgotten(_ k: Timbro, at date: Date) {
+        let id = UUID().uuidString
+        SharedDB.shared.set(id, col: "timbrature", ["_del": "0", "persona": myId, "nome": myName, "kind": k.rawValue,
+                                                    "ts": DateText.isoStamp.string(from: date),
+                                                    "giorno": DateText.iso.string(from: date),
+                                                    "manuale": "dichiarata dal dipendente il " + AppCore.nowText()])
+        PresenzeAdmin.shared.addOwn(myPunches(days: 62))
+        sendPunchesToAdmins()
         changed()
     }
 

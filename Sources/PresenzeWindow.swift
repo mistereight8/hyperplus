@@ -338,7 +338,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
             if outP == nil { notes.append("manca uscita") }
             for p in stamps {
                 if let m = p.manuale {
-                    notes.append(p.kind + " aggiunta a mano (" + m + ")")
+                    notes.append(p.kind + " " + m)
                     continue
                 }
                 guard let arr = p.arrivo, let t = DateText.isoStamp.date(from: p.ts),
