@@ -131,7 +131,8 @@ I sorgenti per rigenerare la pagina sono in `tools/cantiere/` (`levels.py` crea 
 
 Icona a orologio a sé nella barra: "Timbra entrata" / "Timbra uscita". Registra l'ora attuale (niente date da inserire, quindi niente timbrature anticipate o retroattive), con conferma perché non è modificabile.
 
-- **Chi timbra** vede solo se ha timbrato entrata e uscita (✓ / —), oggi nel menu e per mese in *Le mie timbrature*. Niente orari né ore.
+- **Chi timbra** vede gli orari di entrata e uscita del giorno corrente (menu dell'orologio e *Le mie timbrature*);
+  per gli altri giorni del mese solo se ha timbrato (✓ / —). Niente ore né totali.
 - **Resoconto**: solo sui Mac abilitati dal menu dell'orologio > *Abilita resoconto su questo Mac…* (serve la password).
   Mostra tutte le persone del mese con entrata, uscita, ore e note, filtro per persona, ed *Esporta per Excel* (CSV con totale per persona).
 - Le timbrature viaggiano **cifrate** verso i Mac abilitati (chiave pubblica nell'app, chiave privata sbloccata dalla password):

@@ -34,7 +34,7 @@ con dentro `Hyperplus.zip`.
 - Chat: ricerca (⌘F), menzioni @nome con Tab, conferma "Letto", aggiunta persone ai gruppi.
 - Avviso (solo avviso) quando in rete c'è una versione più nuova.
 - Timbrature presenze: icona orologio a sé, entrata/uscita non modificabili (registrano l'ora del
-  momento). **Il dipendente vede solo ✓ entrata / ✓ uscita, non le ore.** Le timbrature vanno cifrate
+  momento). **Il dipendente vede gli orari solo del giorno corrente; per il resto del mese solo ✓ entrata / ✓ uscita, niente ore.** Le timbrature vanno cifrate
   (ECIES P-256, Security framework) ai soli Mac abilitati con password (`Sources/Presenze.swift`,
   `Sources/AdminKey.swift`, generatore `tools/presenze/genkey.py`); lì c'è il resoconto mensile con ore,
   note su orologio/arrivo in ritardo ed export Excel. Decisione di Giulio (dic. 2026): sostituisce il foglio

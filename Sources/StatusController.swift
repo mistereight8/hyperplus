@@ -155,8 +155,8 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "EEEE d MMMM"
         m.addItem(disabled(f.string(from: Date()).capitalized))
         m.addItem(.separator())
-        let flags = core.todayFlags()
-        m.addItem(disabled("Oggi:  entrata " + (flags.entrata ? "✓" : "—") + "   ·   uscita " + (flags.uscita ? "✓" : "—")))
+        let t = core.todayTimes()
+        m.addItem(disabled("Oggi:  entrata " + (t.entrata ?? "—") + "   ·   uscita " + (t.uscita ?? "—")))
         m.addItem(timbra("Timbra entrata", #selector(timbraEntrata)))
         m.addItem(timbra("Timbra uscita", #selector(timbraUscita)))
         m.addItem(.separator())

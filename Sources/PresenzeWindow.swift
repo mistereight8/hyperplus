@@ -1,7 +1,7 @@
 import Cocoa
 
-/// Le timbrature di CHI USA QUESTO MAC: per ogni giorno solo se ha timbrato entrata e uscita.
-/// Niente orari né ore: il resoconto con le ore è solo sui Mac abilitati (ResocontoWindowController).
+/// Le timbrature di CHI USA QUESTO MAC: per il giorno corrente gli orari, per gli altri giorni solo
+/// se ha timbrato entrata e uscita. Niente ore: il resoconto è solo sui Mac abilitati (ResocontoWindowController).
 final class PresenzeWindowController: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate {
     static let shared = PresenzeWindowController()
 
@@ -11,7 +11,7 @@ final class PresenzeWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     private let totalLabel = NSTextField(labelWithString: "")
     private var month = Calendar.current.dateComponents([.year, .month], from: Date())
 
-    private struct Row { var day: String; var entrata: Bool; var uscita: Bool }
+    private struct Row { var day: String; var entrata: Bool; var uscita: Bool; var inTime: String; var outTime: String }
     private var rows: [Row] = []
     private var core: AppCore { return AppCore.shared }
 
@@ -122,11 +122,15 @@ final class PresenzeWindowController: NSObject, NSWindowDelegate, NSTableViewDat
             .filter { SharedDB.val($0, "persona") == core.myId && SharedDB.val($0, "giorno").hasPrefix(prefix) }
         var byDay: [String: [Rec]] = [:]
         for r in mine { byDay[SharedDB.val(r, "giorno"), default: []].append(r) }
+        let today = DateText.iso.string(from: Date())
+        let t = core.todayTimes()
         rows = byDay.keys.sorted().map { day in
             let list = byDay[day] ?? []
+            let isToday = day == today
             return Row(day: day,
                        entrata: list.contains { SharedDB.val($0, "kind") == "entrata" },
-                       uscita: list.contains { SharedDB.val($0, "kind") == "uscita" })
+                       uscita: list.contains { SharedDB.val($0, "kind") == "uscita" },
+                       inTime: isToday ? (t.entrata ?? "") : "", outTime: isToday ? (t.uscita ?? "") : "")
         }
         let text = rows.isEmpty ? "Nessuna timbratura in questo mese"
             : "\(rows.count) " + (rows.count == 1 ? "giorno" : "giorni") + " con timbrature"
@@ -146,10 +150,10 @@ final class PresenzeWindowController: NSObject, NSWindowDelegate, NSTableViewDat
             text = DateText.isoStamp.date(from: r.day + "T00:00:00")
                 .map { PresenzeWindowController.dayFmt.string(from: $0).capitalized } ?? r.day
         case "in":
-            text = r.entrata ? "✓" : "—"
+            text = !r.inTime.isEmpty ? r.inTime : (r.entrata ? "✓" : "—")
             missing = !r.entrata
         default:
-            text = r.uscita ? "✓" : "—"
+            text = !r.outTime.isEmpty ? r.outTime : (r.uscita ? "✓" : "—")
             missing = !r.uscita
         }
         let cell = NSTextField(labelWithString: text)

@@ -665,13 +665,16 @@ final class AppCore {
         changed()
     }
 
-    /// Oggi: ha timbrato entrata / uscita? (il dipendente vede solo questo, non le ore)
-    func todayFlags() -> (entrata: Bool, uscita: Bool) {
+    /// Oggi: ora della prima entrata e dell'ultima uscita (nil = non timbrata).
+    /// Gli orari il dipendente li vede solo per il giorno corrente; per i giorni passati solo le spunte.
+    func todayTimes() -> (entrata: String?, uscita: String?) {
         let today = DateText.iso.string(from: Date())
         let mine = SharedDB.shared.records("timbrature", deleted: false)
             .filter { SharedDB.val($0, "persona") == myId && SharedDB.val($0, "giorno") == today }
-        return (mine.contains { SharedDB.val($0, "kind") == "entrata" },
-                mine.contains { SharedDB.val($0, "kind") == "uscita" })
+            .sorted { SharedDB.val($0, "ts") < SharedDB.val($1, "ts") }
+        let e = mine.first { SharedDB.val($0, "kind") == "entrata" }
+        let u = mine.last { SharedDB.val($0, "kind") == "uscita" }
+        return (e.map { DateText.hhmm(SharedDB.val($0, "ts")) }, u.map { DateText.hhmm(SharedDB.val($0, "ts")) })
     }
 
     // MARK: - Dati condivisi
