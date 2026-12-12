@@ -625,7 +625,7 @@ final class AppCore {
                 Punch(id: r.id, persona: myId, nome: SharedDB.val(r, "nome"), team: myTeam,
                       kind: SharedDB.val(r, "kind"), ts: SharedDB.val(r, "ts"), giorno: SharedDB.val(r, "giorno"),
                       arrivo: nil, manuale: SharedDB.val(r, "manuale").isEmpty ? nil : SharedDB.val(r, "manuale"),
-                      ruolo: myRole)
+                      ruolo: myRole, sig: SharedDB.val(r, "sig").isEmpty ? nil : SharedDB.val(r, "sig"))
             }
     }
 
@@ -673,9 +673,12 @@ final class AppCore {
         let admin = PresenzeAdmin.shared
         guard admin.isAdmin else { return }
         let now = DateText.isoStamp.string(from: Date())
-        let p = Punch(id: UUID().uuidString, persona: persona, nome: nome, team: team, kind: kind.rawValue,
+        var p = Punch(id: UUID().uuidString, persona: persona, nome: nome, team: team, kind: kind.rawValue,
                       ts: DateText.isoStamp.string(from: date), giorno: DateText.iso.string(from: date),
                       arrivo: now, manuale: "aggiunta da " + myName + " il " + AppCore.nowText())
+        // firmata con la chiave dei Mac abilitati: chi modifica i file sul proprio Mac non può spacciare
+        // una timbratura come "aggiunta dall'ufficio"
+        if let k = admin.key, let s = PresenzeCrypto.sign(p.signedText, with: k) { p.sig = s.base64EncodedString() }
         admin.addManual(p)
         if persona == myId {
             storeOwnFix(p)
@@ -736,7 +739,8 @@ final class AppCore {
     private func storeOwnFix(_ p: Punch) {
         guard SharedDB.shared.recs[p.id] == nil else { return }
         SharedDB.shared.set(p.id, col: "timbrature", ["_del": "0", "persona": myId, "nome": p.nome, "kind": p.kind,
-                                                      "ts": p.ts, "giorno": p.giorno, "manuale": p.manuale ?? "ufficio"])
+                                                      "ts": p.ts, "giorno": p.giorno, "manuale": p.manuale ?? "ufficio",
+                                                      "sig": p.sig ?? ""])
     }
 
     /// Abilitazione al resoconto con la password: lo si annuncia agli altri, che mandano le loro timbrature.

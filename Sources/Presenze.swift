@@ -23,6 +23,18 @@ struct Punch: Codable {
     var manuale: String? = nil   // timbratura dimenticata, aggiunta da un Mac abilitato: "chi, quando"
     var ruolo: String? = nil     // "collaboratore" = esterno (a parte nel resoconto, niente ritardi); altrimenti dipendente
     var deleted: Bool? = nil     // eliminata da un Mac abilitato: resta come segno, così non rientra se reinviata
+    var sig: String? = nil       // firma di un Mac abilitato sulle timbrature aggiunte dall'ufficio
+
+    /// Testo firmato: identità, tipo, orario e chi l'ha aggiunta.
+    var signedText: Data {
+        return [id, persona, kind, ts, giorno, manuale ?? ""].joined(separator: "|").data(using: .utf8) ?? Data()
+    }
+
+    /// Aggiunta dall'ufficio con firma valida (non falsificabile modificando i file sul Mac della persona).
+    var officeVerified: Bool {
+        guard manuale != nil, let s = sig, let d = Data(base64Encoded: s) else { return false }
+        return PresenzeCrypto.verify(signedText, signature: d)
+    }
 }
 
 enum PresenzeCrypto {
@@ -57,6 +69,20 @@ enum PresenzeCrypto {
         var err: Unmanaged<CFError>?
         guard let out = SecKeyCreateDecryptedData(k, algorithm, d as CFData, &err) else { return nil }
         return out as Data
+    }
+
+    static let signAlgorithm = SecKeyAlgorithm.ecdsaSignatureMessageX962SHA256
+
+    static func sign(_ d: Data, with k: SecKey) -> Data? {
+        var err: Unmanaged<CFError>?
+        guard let out = SecKeyCreateSignature(k, signAlgorithm, d as CFData, &err) else { return nil }
+        return out as Data
+    }
+
+    static func verify(_ d: Data, signature: Data) -> Bool {
+        guard let k = publicKey() else { return false }
+        var err: Unmanaged<CFError>?
+        return SecKeyVerifySignature(k, signAlgorithm, d as CFData, signature as CFData, &err)
     }
 
     /// Password → chiave privata (byte X9.63). nil se la password è sbagliata.

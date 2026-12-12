@@ -374,8 +374,13 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
             if inP == nil { notes.append("manca entrata") }
             if outP == nil { notes.append("manca uscita") }
             for p in stamps {
-                if let m = p.manuale {
-                    notes.append(p.kind + " " + m)
+                if let m = p.manuale, p.officeVerified {
+                    notes.append(p.kind + " " + m)    // aggiunta da un Mac abilitato (firma valida)
+                    continue
+                }
+                if p.manuale != nil {
+                    // dichiarata dal dipendente (o testo non verificabile): conta l'ora di arrivo vista qui
+                    notes.append(p.kind + " dichiarata dal dipendente" + (p.arrivo.map { ", ricevuta " + ResocontoWindowController.when($0) } ?? ""))
                     continue
                 }
                 guard let arr = p.arrivo, let t = DateText.isoStamp.date(from: p.ts),
@@ -619,9 +624,9 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
                 return s.contains(";") || s.contains("\"") ? "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : s
             }
             func n(_ v: Int?) -> String { return (v ?? 0) > 0 ? String(v!) : "" }
-            var out = ["Orario di riferimento " + Orario.hhmm(Orario.inizio) + "-" + Orario.hhmm(Orario.fine)
-                       + "; tolleranza \(Orario.tolleranza) min; pausa \(Orario.pausa) min oltre 6 ore"
-                       + (Orario.passo > 1 ? "; arrotondamento \(Orario.passo) min" : "; minuti effettivi"), ""]
+            var out = [esc("Orario di riferimento " + Orario.hhmm(Orario.inizio) + "-" + Orario.hhmm(Orario.fine)
+                       + ", tolleranza \(Orario.tolleranza) min, pausa \(Orario.pausa) min oltre 6 ore, "
+                       + (Orario.passo > 1 ? "arrotondamento \(Orario.passo) min" : "minuti effettivi")), ""]
 
             func section(_ list: [Row], ritardi: Bool) {
                 out.append(ritardi ? "Società;Persona;Giorno;Entrata;Uscita;Ore;Minuti;Ritardo (min);Uscita anticipata (min);Da giustificare (min);Note"

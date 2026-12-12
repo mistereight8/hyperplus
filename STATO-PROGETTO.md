@@ -15,7 +15,7 @@ su GitHub Actions (`.github/workflows/build.yml`): ogni push crea la release `v1
 con dentro `Hyperplus.zip`.
 
 ## Stato attuale
-- Ultima release: **v1.0.31**.
+- Ultima release: **v1.0.42** (dicembre 2026).
 - **Compila e si pubblica. NON è mai stata provata su un Mac vero** (qui non c'è un Mac).
   Compilare non vuol dire funzionare.
 
@@ -33,21 +33,34 @@ con dentro `Hyperplus.zip`.
   scarto dei doppioni per msgId (conferma persa → ritentativo), invii con file sparito segnati in chat.
 - Chat: ricerca (⌘F), menzioni @nome con Tab, conferma "Letto", aggiunta persone ai gruppi.
 - Avviso (solo avviso) quando in rete c'è una versione più nuova.
-- Timbrature presenze: icona orologio a sé, entrata/uscita non modificabili (registrano l'ora del
-  momento). **Il dipendente vede gli orari solo del giorno corrente; per il resto del mese solo ✓ entrata / ✓ uscita, niente ore.** Le timbrature vanno cifrate
-  (ECIES P-256, Security framework) ai soli Mac abilitati con password (`Sources/Presenze.swift`,
-  `Sources/AdminKey.swift`, generatore `tools/presenze/genkey.py`); lì c'è il resoconto mensile con ore,
-  note su orologio/arrivo in ritardo ed export Excel. Decisione di Giulio (dic. 2026): sostituisce il foglio
-  Excel compilato a mano. Da fare prima dell'uso: informativa scritta ai dipendenti (art. 4 c. 3 L. 300/1970,
-  art. 13 GDPR); timbratura solo per i dipendenti, non per i collaboratori a partita IVA.
-  Password scelta a 6 cifre: ferma i curiosi, non chi estrae la chiave dall'app e la attacca con un PC.
+- **Accessi** (ex timbrature; scopo dichiarato da Giulio: sicurezza/chi era in ufficio, es. problemi su file del
+  server, e sostituire l'Excel compilato a mano). Icona orologio: "Segna entrata/uscita", non modificabili.
+  - Ruolo dipendente / collaboratore esterno: si sceglie in "Rinomina questo computer…" (o al primo accesso).
+  - Chi segna vede gli orari solo di oggi; per il resto del **solo mese corrente** ✓/—. Niente ore.
+  - Avviso: notifica una volta se nel giorno lavorativo precedente manca entrata/uscita; avviso rosso nel menu
+    per le irregolarità del mese; dichiarazione dell'orario dimenticato solo per il giorno lavorativo precedente
+    (nel resoconto: "dichiarata dal dipendente, ricevuta il …").
+  - Timbrature cifrate (ECIES P-256) ai soli Mac abilitati con password (`Sources/Presenze.swift`,
+    `Sources/AdminKey.swift`, generatore `tools/presenze/genkey.py`). Il Mac abilitato annota l'ora di arrivo
+    (scarti di orologio / invii tardivi nelle note). Mai sovrascritte; eliminazione solo da Mac abilitato
+    (segno "deleted" che si propaga e impedisce il rientro).
+  - Resoconto (solo Mac abilitati): ore (pausa tolta oltre 6 h), ritardi e uscite anticipate solo dipendenti
+    con "Orario e ritardi…" (default minuti effettivi; arrotondamenti solo se previsti dal CCNL), timbrature
+    dimenticate aggiunte dall'ufficio **firmate** (ECDSA) così non si falsificano modificando shared.json,
+    export CSV con dipendenti e, a parte, esterni.
+  - Da fare prima dell'uso: informativa scritta a dipendenti ed esterni (art. 4 c. 3 L. 300/1970, art. 13 GDPR);
+    far confermare al consulente del lavoro il conteggio dei ritardi secondo il CCNL applicato.
+  - Limiti noti: password a 6 cifre (ferma i curiosi, non chi estrae la chiave dall'app); orario unico per tutti;
+    l'ora è quella del Mac di chi segna (gli scarti si vedono solo se il Mac abilitato era in rete); chi sa
+    costruire un pacchetto di rete cifrato potrebbe inviare timbrature con ora di arrivo falsa.
 - Gioco "Cantiere": 3 livelli (boss tecnico comunale, capo cantiere, committente) + 2 segreti
   (As built, Impianto fognario), in WKWebView; sorgenti in `tools/cantiere/`.
 
 ## Da provare sul primo Mac (ordine consigliato)
 1. Due Mac si vedono in rete e si scambiano file + messaggi.
-2. Timbratura entrata/uscita, "Le mie timbrature" (solo spunte), abilitazione con password e resoconto
-   (le timbrature di un altro Mac devono arrivare; export Excel).
+2. Accessi: ruolo, segna entrata/uscita, "I miei accessi", abilitazione con password (sbagliata e giusta),
+   arrivo nel resoconto da un altro Mac, Mac abilitato spento e poi riacceso, uscita dimenticata (notifica,
+   dichiarazione, aggiunta dall'ufficio), eliminazione, export Excel aperto in Excel.
 3. Ripresa di un file grosso interrotto a metà (staccare il Wi-Fi).
 4. Notifiche, voce "ti sta cercando", avvio automatico al login.
 5. Il gioco nella finestra WebKit.

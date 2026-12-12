@@ -180,7 +180,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         m.addItem(timbra("I miei accessi…", #selector(openPresenze)))
         m.addItem(.separator())
         if PresenzeAdmin.shared.isAdmin {
-            m.addItem(timbra("Resoconto presenze…", #selector(openResoconto)))
+            m.addItem(timbra("Resoconto accessi…", #selector(openResoconto)))
             m.addItem(timbra("Disabilita resoconto su questo Mac…", #selector(disableResoconto)))
         } else {
             m.addItem(timbra("Abilita resoconto su questo Mac…", #selector(enableResoconto)))
