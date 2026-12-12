@@ -1211,16 +1211,29 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                 w.move(to: NSPoint(x: 20 * s, y: CGFloat(y1) * s)); w.line(to: NSPoint(x: 26 * s, y: CGFloat(y2) * s))
             }
             w.stroke()
-            // pollice in su
+            // pollice in su: pollice inclinato sopra il pugno, dita a righe
             let thumb = NSColor(calibratedRed: 1.0, green: 0.80, blue: 0.30, alpha: 1)
-            thumb.setFill()
-            dark.setStroke()
-            let fist = NSBezierPath(roundedRect: rect(22, 2, 9, 8), xRadius: 2 * s, yRadius: 2 * s)
-            let up = NSBezierPath(roundedRect: rect(23, 8, 3.6, 8), xRadius: 1.6 * s, yRadius: 1.6 * s)
-            fist.lineWidth = 0.8 * s
+            NSGraphicsContext.saveGraphicsState()
+            let t = NSAffineTransform()
+            t.translateX(by: 23.2 * s, yBy: 9.5 * s)
+            t.rotate(byDegrees: 18)
+            t.concat()
+            let up = NSBezierPath(roundedRect: NSRect(x: -1.8 * s, y: 0, width: 3.8 * s, height: 8.5 * s), xRadius: 1.7 * s, yRadius: 1.7 * s)
             up.lineWidth = 0.8 * s
-            up.fill(); up.stroke()
-            fist.fill(); fist.stroke()
+            thumb.setFill(); up.fill()
+            dark.setStroke(); up.stroke()
+            NSGraphicsContext.restoreGraphicsState()
+            let fist = NSBezierPath(roundedRect: rect(21.5, 1.5, 10, 9), xRadius: 2.2 * s, yRadius: 2.2 * s)
+            fist.lineWidth = 0.8 * s
+            thumb.setFill(); fist.fill()
+            dark.setStroke(); fist.stroke()
+            let fingers = NSBezierPath()
+            fingers.lineWidth = 0.6 * s
+            for y: CGFloat in [4.0, 6.2, 8.4] {
+                fingers.move(to: NSPoint(x: 26 * s, y: y * s))
+                fingers.line(to: NSPoint(x: 31.2 * s, y: y * s))
+            }
+            fingers.stroke()
             return true
         }
         return img
