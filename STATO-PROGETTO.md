@@ -15,7 +15,7 @@ su GitHub Actions (`.github/workflows/build.yml`): ogni push crea la release `v1
 con dentro `Hyperplus.zip`.
 
 ## Stato attuale
-- Ultima release: **v1.0.42** (dicembre 2026).
+- Ultima release: **v1.0.46** (dicembre 2026).
 - **Compila e si pubblica. NON è mai stata provata su un Mac vero** (qui non c'è un Mac).
   Compilare non vuol dire funzionare.
 
@@ -53,6 +53,13 @@ con dentro `Hyperplus.zip`.
   - Limiti noti: password a 6 cifre (ferma i curiosi, non chi estrae la chiave dall'app); orario unico per tutti;
     l'ora è quella del Mac di chi segna (gli scarti si vedono solo se il Mac abilitato era in rete); chi sa
     costruire un pacchetto di rete cifrato potrebbe inviare timbrature con ora di arrivo falsa.
+- **Ferie/permessi/malattia e chiusure collettive** (`Sources/Assenze.swift`): richieste cifrate ai Mac abilitati,
+  decisioni ed eliminazioni firmate ECDSA (il dipendente accetta solo firme valide), malattia segnabile a posteriori
+  senza dati sanitari, chiusure collettive firmate inviate a tutti; integrate in resoconto e CSV. Colleghi non vedono
+  le assenze altrui. Niente residui (busta paga).
+- **Chat**: modifica/elimina propri messaggi, fissati (barra 📌), reazioni, thread (vista dedicata), promemoria
+  (notifica di sistema programmata), messaggi programmati (`Store.scheduled`, partono dal Mac di chi li programma),
+  formattazione *grassetto* _corsivo_ `codice`, elenchi, link.
 - Gioco "Cantiere": 3 livelli (boss tecnico comunale, capo cantiere, committente) + 2 segreti
   (As built, Impianto fognario), in WKWebView; sorgenti in `tools/cantiere/`.
 
@@ -61,6 +68,9 @@ con dentro `Hyperplus.zip`.
 2. Accessi: ruolo, segna entrata/uscita, "I miei accessi", abilitazione con password (sbagliata e giusta),
    arrivo nel resoconto da un altro Mac, Mac abilitato spento e poi riacceso, uscita dimenticata (notifica,
    dichiarazione, aggiunta dall'ufficio), eliminazione, export Excel aperto in Excel.
+   Ferie: richiesta → notifica sul Mac abilitato → approva → notifica al dipendente; malattia passata; chiusura
+   collettiva visibile nel menu di un altro Mac; colonne Assenza/Permesso nel CSV.
+   Chat: thread, reazioni, modifica/elimina con un Mac spento (deve arrivare già aggiornato), promemoria, programmati.
 3. Ripresa di un file grosso interrotto a metà (staccare il Wi-Fi).
 4. Notifiche, voce "ti sta cercando", avvio automatico al login.
 5. Il gioco nella finestra WebKit.

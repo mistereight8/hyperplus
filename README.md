@@ -108,6 +108,28 @@ installata, oppure con una chiavetta o una cartella condivisa.
 - Sincronizzazione campo per campo: se due persone modificano campi diversi della stessa riga, restano entrambe le modifiche.
   Se modificano lo stesso campo mentre sono scollegate, vale l'ultima.
 
+## Ferie, permessi, malattia e chiusure collettive
+
+- Menu dell'orologio: *Richiedi ferie o permesso…* (ferie da/a, permesso a ore, altro con motivo; da oggi in poi),
+  *Segna malattia…* (solo date, anche passate, nessun dato sanitario), *Le mie richieste…* (stato, annullamento se
+  ancora da decidere). I colleghi non vedono le assenze degli altri.
+- Le richieste viaggiano cifrate ai soli Mac abilitati, che le approvano o rifiutano (*Ferie, permessi e malattie…*).
+  Le decisioni sono **firmate**: il dipendente e gli altri Mac abilitati accettano solo decisioni con firma valida.
+- *Chiusure collettive…* (solo Mac abilitati): Natale, agosto, ponti. Firmate, arrivano a tutti i Mac; nel menu
+  compare la chiusura in corso o entro 30 giorni.
+- Nel resoconto e nel CSV: colonna *Assenza* (ferie, permesso, malattia, chiusura), giorni di assenza anche senza
+  accessi (weekend esclusi), un permesso approvato copre ritardo/uscita anticipata nelle stesse ore; nei totali i giorni
+  di ferie, malattia e chiusura e i minuti di permesso. Niente conteggio dei residui (stanno in busta paga).
+
+## Chat: thread, reazioni, promemoria, messaggi programmati, formattazione
+
+- Clic destro su un messaggio: *Rispondi nel thread* (le risposte non riempiono la chat: sotto il messaggio compare
+  "💬 N risposte"), *Reazione* (👍 ✅ 👀 ❤️ 😂 🙏; clic sulla reazione per aggiungere/togliere la propria),
+  *Ricordamelo* (tra 1 ora, oggi alle 15, domani alle 9, lunedì alle 9, data a scelta: notifica di sistema).
+- ⏱ accanto al tasto invio: programma l'invio del testo scritto. Parte da questo Mac all'ora scelta (se è spento,
+  appena si riaccende); in fondo alla chat i programmati con *Annulla*.
+- Formattazione: `*grassetto*`, `_corsivo_`, `` `codice` ``, righe che iniziano con "- " diventano elenchi, link cliccabili.
+
 ## Chiamate e compleanni
 
 - **Chiama** (in alto nella chat di una persona o di un gruppo, oppure ⌥ sul nome nel menu "+"): il Mac dell'altro

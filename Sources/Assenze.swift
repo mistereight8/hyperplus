@@ -543,15 +543,15 @@ final class RichiesteWindowController: NSObject, NSTableViewDataSource, NSTableV
     }
 
     @objc private func approveSel() {
-        let sel = selected.filter { $0.tipo != "malattia" }
+        let sel = selected.filter { $0.tipo != "malattia" && $0.stato != "annullata" }
         guard !sel.isEmpty else { return }
         for a in sel { AppCore.shared.decideAbsence(a.id, stato: "approvata", deleted: false, nota: nil) }
     }
 
     @objc private func rejectSel() {
-        let sel = selected.filter { $0.tipo != "malattia" }
+        let sel = selected.filter { $0.tipo != "malattia" && $0.stato != "annullata" }
         guard !sel.isEmpty else {
-            AppCore.shared.alert("La malattia non si approva né si rifiuta: si può solo eliminare se segnata per errore.")
+            AppCore.shared.alert("La malattia non si approva né si rifiuta (si può solo eliminare se segnata per errore), e una richiesta annullata dal dipendente non si decide.")
             return
         }
         guard let nota = Dialogs.askTextAllowEmpty(title: "Rifiuta " + (sel.count == 1 ? "la richiesta" : "\(sel.count) richieste"),
