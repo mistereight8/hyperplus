@@ -110,6 +110,12 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         NotificationCenter.default.addObserver(self, selector: #selector(typingChanged), name: .typingChanged, object: nil)
         // ⌘F: cerca nella conversazione
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
+            // ⌘⌥⇧E: gomma magica
+            if let self = self, self.window.isKeyWindow, e.keyCode == 14,
+               e.modifierFlags.intersection(.deviceIndependentFlagsMask).isSuperset(of: [.command, .option, .shift]) {
+                EraserOverlay.toggle(on: self.content)
+                return nil
+            }
             guard let self = self, self.window.isKeyWindow, e.modifierFlags.contains(.command),
                   e.charactersIgnoringModifiers?.lowercased() == "f" else { return e }
             self.window.makeFirstResponder(self.search)
