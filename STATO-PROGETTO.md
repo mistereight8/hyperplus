@@ -15,7 +15,7 @@ su GitHub Actions (`.github/workflows/build.yml`): ogni push crea la release `v1
 con dentro `Hyperplus.zip`.
 
 ## Stato attuale
-- Ultima release: vedi la scheda Releases su GitHub (v1.0.63 a metà dicembre 2026).
+- Ultima release: vedi la scheda Releases su GitHub (v1.0.68 a metà dicembre 2026).
 - Collegamento con Print+ (`Sources/PrintPlusLink.swift`): *Stampa* sotto PDF e immagini apre il file in Print+.
 - **Compila e si pubblica. NON è mai stata provata su un Mac vero** (qui non c'è un Mac).
   Compilare non vuol dire funzionare.
@@ -105,3 +105,13 @@ gh run view $RID -R mistereight8/hyperplus --log | grep "error:" | sort -u
 ```
 Release e asset: `gh api repos/mistereight8/hyperplus/releases` (GraphQL è bloccato, quindi
 `gh release list` non funziona).
+
+## Aggiunte di dicembre 2026 (v1.0.64–1.0.68)
+
+- Chat: risposta a una frase, spoiler `||testo||` e allegati oscurati, unione dei propri messaggi (`ChatWindowController`).
+- Gesti (`Gesti.swift`): bussata, cinque, gettoni simbolici con classifica, Magnet (trascinamento persone nell'elenco).
+- Registro decisioni (`Decisioni.swift`): voce, sostituzione con storico, pratica collegata, CSV.
+- Confronto e moodboard (`Votazioni.swift`): zip unico delle immagini, voto al buio, divisore, zoom sincronizzato, commenti.
+- Lavagna e contagocce (`Lavagna.swift`): annotazioni su immagini/PDF, rinvio collegato, HEX/RGB/HSL/CMYK.
+- Tutte le funzioni nuove usano messaggi nuovi: i Mac con versioni precedenti li ignorano. Vanno aggiornati tutti.
+- Non provate su un Mac reale al momento del rilascio (compilazione verificata in CI).
