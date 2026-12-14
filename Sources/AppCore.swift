@@ -1576,6 +1576,7 @@ final class AppCore {
                 sendAbsences(to: h.fromId, everything: true)
             }
             if !Assenze.shared.closures.isEmpty { sendClosures(to: h.fromId) }
+            Gesti.shared.sendStat(to: h.fromId)
         case "db":
             if let recs = h.db { receiveDB(recs) }
         case "text":
@@ -1603,6 +1604,8 @@ final class AppCore {
             }
         case "edit", "delete", "pin", "react", "merge", "spoil":
             applyMessageOp(h)
+        case "knock", "five", "token", "tokstat":
+            Gesti.shared.receive(h)
         case "punch":
             if let b = h.blob { PresenzeAdmin.shared.receive(b) }
         case "punchfix":
@@ -1892,6 +1895,24 @@ final class AppCore {
     }
 
     // MARK: - Varie
+
+    // MARK: - Per le funzioni in altri file (gesti, decisioni, votazioni)
+
+    /// Messaggio di servizio che resta in coda finché il destinatario non è in rete.
+    func queueExtra(_ h: WireHeader, to peer: String, conv c: ConvRef) {
+        deliver(QueuedSend(id: UUID().uuidString, peerId: peer, header: h, filePath: nil, convKey: c.key, itemId: ""))
+    }
+
+    /// Riga di servizio grigia in una conversazione ("🪙 Hai regalato un gettone…").
+    func systemLine(_ text: String, in c: ConvRef) {
+        var item = ChatItem(id: UUID().uuidString, date: Date(), fromId: "", fromName: myName, text: text,
+                            fileName: nil, filePath: nil, fileSize: nil, outgoing: false)
+        item.system = true
+        append(item, to: c)
+        changed()
+    }
+
+    func convOf(_ h: WireHeader) -> ConvRef { return conv(for: h) }
 
     func alert(_ text: String) {
         let a = NSAlert()

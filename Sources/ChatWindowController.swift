@@ -390,6 +390,10 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     // MARK: - Colonna sinistra
 
     private func buildSidebar() {
+        if SidebarRow.dragActive {   // si ricostruisce a trascinamento finito
+            SidebarRow.onDragEnded = { [weak self] in self?.buildSidebar() }
+            return
+        }
         sideDoc.subviews.forEach { $0.removeFromSuperview() }
         let width = sideScroll.contentSize.width
         var y: CGFloat = 0
@@ -412,6 +416,15 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             r.unread = core.store.unread.contains(c.key)
             r.onClick = { [weak self] in self?.select(c) }
             r.menuProvider = { [weak self] in self?.contextMenu(for: c) }
+            // Magnet: una persona trascinata su un'altra crea un gruppo, su un gruppo la aggiunge
+            if c.kind == .direct {
+                r.personId = c.id
+                r.toolTip = "Doppio clic: bussa alla scrivania  ·  trascina su un'altra persona: gruppo a tre"
+                r.onDoubleClick = { Gesti.shared.knock(c.id) }
+            }
+            if c.kind != .all {
+                r.onPersonDropped = { [weak self] who in self?.magnet(who, onto: c) }
+            }
             sideDoc.addSubview(r)
             y += 32
         }
@@ -446,6 +459,23 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         window.makeFirstResponder(input)
     }
 
+    private func magnet(_ who: String, onto c: ConvRef) {
+        switch c.kind {
+        case .direct:
+            guard who != c.id, who != core.myId else { return }
+            let name = [core.myName, core.peerName(c.id), core.peerName(who)].map { core.firstName($0) }.joined(separator: ", ")
+            let id = core.groupFromDirect(c.id, adding: [who], name: name)
+            select(ConvRef(kind: .group, id: id))
+        case .group:
+            guard let g = core.store.groups[c.id] else { return }
+            if g.members.contains(who) { NSSound.beep(); return }
+            core.addToGroup(g.id, [who])
+            select(c)
+        case .all:
+            break
+        }
+    }
+
     private func contextMenu(for c: ConvRef) -> NSMenu? {
         let m = NSMenu()
         switch c.kind {
@@ -453,6 +483,10 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             add(m, "Modifica gruppo…", #selector(editGroup(_:)), c.id)
             add(m, "Esci dal gruppo", #selector(leaveGroup(_:)), c.id)
         case .direct:
+            add(m, "Bussa alla scrivania", #selector(knockPeer(_:)), c.id)
+            add(m, "Batti il cinque  ✋", #selector(fivePeer(_:)), c.id)
+            add(m, "Regala un gettone  🪙…  (\(Gesti.shared.leftThisWeek) questa settimana)", #selector(tokenPeer(_:)), c.id)
+            m.addItem(.separator())
             add(m, "Dimentica questo computer", #selector(forgetPeer(_:)), c.id)
         case .all:
             return nil
@@ -1064,6 +1098,18 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         if a.runModal() == .alertFirstButtonReturn {
             core.leaveGroup(id)
         }
+    }
+
+    @objc private func knockPeer(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? String { Gesti.shared.knock(id) }
+    }
+
+    @objc private func fivePeer(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? String { Gesti.shared.highFive(id) }
+    }
+
+    @objc private func tokenPeer(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? String { Gesti.shared.giveToken(id) }
     }
 
     @objc private func forgetPeer(_ sender: NSMenuItem) {

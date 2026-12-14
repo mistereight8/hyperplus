@@ -139,6 +139,18 @@ installata, oppure con una chiavetta o una cartella condivisa.
   accessi (weekend esclusi), un permesso approvato copre ritardo/uscita anticipata nelle stesse ore; nei totali i giorni
   di ferie, malattia e chiusura e i minuti di permesso. Niente conteggio dei residui (stanno in busta paga).
 
+## Gesti tra colleghi
+
+- **Bussa alla scrivania**: doppio clic su una persona nell'elenco (o clic destro, *Bussa alla scrivania*). Sul suo Mac
+  compare la tua foto in una scheda in alto a destra che trema, con due colpi sordi (niente suono se è in call o ha i suoni
+  spenti). Solo a chi è in rete; al massimo una bussata ogni 20 secondi dalla stessa persona.
+- **Cinque**: clic destro su una persona, *Batti il cinque*. Lei ha 10 secondi per premere *Ricambia*: le due mani si
+  incontrano su entrambi i Mac. Altrimenti resti con la mano alzata.
+- **Gettoni** (solo per gioco, non valgono niente): 10 a settimana da regalare (clic destro su una persona), con un
+  motivo facoltativo. Nel menu del + c'è la classifica del mese. Ogni Mac comunica agli altri quanti ne ha ricevuti.
+- **Magnet**: trascina una persona dell'elenco sopra un'altra e nasce il gruppo a tre; trascinala sopra un gruppo e viene
+  aggiunta.
+
 ## Chat: thread, reazioni, promemoria, messaggi programmati, formattazione
 
 - Clic destro su un messaggio: *Rispondi nel thread* (le risposte non riempiono la chat: sotto il messaggio compare

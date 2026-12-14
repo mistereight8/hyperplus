@@ -275,7 +275,7 @@ final class SendButton: NSView {
 }
 
 /// Riga dell'elenco a sinistra: etichetta di sezione o conversazione.
-final class SidebarRow: NSView {
+final class SidebarRow: NSView, NSDraggingSource {
     enum Kind {
         case section(String)
         case conv(ConvRef)
@@ -289,11 +289,24 @@ final class SidebarRow: NSView {
     var unread = false
     var avatar: NSImage?
     var onClick: (() -> Void)?
+    var onDoubleClick: (() -> Void)?
     var menuProvider: (() -> NSMenu?)?
+    var personId: String?                       // persona trascinabile (Magnet)
+    var onPersonDropped: ((String) -> Void)?    // qui si può lasciare una persona
+
+    static let personType = NSPasteboard.PasteboardType("it.signorottoandpartners.hyperplus.person")
+    /// Durante il trascinamento l'elenco non si ricostruisce (la riga di partenza deve restare viva).
+    static var dragActive = false
+    static var onDragEnded: (() -> Void)?
+
+    private var downPoint: NSPoint?
+    private var dragging = false
+    private var dropHighlight = false
 
     init(kind: Kind, frame: NSRect) {
         self.kind = kind
         super.init(frame: frame)
+        if case .conv = kind { registerForDraggedTypes([SidebarRow.personType]) }
     }
 
     required init?(coder: NSCoder) {
@@ -308,6 +321,14 @@ final class SidebarRow: NSView {
             Style.label(s, size: 10.5, color: Style.muted, spacing: 1.2)
                 .draw(at: NSPoint(x: 16, y: bounds.height - 18))
         case .conv(let c):
+            if dropHighlight {
+                Style.accent.withAlphaComponent(0.12).setFill()
+                NSBezierPath.fill(bounds)
+                Style.accent.setStroke()
+                let hp = NSBezierPath(rect: bounds.insetBy(dx: 1, dy: 1))
+                hp.lineWidth = 1
+                hp.stroke()
+            }
             if selected {
                 Style.paper.setFill()
                 NSBezierPath.fill(bounds)
@@ -346,7 +367,66 @@ final class SidebarRow: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        if case .conv = kind { onClick?() }
+        downPoint = event.locationInWindow
+        dragging = false
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let id = personId, let p = downPoint, !dragging else { return }
+        let q = event.locationInWindow
+        guard hypot(q.x - p.x, q.y - p.y) > 5 else { return }
+        dragging = true
+        let pi = NSPasteboardItem()
+        pi.setString(id, forType: SidebarRow.personType)
+        let di = NSDraggingItem(pasteboardWriter: pi)
+        let img = avatar.map { Style.avatarBadge($0, size: 28) } ?? Style.badgeImage(badge, size: 28)
+        let local = convert(event.locationInWindow, from: nil)
+        di.setDraggingFrame(NSRect(x: local.x - 14, y: local.y - 14, width: 28, height: 28), contents: img)
+        SidebarRow.dragActive = true
+        beginDraggingSession(with: [di], event: event, source: self)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        defer { downPoint = nil }
+        guard !dragging, downPoint != nil, case .conv = kind else { return }
+        if event.clickCount >= 2 { onDoubleClick?() } else { onClick?() }
+    }
+
+    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+        return context == .withinApplication ? .copy : []
+    }
+
+    func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        dragging = false
+        SidebarRow.dragActive = false
+        DispatchQueue.main.async { SidebarRow.onDragEnded?() }
+    }
+
+    private func droppedId(_ info: NSDraggingInfo) -> String? {
+        guard onPersonDropped != nil, let id = info.draggingPasteboard.string(forType: SidebarRow.personType),
+              id != personId else { return nil }
+        return id
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard droppedId(sender) != nil else { return [] }
+        dropHighlight = true
+        needsDisplay = true
+        return .copy
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        dropHighlight = false
+        needsDisplay = true
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        dropHighlight = false
+        needsDisplay = true
+        guard let id = droppedId(sender) else { return false }
+        let f = onPersonDropped
+        DispatchQueue.main.async { f?(id) }
+        return true
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {

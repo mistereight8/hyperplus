@@ -547,6 +547,8 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         menu.addItem(action("Invia file…", #selector(sendFilePanel), key: ""))
         if core.isSP { menu.addItem(action("Pratiche", #selector(openPratiche), key: "")) }
         menu.addItem(action("Da fare", #selector(openTodo), key: ""))
+        menu.addItem(action("🪙  Gettoni: \(Gesti.shared.leftThisWeek) da regalare · \(Gesti.shared.receivedThisMonth) ricevuti nel mese",
+                            #selector(showTokens), key: ""))
 
         if !core.transfers.isEmpty {
             menu.addItem(.separator())
@@ -677,6 +679,10 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         let i = NSMenuItem(title: title, action: sel, keyEquivalent: key)
         i.target = self
         return i
+    }
+
+    @objc private func showTokens() {
+        Gesti.shared.showRanking()
     }
 
     @objc private func openChat() {
