@@ -456,7 +456,11 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
     // MARK: - Conversazione
 
+    /// Print+ installata: deciso a ogni ridisegno (pulsante "Stampa" sotto PDF e immagini).
+    private var printPlusOK = false
+
     private func render() {
+        printPlusOK = PrintPlusLink.isInstalled
         callButton?.isHidden = current.kind == .all
         addButton?.isHidden = current.kind == .all
         titleLabel.stringValue = core.title(current)
@@ -760,6 +764,10 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                 }
                 buttons.append(button("Apri", "open"))
                 buttons.append(NSAttributedString(string: "     ", attributes: [.paragraphStyle: bp]))
+                if printPlusOK && PrintPlusLink.canPrint(path) {
+                    buttons.append(button("Stampa", "print"))
+                    buttons.append(NSAttributedString(string: "     ", attributes: [.paragraphStyle: bp]))
+                }
                 buttons.append(button("Mostra nel Finder", "reveal"))
                 buttons.append(NSAttributedString(string: "     ", attributes: [.paragraphStyle: bp]))
                 buttons.append(button("Inoltra", "forward"))
@@ -1031,6 +1039,8 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             switch action {
             case "open":
                 NSWorkspace.shared.open(url)
+            case "print":
+                if let err = PrintPlusLink.print([url]) { core.alert(err) }
             case "forward":
                 showForwardMenu(url, at: rect(forChar: charIndex))
             case "share":
@@ -1054,6 +1064,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
               let it = (core.store.history[current.key] ?? []).first(where: { $0.id == id }), it.deleted != true,
               it.local != true else { return menu }
         let m = NSMenu()
+        m.autoenablesItems = false
         func add(_ title: String, _ sel: Selector) {
             let i = NSMenuItem(title: title, action: sel, keyEquivalent: "")
             i.target = self
@@ -1089,6 +1100,15 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         if it.outgoing && it.text != nil { add("Modifica messaggio…", #selector(editMessage(_:))) }
         if it.outgoing { add("Elimina per tutti…", #selector(deleteMessage(_:))) }
         add(it.pinned == true ? "Togli dai fissati" : "Fissa in alto", #selector(togglePin(_:)))
+        if let path = it.filePath, PrintPlusLink.canPrint(path) {
+            let i = NSMenuItem(title: "Stampa con Print+…", action: #selector(printWithPrintPlus(_:)), keyEquivalent: "")
+            i.target = self
+            i.representedObject = path
+            i.isEnabled = PrintPlusLink.isInstalled
+            if !i.isEnabled { i.toolTip = "Print+ non è installata su questo Mac" }
+            m.insertItem(i, at: 0)
+            m.insertItem(.separator(), at: 1)
+        }
         if let t = it.text {
             let i = NSMenuItem(title: "Copia testo", action: #selector(copyText(_:)), keyEquivalent: "")
             i.target = self
@@ -1096,6 +1116,15 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             m.addItem(i)
         }
         return m
+    }
+
+    @objc private func printWithPrintPlus(_ sender: NSMenuItem) {
+        guard let path = sender.representedObject as? String else { return }
+        guard FileManager.default.fileExists(atPath: path) else {
+            core.alert("Il file non si trova più in questa posizione:\n" + path)
+            return
+        }
+        if let err = PrintPlusLink.print([URL(fileURLWithPath: path)]) { core.alert(err) }
     }
 
     @objc private func editMessage(_ sender: NSMenuItem) {

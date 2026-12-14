@@ -15,7 +15,8 @@ su GitHub Actions (`.github/workflows/build.yml`): ogni push crea la release `v1
 con dentro `Hyperplus.zip`.
 
 ## Stato attuale
-- Ultima release: **v1.0.46** (dicembre 2026).
+- Ultima release: vedi la scheda Releases su GitHub (v1.0.63 a metà dicembre 2026).
+- Collegamento con Print+ (`Sources/PrintPlusLink.swift`): *Stampa* sotto PDF e immagini apre il file in Print+.
 - **Compila e si pubblica. NON è mai stata provata su un Mac vero** (qui non c'è un Mac).
   Compilare non vuol dire funzionare.
 

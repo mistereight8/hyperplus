@@ -41,6 +41,9 @@ Compatibile da **macOS 10.14.6 Mojave** fino all'ultimo macOS, su Mac Intel e Ap
 - *Apri all'avvio del Mac*: attivo di default, si disattiva dal menu dell'icona.
 - Suono all'arrivo di file (più marcato) e messaggi; si disattiva dal menu dell'icona.
 - Sotto ogni file nella chat: *Apri*, *Mostra nel Finder*, *Inoltra* (a un'altra persona o gruppo) e *Condividi* (AirDrop, Mail, Messaggi…). Gli stessi pulsanti compaiono nella notifica di un file ricevuto.
+- **Stampa con Print+**: sotto PDF e immagini compare *Stampa* (anche nel clic destro sul messaggio, *Stampa con Print+…*).
+  Il file si apre in Print+ già caricato; stampante, formato, scala e copie si scelgono lì. Il pulsante compare solo
+  sui Mac dove Print+ è installata (`it.signorottoandpartners.printplus`); sugli altri la voce del menu è disattivata.
 
 ## Logo
 
