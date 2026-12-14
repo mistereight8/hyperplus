@@ -1066,12 +1066,11 @@ final class AppCore {
         if #available(macOS 11.0, *) { return }
         let folder = URL(fileURLWithPath: store.settings.receiveFolder, isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        guard let favorites = kLSSharedFileListFavoriteItems?.takeUnretainedValue(),
-              let list = LSSharedFileListCreate(nil, favorites, nil)?.takeRetainedValue() else { return }
+        guard let list = LSSharedFileListCreate(nil, kLSSharedFileListFavoriteItems.takeUnretainedValue(), nil)?.takeRetainedValue() else { return }
         var seed: UInt32 = 0
         if let snap = LSSharedFileListCopySnapshot(list, &seed)?.takeRetainedValue() {
             for obj in (snap as NSArray) {
-                let it = obj as! LSSharedFileListItem
+                let it = obj as! LSSharedFileListItem   // cast di tipo CF: non può fallire
                 guard let cf = LSSharedFileListItemCopyResolvedURL(it, 0, nil)?.takeRetainedValue() else { continue }
                 if (cf as URL).standardizedFileURL.path == folder.standardizedFileURL.path {
                     store.settings.sidebarAdded = true
@@ -1080,8 +1079,7 @@ final class AppCore {
                 }
             }
         }
-        guard let last = kLSSharedFileListItemLast?.takeUnretainedValue() else { return }
-        if LSSharedFileListInsertItemURL(list, last, nil, nil, folder as CFURL, nil, nil) != nil {
+        if LSSharedFileListInsertItemURL(list, kLSSharedFileListItemLast.takeUnretainedValue(), nil, nil, folder as CFURL, nil, nil) != nil {
             store.settings.sidebarAdded = true
             store.save()
         }
