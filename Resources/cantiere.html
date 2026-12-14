@@ -13,8 +13,18 @@ canvas{display:block;background:#1b4a87;outline:none}
 .pick.on,.pick:hover,.pick:focus{background:#fff;color:#0d2a4e;outline:none}
 .pick img,.pick span{margin-right:12px;width:40px;height:40px;object-fit:cover;flex:none;border:1px solid currentColor;display:flex;align-items:center;justify-content:center;font-weight:700}
 </style>
+<script>
+// Diagnostica (ES5, gira anche sui WebKit vecchi): ogni errore compare in basso nella finestra
+window.onerror = function (m, src, l, c) {
+  var d = document.createElement('pre');
+  d.style.cssText = 'position:fixed;left:10px;right:10px;bottom:10px;margin:0;color:#fff;background:#a33;padding:10px;font:12px Menlo,monospace;white-space:pre-wrap;z-index:99';
+  d.textContent = 'Errore del gioco: ' + m + ' (riga ' + l + ':' + c + ') — WebKit: ' + navigator.userAgent;
+  (document.body || document.documentElement).appendChild(d);
+};
+</script>
 </head>
 <body>
+<div id="boot" style="position:fixed;left:12px;top:10px;font:12px Helvetica,Arial,sans-serif;color:rgba(255,255,255,.7);z-index:98">Caricamento del cantiere…</div>
 <div id="wrap"><canvas id="c" width="1280" height="720" tabindex="0"></canvas></div>
 <div id="picker" role="listbox" aria-label="Scegli il personaggio"></div>
 <script>
@@ -1039,11 +1049,17 @@ window.CANTIERE = {
   _t: { tick, newRun, loadLevel, tile, st: () => ({ phase, levelKey, px, py, vx, vy, onGround, lives, form, mode, stamps, total, bossDef, bossAct, cause, mobs, projs, plats, ph, helmet, found, warpTo, ride }),
         draw, setPhase: p => { phase = p; }, keys, setName: n => { people = [{ name: n, face: null }]; selected = 0; } }
 };
+window.__cantiereOK = true;
 }
 
 </script>
 <script>
 (function () {
+  var b = document.getElementById('boot');
+  if (b) {
+    if (window.__cantiereOK) b.style.display = 'none';
+    else b.textContent = 'Il gioco non è partito su questo Mac (vedi l\'errore in basso, se c\'è).';
+  }
   var c = document.getElementById('c');
   function fit() {
     var w = innerWidth, h = innerHeight, s = Math.min(w / 16, h / 9);
