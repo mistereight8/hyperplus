@@ -8,10 +8,10 @@
 html,body{margin:0;height:100%;background:#0d2a4e;overflow:hidden;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;color:#fff}
 #wrap{position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center}
 canvas{display:block;background:#1b4a87;outline:none}
-#picker{position:absolute;left:0;top:0;right:0;bottom:0;display:none;flex-wrap:wrap;align-content:center;justify-content:center;gap:10px;padding:30px;background:rgba(13,42,78,.92);overflow:auto}
-.pick{display:flex;align-items:center;gap:12px;width:260px;min-height:56px;padding:8px 12px;border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;font:inherit;font-size:15px;cursor:pointer;text-align:left}
+#picker{position:absolute;left:0;top:0;right:0;bottom:0;display:none;flex-wrap:wrap;align-content:center;justify-content:center;padding:30px;background:rgba(13,42,78,.92);overflow:auto}
+.pick{display:flex;align-items:center;margin:5px;width:260px;min-height:56px;padding:8px 12px;border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;font:inherit;font-size:15px;cursor:pointer;text-align:left}
 .pick.on,.pick:hover,.pick:focus{background:#fff;color:#0d2a4e;outline:none}
-.pick img,.pick span{width:40px;height:40px;object-fit:cover;flex:none;border:1px solid currentColor;display:flex;align-items:center;justify-content:center;font-weight:700}
+.pick img,.pick span{margin-right:12px;width:40px;height:40px;object-fit:cover;flex:none;border:1px solid currentColor;display:flex;align-items:center;justify-content:center;font-weight:700}
 </style>
 </head>
 <body>
@@ -1000,7 +1000,8 @@ function logical(e) {
   const r = cv.getBoundingClientRect();
   return { x: (e.clientX - r.left) / r.width * LW, y: (e.clientY - r.top) / r.height * LH };
 }
-cv.addEventListener('pointerdown', e => {
+// Safari 12 (Mojave) non ha i pointer event: lì si usa il clic del mouse
+cv.addEventListener(window.PointerEvent ? 'pointerdown' : 'mousedown', e => {
   unlockAudio();
   if (phase === 'title') {
     const p = logical(e);
