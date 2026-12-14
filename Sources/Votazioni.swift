@@ -1,0 +1,1024 @@
+import Cocoa
+
+// Confronto di immagini e votazioni.
+// - "confronto": 2–6 alternative (A, B, C…), un voto a testa, voto palese o al buio.
+// - "match": moodboard di molte immagini; ognuno le sfoglia e per ciascuna sceglie
+//   Mi piace / Scarta / Preferita / Da approfondire. Alla fine si vedono le percentuali di consenso.
+// Le immagini partono tutte insieme in un unico .zip (un solo invio, con ripresa); voti e commenti
+// sono messaggi brevi che arrivano a tutti i membri della conversazione.
+// Anonimato: l'app non mostra mai chi ha votato cosa, ma ogni voto parte dal Mac di chi vota.
+
+struct Poll: Codable {
+    var id: String
+    var convKey: String
+    var by: String
+    var byName: String
+    var date: Date
+    var kind: String          // "confronto" | "match"
+    var title: String
+    var files: [String]       // nomi dei file nella cartella della votazione, in ordine
+    var names: [String]       // nomi originali (didascalie)
+    var blind: Bool
+    var closed: Bool? = nil
+}
+
+struct PollVote: Codable {
+    var poll: String
+    var voter: String
+    var choice: Int? = nil    // confronto: indice dell'immagine scelta
+    var marks: [Int]? = nil   // match: per immagine 0 = da vedere, 1 = mi piace, 2 = preferita, 3 = da approfondire, -1 = scarta
+    var date: Date
+}
+
+struct PollNote: Codable {
+    var id: String
+    var poll: String
+    var image: Int
+    var x: Double             // punto commentato, 0…1 da sinistra
+    var y: Double             // 0…1 dal basso
+    var text: String
+    var by: String
+    var byName: String
+    var date: Date
+}
+
+private struct PollStore: Codable {
+    var polls: [String: Poll] = [:]
+    var votes: [String: [String: PollVote]] = [:]   // votazione -> votante -> voto
+    var notes: [String: [PollNote]] = [:]
+}
+
+extension Notification.Name {
+    static let votazioniChanged = Notification.Name("HyperplusVotazioniChanged")
+}
+
+final class Votazioni {
+    static let shared = Votazioni()
+    static let letters = ["A", "B", "C", "D", "E", "F", "G", "H"]
+    private var core: AppCore { return AppCore.shared }
+    private let base = Store.shared.dir.appendingPathComponent("votazioni", isDirectory: true)
+    private var url: URL { return base.appendingPathComponent("votazioni.json") }
+    private var data = PollStore()
+    private var imageCache: [String: NSImage] = [:]
+
+    private init() {
+        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        if let d = try? Data(contentsOf: url), let v = try? JSONDecoder().decode(PollStore.self, from: d) { data = v }
+    }
+
+    private func save() {
+        if let d = try? JSONEncoder().encode(data) { try? d.write(to: url, options: .atomic) }
+        NotificationCenter.default.post(name: .votazioniChanged, object: nil)
+    }
+
+    func poll(_ id: String) -> Poll? { return data.polls[id] }
+    func votes(_ id: String) -> [PollVote] { return Array((data.votes[id] ?? [:]).values) }
+    func myVote(_ id: String) -> PollVote? { return data.votes[id]?[core.myId] }
+    func notes(_ id: String) -> [PollNote] { return (data.notes[id] ?? []).sorted { $0.date < $1.date } }
+
+    func folder(_ id: String) -> URL { return base.appendingPathComponent(id, isDirectory: true) }
+
+    func image(_ p: Poll, _ i: Int) -> NSImage? {
+        guard i >= 0, i < p.files.count else { return nil }
+        let k = p.id + "/" + p.files[i]
+        if let im = imageCache[k] { return im }
+        let im = NSImage(contentsOf: folder(p.id).appendingPathComponent(p.files[i]))
+        imageCache[k] = im
+        return im
+    }
+
+    /// Quanti dovrebbero votare: i membri della conversazione, me compreso.
+    func expected(_ p: Poll) -> Int {
+        guard let c = ConvRef(key: p.convKey) else { return 1 }
+        switch c.kind {
+        case .all: return core.store.peers.count + 1
+        case .group: return core.store.groups[c.id]?.members.count ?? 1
+        case .direct: return 2
+        }
+    }
+
+    /// Risultati visibili: votazione chiusa, oppure hanno votato tutti; nel voto palese, dopo aver votato.
+    func revealed(_ p: Poll) -> Bool {
+        if p.closed == true { return true }
+        let n = completedVoters(p)
+        if n >= expected(p) { return true }
+        if !p.blind && p.kind == "confronto" && myVote(p.id)?.choice != nil { return true }
+        return false
+    }
+
+    /// Chi ha finito di votare (nel match: chi ha giudicato tutte le immagini).
+    func completedVoters(_ p: Poll) -> Int {
+        return votes(p.id).filter { v in
+            if p.kind == "match" { return (v.marks ?? []).count == p.files.count && !(v.marks ?? []).contains(0) }
+            return v.choice != nil
+        }.count
+    }
+
+    func statusText(_ p: Poll) -> String {
+        let n = completedVoters(p), e = expected(p)
+        if p.closed == true { return "Chiusa · \(n) " + (n == 1 ? "voto" : "voti") }
+        if revealed(p) && n >= e { return "Hanno votato tutti" }
+        return (p.blind ? "Al buio · " : "") + "\(n)/\(e) hanno votato"
+    }
+
+    // MARK: Creazione e invio
+
+    func create(kind: String, title: String, urls: [URL], blind: Bool, in c: ConvRef) {
+        let id = UUID().uuidString
+        let dir = folder(id)
+        let fm = FileManager.default
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        var files: [String] = [], names: [String] = []
+        for (i, u) in urls.enumerated() {
+            let ext = u.pathExtension.lowercased()
+            let name = String(format: "%02d", i + 1) + (ext.isEmpty ? "" : "." + ext)
+            do { try fm.copyItem(at: u, to: dir.appendingPathComponent(name)) } catch { continue }
+            files.append(name)
+            names.append(u.deletingPathExtension().lastPathComponent)
+        }
+        guard files.count >= 2 else {
+            core.alert("Servono almeno due immagini leggibili.")
+            return
+        }
+        let p = Poll(id: id, convKey: c.key, by: core.myId, byName: core.myName, date: Date(), kind: kind,
+                     title: title, files: files, names: names, blind: blind)
+        data.polls[id] = p
+        save()
+        // pacchetto unico da inviare
+        let zip = Store.shared.outbox.appendingPathComponent(id, isDirectory: true).appendingPathComponent("votazione-" + String(id.prefix(8)) + ".zip")
+        DispatchQueue.global(qos: .userInitiated).async {
+            try? fm.createDirectory(at: zip.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let pr = Process()
+            pr.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+            pr.arguments = ["-c", "-k", dir.path, zip.path]
+            var ok = false
+            do { try pr.run(); pr.waitUntilExit(); ok = pr.terminationStatus == 0 } catch {}
+            DispatchQueue.main.async {
+                if ok {
+                    AppCore.shared.sendPoll(p, zip: zip, to: c)
+                } else {
+                    AppCore.shared.alert("Non riesco a preparare le immagini della votazione.")
+                }
+            }
+        }
+        PollWindowController.open(id)
+    }
+
+    /// Arrivato lo .zip di una votazione: si estrae nella sua cartella e compare in chat.
+    func receiveZip(_ h: WireHeader, _ p0: Poll, _ zip: URL) {
+        if data.polls[p0.id] != nil { try? FileManager.default.removeItem(at: zip); return }   // invio ritentato
+        var p = p0
+        let c = core.convOf(h)
+        p.convKey = c.key
+        let dir = folder(p.id)
+        DispatchQueue.global(qos: .userInitiated).async {
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let pr = Process()
+            pr.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+            pr.arguments = ["-x", "-k", zip.path, dir.path]
+            var ok = false
+            do { try pr.run(); pr.waitUntilExit(); ok = pr.terminationStatus == 0 } catch {}
+            try? FileManager.default.removeItem(at: zip)
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self, ok else { return }
+                self.data.polls[p.id] = p
+                self.save()
+                var item = ChatItem(id: h.msgId ?? UUID().uuidString, date: h.date ?? Date(), fromId: h.fromId, fromName: h.fromName,
+                                    text: (p.kind == "match" ? "♡ Moodboard: " : "▦ Confronto: ") + p.title,
+                                    fileName: nil, filePath: nil, fileSize: nil, outgoing: false)
+                item.pollId = p.id
+                self.core.receivedExtra(item, in: c, body: (p.kind == "match" ? "♡ Moodboard da votare: " : "▦ Confronto da votare: ") + p.title)
+            }
+        }
+    }
+
+    private func broadcast(_ type: String, _ p: Poll, _ fill: (inout WireHeader) -> Void) {
+        guard let c = ConvRef(key: p.convKey) else { return }
+        for peer in core.recipients(for: c) {
+            var h = WireHeader(type: type, fromId: core.myId, fromName: core.myName)
+            h.conv = c
+            if c.kind == .group { h.group = core.store.groups[c.id] }
+            fill(&h)
+            core.queueExtra(h, to: peer, conv: c)
+        }
+    }
+
+    // MARK: Voti, commenti, chiusura
+
+    func vote(_ pollId: String, choice: Int? = nil, marks: [Int]? = nil) {
+        guard let p = data.polls[pollId], p.closed != true else { return }
+        let wasRevealed = revealed(p)
+        var v = data.votes[pollId]?[core.myId] ?? PollVote(poll: pollId, voter: core.myId, date: Date())
+        if let ch = choice { v.choice = ch }
+        if let m = marks { v.marks = m }
+        v.date = Date()
+        data.votes[pollId, default: [:]][core.myId] = v
+        save()
+        broadcast("pollvote", p) { $0.vote = v }
+        if !wasRevealed && revealed(p) { revealNow(p) }
+    }
+
+    func addNote(_ pollId: String, image: Int, x: Double, y: Double, text: String) {
+        guard let p = data.polls[pollId] else { return }
+        let n = PollNote(id: UUID().uuidString, poll: pollId, image: image, x: x, y: y, text: text,
+                         by: core.myId, byName: core.myName, date: Date())
+        data.notes[pollId, default: []].append(n)
+        save()
+        broadcast("pollnote", p) { $0.note = n }
+    }
+
+    func close(_ pollId: String) {
+        guard var p = data.polls[pollId], p.by == core.myId, p.closed != true else { return }
+        p.closed = true
+        data.polls[pollId] = p
+        save()
+        broadcast("pollclose", p) { h in h.text = pollId }
+        revealNow(p)
+    }
+
+    func receive(_ h: WireHeader) {
+        switch h.type {
+        case "pollvote":
+            guard let v = h.vote, v.voter == h.fromId, let p = data.polls[v.poll] else { return }
+            let was = revealed(p)
+            data.votes[v.poll, default: [:]][v.voter] = v
+            save()
+            if !was && revealed(p) { revealNow(p) }
+        case "pollnote":
+            guard let n = h.note, n.by == h.fromId, data.polls[n.poll] != nil,
+                  !(data.notes[n.poll] ?? []).contains(where: { $0.id == n.id }) else { return }
+            data.notes[n.poll, default: []].append(n)
+            save()
+        case "pollclose":
+            guard let id = h.text, var p = data.polls[id], p.by == h.fromId, p.closed != true else { return }
+            p.closed = true
+            data.polls[id] = p
+            save()
+            revealNow(p)
+        default:
+            break
+        }
+    }
+
+    /// Risultati svelati: se la finestra è aperta parte l'animazione, altrimenti una notifica.
+    private func revealNow(_ p: Poll) {
+        if let c = ConvRef(key: p.convKey) {
+            core.systemLine((p.kind == "match" ? "♡ " : "▦ ") + p.title + ": risultati visibili", in: c)
+        }
+        if !PollWindowController.reveal(p.id) {
+            core.notifySimple(title: (p.kind == "match" ? "Moodboard: " : "Confronto: ") + p.title, body: "Risultati visibili: apri la chat per vederli.")
+        }
+    }
+
+    // MARK: Risultati
+
+    /// Confronto: voti per immagine.
+    func tally(_ p: Poll) -> [Int] {
+        var t = [Int](repeating: 0, count: p.files.count)
+        for v in votes(p.id) { if let c = v.choice, c >= 0, c < t.count { t[c] += 1 } }
+        return t
+    }
+
+    struct MatchRow { var index: Int; var like: Int; var fav: Int; var deep: Int; var no: Int; var consensus: Double }
+
+    /// Match: per immagine, consenso = (mi piace + preferita) / chi l'ha giudicata.
+    func matchRows(_ p: Poll) -> [MatchRow] {
+        var rows: [MatchRow] = []
+        for i in 0..<p.files.count {
+            var r = MatchRow(index: i, like: 0, fav: 0, deep: 0, no: 0, consensus: 0)
+            for v in votes(p.id) {
+                guard let m = v.marks, i < m.count else { continue }
+                switch m[i] { case 1: r.like += 1; case 2: r.fav += 1; case 3: r.deep += 1; case -1: r.no += 1; default: break }
+            }
+            let n = r.like + r.fav + r.deep + r.no
+            r.consensus = n == 0 ? 0 : Double(r.like + r.fav) / Double(n)
+            rows.append(r)
+        }
+        return rows.sorted { $0.consensus != $1.consensus ? $0.consensus > $1.consensus : $0.fav > $1.fav }
+    }
+
+    func label(_ p: Poll, _ i: Int) -> String {
+        if p.kind == "match" { return p.names[safe: i] ?? "\(i + 1)" }
+        return (Votazioni.letters[safe: i] ?? "\(i + 1)") + (p.names[safe: i].map { "  ·  " + $0 } ?? "")
+    }
+
+    /// Prima finestra: tipo, titolo, immagini.
+    func askNew(in c: ConvRef, match: Bool) {
+        let p = NSOpenPanel()
+        p.allowsMultipleSelection = true
+        p.canChooseDirectories = false
+        p.allowedFileTypes = ["jpg", "jpeg", "png", "tif", "tiff", "heic", "gif", "bmp", "pdf"]
+        p.message = match ? "Scegli le immagini della moodboard (fino a 40)." : "Scegli da 2 a 6 immagini da confrontare (A, B, C…)."
+        p.prompt = "Avanti"
+        NSApp.activate(ignoringOtherApps: true)
+        guard p.runModal() == .OK else { return }
+        var urls = p.urls.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+        let maxN = match ? 40 : 6
+        if urls.count < 2 { core.alert("Servono almeno due immagini."); return }
+        if urls.count > maxN { urls = Array(urls.prefix(maxN)); core.alert("Prese le prime \(maxN) immagini.") }
+
+        let v = NSView(frame: NSRect(x: 0, y: 0, width: 320, height: match ? 30 : 58))
+        let t = NSTextField(frame: NSRect(x: 0, y: v.frame.height - 26, width: 320, height: 24))
+        t.placeholderString = match ? "es. Moodboard materiali hall" : "es. Inquadratura render facciata"
+        v.addSubview(t)
+        var blindBox: NSButton?
+        if !match {
+            let b = NSButton(checkboxWithTitle: "Al buio: nessuno vede i voti fino alla chiusura", target: nil, action: nil)
+            b.frame = NSRect(x: 0, y: 0, width: 320, height: 22)
+            b.state = .on
+            v.addSubview(b)
+            blindBox = b
+        }
+        let a = NSAlert()
+        a.messageText = match ? "Nuova moodboard (\(urls.count) immagini)" : "Nuovo confronto (\(urls.count) immagini)"
+        a.informativeText = match
+            ? "Ognuno sfoglia le immagini per conto suo: → mi piace, ← scarta, ↑ preferita, ↓ da approfondire. Le percentuali si vedono quando hanno finito tutti o quando chiudi."
+            : "L'app non mostra mai chi ha votato cosa. Al buio, i risultati compaiono solo alla chiusura (o quando hanno votato tutti)."
+        a.accessoryView = v
+        a.addButton(withTitle: "Invia")
+        a.addButton(withTitle: "Annulla")
+        a.window.initialFirstResponder = t
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        var title = t.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        if title.isEmpty { title = match ? "Moodboard" : "Confronto" }
+        // i PDF diventano immagini (prima pagina)
+        let ready = urls.map { Votazioni.imageFile($0) }
+        create(kind: match ? "match" : "confronto", title: title, urls: ready, blind: match ? true : (blindBox?.state == .on), in: c)
+    }
+
+    /// PDF → PNG della prima pagina (in una cartella temporanea); le immagini restano come sono.
+    static func imageFile(_ u: URL) -> URL {
+        guard u.pathExtension.lowercased() == "pdf", let doc = CGPDFDocument(u as CFURL), let page = doc.page(at: 1) else { return u }
+        let box = page.getBoxRect(.cropBox)
+        let scale = min(3000 / max(box.width, box.height), 4)
+        let w = Int(box.width * scale), h = Int(box.height * scale)
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return u }
+        ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        ctx.scaleBy(x: scale, y: scale)
+        ctx.translateBy(x: -box.minX, y: -box.minY)
+        ctx.drawPDFPage(page)
+        guard let img = ctx.makeImage() else { return u }
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        let dest = out.appendingPathComponent(u.deletingPathExtension().lastPathComponent + ".png")
+        let rep = NSBitmapImageRep(cgImage: img)
+        guard let png = rep.representation(using: .png, properties: [:]), (try? png.write(to: dest)) != nil else { return u }
+        return dest
+    }
+}
+
+extension Array {
+    subscript(safe i: Int) -> Element? { return i >= 0 && i < count ? self[i] : nil }
+}
+
+// MARK: - Ingrandimento condiviso
+
+/// Stesso ingrandimento e stesso punto per tutte le immagini della finestra.
+final class ZoomState {
+    var scale: CGFloat = 1
+    var center = CGPoint(x: 0.5, y: 0.5)   // punto dell'immagine al centro, 0…1
+    var views: [NSView] = []
+
+    func clamp() {
+        scale = min(max(scale, 1), 12)
+        let h = 0.5 / scale
+        center.x = min(max(center.x, h), 1 - h)
+        center.y = min(max(center.y, h), 1 - h)
+    }
+
+    func changed() { clamp(); views.forEach { $0.needsDisplay = true } }
+    func reset() { scale = 1; center = CGPoint(x: 0.5, y: 0.5); changed() }
+}
+
+/// Rettangolo in cui disegnare l'immagine: adattata al riquadro, poi ingrandita intorno al centro condiviso.
+private func zoomedRect(_ img: NSImage, in fit: NSRect, _ z: ZoomState) -> (NSRect, NSRect) {
+    let s = img.size
+    guard s.width > 0, s.height > 0 else { return (fit, fit) }
+    let k = min(fit.width / s.width, fit.height / s.height)
+    let base = NSRect(x: fit.midX - s.width * k / 2, y: fit.midY - s.height * k / 2, width: s.width * k, height: s.height * k)
+    let w = base.width * z.scale, h = base.height * z.scale
+    let r = NSRect(x: base.midX - z.center.x * w, y: base.midY - z.center.y * h, width: w, height: h)
+    return (base, r)
+}
+
+/// Un'immagine con lettera, ingrandimento condiviso e punti commentati.
+final class ImagePane: NSView {
+    var image: NSImage?
+    var letter = ""
+    var caption = ""
+    var chosen = false
+    var pins: [(n: Int, x: Double, y: Double, text: String)] = [] { didSet { updateTips() } }
+    let zoom: ZoomState
+    var onComment: ((Double, Double) -> Void)?
+    private var dragStart: NSPoint?
+
+    init(frame: NSRect, zoom: ZoomState) {
+        self.zoom = zoom
+        super.init(frame: frame)
+        zoom.views.append(self)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) non usato") }
+
+    private var fitRect: NSRect { return NSRect(x: 6, y: 18, width: max(1, bounds.width - 12), height: max(1, bounds.height - 24)) }
+
+    override func draw(_ dirtyRect: NSRect) {
+        Style.ink.withAlphaComponent(0.04).setFill()
+        NSBezierPath.fill(bounds)
+        let fit = fitRect
+        if let img = image {
+            let (base, r) = zoomedRect(img, in: fit, zoom)
+            NSGraphicsContext.saveGraphicsState()
+            NSBezierPath(rect: base).addClip()
+            img.draw(in: r, from: .zero, operation: .sourceOver, fraction: 1)
+            for p in pins {
+                let pt = NSPoint(x: r.minX + CGFloat(p.x) * r.width, y: r.minY + CGFloat(p.y) * r.height)
+                let c = NSRect(x: pt.x - 9, y: pt.y - 9, width: 18, height: 18)
+                Style.accent.setFill()
+                NSBezierPath(ovalIn: c).fill()
+                NSColor.white.setStroke()
+                let o = NSBezierPath(ovalIn: c.insetBy(dx: 0.5, dy: 0.5)); o.lineWidth = 1; o.stroke()
+                let t = NSAttributedString(string: "\(p.n)", attributes: [.font: Style.font(10, medium: true), .foregroundColor: NSColor.white])
+                t.draw(at: NSPoint(x: pt.x - t.size().width / 2, y: pt.y - t.size().height / 2))
+            }
+            NSGraphicsContext.restoreGraphicsState()
+        }
+        if !letter.isEmpty {
+            let t = NSAttributedString(string: " " + letter + " ", attributes: [
+                .font: Style.font(13, medium: true), .foregroundColor: Style.paper, .backgroundColor: Style.ink])
+            t.draw(at: NSPoint(x: 10, y: bounds.height - 24))
+        }
+        if !caption.isEmpty {
+            let p = NSMutableParagraphStyle(); p.lineBreakMode = .byTruncatingTail
+            NSAttributedString(string: caption, attributes: [.font: Style.font(10.5), .foregroundColor: Style.muted, .paragraphStyle: p])
+                .draw(in: NSRect(x: 10, y: 2, width: bounds.width - 20, height: 14))
+        }
+        let border = NSBezierPath(rect: bounds.insetBy(dx: chosen ? 1.5 : 0.5, dy: chosen ? 1.5 : 0.5))
+        border.lineWidth = chosen ? 3 : 1
+        (chosen ? Style.accent : Style.ink.withAlphaComponent(0.25)).setStroke()
+        border.stroke()
+    }
+
+    private func updateTips() {
+        removeAllToolTips()
+        needsDisplay = true
+    }
+
+    /// Punto dell'immagine (0…1) sotto il mouse.
+    private func imagePoint(_ e: NSEvent) -> (Double, Double)? {
+        guard let img = image else { return nil }
+        let (base, r) = zoomedRect(img, in: fitRect, zoom)
+        let p = convert(e.locationInWindow, from: nil)
+        guard base.contains(p) else { return nil }
+        return (Double((p.x - r.minX) / r.width), Double((p.y - r.minY) / r.height))
+    }
+
+    override func scrollWheel(with e: NSEvent) {
+        let d = e.hasPreciseScrollingDeltas ? e.scrollingDeltaY * 0.01 : e.scrollingDeltaY * 0.08
+        zoomBy(1 + d, at: e)
+    }
+
+    override func magnify(with e: NSEvent) { zoomBy(1 + e.magnification, at: e) }
+
+    private func zoomBy(_ f: CGFloat, at e: NSEvent) {
+        let before = imagePoint(e)
+        zoom.scale *= f
+        zoom.clamp()
+        // il punto sotto il mouse resta fermo
+        if let b = before, let img = image {
+            let (base, _) = zoomedRect(img, in: fitRect, zoom)
+            let p = convert(e.locationInWindow, from: nil)
+            zoom.center.x = CGFloat(b.0) - (p.x - base.midX) / (base.width * zoom.scale)
+            zoom.center.y = CGFloat(b.1) - (p.y - base.midY) / (base.height * zoom.scale)
+        }
+        zoom.changed()
+    }
+
+    override func mouseDown(with e: NSEvent) {
+        dragStart = convert(e.locationInWindow, from: nil)
+        if e.clickCount == 2 { zoom.reset() }
+    }
+
+    override func mouseDragged(with e: NSEvent) {
+        guard let s = dragStart, let img = image else { return }
+        let p = convert(e.locationInWindow, from: nil)
+        let (base, _) = zoomedRect(img, in: fitRect, zoom)
+        zoom.center.x -= (p.x - s.x) / (base.width * zoom.scale)
+        zoom.center.y -= (p.y - s.y) / (base.height * zoom.scale)
+        dragStart = p
+        zoom.changed()
+    }
+
+    override func menu(for e: NSEvent) -> NSMenu? {
+        guard onComment != nil, let pt = imagePoint(e) else { return nil }
+        let m = NSMenu()
+        let i = NSMenuItem(title: "Commenta questo punto…", action: #selector(commentHere(_:)), keyEquivalent: "")
+        i.target = self
+        i.representedObject = [pt.0, pt.1]
+        m.addItem(i)
+        return m
+    }
+
+    @objc private func commentHere(_ sender: NSMenuItem) {
+        guard let a = sender.representedObject as? [Double], a.count == 2 else { return }
+        onComment?(a[0], a[1])
+    }
+}
+
+/// Due immagini sovrapposte con un divisore scorrevole.
+final class SplitPane: NSView {
+    var left: NSImage?
+    var right: NSImage?
+    var leftLabel = "A"
+    var rightLabel = "B"
+    var divider: CGFloat = 0.5
+    let zoom: ZoomState
+    private var mode = 0   // 1 = sposta il divisore, 2 = sposta l'immagine
+    private var last: NSPoint?
+
+    init(frame: NSRect, zoom: ZoomState) {
+        self.zoom = zoom
+        super.init(frame: frame)
+        zoom.views.append(self)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) non usato") }
+
+    private var fit: NSRect { return bounds.insetBy(dx: 6, dy: 6) }
+
+    override func draw(_ dirtyRect: NSRect) {
+        Style.ink.withAlphaComponent(0.04).setFill()
+        NSBezierPath.fill(bounds)
+        let x = bounds.minX + bounds.width * divider
+        if let r = right {
+            let (base, rr) = zoomedRect(r, in: fit, zoom)
+            NSGraphicsContext.saveGraphicsState()
+            NSBezierPath(rect: base).addClip()
+            r.draw(in: rr, from: .zero, operation: .sourceOver, fraction: 1)
+            NSGraphicsContext.restoreGraphicsState()
+        }
+        if let l = left {
+            let (base, lr) = zoomedRect(l, in: fit, zoom)
+            NSGraphicsContext.saveGraphicsState()
+            NSBezierPath(rect: NSRect(x: base.minX, y: base.minY, width: max(0, x - base.minX), height: base.height)).addClip()
+            Style.paper.setFill()
+            NSBezierPath.fill(base)
+            l.draw(in: lr, from: .zero, operation: .sourceOver, fraction: 1)
+            NSGraphicsContext.restoreGraphicsState()
+        }
+        Style.paper.setFill()
+        NSBezierPath.fill(NSRect(x: x - 1, y: bounds.minY, width: 2, height: bounds.height))
+        Style.ink.setFill()
+        let knob = NSRect(x: x - 9, y: bounds.midY - 18, width: 18, height: 36)
+        NSBezierPath(roundedRect: knob, xRadius: 9, yRadius: 9).fill()
+        let arrows = NSAttributedString(string: "‹›", attributes: [.font: Style.font(12, medium: true), .foregroundColor: Style.paper])
+        arrows.draw(at: NSPoint(x: x - arrows.size().width / 2, y: bounds.midY - arrows.size().height / 2))
+        for (t, px) in [(leftLabel, CGFloat(10)), (rightLabel, bounds.width - 30)] {
+            NSAttributedString(string: " " + t + " ", attributes: [.font: Style.font(13, medium: true), .foregroundColor: Style.paper,
+                                                                    .backgroundColor: Style.ink]).draw(at: NSPoint(x: px, y: bounds.height - 24))
+        }
+    }
+
+    override func mouseDown(with e: NSEvent) {
+        let p = convert(e.locationInWindow, from: nil)
+        if e.clickCount == 2 { zoom.reset(); return }
+        let x = bounds.width * divider
+        mode = abs(p.x - x) < 24 || zoom.scale <= 1.01 ? 1 : 2
+        last = p
+        if mode == 1 { divider = min(max(p.x / bounds.width, 0), 1); needsDisplay = true }
+    }
+
+    override func mouseDragged(with e: NSEvent) {
+        let p = convert(e.locationInWindow, from: nil)
+        if mode == 1 {
+            divider = min(max(p.x / bounds.width, 0), 1)
+            needsDisplay = true
+        } else if let l = last, let img = left ?? right {
+            let (base, _) = zoomedRect(img, in: fit, zoom)
+            zoom.center.x -= (p.x - l.x) / (base.width * zoom.scale)
+            zoom.center.y -= (p.y - l.y) / (base.height * zoom.scale)
+            zoom.changed()
+        }
+        last = p
+    }
+
+    override func scrollWheel(with e: NSEvent) {
+        let d = e.hasPreciseScrollingDeltas ? e.scrollingDeltaY * 0.01 : e.scrollingDeltaY * 0.08
+        zoom.scale *= 1 + d
+        zoom.changed()
+    }
+
+    override func magnify(with e: NSEvent) {
+        zoom.scale *= 1 + e.magnification
+        zoom.changed()
+    }
+}
+
+/// Barre dei risultati, che crescono quando si svelano.
+final class BarsView: NSView {
+    var rows: [(label: String, value: Double, text: String, best: Bool)] = []
+    private var progress: CGFloat = 1
+    private var timer: Timer?
+
+    override var isFlipped: Bool { return true }
+
+    func animate() {
+        progress = 0
+        timer?.invalidate()
+        let start = Date()
+        timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] t in
+            guard let self = self else { t.invalidate(); return }
+            let x = min(1, CGFloat(Date().timeIntervalSince(start) / 0.9))
+            self.progress = 1 - pow(1 - x, 3)
+            self.needsDisplay = true
+            if x >= 1 { t.invalidate() }
+        }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        var y: CGFloat = 4
+        let maxV = max(rows.map { $0.value }.max() ?? 1, 0.0001)
+        for r in rows {
+            let p = NSMutableParagraphStyle(); p.lineBreakMode = .byTruncatingTail
+            NSAttributedString(string: r.label, attributes: [.font: Style.font(11.5, medium: r.best), .foregroundColor: Style.ink, .paragraphStyle: p])
+                .draw(in: NSRect(x: 0, y: y, width: bounds.width - 60, height: 15))
+            NSAttributedString(string: r.text, attributes: [.font: Style.font(11.5, medium: r.best), .foregroundColor: r.best ? Style.accent : Style.muted])
+                .draw(at: NSPoint(x: bounds.width - 56, y: y))
+            let w = (bounds.width) * CGFloat(r.value / maxV) * progress
+            Style.ink.withAlphaComponent(0.08).setFill()
+            NSBezierPath.fill(NSRect(x: 0, y: y + 18, width: bounds.width, height: 7))
+            (r.best ? Style.accent : Style.ink).setFill()
+            NSBezierPath.fill(NSRect(x: 0, y: y + 18, width: w, height: 7))
+            y += 34
+        }
+    }
+}
+
+// MARK: - Finestra della votazione
+
+final class PollWindowController: NSObject, NSWindowDelegate {
+    private static var windows: [String: PollWindowController] = [:]
+
+    static func open(_ id: String) {
+        if let w = windows[id] { w.show(); return }
+        guard Votazioni.shared.poll(id) != nil else { AppCore.shared.alert("Questa votazione non è più su questo Mac."); return }
+        let w = PollWindowController(id)
+        windows[id] = w
+        w.show()
+    }
+
+    /// true se la finestra è aperta (e allora parte l'animazione dei risultati).
+    static func reveal(_ id: String) -> Bool {
+        guard let w = windows[id], w.window.isVisible else { return false }
+        w.rebuild(animate: true)
+        return true
+    }
+
+    private let id: String
+    private let window: NSWindow
+    private let content = FlatPaperView(frame: .zero)
+    private let zoom = ZoomState()
+    private let thumbZoom = ZoomState()
+    private var mode = 0        // confronto: 0 griglia, 1 due a confronto
+    private var leftIdx = 0, rightIdx = 1
+    private var cursor = 0      // match: immagine corrente
+    private var core: AppCore { return AppCore.shared }
+    private var keyMonitor: Any?
+
+    private init(_ id: String) {
+        self.id = id
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
+                          styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+        super.init()
+        window.minSize = NSSize(width: 820, height: 560)
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        window.contentView = content
+        window.center()
+        if let p = Votazioni.shared.poll(id), p.kind == "match", let v = Votazioni.shared.myVote(id), let m = v.marks {
+            cursor = m.firstIndex(of: 0) ?? (m.count < p.files.count ? m.count : 0)
+        }
+        NotificationCenter.default.addObserver(self, selector: #selector(dataChanged), name: .votazioniChanged, object: nil)
+        // match: frecce della tastiera
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
+            guard let self = self, self.window.isKeyWindow, let p = Votazioni.shared.poll(self.id), p.kind == "match" else { return e }
+            switch e.keyCode {
+            case 124: self.mark(1); return nil    // →
+            case 123: self.mark(-1); return nil   // ←
+            case 126: self.mark(2); return nil    // ↑
+            case 125: self.mark(3); return nil    // ↓
+            default: return e
+            }
+        }
+        rebuild(animate: false)
+    }
+
+    func show() {
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        if let m = keyMonitor { NSEvent.removeMonitor(m) }
+        keyMonitor = nil
+        NotificationCenter.default.removeObserver(self)
+        PollWindowController.windows[id] = nil
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        rebuild(animate: false)
+    }
+
+    private var lastRevealed = false
+    private var lastSignature = ""
+
+    @objc private func dataChanged() {
+        guard let p = Votazioni.shared.poll(id) else { return }
+        let rev = Votazioni.shared.revealed(p)
+        let sig = "\(rev)|\(Votazioni.shared.votes(id).count)|\(Votazioni.shared.notes(id).count)|\(p.closed == true)|\(Votazioni.shared.myVote(id)?.choice ?? -9)"
+        guard sig != lastSignature else { return }
+        rebuild(animate: rev && !lastRevealed)
+    }
+
+    // MARK: Costruzione
+
+    @discardableResult
+    private func label(_ s: String, _ size: CGFloat, medium: Bool = false, color: NSColor = Style.ink, frame: NSRect) -> NSTextField {
+        let l = NSTextField(labelWithString: s)
+        l.font = Style.font(size, medium: medium)
+        l.textColor = color
+        l.lineBreakMode = .byTruncatingTail
+        l.frame = frame
+        content.addSubview(l)
+        return l
+    }
+
+    @discardableResult
+    private func textButton(_ s: String, _ frame: NSRect, _ f: @escaping () -> Void) -> TextButton {
+        let b = TextButton(s, size: 11.5, frame: frame)
+        b.onClick = f
+        content.addSubview(b)
+        return b
+    }
+
+    func rebuild(animate: Bool) {
+        guard let p = Votazioni.shared.poll(id) else { window.close(); return }
+        let vz = Votazioni.shared
+        let rev = vz.revealed(p)
+        lastRevealed = rev
+        lastSignature = "\(rev)|\(vz.votes(id).count)|\(vz.notes(id).count)|\(p.closed == true)|\(vz.myVote(id)?.choice ?? -9)"
+        zoom.views = []
+        thumbZoom.views = []
+        content.subviews.forEach { $0.removeFromSuperview() }
+        content.frame = window.contentView?.bounds ?? content.frame
+        let W = content.bounds.width, H = content.bounds.height
+        window.title = (p.kind == "match" ? "Moodboard · " : "Confronto · ") + p.title
+
+        let sideW: CGFloat = 280
+        label(p.title, 19, medium: true, frame: NSRect(x: 24, y: H - 46, width: W - sideW - 60, height: 26))
+        let who = p.by == core.myId ? "tu" : p.byName
+        label("Proposto da " + who + "  ·  " + vz.statusText(p) + (p.blind ? "  ·  voto anonimo" : ""), 11.5, color: Style.muted,
+              frame: NSRect(x: 24, y: H - 66, width: W - sideW - 60, height: 16))
+
+        let main = NSRect(x: 24, y: 64, width: W - sideW - 60, height: H - 64 - 80)
+        if p.kind == "match" { buildMatch(p, main, rev) } else { buildConfronto(p, main) }
+
+        // colonna destra: risultati e commenti
+        let sx = W - sideW - 20
+        let line = RuleView(frame: NSRect(x: sx - 16, y: 20, width: 1, height: H - 40))
+        content.addSubview(line)
+        label("RISULTATI", 10.5, medium: true, color: Style.muted, frame: NSRect(x: sx, y: H - 46, width: sideW, height: 16))
+        var y = H - 60
+        if rev {
+            let bars = BarsView(frame: .zero)
+            if p.kind == "match" {
+                let voters = vz.completedVoters(p)
+                bars.rows = vz.matchRows(p).prefix(10).map { r in
+                    (label: vz.label(p, r.index) + (r.consensus >= 1 && voters > 1 ? "  ♥ match" : ""),
+                     value: r.consensus, text: "\(Int((r.consensus * 100).rounded()))%", best: r.consensus >= 1 && voters > 1)
+                }
+            } else {
+                let t = vz.tally(p), tot = max(t.reduce(0, +), 1), best = t.max() ?? 0
+                bars.rows = t.enumerated().map { i, n in
+                    (label: vz.label(p, i), value: Double(n), text: "\(n) · \(Int((Double(n) / Double(tot) * 100).rounded()))%", best: n == best && n > 0)
+                }
+            }
+            let h = CGFloat(bars.rows.count) * 34 + 6
+            bars.frame = NSRect(x: sx, y: y - h, width: sideW, height: h)
+            content.addSubview(bars)
+            if animate { bars.animate(); if core.soundsOn { NSSound(named: "Glass")?.play() } }
+            y -= h + 14
+        } else {
+            let t = p.blind ? "Al buio: i risultati compaiono quando votano tutti o quando " + (p.by == core.myId ? "chiudi la votazione." : p.byName + " la chiude.")
+                            : "I risultati compaiono dopo il tuo voto."
+            let l = label(t, 11.5, color: Style.muted, frame: NSRect(x: sx, y: y - 48, width: sideW, height: 46))
+            l.maximumNumberOfLines = 3
+            l.lineBreakMode = .byWordWrapping
+            y -= 62
+        }
+        if p.by == core.myId && p.closed != true {
+            _ = textButton("Chiudi la votazione e mostra i risultati", NSRect(x: sx, y: y - 20, width: sideW, height: 18)) { [weak self] in
+                guard let self = self else { return }
+                let a = NSAlert()
+                a.messageText = "Chiudere la votazione?"
+                a.informativeText = "Nessuno potrà più votare; i risultati diventano visibili a tutti."
+                a.addButton(withTitle: "Chiudi e mostra")
+                a.addButton(withTitle: "Annulla")
+                if a.runModal() == .alertFirstButtonReturn { Votazioni.shared.close(self.id) }
+            }
+            y -= 34
+        }
+
+        // commenti sui particolari
+        label("COMMENTI SUI PARTICOLARI", 10.5, medium: true, color: Style.muted, frame: NSRect(x: sx, y: y - 18, width: sideW, height: 16))
+        let notes = vz.notes(id)
+        let sv = NSScrollView(frame: NSRect(x: sx, y: 20, width: sideW, height: max(60, y - 26 - 20)))
+        sv.hasVerticalScroller = true
+        sv.drawsBackground = false
+        sv.borderType = .noBorder
+        let tv = NSTextView(frame: NSRect(x: 0, y: 0, width: sideW, height: 10))
+        tv.isEditable = false
+        tv.drawsBackground = false
+        tv.isVerticallyResizable = true
+        tv.textContainer?.widthTracksTextView = true
+        let s = NSMutableAttributedString()
+        if notes.isEmpty {
+            s.append(Style.label("Clic destro su un punto di un'immagine: \u{201C}Commenta questo punto\u{201D}.", size: 11, color: Style.faint, spacing: 0))
+        }
+        for (n, note) in notes.enumerated() {
+            let head = "\(n + 1)  " + (Votazioni.letters[safe: note.image].map { p.kind == "match" ? (p.names[safe: note.image] ?? $0) : $0 } ?? "") + "  ·  "
+                + (note.by == core.myId ? "tu" : note.byName) + "\n"
+            s.append(NSAttributedString(string: head, attributes: [.font: Style.font(11, medium: true), .foregroundColor: Style.accent]))
+            s.append(NSAttributedString(string: note.text + "\n\n", attributes: [.font: Style.font(12), .foregroundColor: Style.ink]))
+        }
+        tv.textStorage?.setAttributedString(s)
+        sv.documentView = tv
+        content.addSubview(sv)
+
+        label("Rotella o pinch: ingrandisci tutte insieme  ·  trascina: sposta  ·  doppio clic: intera  ·  clic destro: commenta un punto",
+              10.5, color: Style.faint, frame: NSRect(x: 24, y: 20, width: W - sideW - 60, height: 14))
+    }
+
+    private func pins(_ p: Poll, _ i: Int) -> [(n: Int, x: Double, y: Double, text: String)] {
+        return Votazioni.shared.notes(id).enumerated().filter { $0.element.image == i }.map { (n: $0.offset + 1, x: $0.element.x, y: $0.element.y, text: $0.element.text) }
+    }
+
+    private func commentHandler(_ i: Int) -> (Double, Double) -> Void {
+        return { [weak self] x, y in
+            guard let self = self else { return }
+            let a = NSAlert()
+            a.messageText = "Commento su questo punto"
+            let f = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 22))
+            f.placeholderString = "es. il giunto qui è troppo marcato"
+            a.accessoryView = f
+            a.addButton(withTitle: "Aggiungi")
+            a.addButton(withTitle: "Annulla")
+            a.window.initialFirstResponder = f
+            guard a.runModal() == .alertFirstButtonReturn else { return }
+            let t = f.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !t.isEmpty { Votazioni.shared.addNote(self.id, image: i, x: x, y: y, text: t) }
+        }
+    }
+
+    private func buildConfronto(_ p: Poll, _ r: NSRect) {
+        let vz = Votazioni.shared
+        let n = p.files.count
+        let seg = NSSegmentedControl(labels: ["Tutte", "Due a confronto"], trackingMode: .selectOne, target: self, action: #selector(modeChanged(_:)))
+        seg.selectedSegment = mode
+        seg.frame = NSRect(x: r.minX, y: r.maxY + 6, width: 220, height: 24)
+        content.addSubview(seg)
+        let mine = vz.myVote(id)?.choice
+        let canVote = p.closed != true
+
+        if mode == 1 {
+            let letters = (0..<n).map { Votazioni.letters[safe: $0] ?? "\($0 + 1)" }
+            let l = NSPopUpButton(frame: NSRect(x: r.minX + 240, y: r.maxY + 5, width: 70, height: 26), pullsDown: false)
+            l.addItems(withTitles: letters); l.selectItem(at: leftIdx); l.target = self; l.action = #selector(leftChanged(_:))
+            content.addSubview(l)
+            let rr = NSPopUpButton(frame: NSRect(x: r.minX + 320, y: r.maxY + 5, width: 70, height: 26), pullsDown: false)
+            rr.addItems(withTitles: letters); rr.selectItem(at: rightIdx); rr.target = self; rr.action = #selector(rightChanged(_:))
+            content.addSubview(rr)
+            let sp = SplitPane(frame: NSRect(x: r.minX, y: r.minY + 34, width: r.width, height: r.height - 34), zoom: zoom)
+            sp.left = vz.image(p, leftIdx); sp.right = vz.image(p, rightIdx)
+            sp.leftLabel = letters[safe: leftIdx] ?? "A"; sp.rightLabel = letters[safe: rightIdx] ?? "B"
+            content.addSubview(sp)
+            if canVote {
+                for (k, idx) in [leftIdx, rightIdx].enumerated() {
+                    let t = (mine == idx ? "✓ Hai votato " : "Vota ") + (letters[safe: idx] ?? "")
+                    _ = textButton(t, NSRect(x: k == 0 ? r.minX : r.maxX - 120, y: r.minY + 6, width: 120, height: 18)) {
+                        Votazioni.shared.vote(self.id, choice: idx)
+                    }
+                }
+            }
+            return
+        }
+
+        // griglia: 2 → affiancate, 3 → in fila, 4 → 2×2, 5–6 → 3×2
+        let cols = n <= 3 ? n : (n == 4 ? 2 : 3)
+        let rowsN = Int(ceil(Double(n) / Double(cols)))
+        let gap: CGFloat = 10
+        let cellW = (r.width - gap * CGFloat(cols - 1)) / CGFloat(cols)
+        let cellH = (r.height - gap * CGFloat(rowsN - 1)) / CGFloat(rowsN)
+        for i in 0..<n {
+            let c = i % cols, row = i / cols
+            let f = NSRect(x: r.minX + CGFloat(c) * (cellW + gap), y: r.maxY - CGFloat(row + 1) * cellH - CGFloat(row) * gap,
+                           width: cellW, height: cellH)
+            let pane = ImagePane(frame: NSRect(x: f.minX, y: f.minY + 24, width: f.width, height: f.height - 24), zoom: zoom)
+            pane.image = vz.image(p, i)
+            pane.letter = Votazioni.letters[safe: i] ?? "\(i + 1)"
+            pane.caption = p.names[safe: i] ?? ""
+            pane.chosen = mine == i
+            pane.pins = pins(p, i)
+            pane.onComment = commentHandler(i)
+            content.addSubview(pane)
+            if canVote {
+                let t = (mine == i ? "✓ Il tuo voto: " : "Vota ") + pane.letter
+                _ = textButton(t, NSRect(x: f.minX, y: f.minY + 2, width: 150, height: 18)) { [weak self] in
+                    guard let self = self else { return }
+                    Votazioni.shared.vote(self.id, choice: i)
+                }
+            }
+        }
+    }
+
+    @objc private func modeChanged(_ s: NSSegmentedControl) { mode = s.selectedSegment; rebuild(animate: false) }
+    @objc private func leftChanged(_ s: NSPopUpButton) { leftIdx = s.indexOfSelectedItem; rebuild(animate: false) }
+    @objc private func rightChanged(_ s: NSPopUpButton) { rightIdx = s.indexOfSelectedItem; rebuild(animate: false) }
+
+    // MARK: Match
+
+    private func myMarks(_ p: Poll) -> [Int] {
+        var m = Votazioni.shared.myVote(id)?.marks ?? []
+        if m.count < p.files.count { m += [Int](repeating: 0, count: p.files.count - m.count) }
+        return m
+    }
+
+    private func mark(_ v: Int) {
+        guard let p = Votazioni.shared.poll(id), p.closed != true, cursor < p.files.count else { return }
+        var m = myMarks(p)
+        m[cursor] = v
+        cursor = m.firstIndex(of: 0) ?? p.files.count
+        Votazioni.shared.vote(id, marks: m)
+        rebuild(animate: false)
+    }
+
+    private func buildMatch(_ p: Poll, _ r: NSRect, _ rev: Bool) {
+        let m = myMarks(p)
+        let done = m.filter { $0 != 0 }.count
+        if cursor < p.files.count && p.closed != true {
+            label("\(min(cursor + 1, p.files.count)) di \(p.files.count)  ·  già giudicate \(done)", 11.5, medium: true, color: Style.muted,
+                  frame: NSRect(x: r.minX, y: r.maxY + 8, width: 300, height: 16))
+            let pane = ImagePane(frame: NSRect(x: r.minX, y: r.minY + 40, width: r.width, height: r.height - 40), zoom: zoom)
+            pane.image = Votazioni.shared.image(p, cursor)
+            pane.caption = p.names[safe: cursor] ?? ""
+            pane.pins = pins(p, cursor)
+            pane.onComment = commentHandler(cursor)
+            content.addSubview(pane)
+            let opts: [(String, Int)] = [("←  Scarta", -1), ("↓  Da approfondire", 3), ("↑  Preferita", 2), ("→  Mi piace", 1)]
+            let bw = r.width / 4
+            for (k, o) in opts.enumerated() {
+                let b = NSButton(title: o.0, target: self, action: #selector(markButton(_:)))
+                b.bezelStyle = .rounded
+                b.tag = o.1
+                b.frame = NSRect(x: r.minX + CGFloat(k) * bw + 4, y: r.minY + 4, width: bw - 8, height: 30)
+                content.addSubview(b)
+            }
+            if cursor > 0 {
+                _ = textButton("‹ indietro", NSRect(x: r.maxX - 90, y: r.maxY + 8, width: 90, height: 16)) { [weak self] in
+                    guard let self = self else { return }
+                    self.cursor -= 1
+                    self.rebuild(animate: false)
+                }
+            }
+            return
+        }
+        // finito (o chiusa): miniature con il proprio giudizio
+        label(p.closed == true ? "Votazione chiusa." : (rev ? "Hai finito. Ecco come la pensa lo studio." : "Hai finito. Le percentuali compaiono quando hanno finito tutti."),
+              12.5, medium: true, frame: NSRect(x: r.minX, y: r.maxY + 8, width: r.width, height: 18))
+        let cols = 6
+        let gap: CGFloat = 8
+        let cw = (r.width - gap * CGFloat(cols - 1)) / CGFloat(cols)
+        let rowsMap: [Int: Votazioni.MatchRow] = Dictionary(uniqueKeysWithValues: Votazioni.shared.matchRows(p).map { ($0.index, $0) })
+        for i in 0..<p.files.count {
+            let c = i % cols, row = i / cols
+            let f = NSRect(x: r.minX + CGFloat(c) * (cw + gap), y: r.maxY - CGFloat(row + 1) * (cw + 22) , width: cw, height: cw)
+            guard f.minY > r.minY - 20 else { break }
+            let pane = ImagePane(frame: f, zoom: thumbZoom)
+            pane.image = Votazioni.shared.image(p, i)
+            let sym = [1: "♡", 2: "★", 3: "?", -1: "✕"][m[i]] ?? "·"
+            pane.letter = sym
+            pane.chosen = rev && (rowsMap[i]?.consensus ?? 0) >= 1 && Votazioni.shared.completedVoters(p) > 1
+            pane.caption = rev ? "\(Int(((rowsMap[i]?.consensus ?? 0) * 100).rounded()))%" : (p.names[safe: i] ?? "")
+            content.addSubview(pane)
+            if p.closed != true {
+                let b = ClickArea(frame: f)
+                b.onClick = { [weak self] in self?.cursor = i; self?.rebuild(animate: false) }
+                content.addSubview(b)
+            }
+        }
+    }
+
+    @objc private func markButton(_ b: NSButton) { mark(b.tag) }
+}

@@ -1608,6 +1608,8 @@ final class AppCore {
             Gesti.shared.receive(h)
         case "decision":
             Decisioni.shared.receive(h)
+        case "pollvote", "pollnote", "pollclose":
+            Votazioni.shared.receive(h)
         case "punch":
             if let b = h.blob { PresenzeAdmin.shared.receive(b) }
         case "punchfix":
@@ -1635,6 +1637,11 @@ final class AppCore {
 
     private func handleFile(_ h: WireHeader, _ url: URL) {
         touchPeer(h)
+        if let p = h.poll {   // immagini di una votazione: non vanno nei ricevuti
+            Votazioni.shared.receiveZip(h, p, url)
+            changed()
+            return
+        }
         let c = conv(for: h)
         if alreadyReceived(h, in: c) {
             // doppione (conferma persa e invio ritentato): url è una copia nuova "nome (2)", si toglie
@@ -1915,6 +1922,35 @@ final class AppCore {
     }
 
     func convOf(_ h: WireHeader) -> ConvRef { return conv(for: h) }
+
+    /// Messaggio ricevuto da un'altra funzione (votazioni): suono, notifica, non letti.
+    func receivedExtra(_ item: ChatItem, in c: ConvRef, body: String) {
+        receivedItem(item, in: c, body: body, filePath: nil)
+        changed()
+    }
+
+    /// Invia lo .zip di una votazione a tutta la conversazione, con riga in chat e conferme di consegna.
+    func sendPoll(_ p: Poll, zip: URL, to c: ConvRef) {
+        let rcpts = recipients(for: c)
+        let msgId = UUID().uuidString
+        var item = ChatItem(id: msgId, date: Date(), fromId: myId, fromName: myName,
+                            text: (p.kind == "match" ? "♡ Moodboard: " : "▦ Confronto: ") + p.title,
+                            fileName: nil, filePath: nil, fileSize: nil, outgoing: true)
+        item.pollId = p.id
+        item.total = rcpts.count
+        append(item, to: c)
+        for peer in rcpts {
+            var h = WireHeader(type: "file", fromId: myId, fromName: myName)
+            h.conv = c
+            h.msgId = msgId
+            h.date = item.date
+            h.fileName = zip.lastPathComponent
+            h.poll = p
+            if c.kind == .group { h.group = store.groups[c.id] }
+            deliver(QueuedSend(id: UUID().uuidString, peerId: peer, header: h, filePath: zip.path, convKey: c.key, itemId: msgId))
+        }
+        changed()
+    }
 
     func alert(_ text: String) {
         let a = NSAlert()

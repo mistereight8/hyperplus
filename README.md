@@ -139,6 +139,22 @@ installata, oppure con una chiavetta o una cartella condivisa.
   accessi (weekend esclusi), un permesso approvato copre ritardo/uscita anticipata nelle stesse ore; nei totali i giorni
   di ferie, malattia e chiusura e i minuti di permesso. Niente conteggio dei residui (stanno in busta paga).
 
+## Confronto immagini e moodboard
+
+Dal **+** accanto al campo di scrittura:
+
+- **Confronto immagini A/B/C/D** (da 2 a 6 render o varianti; i PDF diventano immagini della prima pagina).
+  Ognuno vota la sua preferita; *Due a confronto* mette due immagini una sull'altra con un divisore scorrevole.
+  Rotella o pinch ingrandiscono **tutte le immagini insieme sullo stesso punto**; trascinando si spostano; doppio clic le
+  rimette intere. Clic destro su un punto: *Commenta questo punto* (un numero sull'immagine, visibile a tutti).
+- **Al buio** (proposto di default): nessuno vede i voti finché non hanno votato tutti o chi l'ha proposto non chiude;
+  i risultati compaiono con le barre che crescono. Altrimenti ciascuno li vede dopo aver votato.
+- **Moodboard** (fino a 40 immagini): ognuno le sfoglia con le frecce → mi piace, ← scarta, ↑ preferita,
+  ↓ da approfondire. Quando hanno finito tutti (o alla chiusura) si vedono le percentuali di consenso e i "match"
+  (piaciute a tutti).
+- L'app non mostra mai chi ha votato cosa, ma il voto è "anonimo" solo nell'interfaccia: parte comunque dal Mac di chi
+  vota. Le immagini viaggiano in un unico .zip, con ripresa se l'invio si interrompe.
+
 ## Registro decisioni
 
 - Clic destro su un messaggio, *Registra decisione…*: si indica la **voce** (es. "Rivestimento facciata"), il testo (già

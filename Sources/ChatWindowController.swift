@@ -96,6 +96,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .pfChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(transfersChanged), name: .transfersChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .decisioniChanged, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .votazioniChanged, object: nil)
         // ⌘F: cerca nella conversazione
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
             guard let self = self, self.window.isKeyWindow, e.modifierFlags.contains(.command),
@@ -296,7 +297,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
         let plus = TextButton("+", size: 20, frame: NSRect(x: x0 + 22, y: H - composerH + 14, width: 22, height: 30))
         plus.autoresizingMask = [.minYMargin]
-        plus.onClick = { [weak self] in self?.attachFiles() }
+        plus.onClick = { [weak self] in self?.plusMenu() }
         c.addSubview(plus)
 
         input.frame = NSRect(x: x0 + 54, y: H - composerH + 18, width: mainW - 54 - 100, height: 22)
@@ -918,6 +919,31 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             }
         }
 
+        // votazione: miniature e stato
+        if let pid = it.pollId, let p = Votazioni.shared.poll(pid) {
+            let pp = body.mutableCopy() as! NSMutableParagraphStyle
+            pp.paragraphSpacingBefore = 5
+            let strip = NSMutableAttributedString()
+            for i in 0..<min(p.files.count, 6) {
+                guard let t = pollThumb(p, i) else { continue }
+                let a = NSTextAttachment()
+                a.image = t
+                a.bounds = NSRect(x: 0, y: 0, width: 64, height: 64)
+                strip.append(NSAttributedString(attachment: a))
+                strip.append(NSAttributedString(string: " "))
+            }
+            if p.files.count > 6 { strip.append(Style.label("+\(p.files.count - 6)", size: 12, color: Style.muted, spacing: 0)) }
+            strip.append(NSAttributedString(string: "\n"))
+            strip.addAttributes([.paragraphStyle: pp, .link: "poll|" + pid, .toolTip: "Apri e vota"], range: NSRange(location: 0, length: strip.length))
+            out.append(strip)
+            let vz = Votazioni.shared
+            let mine = p.kind == "match" ? (vz.myVote(pid)?.marks.map { !$0.contains(0) && $0.count == p.files.count } ?? false)
+                                         : vz.myVote(pid)?.choice != nil
+            let action = p.closed == true || vz.revealed(p) ? "Vedi i risultati" : (mine ? "Hai votato · apri" : "Apri e vota")
+            out.append(NSAttributedString(string: action + "  ·  " + vz.statusText(p) + "\n", attributes: [
+                .font: Style.font(11.5, medium: true), .foregroundColor: Style.accent, .link: "poll|" + pid, .paragraphStyle: pp]))
+        }
+
         // messaggio registrato come decisione
         if let d = Decisioni.shared.forMessage(it.id) {
             let dp = body.mutableCopy() as! NSMutableParagraphStyle
@@ -1080,6 +1106,40 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         return true
     }
 
+    private func plusMenu() {
+        let m = NSMenu()
+        for (t, sel) in [("Invia file o cartella…", #selector(attachFromMenu)),
+                         ("Confronto immagini A/B/C/D…", #selector(newConfronto)),
+                         ("Moodboard: mi piace / scarta…", #selector(newMoodboard))] {
+            let i = NSMenuItem(title: t, action: sel, keyEquivalent: "")
+            i.target = self
+            m.addItem(i)
+        }
+        let pt = NSPoint(x: sideW + 22, y: content.bounds.height - 50)
+        m.popUp(positioning: nil, at: pt, in: content)
+    }
+
+    @objc private func attachFromMenu() { attachFiles() }
+    @objc private func newConfronto() { Votazioni.shared.askNew(in: current, match: false) }
+    @objc private func newMoodboard() { Votazioni.shared.askNew(in: current, match: true) }
+
+    private var pollThumbs: [String: NSImage] = [:]
+
+    private func pollThumb(_ p: Poll, _ i: Int) -> NSImage? {
+        let k = p.id + "#\(i)"
+        if let t = pollThumbs[k] { return t }
+        guard let img = Votazioni.shared.image(p, i), img.size.width > 0, img.size.height > 0 else { return nil }
+        let s: CGFloat = 64
+        let t = NSImage(size: NSSize(width: s, height: s))
+        t.lockFocus()
+        let k2 = max(s / img.size.width, s / img.size.height)
+        let w = img.size.width * k2, h = img.size.height * k2
+        img.draw(in: NSRect(x: (s - w) / 2, y: (s - h) / 2, width: w, height: h), from: .zero, operation: .sourceOver, fraction: 1)
+        t.unlockFocus()
+        pollThumbs[k] = t
+        return t
+    }
+
     private func attachFiles() {
         let p = NSOpenPanel()
         p.canChooseFiles = true
@@ -1183,6 +1243,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                 return true
             case "spoiler":
                 if parts.count > 1 { revealed.insert(parts[1]); render(); scrollToMessage(parts[1]) }
+                return true
+            case "poll":
+                if parts.count > 1 { PollWindowController.open(parts[1]) }
                 return true
             case "dec":
                 DecisioniWindowController.shared.show(convKey: current.key)
@@ -1670,6 +1733,10 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         guard let storage = textView.textStorage, charIndex < storage.length else { return }
         let link = storage.attribute(.link, at: charIndex, effectiveRange: nil)
         if let url = link as? URL { reveal(url); return }
+        if let s = link as? String, s.hasPrefix("poll|") {
+            PollWindowController.open(String(s.dropFirst(5)))
+            return
+        }
         // anteprima: apre il file
         if let s = link as? String, s.hasPrefix("open|") {
             let path = String(s.dropFirst(5))
