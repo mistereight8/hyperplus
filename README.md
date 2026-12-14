@@ -22,6 +22,10 @@ Compatibile da **macOS 10.14.6 Mojave** fino all'ultimo macOS, su Mac Intel e Ap
   (serve che anche il tuo Mac sia acceso in quel momento).
 - File ricevuti in `Download/Hyper+` (cartella modificabile dal menu). Clic sul nome di un file
   nella chat per mostrarlo nel Finder.
+- **Calcoli tecnici** (il risultato lo vede solo chi lo chiede, con *Invia in chat* per condividerlo):
+  `/pendenza 0,45 6` (pendenza, gradi, 1:n e verifiche DGR Veneto 1428/2011 art. 20, DM 236/89, autorimesse),
+  `/rampa 0,60` o `/rampa 0,60 6%` (lunghezza e ripiani), `/scala 1:100` (AutoCAD con disegno in metri: mm = unità,
+  ZOOM xp, altezze testi, LTSCALE), `/scala A3 25x18` (scala per far stare il disegno nel formato), `/calcoli` (aiuto).
 - **Anteprime dei file** in chat: prima pagina dei PDF, immagini e, tramite Quick Look, i formati che il Mac sa
   mostrare (Word, Excel, video; DWG solo se c'è un plugin). Clic sull'anteprima = apri il file. Generate in background.
 - **Clic destro su un messaggio**: *Modifica messaggio…* e *Elimina per tutti…* (solo i propri; compare "(modificato)" o

@@ -642,6 +642,10 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     }
 
     private func appendItemBody(_ it: ChatItem, to out: NSMutableAttributedString) {
+        if it.local == true {
+            appendCalc(it, to: out)
+            return
+        }
         if it.system == true {
             let p = NSMutableParagraphStyle()
             p.alignment = .center
@@ -856,6 +860,12 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             GameWindowController.open()   // easter egg: il gioco
             return
         }
+        // calcoli tecnici (/pendenza, /rampa, /scala…): il risultato resta solo qui
+        if let result = Calcoli.run(cmd) {
+            input.stringValue = ""
+            core.addLocalCalc(result, query: t.trimmingCharacters(in: .whitespacesAndNewlines), to: current)
+            return
+        }
         if cmd == "/caffè" || cmd == "/caffe" || cmd == "/coffee" {
             t = AppCore.coffeeText   // easter egg: invito al caffè, con un suono tutto suo
         }
@@ -999,6 +1009,14 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             case "unsched":
                 if parts.count > 1 { core.cancelScheduled(parts[1]) }
                 return true
+            case "sendcalc":
+                if parts.count > 1, let it = (core.store.history[current.key] ?? []).first(where: { $0.id == parts[1] }) {
+                    core.sendText("🧮 " + (it.localQuery ?? "") + "\n" + (it.text ?? ""), to: current, replyTo: threadRoot)
+                }
+                return true
+            case "delcalc":
+                if parts.count > 1 { core.removeLocal(parts[1], in: current) }
+                return true
             default:
                 break
             }
@@ -1033,7 +1051,8 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     func textView(_ view: NSTextView, menu: NSMenu, for event: NSEvent, at charIndex: Int) -> NSMenu? {
         guard let storage = view.textStorage, charIndex >= 0, charIndex < storage.length,
               let id = storage.attribute(ChatWindowController.msgKey, at: charIndex, effectiveRange: nil) as? String,
-              let it = (core.store.history[current.key] ?? []).first(where: { $0.id == id }), it.deleted != true else { return menu }
+              let it = (core.store.history[current.key] ?? []).first(where: { $0.id == id }), it.deleted != true,
+              it.local != true else { return menu }
         let m = NSMenu()
         func add(_ title: String, _ sel: Selector) {
             let i = NSMenuItem(title: title, action: sel, keyEquivalent: "")
@@ -1291,6 +1310,38 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             line.addAttribute(.paragraphStyle, value: p, range: NSRange(location: 0, length: line.length))
             out.append(line)
         }
+    }
+
+    /// Risultato di un calcolo: riquadro visibile solo qui, con "Invia in chat" ed "Elimina".
+    private func appendCalc(_ it: ChatItem, to out: NSMutableAttributedString) {
+        let p = NSMutableParagraphStyle()
+        p.paragraphSpacingBefore = 16
+        p.headIndent = 12
+        p.firstLineHeadIndent = 12
+        let head = NSMutableAttributedString()
+        head.append(Style.label("🧮  " + (it.localQuery ?? "Calcolo") + "   ·   solo per te", size: 11, color: Style.muted, spacing: 0.4, medium: true))
+        head.append(NSAttributedString(string: "\n"))
+        head.addAttribute(.paragraphStyle, value: p, range: NSRange(location: 0, length: head.length))
+        out.append(head)
+        let bp = NSMutableParagraphStyle()
+        bp.paragraphSpacingBefore = 4
+        bp.headIndent = 12
+        bp.firstLineHeadIndent = 12
+        bp.lineSpacing = 2
+        out.append(NSAttributedString(string: (it.text ?? "") + "\n", attributes: [
+            .font: NSFont.userFixedPitchFont(ofSize: 12) ?? Style.font(12), .foregroundColor: Style.ink,
+            .backgroundColor: Style.accent.withAlphaComponent(0.05), .paragraphStyle: bp]))
+        let lp = NSMutableParagraphStyle()
+        lp.paragraphSpacingBefore = 4
+        lp.firstLineHeadIndent = 12
+        let links = NSMutableAttributedString()
+        links.append(NSAttributedString(string: "Invia in chat", attributes: [.font: Style.font(11.5, medium: true),
+                                        .foregroundColor: Style.accent, .link: "sendcalc|" + it.id, .paragraphStyle: lp]))
+        links.append(NSAttributedString(string: "     ", attributes: [.paragraphStyle: lp]))
+        links.append(NSAttributedString(string: "Elimina", attributes: [.font: Style.font(11.5, medium: true),
+                                        .foregroundColor: Style.muted, .link: "delcalc|" + it.id, .paragraphStyle: lp]))
+        links.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: lp]))
+        out.append(links)
     }
 
     // MARK: - Formattazione: *grassetto*, _corsivo_, `codice`, elenchi con "- ", link

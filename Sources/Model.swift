@@ -70,6 +70,8 @@ struct ChatItem: Codable {
     var pinnedBy: String? = nil
     var reactions: [String: [String]]? = nil   // emoji -> id di chi ha reagito
     var replyTo: String? = nil    // risposta in thread: id del messaggio iniziale
+    var local: Bool? = nil        // calcolo visibile solo qui (non inviato)
+    var localQuery: String? = nil // il comando che l'ha prodotto
 }
 
 /// Messaggio da inviare più tardi (parte dal Mac di chi lo programma, che deve essere acceso).

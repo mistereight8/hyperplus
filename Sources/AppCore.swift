@@ -1194,6 +1194,22 @@ final class AppCore {
         changed()
     }
 
+    // MARK: - Calcoli (visibili solo qui)
+
+    func addLocalCalc(_ result: String, query: String, to c: ConvRef) {
+        var item = ChatItem(id: UUID().uuidString, date: Date(), fromId: myId, fromName: "Calcolo", text: result,
+                            fileName: nil, filePath: nil, fileSize: nil, outgoing: false)
+        item.local = true
+        item.localQuery = query
+        append(item, to: c)
+        changed()
+    }
+
+    func removeLocal(_ id: String, in c: ConvRef) {
+        store.history[c.key]?.removeAll { $0.id == id && $0.local == true }
+        changed()
+    }
+
     // MARK: - Promemoria e messaggi programmati
 
     /// Promemoria su un messaggio: notifica di sistema all'ora scelta (arriva anche con l'app in secondo piano;
