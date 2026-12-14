@@ -107,6 +107,13 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .votazioniChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(rocketArrived(_:)), name: .rocketArrived, object: nil)
         SidebarRow.onShake = { [weak self] in self?.shakeWindow() }
+        // quarta parete: clic (bussate) sul bordo destro della finestra
+        NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] e in
+            guard let self = self, e.window === self.window else { return e }
+            let p = self.content.convert(e.locationInWindow, from: nil)
+            if p.x > self.content.bounds.width - 8 && p.y > 100 { QuartaParete.shared.knock(at: p, in: self.content) }
+            return e
+        }
         NotificationCenter.default.addObserver(self, selector: #selector(typingChanged), name: .typingChanged, object: nil)
         // ⌘F: cerca nella conversazione
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in

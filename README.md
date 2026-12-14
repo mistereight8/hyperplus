@@ -191,6 +191,17 @@ Dal **+** accanto al campo di scrittura:
 - `/plot`: la conversazione diventa una tavola tecnica (quote, simboli CAD, retini, crocini, cartiglio con revisione =
   numero di messaggi), esportabile in PDF o da stampare con Print+. `/matrix`: pioggia di caratteri verdi.
   `/corona`: finto render progressivo dell'interfaccia (Pass 1, 4, 16, 64, denoising). Un clic li interrompe.
+- `/undo`: macchina del tempo; ogni `/undo` porta l'interfaccia un'epoca indietro (2010 skeuomorfismo, 2000 plastica,
+  1995 desktop grigio, 1984 Macintosh, 1970 terminale verde, 1450 carta e inchiostro, 30.000 a.C. incisioni rupestri).
+  30 secondi dopo l'ultimo `/undo` torna tutto normale.
+- **⌘⌥⇧E** = gomma magica: cancellando la grafica compare il progetto esecutivo della finestra (griglia, ingombri, quote,
+  caratteri, colori, allineamenti). Esc per chiudere.
+- **Aurora**: quando nella stessa conversazione scrivono almeno 2 persone, dietro i messaggi compare un'aurora nei loro
+  colori, più intensa se sono di più. Sotto il titolo compare "Marco sta scrivendo…".
+- **Aeroplanino di carta** (menu del +): vola a un collega a caso, che aggiunge una frase e lo rilancia (se resta fermo 4
+  ore riparte da solo); quando ha fatto il giro torna da chi l'ha lanciato con le frasi e la mappa del viaggio.
+- **Quarta parete**: bussa (clic) più volte sul bordo destro della finestra: si crepa e poi si rompe. Dietro c'è una
+  stanza in cemento a vista, stile Sottosopra; dietro la porta, ogni settimana, qualcosa di diverso.
 
 ## 1% Club
 
