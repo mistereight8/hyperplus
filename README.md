@@ -179,6 +179,19 @@ Dal **+** accanto al campo di scrittura:
   *Annulla la selezionata* (resta nello storico come annullata); *Esporta CSV* per Excel.
 - Sotto il messaggio compare "⚖︎ Decisione · voce · in vigore/sostituita".
 
+## Sorprese
+
+- **Logo**: 5 clic rapidi = cianografia. 7 clic = tema multicolore; un clic lo spegne; altri 7 clic e il logo diventa
+  una cacchina; un clic ancora e torna normale, e si sblocca la **modalità colore** (nomi e messaggi nel colore di ogni
+  persona, poi attivabile dal menu del + accanto al campo di scrittura). Il logo si può anche afferrare e tirare: è elastico.
+- **Razzo**: tieni premuto il pulsante di invio per 5 secondi (si riempie di colore): il messaggio parte come un razzo,
+  e il razzo passa anche sullo schermo di chi lo riceve se ha la chat aperta.
+- In cima a ogni conversazione: *Prima di questo c'era il fax.*
+- Afferra una persona nell'elenco e scuotila velocemente: trema tutta la finestra.
+- `/plot`: la conversazione diventa una tavola tecnica (quote, simboli CAD, retini, crocini, cartiglio con revisione =
+  numero di messaggi), esportabile in PDF o da stampare con Print+. `/matrix`: pioggia di caratteri verdi.
+  `/corona`: finto render progressivo dell'interfaccia (Pass 1, 4, 16, 64, denoising). Un clic li interrompe.
+
 ## Gesti tra colleghi
 
 - **Bussa alla scrivania**: doppio clic su una persona nell'elenco (o clic destro, *Bussa alla scrivania*). Sul suo Mac

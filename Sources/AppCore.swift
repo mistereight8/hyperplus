@@ -4,6 +4,7 @@ import UserNotifications
 extension Notification.Name {
     static let pfChanged = Notification.Name("HyperplusChanged")
     static let transfersChanged = Notification.Name("HyperplusTransfers")
+    static let rocketArrived = Notification.Name("HyperplusRocket")      // messaggio-razzo arrivato
     static let incomingMessage = Notification.Name("HyperplusIncoming")   // anteprima sotto il "+"
 }
 
@@ -1173,7 +1174,7 @@ final class AppCore {
 
     // MARK: - Invio
 
-    func sendText(_ text: String, to c: ConvRef, replyTo: String? = nil, quote: String? = nil, quoteOf: String? = nil) {
+    func sendText(_ text: String, to c: ConvRef, replyTo: String? = nil, quote: String? = nil, quoteOf: String? = nil, rocket: Bool = false) {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
         let rcpts = recipients(for: c)
@@ -1185,9 +1186,11 @@ final class AppCore {
         item.replyTo = replyTo
         item.quote = quote
         item.quoteOf = quoteOf
+        if rocket { item.rocket = true }
         append(item, to: c)
         for p in rcpts {
             var h = WireHeader(type: "text", fromId: myId, fromName: myName)
+            if rocket { h.rocket = true }
             h.conv = c
             h.msgId = msgId
             h.text = t
@@ -1593,7 +1596,11 @@ final class AppCore {
             item.replyTo = h.replyTo
             item.quote = h.quote
             item.quoteOf = h.quoteOf
-            receivedItem(item, in: c, body: (h.replyTo != nil || h.quote != nil ? "↪ " : "") + AppCore.hidingSpoilers(h.text ?? ""), filePath: nil)
+            if h.rocket == true {
+                item.rocket = true
+                NotificationCenter.default.post(name: .rocketArrived, object: nil, userInfo: ["conv": c.key])
+            }
+            receivedItem(item, in: c, body: (h.rocket == true ? "🚀 " : "") + (h.replyTo != nil || h.quote != nil ? "↪ " : "") + AppCore.hidingSpoilers(h.text ?? ""), filePath: nil)
             flushPendingOps(item.id)
         case "read":
             let c = conv(for: h)

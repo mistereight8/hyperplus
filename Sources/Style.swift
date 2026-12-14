@@ -2,17 +2,37 @@ import Cocoa
 
 /// Linguaggio grafico: bianco e nero, linee sottili, Helvetica Neue, un solo accento vermiglio.
 enum Style {
-    static let accent = NSColor(srgbRed: 0.847, green: 0.353, blue: 0.188, alpha: 1)
+    static var accent: NSColor {
+        return rainbow ? NSColor(srgbRed: 0.93, green: 0.18, blue: 0.55, alpha: 1) : NSColor(srgbRed: 0.847, green: 0.353, blue: 0.188, alpha: 1)
+    }
 
     /// Easter egg: "cianografia" (blu e bianco come una copia eliografica). Si attiva cliccando 5 volte sul logo.
     static var blueprint = false
+    /// Easter egg: tema multicolore (7 clic sul logo).
+    static var rainbow = false
+    /// Modalità colore (sbloccata con la sequenza del logo): nomi e messaggi nel colore di ogni persona.
+    static var colorMode: Bool {
+        get { return UserDefaults.standard.bool(forKey: "hp.colorMode") }
+        set { UserDefaults.standard.set(newValue, forKey: "hp.colorMode") }
+    }
+    static var colorModeUnlocked: Bool {
+        get { return UserDefaults.standard.bool(forKey: "hp.colorMode.unlocked") }
+        set { UserDefaults.standard.set(newValue, forKey: "hp.colorMode.unlocked") }
+    }
+    private static let rbInk = NSColor(srgbRed: 0.22, green: 0.1, blue: 0.42, alpha: 1)
 
-    static var ink: NSColor { return blueprint ? NSColor(white: 1, alpha: 0.95) : NSColor.labelColor }
-    static var paper: NSColor { return blueprint ? NSColor(srgbRed: 0.106, green: 0.29, blue: 0.53, alpha: 1) : NSColor.textBackgroundColor }
-    static var muted: NSColor { return blueprint ? NSColor(white: 1, alpha: 0.7) : NSColor.secondaryLabelColor }
-    static var faint: NSColor { return blueprint ? NSColor(white: 1, alpha: 0.45) : NSColor.tertiaryLabelColor }
-    static var rule: NSColor { return blueprint ? NSColor(white: 1, alpha: 0.28) : NSColor.separatorColor }
-    static var sidebar: NSColor { return blueprint ? NSColor(srgbRed: 0.086, green: 0.247, blue: 0.467, alpha: 1) : NSColor.windowBackgroundColor }
+    static var ink: NSColor { return blueprint ? NSColor(white: 1, alpha: 0.95) : (rainbow ? rbInk : NSColor.labelColor) }
+    static var paper: NSColor { return blueprint ? NSColor(srgbRed: 0.106, green: 0.29, blue: 0.53, alpha: 1) : (rainbow ? NSColor(srgbRed: 1, green: 0.975, blue: 0.94, alpha: 1) : NSColor.textBackgroundColor) }
+    static var muted: NSColor { return blueprint ? NSColor(white: 1, alpha: 0.7) : (rainbow ? rbInk.withAlphaComponent(0.68) : NSColor.secondaryLabelColor) }
+    static var faint: NSColor { return blueprint ? NSColor(white: 1, alpha: 0.45) : (rainbow ? rbInk.withAlphaComponent(0.42) : NSColor.tertiaryLabelColor) }
+    static var rule: NSColor { return blueprint ? NSColor(white: 1, alpha: 0.28) : (rainbow ? NSColor(srgbRed: 0.93, green: 0.18, blue: 0.55, alpha: 0.35) : NSColor.separatorColor) }
+    static var sidebar: NSColor { return blueprint ? NSColor(srgbRed: 0.086, green: 0.247, blue: 0.467, alpha: 1) : (rainbow ? NSColor(srgbRed: 0.97, green: 0.93, blue: 1, alpha: 1) : NSColor.windowBackgroundColor) }
+
+    /// Arcobaleno per il tema multicolore.
+    static let rainbowColors: [NSColor] = [
+        NSColor(srgbRed: 1, green: 0.42, blue: 0.42, alpha: 1), NSColor(srgbRed: 1, green: 0.66, blue: 0.3, alpha: 1),
+        NSColor(srgbRed: 1, green: 0.88, blue: 0.35, alpha: 1), NSColor(srgbRed: 0.45, green: 0.85, blue: 0.5, alpha: 1),
+        NSColor(srgbRed: 0.35, green: 0.7, blue: 1, alpha: 1), NSColor(srgbRed: 0.7, green: 0.5, blue: 1, alpha: 1)]
 
     /// Colori personali per i "Da fare" (tinte sobrie, il vermiglio resta per gli avvisi).
     static let personColors: [(name: String, color: NSColor)] = [
@@ -244,10 +264,22 @@ final class RuleView: NSView {
 /// Pulsante invio: quadrato nero con freccia.
 final class SendButton: NSView {
     var onClick: (() -> Void)?
+    var onLongPress: (() -> Void)?      // tenuto premuto 5 secondi: il messaggio parte come un razzo
+    static let holdSeconds = 5.0
+    private var holdStart: Date?
+    private var holdTimer: Timer?
+    private var redraw: Timer?
+    private var fired = false
 
     override func draw(_ dirtyRect: NSRect) {
         Style.ink.setFill()
         NSBezierPath.fill(bounds)
+        if let s = holdStart {
+            let k = CGFloat(min(1, Date().timeIntervalSince(s) / SendButton.holdSeconds))
+            Style.accent.setFill()
+            let h = bounds.height * k
+            NSBezierPath.fill(NSRect(x: 0, y: isFlipped ? bounds.maxY - h : 0, width: bounds.width, height: h))
+        }
         let a = NSBezierPath()
         a.lineWidth = 1.6
         a.lineCapStyle = .round
@@ -266,7 +298,30 @@ final class SendButton: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        onClick?()
+        fired = false
+        guard onLongPress != nil else { onClick?(); return }
+        holdStart = Date()
+        holdTimer = Timer.scheduledTimer(withTimeInterval: SendButton.holdSeconds, repeats: false) { [weak self] _ in
+            guard let self = self else { return }
+            self.fired = true
+            self.stopHold()
+            self.onLongPress?()
+        }
+        redraw = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in self?.needsDisplay = true }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard onLongPress != nil else { return }
+        let wasHolding = holdStart != nil
+        stopHold()
+        if wasHolding && !fired { onClick?() }
+    }
+
+    private func stopHold() {
+        holdTimer?.invalidate(); holdTimer = nil
+        redraw?.invalidate(); redraw = nil
+        holdStart = nil
+        needsDisplay = true
     }
 
     override func resetCursorRects() {
@@ -298,6 +353,9 @@ final class SidebarRow: NSView, NSDraggingSource {
     /// Durante il trascinamento l'elenco non si ricostruisce (la riga di partenza deve restare viva).
     static var dragActive = false
     static var onDragEnded: (() -> Void)?
+    static var onShake: (() -> Void)?           // avatar scosso velocemente mentre lo si trascina
+    private var shakeXs: [(x: CGFloat, t: Date)] = []
+    private var lastShake = Date.distantPast
 
     private var downPoint: NSPoint?
     private var dragging = false
@@ -396,7 +454,30 @@ final class SidebarRow: NSView, NSDraggingSource {
         return context == .withinApplication ? .copy : []
     }
 
+    func draggingSession(_ session: NSDraggingSession, movedTo screenPoint: NSPoint) {
+        let now = Date()
+        shakeXs.append((screenPoint.x, now))
+        shakeXs = shakeXs.filter { now.timeIntervalSince($0.t) < 1.2 }
+        // inversioni di direzione ampie e rapide = scossone
+        var turns = 0, dir: CGFloat = 0, anchor = shakeXs.first?.x ?? 0
+        for p in shakeXs.dropFirst() {
+            let d = p.x - anchor
+            if abs(d) > 18 {
+                let nd: CGFloat = d > 0 ? 1 : -1
+                if dir != 0 && nd != dir { turns += 1 }
+                dir = nd
+                anchor = p.x
+            }
+        }
+        if turns >= 5 && now.timeIntervalSince(lastShake) > 2 {
+            lastShake = now
+            shakeXs = []
+            SidebarRow.onShake?()
+        }
+    }
+
     func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        shakeXs = []
         dragging = false
         SidebarRow.dragActive = false
         DispatchQueue.main.async { SidebarRow.onDragEnded?() }

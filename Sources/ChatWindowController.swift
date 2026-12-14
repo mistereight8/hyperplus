@@ -22,6 +22,11 @@ final class DropView: NSView {
         NSBezierPath.fill(bounds)
         Style.sidebar.setFill()
         NSBezierPath.fill(NSRect(x: 0, y: 0, width: sidebarWidth, height: bounds.height))
+        if Style.rainbow {
+            NSGradient(colors: Style.rainbowColors.map { $0.withAlphaComponent(0.22) })?
+                .draw(in: NSRect(x: 0, y: 0, width: sidebarWidth, height: bounds.height), angle: 90)
+            NSGradient(colors: Style.rainbowColors)?.draw(in: NSRect(x: 0, y: 0, width: bounds.width, height: 4), angle: 0)
+        }
     }
 
     override func viewDidChangeEffectiveAppearance() {
@@ -69,6 +74,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     private let input = NSTextField()
 
     private var current = ConvRef.all
+    private var sendButton: SendButton?
     private var threadRoot: String?      // vista thread: id del messaggio iniziale
     private var revealed = Set<String>()   // messaggi con spoiler già scoperti (solo su questo Mac, fino alla chiusura)
     private var pendingQuote: (id: String, text: String, author: String)?   // risposta a una frase
@@ -97,6 +103,8 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         NotificationCenter.default.addObserver(self, selector: #selector(transfersChanged), name: .transfersChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .decisioniChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .votazioniChanged, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(rocketArrived(_:)), name: .rocketArrived, object: nil)
+        SidebarRow.onShake = { [weak self] in self?.shakeWindow() }
         // ⌘F: cerca nella conversazione
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
             guard let self = self, self.window.isKeyWindow, e.modifierFlags.contains(.command),
@@ -157,8 +165,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         myMeta.lineBreakMode = .byTruncatingTail
         c.addSubview(myMeta)
 
-        let logoClick = ClickArea(frame: NSRect(x: 16, y: 38, width: sideW - 32, height: 32))
+        let logoClick = ElasticArea(frame: NSRect(x: 16, y: 38, width: sideW - 32, height: 32))
         logoClick.autoresizingMask = [.maxYMargin]
+        logoClick.targets = [logoView, wordmark]
         logoClick.onClick = { [weak self] in self?.logoClicked() }
         c.addSubview(logoClick)
 
@@ -321,6 +330,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         let send = SendButton(frame: NSRect(x: W - 54, y: H - composerH + 13, width: 32, height: 32))
         send.autoresizingMask = [.minXMargin, .minYMargin]
         send.onClick = { [weak self] in self?.sendText() }
+        send.onLongPress = { [weak self] in self?.sendRocket() }
+        send.toolTip = "Invia  ·  tieni premuto 5 secondi per lanciarlo come un razzo"
+        sendButton = send
         c.addSubview(send)
 
         updateLogo()
@@ -330,12 +342,57 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     // Easter egg: 5 clic rapidi sul logo = modalità cianografia
     private var logoClicks: [Date] = []
 
+    // 0 normale · 1 multicolore · 2 di nuovo normale · 3 logo-cacchina (poi un clic: normale + modalità colore)
+    private var logoStage = 0
+    private var poopLogo = false
+    private var logoTimer: Timer?
+
     private func logoClicked() {
         let now = Date()
-        logoClicks = logoClicks.filter { now.timeIntervalSince($0) < 2 } + [now]
-        guard logoClicks.count >= 5 else { return }
+        logoClicks = logoClicks.filter { now.timeIntervalSince($0) < 3 } + [now]
+        // si decide quando i clic si fermano (così 7 clic non fanno scattare prima i 5 della cianografia)
+        logoTimer?.invalidate()
+        logoTimer = Timer.scheduledTimer(withTimeInterval: 0.6, repeats: false) { [weak self] _ in self?.logoSequence() }
+    }
+
+    private func logoSequence() {
+        let n = logoClicks.count
         logoClicks = []
+        if n >= 7 {
+            if logoStage == 2 {
+                logoStage = 3
+                poopLogo = true
+                Style.rainbow = false
+                if core.soundsOn { NSSound(named: "Frog")?.play() }
+            } else {
+                logoStage = 1
+                Style.rainbow = true
+                Style.blueprint = false
+                if core.soundsOn { NSSound(named: "Glass")?.play() }
+            }
+            applyTheme()
+            return
+        }
+        if logoStage == 1 {           // un clic: torna normale
+            logoStage = 2
+            Style.rainbow = false
+            applyTheme()
+            return
+        }
+        if logoStage == 3 {           // un clic: logo normale e modalità colore sbloccata
+            logoStage = 0
+            poopLogo = false
+            let first = !Style.colorModeUnlocked
+            Style.colorModeUnlocked = true
+            Style.colorMode = true
+            if core.soundsOn { NSSound(named: "Hero")?.play() }
+            applyTheme()
+            if first { core.alert("Hai sbloccato la modalità colore: nomi e messaggi nel colore di ogni persona.\nLa trovi nel menu del + accanto al campo di scrittura.") }
+            return
+        }
+        guard n >= 5 else { return }
         Style.blueprint.toggle()
+        Style.rainbow = false
         NSSound(named: "Morse")?.play()
         applyTheme()
     }
@@ -351,7 +408,12 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     private func updateLogo() {
         wordmark.attributedStringValue = NSAttributedString(string: "Hyper+", attributes: [
             .font: Style.font(17, medium: true), .kern: -0.2, .foregroundColor: Style.ink])
-        if let img = Style.currentLogo() {
+        if poopLogo {
+            logoView.image = Style.emojiImage("💩", height: 17)
+            logoView.contentTintColor = nil
+            logoView.isHidden = false
+            wordmark.isHidden = true
+        } else if let img = Style.currentLogo() {
             logoView.image = img
             logoView.contentTintColor = Style.ink
             logoView.isHidden = false
@@ -571,6 +633,15 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             out.append(Style.label("Scrivi qui sotto o trascina file e cartelle nella finestra.", size: 11, color: Style.faint, spacing: 0.3, paragraph: p2))
         }
 
+        if q.isEmpty && threadRoot == nil && !items.isEmpty && items.count <= 400 {
+            let fp = NSMutableParagraphStyle()
+            fp.alignment = .center
+            fp.paragraphSpacingBefore = 40
+            fp.paragraphSpacing = 40
+            out.append(NSAttributedString(string: "Prima di questo c'era il fax.\n", attributes: [
+                .font: NSFontManager.shared.convert(Style.font(12), toHaveTrait: .italicFontMask),
+                .foregroundColor: Style.faint, .paragraphStyle: fp]))
+        }
         var lastDay: String?
         for it in items.suffix(400) {
             let day = dayFormatter.string(from: it.date)
@@ -778,8 +849,15 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             headLine.append(NSAttributedString(attachment: a))
             headLine.append(Style.label("   ", size: 11))
         }
-        headLine.append(Style.label((it.outgoing ? "Tu" : it.fromName) + "  —  " + timeFormatter.string(from: it.date)
-                                    + (it.pinned == true ? "  ·  📌" : ""), size: 11, color: Style.muted, spacing: 0.4))
+        if Style.colorMode {
+            let ci = it.outgoing ? core.myColor : core.store.peers[it.fromId]?.color
+            headLine.append(Style.label(it.outgoing ? "Tu" : it.fromName, size: 11, color: Style.personColor(ci), spacing: 0.4, medium: true))
+            headLine.append(Style.label("  —  " + timeFormatter.string(from: it.date) + (it.pinned == true ? "  ·  📌" : "") + (it.rocket == true ? "  ·  🚀" : ""),
+                                        size: 11, color: Style.muted, spacing: 0.4))
+        } else {
+            headLine.append(Style.label((it.outgoing ? "Tu" : it.fromName) + "  —  " + timeFormatter.string(from: it.date)
+                                        + (it.pinned == true ? "  ·  📌" : "") + (it.rocket == true ? "  ·  🚀" : ""), size: 11, color: Style.muted, spacing: 0.4))
+        }
         headLine.append(NSAttributedString(string: "\n"))
         headLine.addAttribute(.paragraphStyle, value: head, range: NSRange(location: 0, length: headLine.length))
         out.append(headLine)
@@ -840,6 +918,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             }
             if it.mention == true {
                 msg.addAttribute(.backgroundColor, value: Style.accent.withAlphaComponent(0.10), range: NSRange(location: 0, length: msg.length - 1))
+            } else if Style.colorMode {
+                let ci = it.outgoing ? core.myColor : core.store.peers[it.fromId]?.color
+                msg.addAttribute(.backgroundColor, value: Style.personColor(ci).withAlphaComponent(0.10), range: NSRange(location: 0, length: msg.length - 1))
             }
             if it.edited == true {
                 let r = (msg.string as NSString).range(of: "  (modificato)", options: .backwards)
@@ -1050,6 +1131,22 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             GameWindowController.open()   // easter egg: il gioco
             return
         }
+        switch cmd {
+        case "/plot":
+            input.stringValue = ""
+            PlotWindowController.open(current)
+            return
+        case "/matrix":
+            input.stringValue = ""
+            MatrixOverlay.run(on: content)
+            return
+        case "/corona":
+            input.stringValue = ""
+            CoronaOverlay.run(on: content)
+            return
+        default:
+            break
+        }
         // calcoli tecnici (/pendenza, /rampa, /scala…): il risultato resta solo qui
         if let result = Calcoli.run(cmd) {
             input.stringValue = ""
@@ -1064,6 +1161,66 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         clearQuote()
         core.sendText(t, to: current, replyTo: threadRoot, quote: q?.text, quoteOf: q?.id)
         window.makeFirstResponder(input)
+    }
+
+    /// Invio tenuto premuto 5 secondi: il messaggio parte come un razzo (anche sul Mac di chi lo riceve).
+    private func sendRocket() {
+        let t = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, !t.hasPrefix("/") else { NSSound.beep(); return }
+        input.stringValue = ""
+        let q = pendingQuote
+        clearQuote()
+        launchRocket(up: true)
+        core.sendText(t, to: current, replyTo: threadRoot, quote: q?.text, quoteOf: q?.id, rocket: true)
+        window.makeFirstResponder(input)
+    }
+
+    /// Il razzo attraversa la finestra (dal pulsante di invio verso l'alto, o dal basso quando ne arriva uno).
+    private func launchRocket(up: Bool) {
+        let r = NSTextField(labelWithString: "🚀")
+        r.font = NSFont.systemFont(ofSize: 38)
+        r.sizeToFit()
+        let startX = sendButton.map { $0.frame.midX - r.frame.width / 2 } ?? content.bounds.midX
+        let startY = content.bounds.height - 60
+        r.frame.origin = NSPoint(x: startX, y: startY)
+        r.wantsLayer = true
+        content.addSubview(r)
+        if core.soundsOn { NSSound(named: up ? "Blow" : "Submarine")?.play() }
+        for k in 0..<5 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12 * Double(k)) { [weak self] in
+                guard let self = self else { return }
+                let p = NSTextField(labelWithString: "💨")
+                p.font = NSFont.systemFont(ofSize: 20)
+                p.sizeToFit()
+                p.frame.origin = NSPoint(x: r.frame.minX - CGFloat(k) * 14 + 6, y: r.frame.maxY - 4)
+                p.alphaValue = 0.8
+                self.content.addSubview(p)
+                NSAnimationContext.runAnimationGroup({ c in c.duration = 0.9; p.animator().alphaValue = 0 },
+                                                    completionHandler: { p.removeFromSuperview() })
+            }
+        }
+        NSAnimationContext.runAnimationGroup({ c in
+            c.duration = 1.1
+            c.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            r.animator().setFrameOrigin(NSPoint(x: startX - 260, y: -80))
+        }, completionHandler: { r.removeFromSuperview() })
+    }
+
+    @objc private func rocketArrived(_ n: Notification) {
+        guard window.isVisible, (n.userInfo?["conv"] as? String) == current.key else { return }
+        launchRocket(up: false)
+    }
+
+    /// Avatar scosso: la finestra trema.
+    private func shakeWindow() {
+        let f = window.frame
+        let steps: [CGFloat] = [-14, 14, -11, 11, -7, 7, -3, 3, 0]
+        for (i, dx) in steps.enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.045 * Double(i)) { [weak self] in
+                self?.window.setFrameOrigin(NSPoint(x: f.origin.x + dx, y: f.origin.y + (i % 2 == 0 ? 2 : -2)))
+            }
+        }
+        if core.soundsOn { NSSound(named: "Funk")?.play() }
     }
 
     /// "+ Persona": in un gruppo aggiunge persone; in una chat a due crea un gruppo con una persona in più.
@@ -1119,11 +1276,19 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             i.target = self
             m.addItem(i)
         }
+        if Style.colorModeUnlocked {
+            m.addItem(.separator())
+            let i = NSMenuItem(title: "Modalità colore", action: #selector(toggleColorMode), keyEquivalent: "")
+            i.target = self
+            i.state = Style.colorMode ? .on : .off
+            m.addItem(i)
+        }
         let pt = NSPoint(x: sideW + 22, y: content.bounds.height - 50)
         m.popUp(positioning: nil, at: pt, in: content)
     }
 
     @objc private func attachFromMenu() { attachFiles() }
+    @objc private func toggleColorMode() { Style.colorMode.toggle(); render() }
     @objc private func newConfronto() { Votazioni.shared.askNew(in: current, match: false) }
     @objc private func newMoodboard() { Votazioni.shared.askNew(in: current, match: true) }
 

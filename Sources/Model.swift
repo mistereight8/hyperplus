@@ -76,6 +76,7 @@ struct ChatItem: Codable {
     var quoteOf: String? = nil    // id del messaggio da cui viene la frase
     var spoiler: Bool? = nil      // allegato oscurato: chi lo riceve clicca per vederlo
     var pollId: String? = nil     // confronto o moodboard da votare
+    var rocket: Bool? = nil       // lanciato come un razzo (invio tenuto premuto 5 secondi)
 }
 
 /// Messaggio da inviare più tardi (parte dal Mac di chi lo programma, che deve essere acceso).
@@ -126,6 +127,7 @@ struct WireHeader: Codable {
     var poll: Poll? = nil          // votazione (con lo .zip delle immagini)
     var vote: PollVote? = nil
     var note: PollNote? = nil
+    var rocket: Bool? = nil
 }
 
 /// Invio in attesa (destinatario offline o errore temporaneo).
