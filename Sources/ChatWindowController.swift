@@ -95,6 +95,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         build()
         NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .pfChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(transfersChanged), name: .transfersChanged, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .decisioniChanged, object: nil)
         // ⌘F: cerca nella conversazione
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
             guard let self = self, self.window.isKeyWindow, e.modifierFlags.contains(.command),
@@ -196,7 +197,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         titleLabel.autoresizingMask = [.width, .maxYMargin]
         c.addSubview(titleLabel)
 
-        metaLabel.frame = NSRect(x: x0 + 24, y: 64, width: mainW - 200, height: 15)
+        metaLabel.frame = NSRect(x: x0 + 24, y: 64, width: max(120, mainW - 480), height: 15)
         metaLabel.lineBreakMode = .byTruncatingTail
         metaLabel.autoresizingMask = [.width, .maxYMargin]
         c.addSubview(metaLabel)
@@ -223,6 +224,15 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         }
         c.addSubview(call)
         callButton = call
+
+        let dec = TextButton("⚖︎  Decisioni", size: 11, frame: NSRect(x: W - 450, y: 62, width: 95, height: 18))
+        dec.autoresizingMask = [.minXMargin, .maxYMargin]
+        dec.toolTip = "Registro delle decisioni di questa conversazione"
+        dec.onClick = { [weak self] in
+            guard let self = self else { return }
+            DecisioniWindowController.shared.show(convKey: self.current.key)
+        }
+        c.addSubview(dec)
 
         let addP = TextButton("+  Persona", size: 11, frame: NSRect(x: W - 345, y: 62, width: 85, height: 18))
         addP.autoresizingMask = [.minXMargin, .maxYMargin]
@@ -365,6 +375,12 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
     @objc private func changed() {
         reload()
+    }
+
+    /// Apre la conversazione e porta in vista un messaggio (dal registro decisioni).
+    func showMessage(convKey: String, id: String) {
+        show(convKey: convKey)
+        if !scrollToMessage(id) { core.alert("Il messaggio non c'è più in questa conversazione.") }
     }
 
     private func reload() {
@@ -902,6 +918,18 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             }
         }
 
+        // messaggio registrato come decisione
+        if let d = Decisioni.shared.forMessage(it.id) {
+            let dp = body.mutableCopy() as! NSMutableParagraphStyle
+            dp.paragraphSpacingBefore = 3
+            let st = Decisioni.shared.statoText(d)
+            var vig = false
+            if case .inVigore = Decisioni.shared.stato(d) { vig = true }
+            out.append(NSAttributedString(string: "⚖︎  Decisione · " + d.voce + " · " + st + "\n", attributes: [
+                .font: Style.font(11.5, medium: true), .foregroundColor: vig ? Style.accent : Style.muted,
+                .link: "dec|", .toolTip: "Apri il registro delle decisioni", .paragraphStyle: dp]))
+        }
+
         // reazioni: clic per aggiungere/togliere la propria
         if let r = it.reactions, !r.isEmpty {
             let rp = body.mutableCopy() as! NSMutableParagraphStyle
@@ -1156,6 +1184,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             case "spoiler":
                 if parts.count > 1 { revealed.insert(parts[1]); render(); scrollToMessage(parts[1]) }
                 return true
+            case "dec":
+                DecisioniWindowController.shared.show(convKey: current.key)
+                return true
             case "goto":
                 if parts.count > 1, !scrollToMessage(parts[1]) { core.alert("Il messaggio citato non c'è più in questa chat.") }
                 return true
@@ -1230,6 +1261,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             m.addItem(i)
         }
         if it.replyTo == nil && threadRoot == nil { add("Rispondi nel thread", #selector(replyInThread(_:))) }
+        if it.text != nil { add("Registra decisione…", #selector(registerDecision(_:))) }
         let react = NSMenuItem(title: "Reazione", action: nil, keyEquivalent: "")
         let rm = NSMenu()
         for e in AppCore.reactionEmoji {
@@ -1292,6 +1324,12 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             if (v as? String) == id { found = r; stop.pointee = true }
         }
         return found
+    }
+
+    @objc private func registerDecision(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String,
+              let it = (core.store.history[current.key] ?? []).first(where: { $0.id == id }) else { return }
+        Decisioni.shared.ask(convKey: current.key, text: it.text ?? "", msgId: id)
     }
 
     @objc private func replyToPhrase(_ sender: NSMenuItem) {

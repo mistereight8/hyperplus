@@ -1606,6 +1606,8 @@ final class AppCore {
             applyMessageOp(h)
         case "knock", "five", "token", "tokstat":
             Gesti.shared.receive(h)
+        case "decision":
+            Decisioni.shared.receive(h)
         case "punch":
             if let b = h.blob { PresenzeAdmin.shared.receive(b) }
         case "punchfix":

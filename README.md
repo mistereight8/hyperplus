@@ -139,6 +139,17 @@ installata, oppure con una chiavetta o una cartella condivisa.
   accessi (weekend esclusi), un permesso approvato copre ritardo/uscita anticipata nelle stesse ore; nei totali i giorni
   di ferie, malattia e chiusura e i minuti di permesso. Niente conteggio dei residui (stanno in busta paga).
 
+## Registro decisioni
+
+- Clic destro su un messaggio, *Registra decisione…*: si indica la **voce** (es. "Rivestimento facciata"), il testo (già
+  compilato con il messaggio, modificabile) e, per Signorotto + Partners, la pratica collegata.
+- Una decisione nuova sulla stessa voce **sostituisce** quella in vigore; la precedente resta nello storico come
+  "sostituita il …". Le voci si riconoscono anche con maiuscole o accenti diversi.
+- Il registro è per conversazione (pulsante *⚖︎ Decisioni* in alto) e arriva a tutti i suoi membri, anche a chi era spento.
+  Mostra le decisioni in vigore o tutto lo storico, di una conversazione o di tutte; doppio clic = vai al messaggio;
+  *Annulla la selezionata* (resta nello storico come annullata); *Esporta CSV* per Excel.
+- Sotto il messaggio compare "⚖︎ Decisione · voce · in vigore/sostituita".
+
 ## Gesti tra colleghi
 
 - **Bussa alla scrivania**: doppio clic su una persona nell'elenco (o clic destro, *Bussa alla scrivania*). Sul suo Mac

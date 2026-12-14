@@ -121,6 +121,7 @@ struct WireHeader: Codable {
     var quote: String? = nil       // risposta a una frase: la frase citata
     var quoteOf: String? = nil     // id del messaggio citato
     var spoiler: Bool? = nil       // file: oscurato finché chi lo riceve non clicca
+    var decision: Decision? = nil  // registro decisioni
 }
 
 /// Invio in attesa (destinatario offline o errore temporaneo).
