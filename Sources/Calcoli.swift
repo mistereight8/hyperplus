@@ -11,6 +11,8 @@ enum Calcoli {
     static let help = """
     Calcoli disponibili (il risultato lo vedi solo tu):
     /pendenza 0,45 6  →  pendenza di 45 cm su 6 m, con verifiche di norma
+    /pendenza 0,45 8%  →  quanto deve essere lunga all'8% (anche /rampa 0,45 8%)
+    /pendenza 8% 6  →  dislivello che si supera all'8% in 6 m
     /rampa 0,60  →  lunghezza della rampa al 5% e all'8%, con i ripiani
     /rampa 0,60 6%  →  lunghezza a una pendenza data
     /scala 1:100  →  impostazioni di stampa AutoCAD (disegno in metri)
@@ -91,8 +93,17 @@ enum Calcoli {
     }
 
     static func pendenza(_ a: [String]) -> String {
+        // dislivello e pendenza → lunghezza (come /rampa)
+        if a.count == 2, percent(a[1]) != nil {
+            return rampa(a)
+        }
+        // pendenza e lunghezza → dislivello
+        if a.count == 2, let pc = percent(a[0]), let l = meters(a[1]), l > 0 {
+            let h = l * pc / 100
+            return "Al \(f(pc, pc == pc.rounded() ? 0 : 1))% su \(f(l)) m in pianta il dislivello è \(f(h)) m (\(f(h * 100, 1)) cm)\n\n" + verifiche(pc)
+        }
         guard a.count == 2, let h = meters(a[0]), let l = meters(a[1]), l > 0 else {
-            return "Scrivi dislivello e lunghezza in pianta, per esempio:  /pendenza 0,45 6"
+            return "Scrivi dislivello e lunghezza in pianta (/pendenza 0,45 6), dislivello e pendenza (/pendenza 0,45 8%) oppure pendenza e lunghezza (/pendenza 8% 6)"
         }
         let p = h / l * 100
         let deg = atan(h / l) * 180 / .pi

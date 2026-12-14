@@ -24,6 +24,7 @@ Compatibile da **macOS 10.14.6 Mojave** fino all'ultimo macOS, su Mac Intel e Ap
   nella chat per mostrarlo nel Finder.
 - **Calcoli tecnici** (il risultato lo vede solo chi lo chiede, con *Invia in chat* per condividerlo):
   `/pendenza 0,45 6` (pendenza, gradi, 1:n e verifiche DGR Veneto 1428/2011 art. 20, DM 236/89, autorimesse),
+  `/pendenza 0,45 8%` (lunghezza necessaria), `/pendenza 8% 6` (dislivello),
   `/rampa 0,60` o `/rampa 0,60 6%` (lunghezza e ripiani), `/scala 1:100` (AutoCAD con disegno in metri: mm = unità,
   ZOOM xp, altezze testi, LTSCALE), `/scala A3 25x18` (scala per far stare il disegno nel formato), `/calcoli` (aiuto).
 - **Anteprime dei file** in chat: prima pagina dei PDF, immagini e, tramite Quick Look, i formati che il Mac sa
