@@ -13,8 +13,11 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         super.init()
         mainMenu.delegate = self
         mainMenu.autoenablesItems = false
-        item.menu = mainMenu
-        item.button?.toolTip = "Hyper+ – trascina qui file o cartelle da inviare"
+        // clic sinistro = apre la chat; clic destro (o ctrl-clic) = menu con impostazioni e il resto
+        item.button?.target = self
+        item.button?.action = #selector(statusClicked(_:))
+        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        item.button?.toolTip = "Hyper+ – clic: chat · clic destro: menu · trascina qui file o cartelle da inviare"
         updateIcon()
         setupDrop()
         DispatchQueue.main.async { self.setupDrop() }   // la finestra del pulsante a volte nasce dopo
@@ -408,9 +411,23 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         cancel.target = self
         m.addItem(cancel)
 
+        showMenu(m)
+    }
+
+    @objc private func statusClicked(_ sender: Any?) {
+        let e = NSApp.currentEvent
+        if e?.type == .rightMouseUp || e?.modifierFlags.contains(.control) == true {
+            showMenu(mainMenu)
+        } else {
+            ChatWindowController.shared.show(convKey: nil)
+        }
+    }
+
+    /// Apre un menu sotto l'icona "+" (il clic normale resta libero per aprire la chat).
+    private func showMenu(_ m: NSMenu) {
         item.menu = m
-        item.button?.performClick(nil)   // apre il menu sotto l'icona
-        item.menu = mainMenu
+        item.button?.performClick(nil)
+        item.menu = nil
     }
 
     private func disabled(_ title: String) -> NSMenuItem {
