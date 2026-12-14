@@ -30,6 +30,20 @@ final class PaperView: NSView {
 
 /// Come PaperView ma con l'origine in basso (coordinate standard di macOS): la usano le finestre
 /// di accessi, resoconto, ferie e chiusure, disegnate misurando dal basso.
+extension NSWindow {
+    /// Ripristina posizione e dimensione salvate. Va chiamata DOPO aver costruito il contenuto: le viste
+    /// sono disegnate sulla misura iniziale e poi seguono la finestra quando cambia dimensione.
+    func restoreFrame(_ name: String) {
+        setFrameAutosaveName(name)
+        if frame.width < minSize.width || frame.height < minSize.height {
+            var f = frame
+            f.size.width = max(f.width, minSize.width)
+            f.size.height = max(f.height, minSize.height)
+            setFrame(f, display: false)
+        }
+    }
+}
+
 final class FlatPaperView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         Style.paper.setFill()
@@ -137,14 +151,6 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         w.minSize = NSSize(width: doneKey != nil ? 900 : 640, height: 360)
         w.delegate = self
         w.center()
-        w.setFrameAutosaveName("Hyperplus-" + col)
-        // una dimensione salvata più piccola del minimo (versioni precedenti) viene allargata
-        if w.frame.width < w.minSize.width || w.frame.height < w.minSize.height {
-            var f = w.frame
-            f.size.width = max(f.width, w.minSize.width)
-            f.size.height = max(f.height, w.minSize.height)
-            w.setFrame(f, display: false)
-        }
         window = w
 
         let c = PaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
@@ -175,12 +181,15 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         }
         _ = place(newLabel, 130) { [weak self] in self?.newRecord() }
         if doneKey != nil {
-            companyButton = place("Tutti i dipartimenti", 200) { [weak self] in self?.chooseCompany() }
             mineButton = place("Solo i miei", 84) { [weak self] in self?.toggleMine() }
             doneButton = place("Nascondi fatti", 104) { [weak self] in self?.toggleDone() }
         }
         _ = place("Esporta per Excel", 120) { [weak self] in self?.exportCSV() }
         trashButton = place("Eliminate", 130) { [weak self] in self?.toggleDeleted() }
+        if doneKey != nil {
+            // in fondo alla riga: se c'è un solo dipartimento è nascosto e non lascia buchi
+            companyButton = place("Tutti i dipartimenti", 200) { [weak self] in self?.chooseCompany() }
+        }
 
         let line = RuleView(frame: NSRect(x: 0, y: 124, width: W, height: 1))
         line.autoresizingMask = [.width, .maxYMargin]
@@ -240,6 +249,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         table.menu = m
         sv.documentView = table
         c.addSubview(sv)
+        w.restoreFrame("Hyperplus-" + col)   // dopo i contenuti: così si ridimensionano con la finestra
     }
 
     // MARK: - Apertura e aggiornamento

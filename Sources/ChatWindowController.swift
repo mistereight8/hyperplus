@@ -117,7 +117,6 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         w.minSize = NSSize(width: 640, height: 420)
         w.delegate = self
         w.center()
-        w.setFrameAutosaveName("HyperplusChat")
         window = w
 
         let c = DropView(frame: NSRect(x: 0, y: 0, width: W, height: H))
@@ -301,6 +300,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         c.addSubview(send)
 
         updateLogo()
+        w.restoreFrame("HyperplusChat")   // dopo i contenuti: così si ridimensionano con la finestra
     }
 
     // Easter egg: 5 clic rapidi sul logo = modalità cianografia

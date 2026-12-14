@@ -391,7 +391,6 @@ final class MieRichiesteWindowController: NSObject, NSTableViewDataSource, NSTab
                          backing: .buffered, defer: false)
         w.title = "Le mie richieste"
         w.center()
-        w.setFrameAutosaveName("HyperplusMieRichieste")
         window = w
         let c = FlatPaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
         c.autoresizingMask = [.width, .height]
@@ -418,6 +417,7 @@ final class MieRichiesteWindowController: NSObject, NSTableViewDataSource, NSTab
         scroll.documentView = table
         c.addSubview(scroll)
         NotificationCenter.default.addObserver(self, selector: #selector(reload), name: .assenzeChanged, object: nil)
+        w.restoreFrame("HyperplusMieRichieste")   // dopo i contenuti: così si ridimensionano con la finestra
     }
 
     func show() {
@@ -483,7 +483,6 @@ final class RichiesteWindowController: NSObject, NSTableViewDataSource, NSTableV
         w.title = "Ferie, permessi e malattie"
         w.minSize = NSSize(width: 560, height: 260)
         w.center()
-        w.setFrameAutosaveName("HyperplusRichieste")
         window = w
         let c = FlatPaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
         c.autoresizingMask = [.width, .height]
@@ -524,6 +523,7 @@ final class RichiesteWindowController: NSObject, NSTableViewDataSource, NSTableV
         scroll.documentView = table
         c.addSubview(scroll)
         NotificationCenter.default.addObserver(self, selector: #selector(reload), name: .assenzeChanged, object: nil)
+        w.restoreFrame("HyperplusRichieste")   // dopo i contenuti: così si ridimensionano con la finestra
     }
 
     func show() {

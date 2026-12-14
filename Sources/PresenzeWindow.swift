@@ -36,7 +36,6 @@ final class PresenzeWindowController: NSObject, NSWindowDelegate, NSTableViewDat
         w.minSize = NSSize(width: 380, height: 340)
         w.delegate = self
         w.center()
-        w.setFrameAutosaveName("HyperplusPresenze")
         window = w
 
         let c = FlatPaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
@@ -87,6 +86,7 @@ final class PresenzeWindowController: NSObject, NSWindowDelegate, NSTableViewDat
         totalLabel.frame = NSRect(x: 20, y: 16, width: W - 40, height: 20)
         totalLabel.autoresizingMask = [.width, .maxYMargin]
         c.addSubview(totalLabel)
+        w.restoreFrame("HyperplusPresenze")   // dopo i contenuti: così si ridimensionano con la finestra
     }
 
     func show() {
@@ -228,14 +228,6 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         w.minSize = NSSize(width: 1060, height: 360)
         w.delegate = self
         w.center()
-        w.setFrameAutosaveName("HyperplusResoconto")
-        // una dimensione salvata più piccola del minimo (versioni precedenti) viene allargata
-        if w.frame.width < w.minSize.width || w.frame.height < w.minSize.height {
-            var f = w.frame
-            f.size.width = max(f.width, w.minSize.width)
-            f.size.height = max(f.height, w.minSize.height)
-            w.setFrame(f, display: false)
-        }
         window = w
 
         let c = FlatPaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
@@ -333,6 +325,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         clo.autoresizingMask = [.minXMargin, .maxYMargin]
         clo.onClick = { ChiusureWindowController.shared.show() }
         c.addSubview(clo)
+        w.restoreFrame("HyperplusResoconto")   // dopo i contenuti: così si ridimensionano con la finestra
     }
 
     func show() {
