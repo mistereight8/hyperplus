@@ -1585,6 +1585,7 @@ final class AppCore {
             }
             if !Assenze.shared.closures.isEmpty { sendClosures(to: h.fromId) }
             Gesti.shared.sendStat(to: h.fromId)
+            _ = PaperPlanes.shared   // avvia il controllo degli aeroplanini fermi
         case "db":
             if let recs = h.db { receiveDB(recs) }
         case "text":
@@ -1622,6 +1623,8 @@ final class AppCore {
             Decisioni.shared.receive(h)
         case "pollvote", "pollnote", "pollclose":
             Votazioni.shared.receive(h)
+        case "plane":
+            PaperPlanes.shared.receive(h)
         case "punch":
             if let b = h.blob { PresenzeAdmin.shared.receive(b) }
         case "punchfix":

@@ -1355,6 +1355,22 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             i.target = self
             m.addItem(i)
         }
+        m.addItem(.separator())
+        let pl = NSMenuItem(title: "Aeroplanino di carta…", action: #selector(launchPlane), keyEquivalent: "")
+        pl.target = self
+        m.addItem(pl)
+        for p in PaperPlanes.shared.holding {
+            let i = NSMenuItem(title: "✈︎  Da rilanciare: aeroplanino di " + core.firstName(p.originName), action: #selector(openPlane(_:)), keyEquivalent: "")
+            i.target = self
+            i.representedObject = p.id
+            m.addItem(i)
+        }
+        for p in PaperPlanes.shared.returned.suffix(5).reversed() {
+            let i = NSMenuItem(title: "✈︎  Tornato: \u{201C}" + String(p.text.prefix(30)) + "\u{201D}", action: #selector(openReturned(_:)), keyEquivalent: "")
+            i.target = self
+            i.representedObject = p.id
+            m.addItem(i)
+        }
         if Style.colorModeUnlocked {
             m.addItem(.separator())
             let i = NSMenuItem(title: "Modalità colore", action: #selector(toggleColorMode), keyEquivalent: "")
@@ -1367,6 +1383,11 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     }
 
     @objc private func attachFromMenu() { attachFiles() }
+    @objc private func launchPlane() { PaperPlanes.shared.askLaunch() }
+    @objc private func openPlane(_ s: NSMenuItem) { if let id = s.representedObject as? String { PaperPlanes.shared.open(id) } }
+    @objc private func openReturned(_ s: NSMenuItem) {
+        if let id = s.representedObject as? String, let p = PaperPlanes.shared.returned.first(where: { $0.id == id }) { PlaneMapWindow.open(p) }
+    }
     @objc private func toggleColorMode() { Style.colorMode.toggle(); render() }
     @objc private func newConfronto() { Votazioni.shared.askNew(in: current, match: false) }
     @objc private func newMoodboard() { Votazioni.shared.askNew(in: current, match: true) }

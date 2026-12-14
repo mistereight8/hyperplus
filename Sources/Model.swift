@@ -128,6 +128,7 @@ struct WireHeader: Codable {
     var vote: PollVote? = nil
     var note: PollNote? = nil
     var rocket: Bool? = nil
+    var plane: Plane? = nil        // aeroplanino a catena
 }
 
 /// Invio in attesa (destinatario offline o errore temporaneo).
