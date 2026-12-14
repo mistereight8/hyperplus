@@ -70,6 +70,10 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
     private var current = ConvRef.all
     private var threadRoot: String?      // vista thread: id del messaggio iniziale
+    private var revealed = Set<String>()   // messaggi con spoiler già scoperti (solo su questo Mac, fino alla chiusura)
+    private var pendingQuote: (id: String, text: String, author: String)?   // risposta a una frase
+    private let quoteBar = NSTextField(labelWithString: "")
+    private var quoteShown = false
     private var core: AppCore { return AppCore.shared }
 
     private let timeFormatter: DateFormatter = {
@@ -265,6 +269,15 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         pinBar.isHidden = true
         pinBar.addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(pinBarClicked)))
         c.addSubview(pinBar)
+
+        // frase a cui si sta rispondendo (sopra il campo di scrittura): clic = togli
+        quoteBar.frame = NSRect(x: x0 + 24, y: H - composerH - 24, width: mainW - 48, height: 18)
+        quoteBar.lineBreakMode = .byTruncatingTail
+        quoteBar.autoresizingMask = [.width, .minYMargin]
+        quoteBar.isHidden = true
+        quoteBar.toolTip = "Clic per togliere la citazione"
+        quoteBar.addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(clearQuote)))
+        c.addSubview(quoteBar)
 
         // --- Scrittura ---
         let compLine = RuleView(frame: NSRect(x: x0, y: H - composerH, width: mainW, height: 1))
@@ -532,7 +545,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         let show = !pins.isEmpty
         if show {
             let it = pins[pins.count - 1]
-            var t = it.text ?? it.fileName.map { "📎 " + $0 } ?? ""
+            var t = it.text.map { AppCore.hidingSpoilers($0) } ?? it.fileName.map { "📎 " + $0 } ?? ""
             t = t.replacingOccurrences(of: "\n", with: " ")
             let line = NSMutableAttributedString()
             line.append(Style.label("📌  " + (pins.count > 1 ? "\(pins.count) fissati · " : "Fissato · ") + (it.outgoing ? "Tu" : it.fromName) + ":  ",
@@ -553,15 +566,58 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     @objc private func pinBarClicked() {
         let pins = pinnedItems()
         guard !pins.isEmpty, let storage = transcript.textStorage else { return }
+        _ = storage
         pinIndex = (pinIndex + 1) % pins.count
-        let id = pins[pins.count - 1 - pinIndex].id
+        scrollToMessage(pins[pins.count - 1 - pinIndex].id)
+    }
+
+    /// Porta in vista un messaggio (se sta in un thread, apre il thread). false se non c'è più.
+    @discardableResult
+    private func scrollToMessage(_ id: String) -> Bool {
+        guard let storage = transcript.textStorage else { return false }
         var found: NSRange?
         storage.enumerateAttribute(ChatWindowController.msgKey, in: NSRange(location: 0, length: storage.length), options: []) { v, r, stop in
             if (v as? String) == id { found = r; stop.pointee = true }
         }
-        guard let r = found else { return }
+        if found == nil, query.isEmpty, let it = (core.store.history[current.key] ?? []).first(where: { $0.id == id }) {
+            if let root = it.replyTo, root != threadRoot { openThread(root); return scrollToMessage(id) }
+            if it.replyTo == nil && threadRoot != nil { threadRoot = nil; render(); return scrollToMessage(id) }
+        }
+        guard let r = found else { return false }
         transcript.scrollRangeToVisible(r)
         transcript.showFindIndicator(for: r)
+        return true
+    }
+
+    // MARK: - Risposta a una frase
+
+    private func setQuote(id: String, text: String, author: String) {
+        var t = text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.count > 240 { t = String(t.prefix(240)) + "…" }
+        guard !t.isEmpty else { return }
+        pendingQuote = (id, t, author)
+        let line = NSMutableAttributedString()
+        line.append(Style.label("↪  Rispondi a " + author + ":  ", size: 11, color: Style.muted, spacing: 0.3, medium: true))
+        line.append(NSAttributedString(string: "\u{201C}" + t + "\u{201D}", attributes: [
+            .font: NSFontManager.shared.convert(Style.font(12), toHaveTrait: .italicFontMask), .foregroundColor: Style.ink]))
+        line.append(Style.label("     ✕", size: 11, color: Style.muted, spacing: 0))
+        quoteBar.attributedStringValue = line
+        showQuoteBar(true)
+        window.makeFirstResponder(input)
+    }
+
+    @objc private func clearQuote() {
+        pendingQuote = nil
+        showQuoteBar(false)
+    }
+
+    private func showQuoteBar(_ show: Bool) {
+        guard quoteShown != show, let ts = transcriptScroll else { return }
+        quoteShown = show
+        quoteBar.isHidden = !show
+        var f = ts.frame
+        f.size.height += show ? -24 : 24
+        ts.frame = f
     }
 
     private func highlight(_ q: String, in out: NSMutableAttributedString) {
@@ -694,8 +750,35 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             return
         }
 
+        if let q = it.quote {
+            let qp = body.mutableCopy() as! NSMutableParagraphStyle
+            qp.paragraphSpacingBefore = 3
+            let whoQ = (core.store.history[current.key] ?? []).first(where: { $0.id == it.quoteOf }).map { $0.outgoing ? "Tu" : $0.fromName }
+            let ql = NSMutableAttributedString(string: "▍ " + (whoQ.map { $0 + ": " } ?? ""), attributes: [
+                .font: Style.font(11.5, medium: true), .foregroundColor: Style.muted, .paragraphStyle: qp])
+            ql.append(NSAttributedString(string: "\u{201C}" + AppCore.hidingSpoilers(q) + "\u{201D}", attributes: [
+                .font: NSFontManager.shared.convert(Style.font(12), toHaveTrait: .italicFontMask),
+                .foregroundColor: Style.muted, .paragraphStyle: qp]))
+            ql.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: qp]))
+            if let qid = it.quoteOf {
+                ql.addAttributes([.link: "goto|" + qid, .toolTip: "Vai al messaggio citato"], range: NSRange(location: 0, length: ql.length - 1))
+            }
+            out.append(ql)
+        }
+
         if let t = it.text {
             let msg = ChatWindowController.formatted(t, body: body)
+            // parti ||oscurate||: nascoste finché non si clicca (chi scrive le vede sempre)
+            let open = it.outgoing || revealed.contains(it.id)
+            msg.enumerateAttribute(ChatWindowController.spoilerKey, in: NSRange(location: 0, length: msg.length), options: []) { v, r, _ in
+                guard v != nil else { return }
+                if open {
+                    msg.addAttribute(.backgroundColor, value: Style.accent.withAlphaComponent(0.10), range: r)
+                } else {
+                    msg.addAttributes([.backgroundColor: Style.ink, .foregroundColor: Style.ink,
+                                       .link: "spoiler|" + it.id, .toolTip: "Clic per vedere"], range: r)
+                }
+            }
             msg.append(NSAttributedString(string: (it.edited == true ? "  (modificato)" : "") + "\n", attributes: [
                 .font: Style.font(13.5), .foregroundColor: Style.ink, .paragraphStyle: body]))
             // le menzioni (@nome) in evidenza; se riguardano me, tutto il messaggio
@@ -716,7 +799,13 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             out.append(msg)
         }
 
-        if let fname = it.fileName {
+        if it.fileName != nil, it.spoiler == true, !it.outgoing, !revealed.contains(it.id) {
+            let sp = body.mutableCopy() as! NSMutableParagraphStyle
+            sp.paragraphSpacingBefore = 6
+            out.append(NSAttributedString(string: "  ▒▒▒  Allegato oscurato · clic per vedere  ▒▒▒  \n", attributes: [
+                .font: Style.font(12, medium: true), .foregroundColor: Style.paper, .backgroundColor: Style.ink,
+                .link: "spoiler|" + it.id, .paragraphStyle: sp]))
+        } else if let fname = it.fileName {
             // anteprima (PDF, immagini, documenti): clic = apri il file
             if let path = it.filePath, it.deleted != true,
                let img = Anteprime.thumbnail(for: path, ready: { [weak self] in self?.scheduleRender() }) {
@@ -733,6 +822,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             }
             var detail = it.fileSize.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? ""
             if detail.isEmpty { detail = "File" }
+            if it.spoiler == true && it.outgoing { detail += "  ·  oscurato per gli altri" }
             let a = NSTextAttachment()
             a.image = Style.fileCard(name: fname, detail: detail, filled: it.outgoing)
             a.bounds = NSRect(x: 0, y: 0, width: 270, height: 42)
@@ -878,7 +968,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             t = AppCore.coffeeText   // easter egg: invito al caffè, con un suono tutto suo
         }
         input.stringValue = ""
-        core.sendText(t, to: current, replyTo: threadRoot)
+        let q = pendingQuote
+        clearQuote()
+        core.sendText(t, to: current, replyTo: threadRoot, quote: q?.text, quoteOf: q?.id)
         window.makeFirstResponder(input)
     }
 
@@ -932,10 +1024,14 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         p.canChooseDirectories = true
         p.allowsMultipleSelection = true
         p.prompt = "Invia"
+        let spoil = NSButton(checkboxWithTitle: "Oscura (chi lo riceve clicca per vederlo)", target: nil, action: nil)
+        spoil.frame = NSRect(x: 0, y: 0, width: 340, height: 30)
+        p.accessoryView = spoil
+        p.isAccessoryViewDisclosed = true
         let target = current
         p.beginSheetModal(for: window) { [weak self] resp in
             guard resp == .OK else { return }
-            self?.core.sendFiles(p.urls, to: target)
+            self?.core.sendFiles(p.urls, to: target, spoiler: spoil.state == .on)
         }
     }
 
@@ -1011,6 +1107,12 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                 threadRoot = nil
                 render()
                 return true
+            case "spoiler":
+                if parts.count > 1 { revealed.insert(parts[1]); render(); scrollToMessage(parts[1]) }
+                return true
+            case "goto":
+                if parts.count > 1, !scrollToMessage(parts[1]) { core.alert("Il messaggio citato non c'è più in questa chat.") }
+                return true
             case "react":
                 if parts.count > 2 { core.toggleReaction(parts[1], in: current, parts[2]) }
                 return true
@@ -1071,6 +1173,16 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             i.representedObject = id
             m.addItem(i)
         }
+        // testo selezionato dentro questo messaggio: risposta solo a quella frase
+        let sel = view.selectedRange()
+        if sel.length > 0, it.text != nil,
+           let r = msgRange(id, in: storage), NSIntersectionRange(r, sel).length == sel.length {
+            let phrase = (storage.string as NSString).substring(with: sel)
+            let i = NSMenuItem(title: "Rispondi a questa frase", action: #selector(replyToPhrase(_:)), keyEquivalent: "")
+            i.target = self
+            i.representedObject = [id, phrase, it.outgoing ? "te stesso" : it.fromName]
+            m.addItem(i)
+        }
         if it.replyTo == nil && threadRoot == nil { add("Rispondi nel thread", #selector(replyInThread(_:))) }
         let react = NSMenuItem(title: "Reazione", action: nil, keyEquivalent: "")
         let rm = NSMenu()
@@ -1099,6 +1211,16 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         m.addItem(.separator())
         if it.outgoing && it.text != nil { add("Modifica messaggio…", #selector(editMessage(_:))) }
         if it.outgoing { add("Elimina per tutti…", #selector(deleteMessage(_:))) }
+        let run = mergeRun(endingAt: it)
+        if run.count >= 2 {
+            let i = NSMenuItem(title: "Unisci con i \(run.count - 1) messaggi precedenti", action: #selector(mergeFromMenu(_:)), keyEquivalent: "")
+            i.target = self
+            i.representedObject = run.map { $0.id }
+            m.addItem(i)
+        }
+        if it.outgoing && it.fileName != nil {
+            add(it.spoiler == true ? "Togli l'oscuramento" : "Oscura per gli altri", #selector(toggleSpoiler(_:)))
+        }
         add(it.pinned == true ? "Togli dai fissati" : "Fissa in alto", #selector(togglePin(_:)))
         if let path = it.filePath, PrintPlusLink.canPrint(path) {
             let i = NSMenuItem(title: "Stampa con Print+…", action: #selector(printWithPrintPlus(_:)), keyEquivalent: "")
@@ -1116,6 +1238,51 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             m.addItem(i)
         }
         return m
+    }
+
+    private func msgRange(_ id: String, in storage: NSTextStorage) -> NSRange? {
+        var found: NSRange?
+        storage.enumerateAttribute(ChatWindowController.msgKey, in: NSRange(location: 0, length: storage.length), options: []) { v, r, stop in
+            if (v as? String) == id { found = r; stop.pointee = true }
+        }
+        return found
+    }
+
+    @objc private func replyToPhrase(_ sender: NSMenuItem) {
+        guard let a = sender.representedObject as? [String], a.count == 3 else { return }
+        setQuote(id: a[0], text: a[1], author: a[2])
+    }
+
+    /// I miei messaggi di testo consecutivi che finiscono con questo (massimo 10), nello stesso thread.
+    private func mergeRun(endingAt it: ChatItem) -> [ChatItem] {
+        func ok(_ x: ChatItem) -> Bool {
+            return x.outgoing && x.fromId == core.myId && x.text != nil && x.fileName == nil && x.deleted != true
+                && x.local != true && x.system != true
+        }
+        guard ok(it) else { return [] }
+        let list = (core.store.history[current.key] ?? []).filter { $0.replyTo == it.replyTo && $0.local != true }
+        guard let idx = list.firstIndex(where: { $0.id == it.id }) else { return [] }
+        // il primo messaggio riceve il testo, gli altri spariscono: quelli che spariscono non devono avere risposte in thread
+        func noReplies(_ x: ChatItem) -> Bool { return core.replies(to: x.id, in: current.key).isEmpty }
+        guard noReplies(it) else { return [] }
+        var run = [it]
+        var i = idx - 1
+        while i >= 0, run.count < 10, ok(list[i]), noReplies(run[0]) {
+            run.insert(list[i], at: 0)
+            i -= 1
+        }
+        return run
+    }
+
+    @objc private func mergeFromMenu(_ sender: NSMenuItem) {
+        guard let ids = sender.representedObject as? [String] else { return }
+        core.mergeMessages(ids, in: current)
+    }
+
+    @objc private func toggleSpoiler(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String,
+              let it = (core.store.history[current.key] ?? []).first(where: { $0.id == id }) else { return }
+        core.setSpoiler(id, in: current, it.spoiler != true)
     }
 
     @objc private func printWithPrintPlus(_ sender: NSMenuItem) {
@@ -1375,6 +1542,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
     // MARK: - Formattazione: *grassetto*, _corsivo_, `codice`, elenchi con "- ", link
 
+    /// Parti di testo scritte tra ||…|| (spoiler).
+    static let spoilerKey = NSAttributedString.Key("hpSpoiler")
+
     static func formatted(_ text: String, body: NSParagraphStyle) -> NSMutableAttributedString {
         let base: [NSAttributedString.Key: Any] = [.font: Style.font(13.5), .foregroundColor: Style.ink, .paragraphStyle: body]
         // elenchi: "- " o "* " a inizio riga diventano "•  "
@@ -1396,6 +1566,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                                .backgroundColor: Style.accent.withAlphaComponent(0.08)])
         apply("(?<![\\w*])\\*([^*\n]+)\\*(?![\\w*])", [.font: Style.font(13.5, medium: true)])
         apply("(?<![\\w_])_([^_\n]+)_(?![\\w_])", [.font: NSFontManager.shared.convert(Style.font(13.5), toHaveTrait: .italicFontMask)])
+        apply("\\|\\|([^|\n]+?)\\|\\|", [ChatWindowController.spoilerKey: true])
         // link cliccabili
         if let det = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) {
             for m in det.matches(in: s.string, options: [], range: NSRange(location: 0, length: s.length)) {

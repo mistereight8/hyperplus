@@ -72,6 +72,9 @@ struct ChatItem: Codable {
     var replyTo: String? = nil    // risposta in thread: id del messaggio iniziale
     var local: Bool? = nil        // calcolo visibile solo qui (non inviato)
     var localQuery: String? = nil // il comando che l'ha prodotto
+    var quote: String? = nil      // risposta a una frase: la frase citata
+    var quoteOf: String? = nil    // id del messaggio da cui viene la frase
+    var spoiler: Bool? = nil      // allegato oscurato: chi lo riceve clicca per vederlo
 }
 
 /// Messaggio da inviare più tardi (parte dal Mac di chi lo programma, che deve essere acceso).
@@ -115,6 +118,9 @@ struct WireHeader: Codable {
     var replyTo: String? = nil     // messaggio in thread: id del messaggio iniziale
     var absence: Absence? = nil    // decisione firmata su ferie/permesso/malattia, per il Mac della persona
     var closures: [Closure]? = nil // chiusure collettive firmate
+    var quote: String? = nil       // risposta a una frase: la frase citata
+    var quoteOf: String? = nil     // id del messaggio citato
+    var spoiler: Bool? = nil       // file: oscurato finché chi lo riceve non clicca
 }
 
 /// Invio in attesa (destinatario offline o errore temporaneo).

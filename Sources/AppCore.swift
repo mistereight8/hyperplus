@@ -1173,7 +1173,7 @@ final class AppCore {
 
     // MARK: - Invio
 
-    func sendText(_ text: String, to c: ConvRef, replyTo: String? = nil) {
+    func sendText(_ text: String, to c: ConvRef, replyTo: String? = nil, quote: String? = nil, quoteOf: String? = nil) {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
         let rcpts = recipients(for: c)
@@ -1183,6 +1183,8 @@ final class AppCore {
                             fileName: nil, filePath: nil, fileSize: nil, outgoing: true)
         item.total = rcpts.count
         item.replyTo = replyTo
+        item.quote = quote
+        item.quoteOf = quoteOf
         append(item, to: c)
         for p in rcpts {
             var h = WireHeader(type: "text", fromId: myId, fromName: myName)
@@ -1191,6 +1193,8 @@ final class AppCore {
             h.text = t
             h.date = now
             h.replyTo = replyTo
+            h.quote = quote
+            h.quoteOf = quoteOf
             if c.kind == .group { h.group = store.groups[c.id] }
             deliver(QueuedSend(id: UUID().uuidString, peerId: p, header: h, filePath: nil, convKey: c.key, itemId: msgId))
         }
@@ -1285,6 +1289,28 @@ final class AppCore {
         sendMessageOp("react", itemId, in: c) { h in h.text = emoji; h.pin = on }
     }
 
+    /// Unisce i miei messaggi consecutivi in uno solo: il primo prende tutto il testo, gli altri spariscono.
+    func mergeMessages(_ ids: [String], in c: ConvRef) {
+        guard ids.count >= 2, let list = store.history[c.key] else { return }
+        let items = ids.compactMap { id in list.first { $0.id == id } }
+        guard items.count == ids.count, items.allSatisfy({ $0.outgoing && $0.fromId == myId && $0.text != nil && $0.deleted != true })
+        else { return }
+        let joined = items.compactMap { $0.text }.joined(separator: "\n")
+        sendMessageOp("merge", ids[0], in: c) { h in h.text = joined; h.ids = Array(ids.dropFirst()) }
+    }
+
+    /// Oscura (o rende visibile) un mio allegato per chi lo riceve.
+    func setSpoiler(_ itemId: String, in c: ConvRef, _ on: Bool) {
+        sendMessageOp("spoil", itemId, in: c) { h in h.pin = on }
+    }
+
+    /// Testo con le parti ||oscurate|| sostituite (notifiche, anteprime, barra dei fissati).
+    static func hidingSpoilers(_ t: String) -> String {
+        guard t.contains("||"), let re = try? NSRegularExpression(pattern: "\\|\\|[^|\n]+?\\|\\|", options: []) else { return t }
+        return re.stringByReplacingMatches(in: t, options: [], range: NSRange(location: 0, length: (t as NSString).length),
+                                           withTemplate: "▒▒▒")
+    }
+
     /// Risposte in thread a un messaggio.
     func replies(to id: String, in convKey: String) -> [ChatItem] {
         return (store.history[convKey] ?? []).filter { $0.replyTo == id }
@@ -1303,13 +1329,17 @@ final class AppCore {
         applyLocally(h, convKey: c.key, author: item.fromId)
 
         var pendingOriginal = Set<String>()
-        if type == "edit" || type == "delete" {
+        if type == "edit" || type == "delete" || type == "merge" || type == "spoil" {
             for i in store.queue.indices where store.queue[i].itemId == itemId {
                 pendingOriginal.insert(store.queue[i].peerId)
-                if type == "edit" { store.queue[i].header.text = h.text }
+                if type == "edit" || type == "merge" { store.queue[i].header.text = h.text }
+                if type == "spoil" { store.queue[i].header.spoiler = h.pin == true ? true : nil }
             }
             if type == "delete" {
                 store.queue.removeAll { $0.itemId == itemId }   // chi non l'aveva ancora ricevuto non lo riceve più
+            }
+            if type == "merge", let gone = h.ids {
+                store.queue.removeAll { gone.contains($0.itemId) }   // i messaggi uniti non partono più da soli
             }
         }
         for p in recipients(for: c) where !pendingOriginal.contains(p) {
@@ -1325,17 +1355,22 @@ final class AppCore {
             pendingOps[id, default: []].append(h)   // il messaggio non è ancora arrivato
             return
         }
-        // modifica ed eliminazione valgono solo se arrivano dall'autore del messaggio
-        if (h.type == "edit" || h.type == "delete") && item.fromId != h.fromId { return }
+        // modifica, eliminazione, unione e oscuramento valgono solo se arrivano dall'autore del messaggio
+        if ["edit", "delete", "merge", "spoil"].contains(h.type) && item.fromId != h.fromId { return }
         applyLocally(h, convKey: c.key, author: item.fromId)
     }
 
     private func applyLocally(_ h: WireHeader, convKey: String, author: String) {
         guard let id = h.msgId else { return }
+        if h.type == "merge", let gone = h.ids {
+            store.history[convKey]?.removeAll { gone.contains($0.id) && $0.fromId == author && $0.id != id }
+        }
         updateItem(convKey, id) { it in
             switch h.type {
-            case "edit":
+            case "edit", "merge":
                 if it.deleted != true, let t = h.text { it.text = t; it.edited = true }
+            case "spoil":
+                if it.fileName != nil { it.spoiler = h.pin == true ? true : nil }
             case "delete":
                 it.deleted = true
                 it.text = nil
@@ -1364,7 +1399,7 @@ final class AppCore {
         for h in ops { applyMessageOp(h) }
     }
 
-    func sendFiles(_ urls: [URL], to c: ConvRef) {
+    func sendFiles(_ urls: [URL], to c: ConvRef, spoiler: Bool = false) {
         for url in urls {
             var isDir: ObjCBool = false
             guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) else { continue }
@@ -1372,18 +1407,18 @@ final class AppCore {
                 zipFolder(url) { [weak self] zip in
                     guard let self = self else { return }
                     if let zip = zip {
-                        self.sendFile(zip, to: c)
+                        self.sendFile(zip, to: c, spoiler: spoiler)
                     } else {
                         self.alert("Impossibile comprimere la cartella \"\(url.lastPathComponent)\".")
                     }
                 }
             } else {
-                sendFile(url, to: c)
+                sendFile(url, to: c, spoiler: spoiler)
             }
         }
     }
 
-    private func sendFile(_ url: URL, to c: ConvRef) {
+    private func sendFile(_ url: URL, to c: ConvRef, spoiler: Bool = false) {
         let rcpts = recipients(for: c)
         let msgId = UUID().uuidString
         let now = Date()
@@ -1392,6 +1427,7 @@ final class AppCore {
         var item = ChatItem(id: msgId, date: now, fromId: myId, fromName: myName, text: nil,
                             fileName: url.lastPathComponent, filePath: url.path, fileSize: size, outgoing: true)
         item.total = rcpts.count
+        if spoiler { item.spoiler = true }
         append(item, to: c)
         for p in rcpts {
             var h = WireHeader(type: "file", fromId: myId, fromName: myName)
@@ -1399,6 +1435,7 @@ final class AppCore {
             h.msgId = msgId
             h.fileName = url.lastPathComponent
             h.date = now
+            if spoiler { h.spoiler = true }
             if c.kind == .group { h.group = store.groups[c.id] }
             deliver(QueuedSend(id: UUID().uuidString, peerId: p, header: h, filePath: url.path, convKey: c.key, itemId: msgId))
         }
@@ -1549,7 +1586,9 @@ final class AppCore {
                                 fileSize: nil, outgoing: false)
             if let t = h.text, mentionsMe(t) { item.mention = true }
             item.replyTo = h.replyTo
-            receivedItem(item, in: c, body: (h.replyTo != nil ? "↪ " : "") + (h.text ?? ""), filePath: nil)
+            item.quote = h.quote
+            item.quoteOf = h.quoteOf
+            receivedItem(item, in: c, body: (h.replyTo != nil || h.quote != nil ? "↪ " : "") + AppCore.hidingSpoilers(h.text ?? ""), filePath: nil)
             flushPendingOps(item.id)
         case "read":
             let c = conv(for: h)
@@ -1562,7 +1601,7 @@ final class AppCore {
                 }
                 store.history[c.key] = list
             }
-        case "edit", "delete", "pin", "react":
+        case "edit", "delete", "pin", "react", "merge", "spoil":
             applyMessageOp(h)
         case "punch":
             if let b = h.blob { PresenzeAdmin.shared.receive(b) }
@@ -1601,7 +1640,10 @@ final class AppCore {
         let item = ChatItem(id: h.msgId ?? UUID().uuidString, date: h.date ?? Date(), fromId: h.fromId,
                             fromName: h.fromName, text: nil, fileName: url.lastPathComponent,
                             filePath: url.path, fileSize: h.fileSize, outgoing: false)
-        receivedItem(item, in: c, body: "📎 " + url.lastPathComponent, filePath: url.path)
+        var it2 = item
+        if h.spoiler == true { it2.spoiler = true }
+        receivedItem(it2, in: c, body: h.spoiler == true ? "📎 Allegato oscurato" : "📎 " + url.lastPathComponent,
+                     filePath: h.spoiler == true ? nil : url.path)
         flushPendingOps(item.id)
         changed()
     }

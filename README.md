@@ -147,6 +147,12 @@ installata, oppure con una chiavetta o una cartella condivisa.
 - ⏱ accanto al tasto invio: programma l'invio del testo scritto. Parte da questo Mac all'ora scelta (se è spento,
   appena si riaccende); in fondo alla chat i programmati con *Annulla*.
 - Formattazione: `*grassetto*`, `_corsivo_`, `` `codice` ``, righe che iniziano con "- " diventano elenchi, link cliccabili.
+- Spoiler: `||testo||` resta coperto finché chi legge non ci clicca. Gli allegati si oscurano con la casella *Oscura* quando
+  si sceglie il file con il +, oppure dopo con il clic destro *Oscura per gli altri* (solo chi l'ha inviato).
+- Risposta a una frase: seleziona una parte di un messaggio, clic destro *Rispondi a questa frase*. La frase compare sopra
+  la risposta; cliccandola si torna al messaggio originale.
+- Unisci messaggi: clic destro sull'ultimo di più messaggi tuoi consecutivi, *Unisci con i N messaggi precedenti*
+  (massimo 10, non quelli con risposte in thread). Diventano un messaggio solo, anche sugli altri Mac.
 
 ## Chiamate e compleanni
 
