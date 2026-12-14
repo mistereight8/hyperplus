@@ -909,6 +909,10 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                     buttons.append(button("Stampa", "print"))
                     buttons.append(NSAttributedString(string: "     ", attributes: [.paragraphStyle: bp]))
                 }
+                if PrintPlusLink.canPrint(path) {   // immagini e PDF: lavagna
+                    buttons.append(button("Annota", "annota"))
+                    buttons.append(NSAttributedString(string: "     ", attributes: [.paragraphStyle: bp]))
+                }
                 buttons.append(button("Mostra nel Finder", "reveal"))
                 buttons.append(NSAttributedString(string: "     ", attributes: [.paragraphStyle: bp]))
                 buttons.append(button("Inoltra", "forward"))
@@ -1283,6 +1287,10 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                 NSWorkspace.shared.open(url)
             case "print":
                 if let err = PrintPlusLink.print([url]) { core.alert(err) }
+            case "annota":
+                let mid = transcript.textStorage.flatMap { $0.attribute(ChatWindowController.msgKey, at: charIndex, effectiveRange: nil) as? String }
+                let who = mid.flatMap { m in (core.store.history[current.key] ?? []).first { $0.id == m } }.map { $0.outgoing ? "te" : $0.fromName } ?? ""
+                LavagnaWindowController.open(path: url.path, convKey: current.key, msgId: mid, author: who)
             case "forward":
                 showForwardMenu(url, at: rect(forChar: charIndex))
             case "share":
@@ -1363,6 +1371,17 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             add(it.spoiler == true ? "Togli l'oscuramento" : "Oscura per gli altri", #selector(toggleSpoiler(_:)))
         }
         add(it.pinned == true ? "Togli dai fissati" : "Fissa in alto", #selector(togglePin(_:)))
+        if let path = it.filePath, PrintPlusLink.canPrint(path), it.deleted != true {
+            let ann = NSMenuItem(title: "Annota sulla lavagna…", action: #selector(annotaFromMenu(_:)), keyEquivalent: "")
+            ann.target = self
+            ann.representedObject = [id, path, "0"]
+            m.insertItem(ann, at: 0)
+            let cg = NSMenuItem(title: "Contagocce…", action: #selector(annotaFromMenu(_:)), keyEquivalent: "")
+            cg.target = self
+            cg.representedObject = [id, path, "1"]
+            m.insertItem(cg, at: 1)
+            m.insertItem(.separator(), at: 2)
+        }
         if let path = it.filePath, PrintPlusLink.canPrint(path) {
             let i = NSMenuItem(title: "Stampa con Print+…", action: #selector(printWithPrintPlus(_:)), keyEquivalent: "")
             i.target = self
@@ -1430,6 +1449,14 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         guard let id = sender.representedObject as? String,
               let it = (core.store.history[current.key] ?? []).first(where: { $0.id == id }) else { return }
         core.setSpoiler(id, in: current, it.spoiler != true)
+    }
+
+    @objc private func annotaFromMenu(_ sender: NSMenuItem) {
+        guard let a = sender.representedObject as? [String], a.count == 3 else { return }
+        guard FileManager.default.fileExists(atPath: a[1]) else { core.alert("Il file non si trova più in questa posizione:\n" + a[1]); return }
+        let it = (core.store.history[current.key] ?? []).first { $0.id == a[0] }
+        LavagnaWindowController.open(path: a[1], convKey: current.key, msgId: a[0], author: it.map { $0.outgoing ? "te" : $0.fromName } ?? "",
+                                     picker: a[2] == "1")
     }
 
     @objc private func printWithPrintPlus(_ sender: NSMenuItem) {

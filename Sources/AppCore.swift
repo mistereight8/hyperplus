@@ -1399,7 +1399,7 @@ final class AppCore {
         for h in ops { applyMessageOp(h) }
     }
 
-    func sendFiles(_ urls: [URL], to c: ConvRef, spoiler: Bool = false) {
+    func sendFiles(_ urls: [URL], to c: ConvRef, spoiler: Bool = false, quote: String? = nil, quoteOf: String? = nil) {
         for url in urls {
             var isDir: ObjCBool = false
             guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) else { continue }
@@ -1407,18 +1407,18 @@ final class AppCore {
                 zipFolder(url) { [weak self] zip in
                     guard let self = self else { return }
                     if let zip = zip {
-                        self.sendFile(zip, to: c, spoiler: spoiler)
+                        self.sendFile(zip, to: c, spoiler: spoiler, quote: quote, quoteOf: quoteOf)
                     } else {
                         self.alert("Impossibile comprimere la cartella \"\(url.lastPathComponent)\".")
                     }
                 }
             } else {
-                sendFile(url, to: c, spoiler: spoiler)
+                sendFile(url, to: c, spoiler: spoiler, quote: quote, quoteOf: quoteOf)
             }
         }
     }
 
-    private func sendFile(_ url: URL, to c: ConvRef, spoiler: Bool = false) {
+    private func sendFile(_ url: URL, to c: ConvRef, spoiler: Bool = false, quote: String? = nil, quoteOf: String? = nil) {
         let rcpts = recipients(for: c)
         let msgId = UUID().uuidString
         let now = Date()
@@ -1428,6 +1428,8 @@ final class AppCore {
                             fileName: url.lastPathComponent, filePath: url.path, fileSize: size, outgoing: true)
         item.total = rcpts.count
         if spoiler { item.spoiler = true }
+        item.quote = quote
+        item.quoteOf = quoteOf
         append(item, to: c)
         for p in rcpts {
             var h = WireHeader(type: "file", fromId: myId, fromName: myName)
@@ -1436,6 +1438,8 @@ final class AppCore {
             h.fileName = url.lastPathComponent
             h.date = now
             if spoiler { h.spoiler = true }
+            h.quote = quote
+            h.quoteOf = quoteOf
             if c.kind == .group { h.group = store.groups[c.id] }
             deliver(QueuedSend(id: UUID().uuidString, peerId: p, header: h, filePath: url.path, convKey: c.key, itemId: msgId))
         }
@@ -1654,6 +1658,8 @@ final class AppCore {
                             filePath: url.path, fileSize: h.fileSize, outgoing: false)
         var it2 = item
         if h.spoiler == true { it2.spoiler = true }
+        it2.quote = h.quote
+        it2.quoteOf = h.quoteOf
         receivedItem(it2, in: c, body: h.spoiler == true ? "📎 Allegato oscurato" : "📎 " + url.lastPathComponent,
                      filePath: h.spoiler == true ? nil : url.path)
         flushPendingOps(item.id)

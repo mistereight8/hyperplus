@@ -155,6 +155,19 @@ Dal **+** accanto al campo di scrittura:
 - L'app non mostra mai chi ha votato cosa, ma il voto è "anonimo" solo nell'interfaccia: parte comunque dal Mac di chi
   vota. Le immagini viaggiano in un unico .zip, con ripresa se l'invio si interrompe.
 
+## Lavagna e contagocce
+
+- Sotto immagini e PDF in chat c'è **Annota** (anche nel clic destro, *Annota sulla lavagna…*): penna, evidenziatore,
+  frecce, rettangoli, cerchi e testi in cinque colori e tre spessori; ⌘Z annulla l'ultimo segno.
+- **Rimanda in chat** manda la versione annotata nella stessa conversazione, collegata al file originale (la citazione
+  sopra il file riporta all'originale). *Salva come…* la salva dove vuoi.
+- Le immagini escono alla risoluzione originale (PNG, o JPEG sopra i 12 megapixel); i PDF restano vettoriali, con le note
+  sopra la pagina annotata (una pagina alla volta).
+- **Contagocce** (strumento della lavagna, o clic destro *Contagocce…*): clic su un punto e dà HEX, RGB, HSL e CMYK con il
+  profilo scelto tra quelli installati sul Mac (CMYK generico, Coated FOGRA39 se presente…). Il valore è quello visto a
+  schermo in sRGB: per il colore di stampa vale la conversione del profilo, non una misura. *Metti un campione sulla
+  lavagna* aggiunge il quadratino con il codice.
+
 ## Registro decisioni
 
 - Clic destro su un messaggio, *Registra decisione…*: si indica la **voce** (es. "Rivestimento facciata"), il testo (già
