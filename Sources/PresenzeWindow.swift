@@ -39,7 +39,7 @@ final class PresenzeWindowController: NSObject, NSWindowDelegate, NSTableViewDat
         w.setFrameAutosaveName("HyperplusPresenze")
         window = w
 
-        let c = PaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
+        let c = FlatPaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
         c.autoresizingMask = [.width, .height]
         w.contentView = c
 
@@ -225,13 +225,20 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
                          styleMask: [.titled, .closable, .miniaturizable, .resizable],
                          backing: .buffered, defer: false)
         w.title = "Resoconto accessi"
-        w.minSize = NSSize(width: 760, height: 360)
+        w.minSize = NSSize(width: 1060, height: 360)
         w.delegate = self
         w.center()
         w.setFrameAutosaveName("HyperplusResoconto")
+        // una dimensione salvata più piccola del minimo (versioni precedenti) viene allargata
+        if w.frame.width < w.minSize.width || w.frame.height < w.minSize.height {
+            var f = w.frame
+            f.size.width = max(f.width, w.minSize.width)
+            f.size.height = max(f.height, w.minSize.height)
+            w.setFrame(f, display: false)
+        }
         window = w
 
-        let c = PaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
+        let c = FlatPaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
         c.autoresizingMask = [.width, .height]
         w.contentView = c
 

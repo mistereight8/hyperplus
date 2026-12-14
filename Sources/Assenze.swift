@@ -393,7 +393,7 @@ final class MieRichiesteWindowController: NSObject, NSTableViewDataSource, NSTab
         w.center()
         w.setFrameAutosaveName("HyperplusMieRichieste")
         window = w
-        let c = PaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
+        let c = FlatPaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
         c.autoresizingMask = [.width, .height]
         w.contentView = c
         let cancel = TextButton("Annulla la richiesta selezionata", size: 11.5, frame: NSRect(x: 20, y: H - 36, width: 240, height: 18))
@@ -481,10 +481,11 @@ final class RichiesteWindowController: NSObject, NSTableViewDataSource, NSTableV
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H), styleMask: [.titled, .closable, .resizable],
                          backing: .buffered, defer: false)
         w.title = "Ferie, permessi e malattie"
+        w.minSize = NSSize(width: 560, height: 260)
         w.center()
         w.setFrameAutosaveName("HyperplusRichieste")
         window = w
-        let c = PaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
+        let c = FlatPaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
         c.autoresizingMask = [.width, .height]
         w.contentView = c
         filter.frame = NSRect(x: 20, y: H - 40, width: 200, height: 24)
@@ -610,7 +611,7 @@ final class ChiusureWindowController: NSObject, NSTableViewDataSource, NSTableVi
         w.title = "Chiusure collettive"
         w.center()
         window = w
-        let c = PaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
+        let c = FlatPaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
         c.autoresizingMask = [.width, .height]
         w.contentView = c
         let add = TextButton("+ Nuova chiusura", size: 11.5, frame: NSRect(x: 20, y: H - 36, width: 130, height: 18))

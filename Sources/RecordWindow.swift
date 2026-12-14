@@ -28,6 +28,15 @@ final class PaperView: NSView {
     }
 }
 
+/// Come PaperView ma con l'origine in basso (coordinate standard di macOS): la usano le finestre
+/// di accessi, resoconto, ferie e chiusure, disegnate misurando dal basso.
+final class FlatPaperView: NSView {
+    override func draw(_ dirtyRect: NSRect) {
+        Style.paper.setFill()
+        NSBezierPath.fill(bounds)
+    }
+}
+
 final class RecordTable: NSTableView {
     var onDelete: (() -> Void)?
     override func keyDown(with event: NSEvent) {
@@ -125,10 +134,17 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         w.titleVisibility = .hidden
         w.titlebarAppearsTransparent = true
         w.isReleasedWhenClosed = false
-        w.minSize = NSSize(width: 700, height: 360)
+        w.minSize = NSSize(width: doneKey != nil ? 900 : 640, height: 360)
         w.delegate = self
         w.center()
         w.setFrameAutosaveName("Hyperplus-" + col)
+        // una dimensione salvata più piccola del minimo (versioni precedenti) viene allargata
+        if w.frame.width < w.minSize.width || w.frame.height < w.minSize.height {
+            var f = w.frame
+            f.size.width = max(f.width, w.minSize.width)
+            f.size.height = max(f.height, w.minSize.height)
+            w.setFrame(f, display: false)
+        }
         window = w
 
         let c = PaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
@@ -142,35 +158,35 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         titleLabel.autoresizingMask = [.maxYMargin]
         c.addSubview(titleLabel)
 
-        metaLabel.frame = NSRect(x: 24, y: 64, width: 520, height: 15)
-        metaLabel.autoresizingMask = [.maxYMargin]
+        metaLabel.frame = NSRect(x: 24, y: 64, width: W - 48, height: 15)
+        metaLabel.lineBreakMode = .byTruncatingTail
+        metaLabel.autoresizingMask = [.width, .maxYMargin]
         c.addSubview(metaLabel)
 
-        // Pulsanti a destra
-        var x = W - 24
+        // Pulsanti su una riga loro, da sinistra: restringendo la finestra non si sovrappongono al testo
+        var x: CGFloat = 20
         func place(_ text: String, _ width: CGFloat, _ action: @escaping () -> Void) -> TextButton {
-            x -= width
-            let b = TextButton(text, size: 12, frame: NSRect(x: x, y: 60, width: width, height: 22))
-            b.autoresizingMask = [.minXMargin, .maxYMargin]
+            let b = TextButton(text, size: 12, frame: NSRect(x: x, y: 92, width: width, height: 22))
+            b.autoresizingMask = [.maxXMargin, .maxYMargin]
             b.onClick = action
             c.addSubview(b)
-            x -= 22
+            x += width + 18
             return b
         }
-        trashButton = place("Eliminate", 80) { [weak self] in self?.toggleDeleted() }
-        _ = place("Esporta per Excel", 120) { [weak self] in self?.exportCSV() }
-        if doneKey != nil {
-            doneButton = place("Nascondi fatti", 104) { [weak self] in self?.toggleDone() }
-            mineButton = place("Solo i miei", 84) { [weak self] in self?.toggleMine() }
-            companyButton = place("Tutti i dipartimenti", 150) { [weak self] in self?.chooseCompany() }
-        }
         _ = place(newLabel, 130) { [weak self] in self?.newRecord() }
+        if doneKey != nil {
+            companyButton = place("Tutti i dipartimenti", 200) { [weak self] in self?.chooseCompany() }
+            mineButton = place("Solo i miei", 84) { [weak self] in self?.toggleMine() }
+            doneButton = place("Nascondi fatti", 104) { [weak self] in self?.toggleDone() }
+        }
+        _ = place("Esporta per Excel", 120) { [weak self] in self?.exportCSV() }
+        trashButton = place("Eliminate", 130) { [weak self] in self?.toggleDeleted() }
 
-        let line = RuleView(frame: NSRect(x: 0, y: 92, width: W, height: 1))
+        let line = RuleView(frame: NSRect(x: 0, y: 124, width: W, height: 1))
         line.autoresizingMask = [.width, .maxYMargin]
         c.addSubview(line)
 
-        let sv = NSScrollView(frame: NSRect(x: 0, y: 93, width: W, height: H - 93))
+        let sv = NSScrollView(frame: NSRect(x: 0, y: 125, width: W, height: H - 125))
         sv.autoresizingMask = [.width, .height]
         sv.hasVerticalScroller = true
         sv.hasHorizontalScroller = true
