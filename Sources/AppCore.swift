@@ -473,10 +473,10 @@ final class AppCore {
             self?.checkBirthdays()
         })
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
-            self?.checkMissingPunches()
-            self?.checkDeadlines()
-            self?.dailyBackup()
-            self?.checkBirthdays()
+            StartGuard.run("controllo accessi") { self?.checkMissingPunches() }
+            StartGuard.run("scadenze") { self?.checkDeadlines() }
+            StartGuard.run("copia di sicurezza") { self?.dailyBackup() }
+            StartGuard.run("compleanni") { self?.checkBirthdays() }
         }
         NotificationCenter.default.addObserver(forName: .dbChanged, object: nil, queue: .main) { [weak self] _ in
             self?.checkDeadlines()
@@ -502,8 +502,8 @@ final class AppCore {
             }
             self.progressChanged()
         }
-        net.start()
-        net.cleanupParts()
+        StartGuard.run("rete") { net.start() }
+        StartGuard.run("pulizia trasferimenti") { net.cleanupParts() }
         timers.append(Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             self?.sendDueScheduled()
         })
@@ -513,8 +513,8 @@ final class AppCore {
             for q in self.store.queue where self.net.isOnline(q.peerId) { self.deliver(q) }
         })
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
-            self?.addFolderToSidebar()
-            CalendarSync.shared.sync()
+            StartGuard.run("cartella nella barra del Finder") { self?.addFolderToSidebar() }
+            StartGuard.run("calendario") { CalendarSync.shared.sync() }
         }
     }
 
@@ -1062,9 +1062,12 @@ final class AppCore {
     /// Usa un'interfaccia di macOS ormai deprecata: se su una versione recente non funziona, non succede nulla.
     func addFolderToSidebar() {
         guard store.settings.sidebarAdded != true else { return }
+        // da Big Sur in poi questa interfaccia non è affidabile: meglio non toccarla
+        if #available(macOS 11.0, *) { return }
         let folder = URL(fileURLWithPath: store.settings.receiveFolder, isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        guard let list = LSSharedFileListCreate(nil, kLSSharedFileListFavoriteItems.takeUnretainedValue(), nil)?.takeRetainedValue() else { return }
+        guard let favorites = kLSSharedFileListFavoriteItems?.takeUnretainedValue(),
+              let list = LSSharedFileListCreate(nil, favorites, nil)?.takeRetainedValue() else { return }
         var seed: UInt32 = 0
         if let snap = LSSharedFileListCopySnapshot(list, &seed)?.takeRetainedValue() {
             for obj in (snap as NSArray) {
@@ -1077,7 +1080,8 @@ final class AppCore {
                 }
             }
         }
-        if LSSharedFileListInsertItemURL(list, kLSSharedFileListItemLast.takeUnretainedValue(), nil, nil, folder as CFURL, nil, nil) != nil {
+        guard let last = kLSSharedFileListItemLast?.takeUnretainedValue() else { return }
+        if LSSharedFileListInsertItemURL(list, last, nil, nil, folder as CFURL, nil, nil) != nil {
             store.settings.sidebarAdded = true
             store.save()
         }

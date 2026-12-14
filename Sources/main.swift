@@ -5,9 +5,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private var status: StatusController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let crashedAt = StartGuard.begin()
         buildMainMenu()
-        AppCore.shared.start()
-        status = StatusController()
+        StartGuard.run("avvio") { AppCore.shared.start() }
+        StartGuard.run("icona") { status = StatusController() }
+        if let step = crashedAt {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                let a = NSAlert()
+                a.messageText = "L'ultima volta Hyper+ si è chiuso da solo"
+                a.informativeText = "È successo durante: \"" + step + "\". Da ora quel passaggio viene saltato, così l'app resta aperta. "
+                    + "Se lo segnali, si corregge: il dettaglio è in ~/Library/Application Support/Hyperplus."
+                a.addButton(withTitle: "OK")
+                NSApp.activate(ignoringOtherApps: true)
+                a.runModal()
+            }
+        }
 
         let center = UNUserNotificationCenter.current()
         center.delegate = self
