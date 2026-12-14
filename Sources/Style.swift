@@ -270,8 +270,22 @@ final class SendButton: NSView {
     private var holdTimer: Timer?
     private var redraw: Timer?
     private var fired = false
+    /// 1% Club: pulsante rosso meccanico.
+    var mechanical = false { didSet { needsDisplay = true } }
+    private var pressed = false
 
     override func draw(_ dirtyRect: NSRect) {
+        if mechanical {
+            let r = bounds.insetBy(dx: 1, dy: 1)
+            NSColor(white: 0.25, alpha: 1).setFill()
+            NSBezierPath(ovalIn: r).fill()
+            let cap = r.insetBy(dx: 4, dy: 4).offsetBy(dx: 0, dy: pressed ? 0 : (isFlipped ? -2 : 2))
+            let g = NSGradient(starting: NSColor(srgbRed: 1, green: 0.35, blue: 0.3, alpha: 1), ending: NSColor(srgbRed: 0.7, green: 0.05, blue: 0.05, alpha: 1))
+            g?.draw(in: NSBezierPath(ovalIn: cap), angle: isFlipped ? 90 : -90)
+            NSColor(white: 1, alpha: 0.45).setFill()
+            NSBezierPath(ovalIn: NSRect(x: cap.minX + cap.width * 0.25, y: isFlipped ? cap.minY + 3 : cap.maxY - 8, width: cap.width * 0.4, height: 4)).fill()
+            return
+        }
         Style.ink.setFill()
         NSBezierPath.fill(bounds)
         if let s = holdStart {
@@ -299,6 +313,12 @@ final class SendButton: NSView {
 
     override func mouseDown(with event: NSEvent) {
         fired = false
+        if mechanical {
+            pressed = true
+            needsDisplay = true
+            if AppCore.shared.soundsOn { NSSound(named: "Pop")?.play() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in self?.pressed = false; self?.needsDisplay = true }
+        }
         guard onLongPress != nil else { onClick?(); return }
         holdStart = Date()
         holdTimer = Timer.scheduledTimer(withTimeInterval: SendButton.holdSeconds, repeats: false) { [weak self] _ in

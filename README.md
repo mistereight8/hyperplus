@@ -192,6 +192,13 @@ Dal **+** accanto al campo di scrittura:
   numero di messaggi), esportabile in PDF o da stampare con Print+. `/matrix`: pioggia di caratteri verdi.
   `/corona`: finto render progressivo dell'interfaccia (Pass 1, 4, 16, 64, denoising). Un clic li interrompe.
 
+## 1% Club
+
+Effetti rari, una volta su cento, uguali su tutti i Mac per lo stesso messaggio (decide l'id del messaggio):
+una reazione diventa dorata ✨, un messaggio arriva con un aeroplanino di carta che attraversa la finestra, l'avatar
+accanto a un messaggio porta gli occhiali da sole, una foto ricevuta esce da una stampantina istantanea. Dopo un invio,
+una volta su cento il pulsante di invio diventa un pulsante rosso meccanico fino all'invio successivo.
+
 ## Gesti tra colleghi
 
 - **Bussa alla scrivania**: doppio clic su una persona nell'elenco (o clic destro, *Bussa alla scrivania*). Sul suo Mac

@@ -656,6 +656,25 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         transcript.textStorage?.setAttributedString(out)
         transcript.scrollToEndOfDocument(nil)
         updatePinBar()
+        rareEffects(items)
+    }
+
+    /// 1% Club: effetti per i messaggi appena comparsi (inviati o ricevuti) nella conversazione aperta.
+    private var seenIds: [String: Set<String>] = [:]
+
+    private func rareEffects(_ items: [ChatItem]) {
+        let ids = Set(items.map { $0.id })
+        guard let known = seenIds[current.key] else { seenIds[current.key] = ids; return }
+        seenIds[current.key] = known.union(ids)
+        guard window.isVisible, query.isEmpty else { return }
+        for it in items where !known.contains(it.id) && it.system != true && it.local != true && it.deleted != true {
+            if it.text != nil && UnoPerCento.hit(it.id, "aeroplanino") {
+                UnoPerCento.flyPlane(in: content)
+            } else if let path = it.filePath, UnoPerCento.isImage(path), UnoPerCento.hit(it.id, "stampantina"),
+                      let img = NSImage(contentsOfFile: path) {
+                UnoPerCento.printPhoto(img, in: content)
+            }
+        }
     }
 
     private func pinnedItems() -> [ChatItem] {
@@ -844,7 +863,8 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         let headLine = NSMutableAttributedString()
         if !it.outgoing {
             let a = NSTextAttachment()
-            a.image = core.avatar(it.fromId).map { Style.avatarBadge($0) } ?? Style.badgeImage(Style.initials(it.fromName), size: 20)
+            let face = core.avatar(it.fromId).map { Style.avatarBadge($0) } ?? Style.badgeImage(Style.initials(it.fromName), size: 20)
+            a.image = UnoPerCento.hit(it.id, "occhiali") ? UnoPerCento.withSunglasses(face) : face   // 1% Club
             a.bounds = NSRect(x: 0, y: -6, width: 20, height: 20)
             headLine.append(NSAttributedString(attachment: a))
             headLine.append(Style.label("   ", size: 11))
@@ -1051,10 +1071,13 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                 let mine = who.contains(core.myId)
                 let names = who.map { $0 == core.myId ? "tu" : core.peerName($0) }.joined(separator: ", ")
                     + (e == "nutria" ? " (la nutria approva)" : "")
+                // 1% Club: reazione dorata
+                let gold = who.contains { UnoPerCento.hit(it.id + "|" + e + "|" + $0, "oro") }
                 let attrs: [NSAttributedString.Key: Any] = [
-                    .font: Style.font(12, medium: mine), .foregroundColor: mine ? Style.accent : Style.ink,
-                    .backgroundColor: Style.accent.withAlphaComponent(mine ? 0.14 : 0.06),
-                    .link: "react|" + it.id + "|" + e, .toolTip: names, .paragraphStyle: rp]
+                    .font: Style.font(12, medium: mine || gold), .foregroundColor: gold ? Style.ink : (mine ? Style.accent : Style.ink),
+                    .backgroundColor: gold ? UnoPerCento.gold.withAlphaComponent(0.45) : Style.accent.withAlphaComponent(mine ? 0.14 : 0.06),
+                    .link: "react|" + it.id + "|" + e, .toolTip: names + (gold ? "  ·  ✨ reazione dorata (capita una volta su cento)" : ""),
+                    .paragraphStyle: rp]
                 if e == "nutria" {
                     let chip = NSMutableAttributedString(string: " ", attributes: attrs)
                     let a = NSTextAttachment()
@@ -1066,7 +1089,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                     chip.append(NSAttributedString(string: " \(who.count) ", attributes: attrs))
                     line.append(chip)
                 } else {
-                    line.append(NSAttributedString(string: " " + e + " \(who.count) ", attributes: attrs))
+                    line.append(NSAttributedString(string: " " + e + (gold ? "✨" : "") + " \(who.count) ", attributes: attrs))
                 }
                 line.append(NSAttributedString(string: "  ", attributes: [.paragraphStyle: rp]))
             }
@@ -1160,6 +1183,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         let q = pendingQuote
         clearQuote()
         core.sendText(t, to: current, replyTo: threadRoot, quote: q?.text, quoteOf: q?.id)
+        sendButton?.mechanical = Int.random(in: 0..<100) == 0   // 1% Club: fino al prossimo invio
         window.makeFirstResponder(input)
     }
 
