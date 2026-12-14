@@ -166,6 +166,10 @@ l'app lo apre in una finestra WebKit, passando le persone dell'ufficio con le lo
 - Segreto segreto "Impianto fognario": tombino nascosto dentro l'As built (porta al livello 3)
 
 I sorgenti per rigenerare la pagina sono in `tools/cantiere/` (`levels.py` crea i livelli, `engine.js` è il motore).
+Il gioco vero e proprio si modifica in `tools/cantiere/game.js` (JavaScript moderno), poi si rigenera la pagina con
+`npm i @babel/core @babel/preset-env && node tools/cantiere/build.js`: Babel lo converte in ES5 e lo inserisce in
+`cantiere.html` tra i marcatori `GIOCO:INIZIO`/`GIOCO:FINE`. Serve per il WebKit di macOS 10.14 Mojave, dove il codice
+moderno non partiva (finestra blu). Gli errori del gioco compaiono in un riquadro rosso con il messaggio completo.
 
 ## Accessi (timbratura)
 

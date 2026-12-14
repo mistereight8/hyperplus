@@ -61,7 +61,7 @@ con dentro `Hyperplus.zip`.
   (notifica di sistema programmata), messaggi programmati (`Store.scheduled`, partono dal Mac di chi li programma),
   formattazione *grassetto* _corsivo_ `codice`, elenchi, link.
 - Gioco "Cantiere": 3 livelli (boss tecnico comunale, capo cantiere, committente) + 2 segreti
-  (As built, Impianto fognario), in WKWebView; sorgenti in `tools/cantiere/`.
+  (As built, Impianto fognario), in WKWebView; sorgenti in `tools/cantiere/`; il gioco si scrive in `game.js` e `build.js` lo converte in ES5 per Mojave.
 
 ## Da provare sul primo Mac (ordine consigliato)
 1. Due Mac si vedono in rete e si scambiano file + messaggi.
