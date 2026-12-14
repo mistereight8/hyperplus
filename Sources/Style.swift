@@ -3,6 +3,7 @@ import Cocoa
 /// Linguaggio grafico: bianco e nero, linee sottili, Helvetica Neue, un solo accento vermiglio.
 enum Style {
     static var accent: NSColor {
+        if let e = Epoca.current { return e.accent }
         return rainbow ? NSColor(srgbRed: 0.93, green: 0.18, blue: 0.55, alpha: 1) : NSColor(srgbRed: 0.847, green: 0.353, blue: 0.188, alpha: 1)
     }
 
@@ -21,12 +22,12 @@ enum Style {
     }
     private static let rbInk = NSColor(srgbRed: 0.22, green: 0.1, blue: 0.42, alpha: 1)
 
-    static var ink: NSColor { return blueprint ? NSColor(white: 1, alpha: 0.95) : (rainbow ? rbInk : NSColor.labelColor) }
-    static var paper: NSColor { return blueprint ? NSColor(srgbRed: 0.106, green: 0.29, blue: 0.53, alpha: 1) : (rainbow ? NSColor(srgbRed: 1, green: 0.975, blue: 0.94, alpha: 1) : NSColor.textBackgroundColor) }
-    static var muted: NSColor { return blueprint ? NSColor(white: 1, alpha: 0.7) : (rainbow ? rbInk.withAlphaComponent(0.68) : NSColor.secondaryLabelColor) }
-    static var faint: NSColor { return blueprint ? NSColor(white: 1, alpha: 0.45) : (rainbow ? rbInk.withAlphaComponent(0.42) : NSColor.tertiaryLabelColor) }
-    static var rule: NSColor { return blueprint ? NSColor(white: 1, alpha: 0.28) : (rainbow ? NSColor(srgbRed: 0.93, green: 0.18, blue: 0.55, alpha: 0.35) : NSColor.separatorColor) }
-    static var sidebar: NSColor { return blueprint ? NSColor(srgbRed: 0.086, green: 0.247, blue: 0.467, alpha: 1) : (rainbow ? NSColor(srgbRed: 0.97, green: 0.93, blue: 1, alpha: 1) : NSColor.windowBackgroundColor) }
+    static var ink: NSColor { if let e = Epoca.current { return e.ink }; return blueprint ? NSColor(white: 1, alpha: 0.95) : (rainbow ? rbInk : NSColor.labelColor) }
+    static var paper: NSColor { if let e = Epoca.current { return e.paper }; return blueprint ? NSColor(srgbRed: 0.106, green: 0.29, blue: 0.53, alpha: 1) : (rainbow ? NSColor(srgbRed: 1, green: 0.975, blue: 0.94, alpha: 1) : NSColor.textBackgroundColor) }
+    static var muted: NSColor { if let e = Epoca.current { return e.muted }; return blueprint ? NSColor(white: 1, alpha: 0.7) : (rainbow ? rbInk.withAlphaComponent(0.68) : NSColor.secondaryLabelColor) }
+    static var faint: NSColor { if let e = Epoca.current { return e.faint }; return blueprint ? NSColor(white: 1, alpha: 0.45) : (rainbow ? rbInk.withAlphaComponent(0.42) : NSColor.tertiaryLabelColor) }
+    static var rule: NSColor { if let e = Epoca.current { return e.rule }; return blueprint ? NSColor(white: 1, alpha: 0.28) : (rainbow ? NSColor(srgbRed: 0.93, green: 0.18, blue: 0.55, alpha: 0.35) : NSColor.separatorColor) }
+    static var sidebar: NSColor { if let e = Epoca.current { return e.sidebar }; return blueprint ? NSColor(srgbRed: 0.086, green: 0.247, blue: 0.467, alpha: 1) : (rainbow ? NSColor(srgbRed: 0.97, green: 0.93, blue: 1, alpha: 1) : NSColor.windowBackgroundColor) }
 
     /// Arcobaleno per il tema multicolore.
     static let rainbowColors: [NSColor] = [
@@ -97,6 +98,9 @@ enum Style {
     }
 
     static func font(_ size: CGFloat, medium: Bool = false) -> NSFont {
+        if let e = Epoca.current, let f = NSFont(name: medium ? e.fontMedium : e.font, size: size * e.fontScale) ?? NSFont(name: e.font, size: size * e.fontScale) {
+            return f
+        }
         let name = medium ? "HelveticaNeue-Medium" : "HelveticaNeue"
         if let f = NSFont(name: name, size: size) { return f }
         return medium ? NSFont.boldSystemFont(ofSize: size) : NSFont.systemFont(ofSize: size)

@@ -1573,6 +1573,7 @@ final class AppCore {
 
     private func handle(_ h: WireHeader) {
         touchPeer(h)
+        if h.type == "typing" { Typing.shared.receive(h); return }   // niente salvataggio né ridisegno completo
         switch h.type {
         case "hello":
             flushQueue(for: h.fromId)

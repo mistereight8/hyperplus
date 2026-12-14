@@ -22,6 +22,7 @@ final class DropView: NSView {
         NSBezierPath.fill(bounds)
         Style.sidebar.setFill()
         NSBezierPath.fill(NSRect(x: 0, y: 0, width: sidebarWidth, height: bounds.height))
+        Epoca.drawBackground(in: bounds, sidebar: NSRect(x: 0, y: 0, width: sidebarWidth, height: bounds.height))
         if Style.rainbow {
             NSGradient(colors: Style.rainbowColors.map { $0.withAlphaComponent(0.22) })?
                 .draw(in: NSRect(x: 0, y: 0, width: sidebarWidth, height: bounds.height), angle: 90)
@@ -75,6 +76,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
     private var current = ConvRef.all
     private var sendButton: SendButton?
+    private let aurora = AuroraView(frame: .zero)
     private var threadRoot: String?      // vista thread: id del messaggio iniziale
     private var revealed = Set<String>()   // messaggi con spoiler già scoperti (solo su questo Mac, fino alla chiusura)
     private var pendingQuote: (id: String, text: String, author: String)?   // risposta a una frase
@@ -105,6 +107,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .votazioniChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(rocketArrived(_:)), name: .rocketArrived, object: nil)
         SidebarRow.onShake = { [weak self] in self?.shakeWindow() }
+        NotificationCenter.default.addObserver(self, selector: #selector(typingChanged), name: .typingChanged, object: nil)
         // ⌘F: cerca nella conversazione
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
             guard let self = self, self.window.isKeyWindow, e.modifierFlags.contains(.command),
@@ -281,6 +284,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         ts.documentView = transcript
         c.addSubview(ts)
         transcriptScroll = ts
+        aurora.frame = ts.frame
+        aurora.autoresizingMask = [.width, .height]
+        c.addSubview(aurora, positioned: .below, relativeTo: ts)
 
         // barra dei messaggi fissati (compare solo se ce ne sono): clic = vai al messaggio
         pinBar.frame = NSRect(x: x0 + 24, y: 97, width: mainW - 48, height: 18)
@@ -399,7 +405,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
     private func applyTheme() {
         titleLabel.textColor = Style.ink
+        titleLabel.font = Style.font(21, medium: true)
         input.textColor = Style.ink
+        input.font = Style.font(13.5)
         content.needsDisplay = true
         content.subviews.forEach { $0.needsDisplay = true }
         reload()
@@ -789,7 +797,29 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         return "Scrivi a " + core.title(current) + (current.kind == .direct ? "" : "   ·   @ e Tab per menzionare")
     }
 
+    func controlTextDidChange(_ obj: Notification) {
+        guard (obj.object as? NSTextField) === input else { return }
+        let t = input.stringValue
+        Typing.shared.iAmTyping(in: current, empty: t.isEmpty || t.hasPrefix("/"))
+    }
+
+    @objc private func typingChanged() {
+        metaLabel.attributedStringValue = Style.label(metaText(), size: 11)
+        var ids = Typing.shared.people(in: current.key)
+        if Typing.shared.meTypingIn == current.key { ids.append(core.myId) }
+        let cols = ids.map { id -> NSColor in
+            let i = id == core.myId ? core.myColor : core.store.peers[id]?.color
+            return Style.personColor(i ?? 0)
+        }
+        aurora.colors = cols.count >= Typing.auroraThreshold ? cols : []
+    }
+
     private func metaText() -> String {
+        let typing = Typing.shared.people(in: current.key)
+        if !typing.isEmpty {
+            let names = typing.map { core.firstName(core.peerName($0)) }
+            return "✎  " + AppCore.listText(names) + (names.count == 1 ? " sta scrivendo…" : " stanno scrivendo…")
+        }
         // trasferimenti in corso di questa conversazione: "⇅ pianta.dwg → Marco  45% · 38 MB/s · 2 min"
         let ids = Set((core.store.history[current.key] ?? []).suffix(200).map { $0.id })
         if let t = core.transfers.values.filter({ $0.item.map { ids.contains($0) } ?? false }).sorted(by: { $0.label < $1.label }).first {
@@ -1167,6 +1197,11 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             input.stringValue = ""
             CoronaOverlay.run(on: content)
             return
+        case "/undo":
+            input.stringValue = ""
+            let e = Epoca.undo { [weak self] in self?.applyTheme() }
+            eraBanner(e)
+            return
         default:
             break
         }
@@ -1183,6 +1218,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         let q = pendingQuote
         clearQuote()
         core.sendText(t, to: current, replyTo: threadRoot, quote: q?.text, quoteOf: q?.id)
+        Typing.shared.stoppedTyping()
         sendButton?.mechanical = Int.random(in: 0..<100) == 0   // 1% Club: fino al prossimo invio
         window.makeFirstResponder(input)
     }
@@ -1228,6 +1264,19 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             c.timingFunction = CAMediaTimingFunction(name: .easeIn)
             r.animator().setFrameOrigin(NSPoint(x: startX - 260, y: -80))
         }, completionHandler: { r.removeFromSuperview() })
+    }
+
+    private func eraBanner(_ e: Epoca) {
+        let l = NSTextField(labelWithString: "◀︎◀︎  " + e.anno + "  ·  " + e.nome)
+        l.font = Style.font(22, medium: true)
+        l.textColor = Style.ink
+        l.backgroundColor = Style.paper
+        l.drawsBackground = true
+        l.sizeToFit()
+        l.frame.origin = NSPoint(x: (content.bounds.width - l.frame.width) / 2, y: content.bounds.height / 2 - 20)
+        content.addSubview(l)
+        if core.soundsOn { NSSound(named: "Bottle")?.play() }
+        NSAnimationContext.runAnimationGroup({ c in c.duration = 2.2; l.animator().alphaValue = 0 }, completionHandler: { l.removeFromSuperview() })
     }
 
     @objc private func rocketArrived(_ n: Notification) {
