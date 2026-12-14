@@ -33,6 +33,8 @@ Compatibile da **macOS 10.14.6 Mojave** fino all'ultimo macOS, su Mac Intel e Ap
 - **Clic destro su un messaggio**: *Modifica messaggio…* e *Elimina per tutti…* (solo i propri; compare "(modificato)" o
   "Messaggio eliminato"), *Fissa in alto* / *Togli dai fissati* (chiunque, vale per tutta la conversazione: barra 📌 sopra
   i messaggi, clic per andarci), *Copia testo*.
+- **Messaggi in arrivo**: oltre alla notifica di macOS compare un'anteprima sotto il **+** (mittente e testo, 7 secondi,
+  clic per aprire la conversazione) e accanto al + il numero delle conversazioni da leggere.
 - Icona **+**: clic = apre la chat; clic destro (o ctrl-clic) = menu con impostazioni, invio, accessi, reset.
 - Notifiche per messaggi e file in arrivo; pallino sull'icona quando c'è qualcosa da leggere.
 - Menu "+" > *La mia foto…*: la tua foto, ritagliata quadrata, sostituisce le iniziali nella chat degli altri.

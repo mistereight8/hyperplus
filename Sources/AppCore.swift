@@ -4,6 +4,7 @@ import UserNotifications
 extension Notification.Name {
     static let pfChanged = Notification.Name("HyperplusChanged")
     static let transfersChanged = Notification.Name("HyperplusTransfers")
+    static let incomingMessage = Notification.Name("HyperplusIncoming")   // anteprima sotto il "+"
 }
 
 /// Logica centrale: destinatari, coda, storico, gruppi, notifiche.
@@ -1652,12 +1653,14 @@ final class AppCore {
         if !visible {
             store.unread.insert(c.key)
             let where_ = c.kind == .direct ? "" : " → " + title(c)
+            let title = item.fromName + (item.mention == true ? " ti ha menzionato" : "") + where_
             if item.mention == true {
                 if soundsOn { NSSound(named: "Glass")?.play() }
-                notify(title: item.fromName + " ti ha menzionato" + where_, body: body, convKey: c.key, filePath: filePath)
-            } else {
-                notify(title: item.fromName + where_, body: body, convKey: c.key, filePath: filePath)
             }
+            notify(title: title, body: body, convKey: c.key, filePath: filePath)
+            // anteprima sotto il "+" (si vede anche se le notifiche di macOS sono spente)
+            NotificationCenter.default.post(name: .incomingMessage, object: nil,
+                                            userInfo: ["title": title, "body": body, "conv": c.key])
         } else {
             sendReads(c)
         }

@@ -23,7 +23,58 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         DispatchQueue.main.async { self.setupDrop() }   // la finestra del pulsante a volte nasce dopo
         NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .pfChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .dbChanged, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(incoming(_:)), name: .incomingMessage, object: nil)
         updateExtraIcons()
+    }
+
+    // MARK: - Anteprima dei messaggi in arrivo sotto il "+"
+
+    private var preview: NSPopover?
+    private var previewConv: String?
+    private var previewCount = 0
+    private var previewTimer: Timer?
+
+    @objc private func incoming(_ n: Notification) {
+        guard let info = n.userInfo, let title = info["title"] as? String, let body = info["body"] as? String,
+              let conv = info["conv"] as? String, let button = item.button else { return }
+        if preview?.isShown == true { previewCount += 1 } else { previewCount = 1 }
+        previewConv = conv
+        let more = previewCount > 1 ? "  ·  +\(previewCount - 1) altri" : ""
+        let vc = NSViewController()
+        let v = PreviewView(frame: NSRect(x: 0, y: 0, width: 300, height: 74))
+        v.onClick = { [weak self] in self?.openPreview() }
+        let t = NSTextField(labelWithString: title + more)
+        t.font = Style.font(12.5, medium: true)
+        t.textColor = Style.ink
+        t.lineBreakMode = .byTruncatingTail
+        t.frame = NSRect(x: 14, y: 46, width: 272, height: 18)
+        v.addSubview(t)
+        let b = NSTextField(wrappingLabelWithString: body)
+        b.font = Style.font(12)
+        b.textColor = Style.muted
+        b.maximumNumberOfLines = 2
+        b.lineBreakMode = .byTruncatingTail
+        b.frame = NSRect(x: 14, y: 8, width: 272, height: 36)
+        v.addSubview(b)
+        vc.view = v
+        preview?.close()
+        let p = NSPopover()
+        p.behavior = .applicationDefined
+        p.animates = true
+        p.contentViewController = vc
+        p.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        preview = p
+        previewTimer?.invalidate()
+        previewTimer = Timer.scheduledTimer(withTimeInterval: 7, repeats: false) { [weak self] _ in
+            self?.preview?.close()
+            self?.previewCount = 0
+        }
+    }
+
+    private func openPreview() {
+        preview?.close()
+        previewCount = 0
+        ChatWindowController.shared.show(convKey: previewConv)
     }
 
     private func setupDrop() {
@@ -304,7 +355,19 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
     }
 
     private func updateIcon() {
-        item.button?.image = StatusController.icon(unread: !core.store.unread.isEmpty)
+        let n = core.store.unread.count
+        item.button?.image = StatusController.icon(unread: n > 0)
+        // numero delle conversazioni da leggere accanto al "+", ben visibile
+        if n > 0 {
+            item.length = NSStatusItem.variableLength
+            item.button?.imagePosition = .imageLeft
+            item.button?.attributedTitle = NSAttributedString(string: " \(n)", attributes: [
+                .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)])
+        } else {
+            item.button?.title = ""
+            item.button?.imagePosition = .imageOnly
+            item.length = NSStatusItem.squareLength
+        }
     }
 
     /// Il "+" del logo, sottile e con estremità dritte. Pallino in alto a destra se c'è qualcosa da leggere.
@@ -919,4 +982,11 @@ final class RadioPair: NSObject {
         a.state = sender === a ? .on : .off
         b.state = sender === b ? .on : .off
     }
+}
+
+/// Riquadro dell'anteprima: un clic apre la conversazione.
+final class PreviewView: NSView {
+    var onClick: (() -> Void)?
+    override func mouseDown(with event: NSEvent) { onClick?() }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
 }
