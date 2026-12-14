@@ -77,7 +77,7 @@ con dentro `Hyperplus.zip`.
 6. **Mac con Mojave**: è il più a rischio. Verificare che apra e che la rete funzioni.
 
 Note: l'aggiunta della cartella ricevuti alla barra laterale del Finder usa un'API deprecata
-(`LSSharedFileList`); su macOS recenti può non fare nulla, la cartella resta comunque in Download/Hyper+.
+(`LSSharedFileList`); su macOS recenti può non fare nulla, la cartella dei ricevuti è ~/Hyper+ (cartella Inizio; da dic. 2026, prima Download/Hyper+, spostata in automatico).
 Ripresa trasferimenti, "Letto" e avviso versione funzionano solo tra Mac già aggiornati alla 1.0.27+.
 
 ## Deciso di NON fare (non riproporlo come "verifica" o "solo le mie macchine")

@@ -141,6 +141,7 @@ struct Settings: Codable {
     var teams: [String]? = nil    // società di cui fa parte (nil = quella del logo)
     var calendar: String? = nil   // calendario in cui scrivere le scadenze (solo sul Mac incaricato)
     var folderMigrated: Bool? = nil
+    var homeFolderMigrated: Bool? = nil   // ricevuti spostati da Download/Hyper+ alla cartella Inizio
     var sidebarAdded: Bool? = nil
     var ruolo: String? = nil      // "dipendente" | "collaboratore" (indicato da chi usa il Mac); nil = non ancora indicato
 }
@@ -171,10 +172,13 @@ final class Store {
 
         let dl = fm.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
         let downloads = dl.appendingPathComponent("Hyper+", isDirectory: true)
+        // cartella dei file ricevuti: nella cartella Inizio dell'utente (quella col nome dell'utente del Mac)
+        let homeFolder = fm.homeDirectoryForCurrentUser.appendingPathComponent("Hyper+", isDirectory: true)
         let defaultName = Host.current().localizedName ?? "Mac"
 
         let s: Settings? = Store.load("settings.json", in: d)
-        settings = s ?? Settings(myId: UUID().uuidString, myName: defaultName, receiveFolder: downloads.path)
+        settings = s ?? Settings(myId: UUID().uuidString, myName: defaultName, receiveFolder: homeFolder.path)
+        if s == nil { settings.folderMigrated = true; settings.homeFolderMigrated = true }
         let p: [String: Peer]? = Store.load("peers.json", in: d)
         peers = p ?? [:]
         let g: [String: WorkGroup]? = Store.load("groups.json", in: d)
@@ -204,6 +208,36 @@ final class Store {
                 settings.receiveFolder = downloads.path
             }
             settings.folderMigrated = true
+        }
+        // Da Download/Hyper+ alla cartella Inizio (una volta sola, con tutto il contenuto). Se l'utente
+        // aveva scelto un'altra cartella dal menu, non si tocca.
+        if settings.homeFolderMigrated != true {
+            if settings.receiveFolder == downloads.path {
+                if !fm.fileExists(atPath: homeFolder.path) {
+                    try? fm.moveItem(at: downloads, to: homeFolder)
+                } else if let items = try? fm.contentsOfDirectory(atPath: downloads.path) {
+                    try? fm.createDirectory(at: homeFolder, withIntermediateDirectories: true)
+                    for i in items {
+                        let dst = PeerService.uniqueURL(homeFolder.appendingPathComponent(i))
+                        try? fm.moveItem(at: downloads.appendingPathComponent(i), to: dst)
+                    }
+                    if ((try? fm.contentsOfDirectory(atPath: downloads.path)) ?? []).isEmpty {
+                        try? fm.removeItem(at: downloads)
+                    }
+                }
+                // i file già ricevuti nella chat puntano alla nuova posizione
+                let old = downloads.path + "/"
+                for (k, list) in history {
+                    history[k] = list.map { it in
+                        var x = it
+                        if let p = x.filePath, p.hasPrefix(old) { x.filePath = homeFolder.path + "/" + p.dropFirst(old.count) }
+                        return x
+                    }
+                }
+                settings.receiveFolder = homeFolder.path
+                settings.sidebarAdded = nil
+            }
+            settings.homeFolderMigrated = true
         }
         try? fm.createDirectory(atPath: settings.receiveFolder, withIntermediateDirectories: true)
         save()

@@ -20,7 +20,8 @@ Compatibile da **macOS 10.14.6 Mojave** fino all'ultimo macOS, su Mac Intel e Ap
 - **Nome del computer**: menu dell'icona > *Rinomina questo computer…*. Gli altri vedono quel nome.
 - **Coda**: se un destinatario ha il Mac spento, l'invio resta in coda e parte quando torna in rete
   (serve che anche il tuo Mac sia acceso in quel momento).
-- File ricevuti in `Download/Hyper+` (cartella modificabile dal menu). Clic sul nome di un file
+- File ricevuti nella cartella `Hyper+` dentro la cartella Inizio dell'utente (quella col nome dell'utente; modificabile dal menu).
+  Chi aveva `Download/Hyper+` se la ritrova spostata lì, con i file e i collegamenti della chat aggiornati. Clic sul nome di un file
   nella chat per mostrarlo nel Finder.
 - **Calcoli tecnici** (il risultato lo vede solo chi lo chiede, con *Invia in chat* per condividerlo):
   `/pendenza 0,45 6` (pendenza, gradi, 1:n e verifiche DGR Veneto 1428/2011 art. 20, DM 236/89, autorimesse),
