@@ -1681,6 +1681,10 @@ final class AppCore {
 
     private func handleFile(_ h: WireHeader, _ url: URL) {
         touchPeer(h)
+        if let l = h.live {   // messaggio grafico
+            LiveMessages.receiveZip(h, l, url)
+            return
+        }
         if let b = h.boardImage {   // immagine della Pinboard
             Pinboard.shared.receiveImage(b, url)
             return
@@ -2053,6 +2057,32 @@ final class AppCore {
     /// Messaggio ricevuto da un'altra funzione (votazioni): suono, notifica, non letti.
     func receivedExtra(_ item: ChatItem, in c: ConvRef, body: String) {
         receivedItem(item, in: c, body: body, filePath: nil)
+        changed()
+    }
+
+    /// Messaggio grafico: anteprima in chat per chi lo manda, pacchetto .zip per gli altri.
+    func sendLive(id: String, preview: URL, zip: URL, to c: ConvRef, quote: String?, quoteOf: String?) {
+        let rcpts = recipients(for: c)
+        let msgId = UUID().uuidString
+        var item = ChatItem(id: msgId, date: Date(), fromId: myId, fromName: myName, text: nil,
+                            fileName: "Messaggio grafico.png", filePath: preview.path, fileSize: nil, outgoing: true)
+        item.liveId = id
+        item.quote = quote
+        item.quoteOf = quoteOf
+        item.total = rcpts.count
+        append(item, to: c)
+        for peer in rcpts {
+            var h = WireHeader(type: "file", fromId: myId, fromName: myName)
+            h.conv = c
+            h.msgId = msgId
+            h.date = item.date
+            h.fileName = zip.lastPathComponent
+            h.live = id
+            h.quote = quote
+            h.quoteOf = quoteOf
+            if c.kind == .group { h.group = store.groups[c.id] }
+            deliver(QueuedSend(id: UUID().uuidString, peerId: peer, header: h, filePath: zip.path, convKey: c.key, itemId: msgId))
+        }
         changed()
     }
 

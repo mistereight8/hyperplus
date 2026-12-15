@@ -102,6 +102,7 @@ final class BoardView: NSView {
     }
 
     func forgetImageCache() { cache.removeAll() }
+    func deselect() { selected = nil; display() }
 
     // MARK: Disegno
 

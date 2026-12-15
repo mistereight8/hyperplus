@@ -186,6 +186,25 @@ Dal **+** accanto al campo di scrittura:
 - **Modifica con le differenze**: quando chi ha scritto modifica un messaggio, chi lo legge vede il testo tolto barrato e
   quello nuovo evidenziato, con *✓ Ho visto la modifica*. Chi ha scritto vede "Modifica vista da …".
 
+## Lavoro di studio: cronometro, Handoff, Radar, Meeting, Pinboard, Live Message
+
+- **Cronometro delle consegne**: nelle Pratiche e nei Da fare ci sono *Consegna* (data), *Ora* (se vuota: 18:00) ed
+  *Elaborati fatti/totali* (es. 14/18). La colonna *Cronometro consegna* mostra "Consegna tra 2 giorni, 4 ore e 32 minuti
+  · 14/18 elaborati" e si aggiorna ogni minuto; le tre consegne più vicine compaiono anche nel menu del +.
+- **Handoff** (menu del +, *Lascia le consegne…*): a chi, istruzioni, attività aperte (proposte dai tuoi Da fare) e file.
+  Chi le riceve le trova riassunte la mattina dopo (all'apertura o dopo le 7) e le prende in carico: chi le ha lasciate lo sa.
+- **Radar dello studio** (menu del +): file pubblicati, votazioni, decisioni, revisioni, pratiche aggiornate e scadenze
+  modificate negli ultimi 14 giorni, filtrabili per persona e commessa; doppio clic per aprire.
+- **Meeting**: clic destro sui messaggi → *Aggiungi alla riunione*; poi + → *Riunione…*: presentazione a schermo intero con
+  il logo; D = decisione (nel registro), I = incarico (nei Da fare), N = nota; Esc chiude e produce il verbale (PDF, chat
+  o Print+).
+- **Pinboard dello studio** (+ → *Pinboard dello studio*, o clic destro → *Metti sulla Pinboard*): superficie unica per
+  tutto lo studio con immagini (ridotte a 2000 px), post-it, testi, frecce, quote, campioni colore, collegamenti ai
+  messaggi, ♥ sugli elementi, cursori colorati di chi la sta guardando; esportazione PDF e Print+.
+- **Live Message** (+ → *Messaggio grafico*): sopra il campo di scrittura si apre una superficie dove incollare o trascinare
+  immagini e aggiungere testi, frecce, quote e campioni; Invio manda un unico messaggio grafico. Sotto, *Modifica e rispondi
+  sulla composizione* apre una copia modificabile: la risposta resta collegata all'originale.
+
 ## Registro decisioni
 
 - Clic destro su un messaggio, *Registra decisione…*: si indica la **voce** (es. "Rivestimento facciata"), il testo (già

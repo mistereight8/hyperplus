@@ -88,6 +88,10 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
     private var current = ConvRef.all
     private var sendButton: SendButton?
+    // Live Message: superficie sopra il campo di scrittura
+    private var livePanel: NSView?
+    private var liveBoard: BoardView?
+    private var liveQuote: (id: String, text: String)?
     private let aurora = AuroraView(frame: .zero)
     private var threadRoot: String?      // vista thread: id del messaggio iniziale
     private var revealed = Set<String>()   // messaggi con spoiler già scoperti (solo su questo Mac, fino alla chiusura)
@@ -1158,6 +1162,14 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             }
         }
 
+        // messaggio grafico: si risponde intervenendo sulla composizione
+        if it.liveId != nil {
+            let lp = body.mutableCopy() as! NSMutableParagraphStyle
+            lp.paragraphSpacingBefore = 3
+            out.append(NSAttributedString(string: "✎  Modifica e rispondi sulla composizione\n", attributes: [
+                .font: Style.font(11.5, medium: true), .foregroundColor: Style.accent, .link: "live|" + it.id, .paragraphStyle: lp]))
+        }
+
         // votazione: miniature e stato
         if let pid = it.pollId, let p = Votazioni.shared.poll(pid) {
             let pp = body.mutableCopy() as! NSMutableParagraphStyle
@@ -1293,6 +1305,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     // MARK: - Azioni
 
     @objc private func sendText() {
+        if livePanel != nil { sendLive(); return }   // messaggio grafico aperto: Invio manda la composizione
         var t = input.stringValue
         guard !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         let cmd = t.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -1468,6 +1481,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             m.addItem(i)
         }
         m.addItem(.separator())
+        let lv = NSMenuItem(title: "Messaggio grafico (Live Message)", action: #selector(liveFromMenu), keyEquivalent: "")
+        lv.target = self
+        m.insertItem(lv, at: 1)
         let pb = NSMenuItem(title: "Pinboard dello studio", action: #selector(openPinboard), keyEquivalent: "")
         pb.target = self
         m.addItem(pb)
@@ -1502,6 +1518,80 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     }
 
     @objc private func attachFromMenu() { attachFiles() }
+    @objc private func liveFromMenu() { toggleLive(from: nil) }
+
+    /// Apre (o chiude) la superficie del messaggio grafico sopra il campo di scrittura.
+    private func toggleLive(from item: ChatItem?) {
+        if let p = livePanel, item == nil {
+            p.removeFromSuperview(); livePanel = nil; liveBoard = nil; liveQuote = nil
+            showLiveSpace(false)
+            return
+        }
+        livePanel?.removeFromSuperview()
+        let W = content.bounds.width, H = content.bounds.height
+        let ph: CGFloat = 360
+        let panel = NSView(frame: NSRect(x: sideW, y: H - 58 - ph, width: W - sideW, height: ph))
+        panel.wantsLayer = true
+        panel.layer?.backgroundColor = Style.paper.cgColor
+        panel.autoresizingMask = [.width, .minYMargin]
+        let d = LiveMessages.draft(from: item?.liveId)
+        let board = BoardView(frame: NSRect(x: 0, y: 0, width: 2400, height: 1400), folder: d.folder)
+        board.items = d.items
+        let sv = NSScrollView(frame: NSRect(x: 16, y: 4, width: panel.frame.width - 32, height: ph - 36))
+        sv.autoresizingMask = [.width, .height]
+        sv.hasVerticalScroller = true; sv.hasHorizontalScroller = true
+        sv.allowsMagnification = true; sv.minMagnification = 0.3; sv.maxMagnification = 3
+        sv.borderType = .lineBorder
+        sv.documentView = board
+        panel.addSubview(sv)
+        let bar = boardToolbar(for: board, in: panel, frame: NSRect(x: 16, y: ph - 28, width: 700, height: 24)) { [weak self, weak board] in
+            guard let board = board else { return }
+            let p = NSOpenPanel(); p.allowsMultipleSelection = true
+            p.allowedFileTypes = ["jpg", "jpeg", "png", "tif", "tiff", "heic", "gif", "bmp", "pdf"]
+            guard let w = self?.window else { return }
+            p.beginSheetModal(for: w) { r in
+                guard r == .OK else { return }
+                for (k, u) in p.urls.enumerated() { self?.liveImport(u, at: NSPoint(x: board.visibleCenter.x + CGFloat(k) * 30, y: board.visibleCenter.y), board) }
+            }
+        }
+        bar.autoresizingMask = [.minYMargin]
+        let close = TextButton("✕ chiudi", size: 11.5, frame: NSRect(x: panel.frame.width - 90, y: ph - 26, width: 70, height: 18))
+        close.autoresizingMask = [.minXMargin, .minYMargin]
+        close.onClick = { [weak self] in self?.toggleLive(from: nil) }
+        panel.addSubview(close)
+        board.onImport = { [weak self, weak board] u, p in if let b = board { self?.liveImport(u, at: p, b) } }
+        board.showVotes = false
+        if let it = item, it.liveId != nil { liveQuote = (it.id, "✎ messaggio grafico di " + (it.outgoing ? "te" : core.firstName(it.fromName))) }
+        content.addSubview(panel)
+        livePanel = panel
+        liveBoard = board
+        showLiveSpace(true)
+        if !d.items.isEmpty { board.scrollToVisible(board.contentBounds) }
+        window.makeFirstResponder(board)
+    }
+
+    private func liveImport(_ u: URL, at p: NSPoint, _ board: BoardView) {
+        guard let imp = BoardImages.importImage(u, into: board.folder) else { NSSound.beep(); return }
+        let k = min(1, 360 / max(imp.1.width, imp.1.height))
+        board.add(BoardItem(id: UUID().uuidString, kind: "image", x: Double(p.x), y: Double(p.y), w: Double(imp.1.width * k), h: Double(imp.1.height * k), file: imp.0))
+    }
+
+    private var liveShown = false
+    private func showLiveSpace(_ show: Bool) {
+        guard liveShown != show, let ts = transcriptScroll else { return }
+        liveShown = show
+        var f = ts.frame
+        f.size.height += show ? -360 : 360
+        ts.frame = f
+    }
+
+    private func sendLive() {
+        guard let b = liveBoard, b.items.contains(where: { $0.deleted != true }) else { NSSound.beep(); return }
+        LiveMessages.send(b, to: current, quote: liveQuote?.text, quoteOf: liveQuote?.id)
+        let t = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !t.isEmpty { input.stringValue = ""; core.sendText(t, to: current, replyTo: threadRoot) }
+        toggleLive(from: nil)
+    }
 
     /// Tutti gli allegati della conversazione ancora presenti su disco (gli oscurati solo se già scoperti).
     private func attachmentsForPeek() -> [(id: String, url: URL)] {
@@ -1653,6 +1743,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                 return true
             case "poll":
                 if parts.count > 1 { PollWindowController.open(parts[1]) }
+                return true
+            case "live":
+                if parts.count > 1, let it = (core.store.history[current.key] ?? []).first(where: { $0.id == parts[1] }) { toggleLive(from: it) }
                 return true
             case "task":
                 if parts.count > 2, let line = Int(parts[2]) { core.toggleTask(parts[1], line: line, in: current) }

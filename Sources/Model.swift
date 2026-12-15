@@ -81,6 +81,7 @@ struct ChatItem: Codable {
     var previousText: String? = nil // testo prima della modifica (per mostrare le differenze a chi legge)
     var editSeen: Bool? = nil     // chi legge ha confermato di aver visto la modifica
     var editSeenBy: [String]? = nil // chi scrive: chi ha confermato di aver visto la modifica
+    var liveId: String? = nil     // messaggio grafico (Live Message): cartella della composizione
 }
 
 /// Messaggio da inviare più tardi (parte dal Mac di chi lo programma, che deve essere acceso).
