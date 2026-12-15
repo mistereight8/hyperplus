@@ -115,9 +115,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         build()
         NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .pfChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(transfersChanged), name: .transfersChanged, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .decisioniChanged, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .votazioniChanged, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .reviewChanged, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(changedSoon), name: .decisioniChanged, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(changedSoon), name: .votazioniChanged, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(changedSoon), name: .reviewChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(rocketArrived(_:)), name: .rocketArrived, object: nil)
         SidebarRow.onShake = { [weak self] in self?.shakeWindow() }
         // quarta parete: clic (bussate) sul bordo destro della finestra
@@ -480,6 +480,11 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
     @objc private func changed() {
         reload()
+    }
+
+    /// Votazioni, revisioni e decisioni possono cambiare a raffica (un segno alla volta): un solo ridisegno ogni 0,3 s.
+    @objc private func changedSoon() {
+        scheduleRender()
     }
 
     /// Apre la conversazione e porta in vista un messaggio (dal registro decisioni).

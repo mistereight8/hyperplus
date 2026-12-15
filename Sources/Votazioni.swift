@@ -81,10 +81,16 @@ final class Votazioni {
 
     func folder(_ id: String) -> URL { return base.appendingPathComponent(id, isDirectory: true) }
 
+    /// Le immagini delle votazioni possono essere render da decine di MB: si tengono in memoria solo quelle in uso.
+    func forgetImages(_ pollId: String) {
+        imageCache = imageCache.filter { !$0.key.hasPrefix(pollId + "/") }
+    }
+
     func image(_ p: Poll, _ i: Int) -> NSImage? {
         guard i >= 0, i < p.files.count else { return nil }
         let k = p.id + "/" + p.files[i]
         if let im = imageCache[k] { return im }
+        if imageCache.count > 24 { imageCache.removeAll() }
         let im = NSImage(contentsOf: folder(p.id).appendingPathComponent(p.files[i]))
         imageCache[k] = im
         return im
@@ -834,6 +840,7 @@ final class PollWindowController: NSObject, NSWindowDelegate {
         keyMonitor = nil
         NotificationCenter.default.removeObserver(self)
         PollWindowController.windows[id] = nil
+        Votazioni.shared.forgetImages(id)
     }
 
     func windowDidResize(_ notification: Notification) {
