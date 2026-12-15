@@ -8,7 +8,7 @@ Lo storico della revisione 3 resta in `REVISIONE-3.md`.
 |---|---|
 | Analisi sintattica di tutti i `.swift` (tree-sitter-swift) | nessun errore |
 | Compilazione `./build.sh` (x86_64 10.14 + arm64 11) | **non eseguita**: il job GitHub non è partito (credito Actions esaurito) |
-| Test del motore `tools/hypertools-test.sh` (≈150 controlli) | **non eseguiti**, stessa causa |
+| Test del motore `tools/hypertools-test.sh` (oltre 110 controlli) | **non eseguiti**, stessa causa |
 | Prove dell'interfaccia su Mojave e Apple Silicon | **non eseguite** (nessun Mac disponibile qui) |
 
 Finché la compilazione e i test non passano, la fase A non è chiusa.
