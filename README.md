@@ -168,6 +168,17 @@ Dal **+** accanto al campo di scrittura:
   schermo in sRGB: per il colore di stampa vale la conversione del profilo, non una misura. *Metti un campione sulla
   lavagna* aggiunge il quadratino con il codice.
 
+## Peek, Compare, Review
+
+- **Peek**: con il campo di scrittura vuoto, la **barra spaziatrice** apre l'anteprima Quick Look di tutti gli allegati
+  della conversazione (anche di settimane prima); frecce per scorrerli. Anche dal clic destro su un file.
+- **Compare**: creando un confronto si possono indicare delle **voci** (es. Pavimento, Divano, Illuminazione,
+  Composizione). Si sceglie la voce in alto e si trascina sull'immagine la parte preferita (clic = tutta l'immagine).
+  Alla fine, per ogni voce, la porzione più scelta finisce nella **tavola riepilogativa** A3 (PDF o Print+).
+- **Review**: sotto immagini e PDF c'è *Revisione*: ognuno annota sul proprio livello e i segni arrivano a tutti i
+  membri della conversazione. A destra si accendono o spengono i livelli e si spunta ogni osservazione come risolta.
+  ⌘Z e *Cancella tutto* toccano solo i propri segni. Sotto il file in chat compare lo stato della revisione.
+
 ## Registro decisioni
 
 - Clic destro su un messaggio, *Registra decisione…*: si indica la **voce** (es. "Rivestimento facciata"), il testo (già

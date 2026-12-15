@@ -1625,6 +1625,8 @@ final class AppCore {
             Votazioni.shared.receive(h)
         case "plane":
             PaperPlanes.shared.receive(h)
+        case "rvmark":
+            Reviews.shared.receive(h)
         case "punch":
             if let b = h.blob { PresenzeAdmin.shared.receive(b) }
         case "punchfix":

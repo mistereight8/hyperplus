@@ -85,6 +85,9 @@ final class LavagnaView: NSView {
     var widthFactor: CGFloat = 1
     var onPick: ((NSColor, CGPoint) -> Void)?
     var onText: ((CGPoint) -> Void)?
+    var background: [Segno] = []                 // Review: segni dei livelli accesi
+    var numbers: [(CGPoint, String, Bool)] = []  // Review: numero dell'osservazione (punto, numero, risolta)
+    var onNewSegno: ((Segno) -> Void)?
     private var current: Segno?
 
     var lineWidth: CGFloat { return max(pageSize.width, pageSize.height) * 0.003 * widthFactor }
@@ -116,7 +119,16 @@ final class LavagnaView: NSView {
         t.translateX(by: r.minX, yBy: r.minY)
         t.scale(by: r.width / pageSize.width)
         t.concat()
+        for s in background { disegna(s, pageSize: pageSize) }
         for s in segni { disegna(s, pageSize: pageSize) }
+        let nr = max(pageSize.width, pageSize.height) * 0.012
+        for (pt, n, done) in numbers {
+            let r = NSRect(x: pt.x - nr, y: pt.y - nr, width: nr * 2, height: nr * 2)
+            (done ? NSColor(white: 0.5, alpha: 0.8) : NSColor.black).setFill()
+            NSBezierPath(ovalIn: r).fill()
+            let t = NSAttributedString(string: n, attributes: [.font: NSFont.systemFont(ofSize: nr * 1.1, weight: .semibold), .foregroundColor: NSColor.white])
+            t.draw(at: NSPoint(x: pt.x - t.size().width / 2, y: pt.y - t.size().height / 2))
+        }
         if let c = current { disegna(c, pageSize: pageSize) }
         NSGraphicsContext.restoreGraphicsState()
     }
@@ -157,7 +169,9 @@ final class LavagnaView: NSView {
         guard let c = current else { return }
         current = nil
         let tiny = c.points.count == 2 && hypot(c.points[0].x - c.points[1].x, c.points[0].y - c.points[1].y) < lineWidth
-        if !tiny && c.points.count > 1 { segni.append(c) }
+        if !tiny && c.points.count > 1 {
+            if let f = onNewSegno { f(c) } else { segni.append(c) }
+        }
         needsDisplay = true
     }
 }
@@ -168,8 +182,9 @@ final class LavagnaWindowController: NSObject, NSWindowDelegate {
     private static var windows: [LavagnaWindowController] = []
 
     /// path: immagine o PDF; quote: messaggio a cui la versione annotata risponde.
-    static func open(path: String, convKey: String, msgId: String?, author: String, picker: Bool = false) {
-        let w = LavagnaWindowController(path: path, convKey: convKey, msgId: msgId, author: author)
+    static func open(path: String, convKey: String, msgId: String?, author: String, picker: Bool = false, review: Bool = false) {
+        if review, let m = msgId, let w = windows.first(where: { $0.reviewOf == m }) { w.window.makeKeyAndOrderFront(nil); return }
+        let w = LavagnaWindowController(path: path, convKey: convKey, msgId: msgId, author: author, review: review)
         guard w.loaded else { AppCore.shared.alert("Non riesco ad aprire questo file sulla lavagna (servono un'immagine o un PDF)."); return }
         windows.append(w)
         if picker { w.selectTool(-1) }
@@ -198,7 +213,14 @@ final class LavagnaWindowController: NSObject, NSWindowDelegate {
     private var profiles: [(String, NSColorSpace)] = []
     private var lastPick: (NSColor, CGPoint)?
 
-    private init(path: String, convKey: String, msgId: String?, author: String) {
+    private(set) var reviewOf: String?
+    private var hiddenAuthors = Set<String>()
+    private var showResolved = true
+    private let panelDoc = FlippedView(frame: .zero)
+    private let panelScroll = NSScrollView(frame: .zero)
+
+    private init(path: String, convKey: String, msgId: String?, author: String, review: Bool) {
+        reviewOf = review ? msgId : nil
         source = URL(fileURLWithPath: path)
         self.convKey = convKey
         self.msgId = msgId
@@ -281,8 +303,21 @@ final class LavagnaWindowController: NSObject, NSWindowDelegate {
             c.addSubview(pg)
         }
 
-        view.frame = NSRect(x: 16, y: 56, width: W - 32, height: H - 108)
+        let panelW: CGFloat = reviewOf != nil ? 270 : 0
+        view.frame = NSRect(x: 16, y: 56, width: W - 32 - panelW, height: H - 108)
         view.autoresizingMask = [.width, .height]
+        if reviewOf != nil {
+            window.title = "Revisione · " + source.lastPathComponent
+            panelScroll.frame = NSRect(x: W - panelW, y: 56, width: panelW - 12, height: H - 108)
+            panelScroll.autoresizingMask = [.minXMargin, .height]
+            panelScroll.hasVerticalScroller = true
+            panelScroll.drawsBackground = false
+            panelScroll.documentView = panelDoc
+            c.addSubview(panelScroll)
+            view.onNewSegno = { [weak self] s in self?.publish(s) }
+            NotificationCenter.default.addObserver(self, selector: #selector(reviewChanged), name: .reviewChanged, object: nil)
+            reviewChanged()
+        }
         view.onPick = { [weak self] col, p in self?.picked(col, at: p) }
         view.onText = { [weak self] p in self?.addText(at: p) }
         c.addSubview(view)
@@ -359,17 +394,23 @@ final class LavagnaWindowController: NSObject, NSWindowDelegate {
         page = p.indexOfSelectedItem + 1
         view.segni = []
         view.pdfRep?.currentPage = page - 1
+        if reviewOf != nil { reviewChanged() }
         if let r = view.pdfRep { view.pageSize = r.bounds.size }
         view.needsDisplay = true
     }
 
     @objc private func undo() {
+        if let m = reviewOf { Reviews.shared.deleteLastMine(msgId: m, page: page); return }
         guard !view.segni.isEmpty else { NSSound.beep(); return }
         view.segni.removeLast()
         view.needsDisplay = true
     }
 
     @objc private func clearAll() {
+        if let m = reviewOf {
+            for mk in Reviews.shared.marks(m, page: page) where mk.author == AppCore.shared.myId { Reviews.shared.delete(mk.id, msgId: m) }
+            return
+        }
         view.segni = []
         view.needsDisplay = true
     }
@@ -385,8 +426,102 @@ final class LavagnaWindowController: NSObject, NSWindowDelegate {
         guard a.runModal() == .alertFirstButtonReturn else { return }
         let t = f.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
-        view.segni.append(Segno(kind: .testo, color: view.color, width: view.lineWidth, points: [p], text: t))
+        let seg = Segno(kind: .testo, color: view.color, width: view.lineWidth, points: [p], text: t)
+        if reviewOf != nil { publish(seg) } else { view.segni.append(seg) }
         view.needsDisplay = true
+    }
+
+    // MARK: Review
+
+    private func publish(_ s: Segno) {
+        guard let m = reviewOf else { return }
+        Reviews.shared.add(s, msgId: m, page: page, convKey: convKey)
+    }
+
+    @objc private func reviewChanged() {
+        guard let m = reviewOf else { return }
+        let all = Reviews.shared.marks(m, page: page)
+        let visible = all.filter { !hiddenAuthors.contains($0.author) && (showResolved || $0.resolved != true) }
+        view.background = visible.map { mk in
+            var s = mk.segno
+            if mk.resolved == true { s.color = s.color.withAlphaComponent(0.3) }
+            return s
+        }
+        let numbered = Reviews.shared.marks(m)
+        view.numbers = visible.compactMap { mk in
+            guard let i = numbered.firstIndex(where: { $0.id == mk.id }), let p = mk.points.first, p.count == 2 else { return nil }
+            return (CGPoint(x: p[0], y: p[1]), "\(i + 1)", mk.resolved == true)
+        }
+        view.needsDisplay = true
+        buildPanel(numbered)
+    }
+
+    private func buildPanel(_ marks: [ReviewMark]) {
+        panelDoc.subviews.forEach { $0.removeFromSuperview() }
+        let w = panelScroll.frame.width - 16
+        var y: CGFloat = 4
+        func head(_ t: String) {
+            let l = NSTextField(labelWithString: t)
+            l.font = Style.font(10.5, medium: true); l.textColor = Style.muted
+            l.frame = NSRect(x: 0, y: y, width: w, height: 16)
+            panelDoc.addSubview(l)
+            y += 22
+        }
+        head("LIVELLI")
+        var authors: [(String, String, Int)] = []
+        for mk in marks where !authors.contains(where: { $0.0 == mk.author }) {
+            authors.append((mk.author, mk.author == AppCore.shared.myId ? "Tu" : mk.authorName, marks.filter { $0.author == mk.author }.count))
+        }
+        if authors.isEmpty {
+            let l = NSTextField(wrappingLabelWithString: "Nessuna osservazione: disegna o scrivi sull'immagine. I tuoi segni arrivano a tutti i membri della conversazione.")
+            l.font = Style.font(11); l.textColor = Style.faint
+            l.frame = NSRect(x: 0, y: y, width: w, height: 48)
+            panelDoc.addSubview(l)
+            y += 54
+        }
+        for (id, name, n) in authors {
+            let b = NSButton(checkboxWithTitle: name + "  (\(n))", target: self, action: #selector(toggleAuthor(_:)))
+            b.state = hiddenAuthors.contains(id) ? .off : .on
+            b.identifier = NSUserInterfaceItemIdentifier(id)
+            b.frame = NSRect(x: 0, y: y, width: w, height: 20)
+            panelDoc.addSubview(b)
+            y += 24
+        }
+        let r = NSButton(checkboxWithTitle: "Mostra le risolte", target: self, action: #selector(toggleResolved(_:)))
+        r.state = showResolved ? .on : .off
+        r.frame = NSRect(x: 0, y: y + 4, width: w, height: 20)
+        panelDoc.addSubview(r)
+        y += 36
+        head("OSSERVAZIONI  ·  spunta = risolta")
+        let names: [String: String] = ["penna": "segno a mano", "evidenziatore": "evidenziato", "freccia": "freccia", "rettangolo": "riquadro",
+                                       "cerchio": "cerchio", "testo": "nota", "campione": "campione colore"]
+        for (i, mk) in marks.enumerated() {
+            let who = mk.author == AppCore.shared.myId ? "tu" : AppCore.shared.firstName(mk.authorName)
+            let what = mk.text.isEmpty ? (names[mk.kind] ?? mk.kind) : "\u{201C}" + mk.text.trimmingCharacters(in: .whitespaces) + "\u{201D}"
+            let b = NSButton(checkboxWithTitle: "\(i + 1)  " + who + " · " + what + (mk.page != page ? "  (p. \(mk.page))" : ""),
+                             target: self, action: #selector(toggleMark(_:)))
+            b.state = mk.resolved == true ? .on : .off
+            b.identifier = NSUserInterfaceItemIdentifier(mk.id)
+            b.toolTip = mk.resolvedBy.map { "Risolta da " + $0 }
+            b.frame = NSRect(x: 0, y: y, width: w, height: 20)
+            (b.cell as? NSButtonCell)?.lineBreakMode = .byTruncatingTail
+            panelDoc.addSubview(b)
+            y += 24
+        }
+        panelDoc.frame = NSRect(x: 0, y: 0, width: w, height: max(y + 10, panelScroll.contentSize.height))
+    }
+
+    @objc private func toggleAuthor(_ b: NSButton) {
+        guard let id = b.identifier?.rawValue else { return }
+        if b.state == .on { hiddenAuthors.remove(id) } else { hiddenAuthors.insert(id) }
+        reviewChanged()
+    }
+
+    @objc private func toggleResolved(_ b: NSButton) { showResolved = b.state == .on; reviewChanged() }
+
+    @objc private func toggleMark(_ b: NSButton) {
+        guard let m = reviewOf, let id = b.identifier?.rawValue else { return }
+        Reviews.shared.setResolved(id, msgId: m, b.state == .on)
     }
 
     // MARK: Contagocce
@@ -513,7 +648,7 @@ final class LavagnaWindowController: NSObject, NSWindowDelegate {
             ctx.scaleBy(x: box.width / rep.bounds.width, y: box.height / rep.bounds.height)
             NSGraphicsContext.saveGraphicsState()
             NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
-            for s in view.segni { disegna(s, pageSize: size) }
+            for s in view.background + view.segni { disegna(s, pageSize: size) }
             NSGraphicsContext.restoreGraphicsState()
             ctx.endPDFPage()
             ctx.closePDF()
@@ -552,7 +687,7 @@ final class LavagnaWindowController: NSObject, NSWindowDelegate {
     }
 
     @objc private func sendBack() {
-        guard !view.segni.isEmpty else { AppCore.shared.alert("Non hai ancora disegnato niente."); return }
+        guard !(view.segni.isEmpty && view.background.isEmpty) else { AppCore.shared.alert("Non c'è ancora niente di disegnato."); return }
         let dir = Store.shared.outbox.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let u = dir.appendingPathComponent(outName)

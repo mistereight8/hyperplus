@@ -117,6 +117,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         NotificationCenter.default.addObserver(self, selector: #selector(transfersChanged), name: .transfersChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .decisioniChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .votazioniChanged, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .reviewChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(rocketArrived(_:)), name: .rocketArrived, object: nil)
         SidebarRow.onShake = { [weak self] in self?.shakeWindow() }
         // quarta parete: clic (bussate) sul bordo destro della finestra
@@ -1073,8 +1074,10 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                     buttons.append(button("Stampa", "print"))
                     buttons.append(NSAttributedString(string: "     ", attributes: [.paragraphStyle: bp]))
                 }
-                if PrintPlusLink.canPrint(path) {   // immagini e PDF: lavagna
+                if PrintPlusLink.canPrint(path) {   // immagini e PDF: lavagna e revisione a livelli
                     buttons.append(button("Annota", "annota"))
+                    buttons.append(NSAttributedString(string: "     ", attributes: [.paragraphStyle: bp]))
+                    buttons.append(button("Revisione", "review"))
                     buttons.append(NSAttributedString(string: "     ", attributes: [.paragraphStyle: bp]))
                 }
                 buttons.append(button("Mostra nel Finder", "reveal"))
@@ -1110,6 +1113,20 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             let action = p.closed == true || vz.revealed(p) ? "Vedi i risultati" : (mine ? "Hai votato · apri" : "Apri e vota")
             out.append(NSAttributedString(string: action + "  ·  " + vz.statusText(p) + "\n", attributes: [
                 .font: Style.font(11.5, medium: true), .foregroundColor: Style.accent, .link: "poll|" + pid, .paragraphStyle: pp]))
+        }
+
+        // revisione in corso sul file
+        if it.fileName != nil {
+            let rs = Reviews.shared.summary(it.id)
+            if rs.total > 0 {
+                let rp2 = body.mutableCopy() as! NSMutableParagraphStyle
+                rp2.paragraphSpacingBefore = 3
+                let open = rs.total - rs.resolved
+                out.append(NSAttributedString(string: "✎  Revisione · \(rs.total) osservazioni di \(rs.people) " + (rs.people == 1 ? "persona" : "persone")
+                                              + (open > 0 ? " · \(open) da risolvere" : " · tutte risolte") + "\n", attributes: [
+                    .font: Style.font(11.5, medium: true), .foregroundColor: open > 0 ? Style.accent : Style.muted,
+                    .link: "rev|" + it.id, .toolTip: "Apri la revisione", .paragraphStyle: rp2]))
+            }
         }
 
         // messaggio registrato come decisione
@@ -1560,6 +1577,14 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             case "poll":
                 if parts.count > 1 { PollWindowController.open(parts[1]) }
                 return true
+            case "rev":
+                if parts.count > 1, let it = (core.store.history[current.key] ?? []).first(where: { $0.id == parts[1] }),
+                   let path = it.filePath, FileManager.default.fileExists(atPath: path) {
+                    LavagnaWindowController.open(path: path, convKey: current.key, msgId: it.id, author: "", review: true)
+                } else {
+                    core.alert("Il file di questa revisione non è più su questo Mac.")
+                }
+                return true
             case "dec":
                 DecisioniWindowController.shared.show(convKey: current.key)
                 return true
@@ -1596,6 +1621,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                 NSWorkspace.shared.open(url)
             case "print":
                 if let err = PrintPlusLink.print([url]) { core.alert(err) }
+            case "review":
+                let mid = transcript.textStorage.flatMap { $0.attribute(ChatWindowController.msgKey, at: charIndex, effectiveRange: nil) as? String }
+                LavagnaWindowController.open(path: url.path, convKey: current.key, msgId: mid, author: "", review: true)
             case "annota":
                 let mid = transcript.textStorage.flatMap { $0.attribute(ChatWindowController.msgKey, at: charIndex, effectiveRange: nil) as? String }
                 let who = mid.flatMap { m in (core.store.history[current.key] ?? []).first { $0.id == m } }.map { $0.outgoing ? "te" : $0.fromName } ?? ""

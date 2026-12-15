@@ -129,6 +129,7 @@ struct WireHeader: Codable {
     var note: PollNote? = nil
     var rocket: Bool? = nil
     var plane: Plane? = nil        // aeroplanino a catena
+    var rmark: ReviewMark? = nil   // segno di una revisione
 }
 
 /// Invio in attesa (destinatario offline o errore temporaneo).
