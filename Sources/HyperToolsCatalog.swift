@@ -12,6 +12,9 @@ enum HTFieldKind: Equatable {
     case number(String)    // numero con unità fissa mostrata accanto
     case choice([String])
     case toggle
+    case lines(String)     // più righe (tabelle: "nome; valore; valore"); la stringa è l'esempio
+    case files             // elenco di file (uno per riga), anche trascinati
+    case date              // gg/mm/aaaa
 }
 
 struct HTField {
@@ -47,14 +50,26 @@ struct HTInputs {
     var values: [String: Double] = [:]
     var choices: [String: String] = [:]
     var flags: [String: Bool] = [:]
+    var texts: [String: String] = [:]      // campi a più righe ed elenchi di file
     func v(_ k: String) -> Double? { return values[k] }
+    func t(_ k: String) -> String { return texts[k] ?? "" }
     func i(_ k: String) -> Int? { return values[k].map { Int($0.rounded()) } }
     func c(_ k: String) -> String { return choices[k] ?? "" }
     func f(_ k: String) -> Bool { return flags[k] ?? false }
 }
 
 struct HTRow { var label: String; var value: String; var highlight: Bool = false }
-struct HTTable { var title: String; var headers: [String]; var rows: [[String]]; var ok: [Bool]; var chosen: Int? }
+struct HTTable {
+    var title: String; var headers: [String]; var rows: [[String]]; var ok: [Bool]; var chosen: Int?
+    var applyKey: String? = nil            // clic su una riga: il valore va in questo campo (confronto alternative)
+    var applyValues: [String] = []
+}
+
+/// Operazione su file (PDF, immagini, QR): la esegue l'app, mai da sola; scrive solo dove sceglie l'utente.
+struct HTAction {
+    let title: String
+    let perform: (HTInputs, @escaping (String) -> Void) -> Void
+}
 
 struct HTOutput {
     var results: [HTRow] = []
@@ -81,6 +96,8 @@ struct HTModule {
     var dof: Int = 0
     /// Scelta cambiata → testi da scrivere in altri campi (formati, preset).
     var autofill: ((String, String, [String: String]) -> [String: String])? = nil
+    var action: HTAction? = nil
+    var dxf: Bool = false
     let solve: (HTInputs) -> HTOutput
 
     func field(_ k: String) -> HTField? { return fields.first { $0.key == k } }
@@ -89,9 +106,12 @@ struct HTModule {
 // MARK: - Catalogo
 
 enum HTCatalog {
-    static let categories = ["Architettura", "Grafica e stampa"]
+    static let categories = ["Architettura", "Urbanistica ed edilizia", "Geometria e materiali", "Economia", "Grafica e stampa", "PDF, immagini e utilità"]
 
-    static let all: [HTModule] = [scale, pendenze, rampe, tetti, sottotetti, pixel]
+    static let core: [HTModule] = [scale, pendenze, rampe, tetti, sottotetti].map { m -> HTModule in var x = m; x.dxf = true; return x } + [pixel]
+    /// Moduli che usano AppKit (PDF, immagini, QR): li registra l'app all'avvio.
+    static var appModules: [HTModule] = []
+    static var all: [HTModule] { return core + HTCatalogB.modules + appModules }
 
     static func module(_ id: String) -> HTModule? { return all.first { $0.id == id } }
 
@@ -207,6 +227,8 @@ enum HTCatalog {
                                   rows: opts.map { x in [String(x.n), HTFormat.cm(x.a), String(x.treads), HTFormat.cm(x.p), HTFormat.cm(x.blondel),
                                                          HTFormat.m(x.L), x.ok ? "ammessa" : x.issues.joined(separator: ", ")] },
                                   ok: opts.map { $0.ok }, chosen: s.chosen.flatMap { c in opts.firstIndex { $0.n == c.n } })
+                o.table?.applyKey = "n"          // clic su una riga: si prova quel numero di alzate
+                o.table?.applyValues = opts.map { String($0.n) }
                 guard let c = s.chosen else {
                     o.error = "nessuna soluzione rispetta i limiti indicati: vedi le combinazioni"
                     return o
@@ -828,6 +850,20 @@ enum HTCatalog {
         o.details.append(HTRow(label: "In pollici", value: HTFormat.num(sizeW / 2.54, 2) + " × " + HTFormat.num(sizeH / 2.54, 2) + " in"))
         o.details.append(HTRow(label: "Memoria del raster", value: HTPixels.bytesText(HTPixels.memory(w: totW, h: totH, channels: chans, bytes: bytes))
                                + " (\(chans) canali, \(bytes * 8) bit)"))
+        if mode == 0 {
+            // confronto tra risoluzioni (ottimizzazione del render): stessi centimetri, ppi diversi
+            let presets: [Double] = [72, 96, 150, 200, 300, 600]
+            o.table = HTTable(title: "Confronto risoluzioni per " + HTFormat.num(sizeW, 1) + " × " + HTFormat.num(sizeH, 1) + " cm",
+                              headers: ["ppi", "Pixel", "Megapixel", "Memoria"],
+                              rows: presets.map { r -> [String] in
+                                  let w = HTPixels.round(HTPixels.px(cm: sizeW + 2 * bleedCm, ppi: r)), h = HTPixels.round(HTPixels.px(cm: sizeH + 2 * bleedCm, ppi: r))
+                                  return [HTFormat.num(r, 0), HTFormat.int(w) + " × " + HTFormat.int(h), HTFormat.num(Double(w) * Double(h) / 1e6, 1),
+                                          HTPixels.bytesText(HTPixels.memory(w: w, h: h, channels: chans, bytes: bytes))]
+                              },
+                              ok: presets.map { _ in true }, chosen: presets.firstIndex { abs($0 - (ppi ?? 0)) < 0.01 })
+            o.table?.applyKey = "ppi"
+            o.table?.applyValues = presets.map { HTFormat.num($0, 0) }
+        }
         o.formulas = ["px = cm / 2,54 · ppi", "cm = px · 2,54 / ppi", "ppi = px · 2,54 / cm", "memoria = px L · px H · canali · byte per canale"]
         o.assumptions = ["pixel arrotondati all'intero più vicino; la risoluzione effettiva è ricalcolata sui pixel interi",
                          "ppi = risoluzione dell'immagine, non i dpi della stampante", "abbondanza aggiunta su ogni lato alla misura finita",

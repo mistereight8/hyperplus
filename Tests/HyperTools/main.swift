@@ -218,5 +218,56 @@ check(HTCommands.run("/dpi", ["ciao"])?.hasPrefix("Scrivi") == true, "/dpi sbagl
 check(HTCommands.run("/gradini", ["0", "17cm"])?.hasPrefix("Scrivi") == true, "/gradini con zero")
 check(HTCommands.run("/nonesiste", []) == nil, "testo normale non intercettato")
 
+
+// MARK: Fase B — denaro, riparti, idraulica, geometria, date, colori, stampa, DXF
+func dec(_ s: String) -> Decimal { return Decimal(string: s)! }
+let mod = HTCatalogB.self
+let e1 = run("economia", ["x": 122, "al": 22], ["modo": mod.ecoModi[1]])
+check(e1.results.first?.value.contains("100,00") == true && e1.results[1].value.contains("22,00"), "scorporo: 122 € con IVA 22% = 100 + 22")
+var e2in = HTInputs(values: ["x": 100], choices: ["modo": mod.ecoModi[2]]); e2in.texts["sc"] = "10+20"
+let e2 = HTCatalog.module("economia")!.solve(e2in)
+check(e2.results.first?.value.contains("72,00") == true, "sconti 10% e 20% su 100 = 72")
+if let r = HTMoney.split(total: dec("10"), shares: [1, 1, 1], denominator: 3) {
+    check(r.parts.reduce(0, +) == dec("10"), "riparto: la somma torna esatta")
+    check(r.parts == [dec("3.34"), dec("3.33"), dec("3.33")], "riparto: il centesimo in più alla prima quota (a parità)")
+} else { check(false, "riparto") }
+if let r = HTMoney.split(total: dec("100"), shares: [dec("333.33"), dec("333.33"), dec("333.34")], denominator: 1000) {
+    check(r.parts.reduce(0, +) == dec("100"), "riparto millesimi: 100,00")
+}
+check(HTMoney.split(total: 100, shares: [600, 600], denominator: 1000) == nil, "riparto oltre il denominatore rifiutato")
+var idr = HTInputs(values: ["h": 50, "i": 60]); idr.texts["rows"] = "Tetto; 150; 0,9"
+let i1 = HTCatalog.module("idraulica")!.solve(idr)
+check(i1.results.contains { $0.value.contains("6,75") }, "pioggia 150 m², 50 mm, C 0,9 = 6,75 m³")
+check(i1.results.contains { $0.value.contains("2,25 L/s") }, "metodo razionale 60 mm/h = 2,25 L/s")
+near(try? HTGeo.heron(3, 4, 5).get(), 6, "Erone 3-4-5")
+near(try? HTGeo.heron(1, 2, 3).get(), 0, "triangolo degenere: area nulla")
+fails(HTGeo.heron(1, 2, 4), "disuguaglianza triangolare")
+near(abs(HTGeo.shoelace([HTPt(0, 0), HTPt(12, 0), HTPt(12, 8), HTPt(0, 8)])), 96, "Gauss: rettangolo 12×8")
+check(HTGeo.selfIntersects([HTPt(0, 0), HTPt(2, 2), HTPt(2, 0), HTPt(0, 2)]), "poligono a farfalla riconosciuto")
+check(!HTGeo.selfIntersects([HTPt(0, 0), HTPt(2, 0), HTPt(2, 2), HTPt(0, 2)]), "quadrato non autointersecante")
+check(HTDates.easter(2026) == (4, 5) && HTDates.easter(2027) == (3, 28), "Pasqua 2026 e 2027")
+if let a = HTDates.parse("31/12/2026").value, let b = HTDates.parse("07/01/2027").value {
+    check(HTDates.workdays(from: Date(timeIntervalSince1970: a), to: Date(timeIntervalSince1970: b), extra: [], saturday: false) == 3, "lavorativi 31/12–7/1 (Capodanno ed Epifania esclusi) = 3")
+}
+if case .invalid = HTDates.parse("31/02/2027") {} else { check(false, "31 febbraio rifiutato") }
+if let c = HTColors.hex("#D85A30") {
+    check(c.r == 216 && c.g == 90 && c.b == 48, "HEX → RGB")
+    let (h, s2, l) = HTColors.hsl(c); let back = HTColors.fromHSL(h, s2, l)
+    check(HTColors.hexText(back) == "#D85A30", "RGB → HSL → RGB")
+}
+let st = run("stampa", ["W": 25, "H": 18, "mar": 15], ["modo": mod.stampaModi[2], "fmt": "A3"])
+check(st.results.contains { $0.value == "1:100" }, "25 × 18 m su A3 con margini 15 mm → 1:100")
+let ind = run("indici", ["S": 1000, "I": 0.8, "es": 300])
+check(ind.results.first?.value.contains("800") == true && ind.results[1].value.contains("500"), "indici: ammesso 800, residuo 500")
+var bil = HTInputs(values: ["T": 1000]); bil.texts["rows"] = "A; 600\nB; 300"
+check(!HTCatalog.module("bilancio")!.solve(bil).warnings.isEmpty, "bilancio: differenza dal totale segnalata")
+let cv = run("conversioni", ["x": 1], ["k": "Superficie", "u": "ettari"])
+check(cv.results.contains { $0.label == "m²" && $0.value.hasPrefix("10000") }, "1 ettaro = 10000 m²")
+let dx = HTDXF.write(o1.drawings, title: "Test")
+check(dx.contains("ENTITIES") && dx.contains("GEOMETRIA") && dx.contains("QUOTE") && dx.hasSuffix("EOF\r\n"), "DXF con layer ed EOF")
+var rai = HTInputs(values: ["si": 8, "sa": 8]); rai.texts["rows"] = "Camera; 16; 1,5; 2,5"
+let ra = HTCatalog.module("rai")!.solve(rai)
+check(ra.table?.ok.first == false && ra.table?.rows.first?[2].contains("manca 0,50") == true, "RAI: illuminazione 1,5 su 16 m² → mancano 0,50 m²")
+
 print(failed == 0 ? "✓ \(total) controlli superati" : "✗ \(failed) controlli falliti su \(total)")
 exit(failed == 0 ? 0 : 1)

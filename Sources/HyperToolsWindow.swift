@@ -1,4 +1,35 @@
 import Cocoa
+import Carbon
+
+/// Scorciatoia globale di Hyper+ Tools (Carbon: niente permesso di accessibilità, funziona da Mojave).
+enum HTHotKey {
+    private static var ref: EventHotKeyRef?
+    private static var handlerInstalled = false
+    private static var action: (() -> Void)?
+    static var active: Bool { return ref != nil }
+
+    static func register(_ choice: String, _ act: @escaping () -> Void) {
+        if let r = ref { UnregisterEventHotKey(r); ref = nil }
+        action = act
+        let mods: UInt32
+        switch choice {
+        case "⌥⌘T": mods = UInt32(cmdKey | optionKey)
+        case "⌃⌥T": mods = UInt32(controlKey | optionKey)
+        default: return
+        }
+        if !handlerInstalled {
+            var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+            InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
+                DispatchQueue.main.async { HTHotKey.action?() }
+                return noErr
+            }, 1, &spec, nil, nil)
+            handlerInstalled = true
+        }
+        var r: EventHotKeyRef?
+        let id = EventHotKeyID(signature: OSType(0x48505453), id: 1)
+        if RegisterEventHotKey(UInt32(kVK_ANSI_T), mods, id, GetApplicationEventTarget(), 0, &r) == noErr { ref = r }
+    }
+}
 
 // HYPER+ TOOLS · pannello flottante: elenco degli strumenti (ricerca, preferiti, recenti), campi parametrici
 // con valori bloccabili, schema quotato, risultati; Copia / Inserisci in chat / Esporta PDF. Mai invii automatici.
@@ -42,17 +73,35 @@ final class HTFieldRow {
     var toggle: NSButton?
     var lock: HTIconButton?
     var presets: NSPopUpButton?
+    var area: NSScrollView?
+    var areaText: HTLinesTextView?
     let rule = RuleView(frame: .zero)
     init(_ f: HTField) { field = f }
 }
 
-final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate, NSSearchFieldDelegate {
+/// Campo a più righe (tabelle "nome; valore") o elenco di file: accetta file trascinati e ne scrive i percorsi.
+final class HTLinesTextView: NSTextView {
+    var acceptsFiles = false { didSet { registerForDraggedTypes(acceptsFiles ? [.fileURL, .string] : [.string]) } }
+    var onChange: (() -> Void)?
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        if acceptsFiles, let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty {
+            let cur = string.trimmingCharacters(in: .whitespacesAndNewlines)
+            string = (cur.isEmpty ? "" : cur + "\n") + urls.map { $0.path }.joined(separator: "\n")
+            onChange?()
+            return true
+        }
+        return super.performDragOperation(sender)
+    }
+}
+
+final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate, NSSearchFieldDelegate, NSTextViewDelegate {
     private static var current: HyperToolsWindow?
     private var core: AppCore { return AppCore.shared }
 
     // MARK: Apertura e scorciatoia
 
     static func show(fromConv conv: String?) {
+        if HTCatalog.appModules.isEmpty { HTCatalog.appModules = HTFileTools.modules }
         let w = current ?? HyperToolsWindow()
         current = w
         if let c = conv { w.originConv = c }
@@ -69,10 +118,14 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         set { UserDefaults.standard.set(newValue, forKey: "hp.tools.shortcut") }
     }
 
-    /// Scorciatoia locale (quando Hyper+ è in primo piano): non serve il permesso di accessibilità.
+    /// Scorciatoia globale (funziona anche con un'altra app in primo piano) registrata con Carbon:
+    /// non serve il permesso di accessibilità. Se la combinazione è già occupata, resta quella locale.
     static func installShortcut() {
+        if HTCatalog.appModules.isEmpty { HTCatalog.appModules = HTFileTools.modules }
+        HTHotKey.register(shortcut) { HyperToolsWindow.show(fromConv: ChatWindowController.shared.visibleConvKey) }
         guard monitor == nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
+            guard !HTHotKey.active else { return e }
             let flags = e.modifierFlags.intersection(.deviceIndependentFlagsMask)
             guard e.charactersIgnoringModifiers?.lowercased() == "t" else { return e }
             let want: NSEvent.ModifierFlags?
@@ -114,6 +167,8 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
     private let copyButton = NSButton(title: "Copia", target: nil, action: nil)
     private let insertButton = NSButton(title: "Inserisci in chat", target: nil, action: nil)
     private let exportButton = NSButton(title: "Esporta PDF…", target: nil, action: nil)
+    private let dxfButton = NSButton(title: "DXF…", target: nil, action: nil)
+    private let actionButton = NSButton(title: "Esegui…", target: nil, action: nil)
     private let status = NSTextField(labelWithString: "")
 
     private enum Entry { case header(String), module(HTModule) }
@@ -143,6 +198,14 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
     private var remember: Bool {
         get { return defaults.object(forKey: "hp.tools.remember") as? Bool ?? true }
         set { defaults.set(newValue, forKey: "hp.tools.remember") }
+    }
+    private var historyOn: Bool {
+        get { return defaults.object(forKey: "hp.tools.historyOn") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "hp.tools.historyOn") }
+    }
+    private var historyLimit: Int {
+        let v = defaults.integer(forKey: "hp.tools.historyLimit")
+        return v > 0 ? v : 50
     }
     private var recentLimit: Int {
         let v = defaults.integer(forKey: "hp.tools.recentLimit")
@@ -277,7 +340,8 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         options.target = self
         options.action = #selector(optionPicked)
         c.addSubview(options)
-        for (b, sel, key) in [(copyButton, #selector(copyResult), "c"), (insertButton, #selector(insertResult), "\r"), (exportButton, #selector(exportPDF), "")] {
+        for (b, sel, key) in [(copyButton, #selector(copyResult), "c"), (insertButton, #selector(insertResult), "\r"), (exportButton, #selector(exportPDF), ""),
+                              (dxfButton, #selector(exportDXF), ""), (actionButton, #selector(runAction), "")] {
             b.bezelStyle = .rounded
             b.controlSize = .regular
             b.target = self
@@ -289,6 +353,8 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         copyButton.toolTip = "Copia risultati, dati, formule e assunzioni (⇧⌘C)"
         insertButton.toolTip = "Aggiunge il risultato alla bozza della chat, senza inviarlo (⌘↩)"
         exportButton.toolTip = "Salva un PDF vettoriale con schema, dati, risultati e formule"
+        dxfButton.toolTip = "Schema in DXF 2D (metri, scala 1:1, layer GEOMETRIA / QUOTE / TESTI) per AutoCAD"
+        results.delegate = self
         status.font = Style.font(11)
         status.textColor = Style.muted
         status.lineBreakMode = .byTruncatingTail
@@ -308,6 +374,16 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         let clear = NSMenuItem(title: "Cancella recenti e valori ricordati", action: nil, keyEquivalent: "")
         clear.representedObject = "clear"
         m.addItem(clear)
+        let hist = NSMenuItem(title: "Tieni la cronologia dei risultati copiati o esportati", action: nil, keyEquivalent: "")
+        hist.state = historyOn ? .on : .off
+        hist.representedObject = "historyOn"
+        m.addItem(hist)
+        let show = NSMenuItem(title: "Mostra la cronologia…", action: nil, keyEquivalent: "")
+        show.representedObject = "historyShow"
+        m.addItem(show)
+        let clearH = NSMenuItem(title: "Cancella la cronologia", action: nil, keyEquivalent: "")
+        clearH.representedObject = "historyClear"
+        m.addItem(clearH)
         m.addItem(.separator())
         for s in HyperToolsWindow.shortcutChoices {
             let i = NSMenuItem(title: "Scorciatoia: " + s, action: nil, keyEquivalent: "")
@@ -373,7 +449,15 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         decimals.frame = NSRect(x: 16, y: 12, width: 118, height: 24)
         options.frame = NSRect(x: 140, y: 12, width: 96, height: 24)
         exportButton.frame = NSRect(x: W - 16 - 116, y: 8, width: 116, height: 30)
-        insertButton.frame = NSRect(x: exportButton.frame.minX - 140, y: 8, width: 136, height: 30)
+        var left = exportButton.frame.minX
+        dxfButton.isHidden = !module.dxf
+        if module.dxf { dxfButton.frame = NSRect(x: left - 70, y: 8, width: 66, height: 30); left -= 70 }
+        actionButton.isHidden = module.action == nil
+        if let a = module.action {
+            actionButton.title = a.title
+            actionButton.frame = NSRect(x: left - 140, y: 8, width: 136, height: 30); left -= 140
+        }
+        insertButton.frame = NSRect(x: left - 140, y: 8, width: 136, height: 30)
         copyButton.frame = NSRect(x: insertButton.frame.minX - 84, y: 8, width: 80, height: 30)
         status.frame = NSRect(x: 246, y: 15, width: max(40, copyButton.frame.minX - 256), height: 16)
     }
@@ -556,8 +640,14 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
             reloadList()
             say("Recenti e valori ricordati cancellati")
         case "center": panel.center()
+        case "historyOn": historyOn = !historyOn
+        case "historyClear": defaults.removeObject(forKey: "hp.tools.history"); say("Cronologia cancellata")
+        case "historyShow": showHistory()
         default:
-            if key.hasPrefix("sc:") { HyperToolsWindow.shortcut = String(key.dropFirst(3)) }
+            if key.hasPrefix("sc:") {
+                HyperToolsWindow.shortcut = String(key.dropFirst(3))
+                HTHotKey.register(HyperToolsWindow.shortcut) { HyperToolsWindow.show(fromConv: ChatWindowController.shared.visibleConvKey) }
+            }
         }
         rebuildOptions()
     }
@@ -585,7 +675,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
 
     private func saveValues() {
         guard remember, !rows.isEmpty else { return }
-        var d: [String: String] = texts
+        var d: [String: String] = texts.filter { k, _ in module.field(k)?.kind != .files }   // i percorsi dei file non si ricordano
         for (k, u) in units { d["unit." + k] = u }
         d["_locks"] = locks.joined(separator: ",")
         d["_order"] = order.joined(separator: ",")
@@ -631,6 +721,42 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
                 p.setAccessibilityLabel(f.label)
                 r.choice = p
                 formDoc.addSubview(p)
+            case .lines, .files:
+                let isFiles = f.kind == .files
+                var example = ""
+                if case .lines(let e) = f.kind { example = e }
+                let sv = NSScrollView()
+                sv.hasVerticalScroller = true
+                sv.autohidesScrollers = true
+                sv.borderType = .lineBorder
+                sv.drawsBackground = false
+                let tv = HTLinesTextView(frame: NSRect(x: 0, y: 0, width: 300, height: 80))
+                tv.isRichText = false
+                tv.isAutomaticQuoteSubstitutionEnabled = false
+                tv.isAutomaticDashSubstitutionEnabled = false
+                tv.isAutomaticTextReplacementEnabled = false
+                tv.allowsUndo = true
+                tv.drawsBackground = false
+                tv.isVerticallyResizable = true
+                tv.autoresizingMask = [.width]
+                tv.textContainer?.widthTracksTextView = true
+                tv.textContainerInset = NSSize(width: 2, height: 4)
+                tv.string = texts[f.key] ?? (isFiles ? "" : "")
+                tv.identifier = NSUserInterfaceItemIdentifier(f.key)
+                tv.acceptsFiles = isFiles
+                tv.delegate = self
+                tv.setAccessibilityLabel(f.label)
+                tv.toolTip = isFiles ? "Trascina qui i file; l'ordine delle righe è l'ordine di lavoro" : "Esempio:\n" + example
+                tv.onChange = { [weak self, weak tv] in
+                    guard let self = self, let tv = tv else { return }
+                    self.texts[f.key] = tv.string
+                    self.recompute()
+                }
+                sv.documentView = tv
+                r.area = sv
+                r.areaText = tv
+                if !isFiles && (texts[f.key] ?? "").isEmpty { r.label.toolTip = "Esempio:\n" + example }
+                formDoc.addSubview(sv)
             case .toggle:
                 let b = NSButton(checkboxWithTitle: "", target: self, action: #selector(toggleChanged(_:)))
                 b.identifier = NSUserInterfaceItemIdentifier(f.key)
@@ -675,7 +801,11 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
                     let p = NSPopUpButton(frame: .zero, pullsDown: true)
                     p.controlSize = .small
                     p.addItem(withTitle: "")
-                    p.addItems(withTitles: f.presets)
+                    for pr in f.presets {
+                        let parts = pr.components(separatedBy: "|")
+                        p.addItem(withTitle: parts.count > 1 ? parts[1] + "  ·  " + parts[0] : pr)
+                        p.lastItem?.representedObject = parts[0]
+                    }
                     p.identifier = NSUserInterfaceItemIdentifier(f.key)
                     p.target = self
                     p.action = #selector(presetPicked(_:))
@@ -704,6 +834,9 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         r.label.textColor = Style.ink
         r.text?.font = Style.font(13.5, medium: true)
         r.text?.textColor = parseErrors[r.field.key] != nil ? Style.accent : Style.ink
+        r.areaText?.font = Style.font(12)
+        r.areaText?.textColor = Style.ink
+        r.areaText?.insertionPointColor = Style.ink
         r.unitLabel?.font = Style.font(11)
         r.unitLabel?.textColor = Style.muted
         r.rule.needsDisplay = true
@@ -717,7 +850,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         let fieldX = max(150, w - 210), fieldW: CGFloat = 92
         for r in rows {
             let vis = visible(r.field)
-            for v in [r.label, r.text, r.unit, r.unitLabel, r.choice, r.toggle, r.lock, r.presets, r.rule] as [NSView?] { v?.isHidden = !vis }
+            for v in [r.label, r.text, r.unit, r.unitLabel, r.choice, r.toggle, r.lock, r.presets, r.rule, r.area] as [NSView?] { v?.isHidden = !vis }
             guard vis else { continue }
             if r.field.section != section && !r.field.section.isEmpty {
                 section = r.field.section
@@ -730,8 +863,13 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
                 formDoc.addSubview(h)
                 y += 20
             }
-            let rowH: CGFloat = 30
-            if r.choice != nil || r.toggle != nil {
+            var rowH: CGFloat = 30
+            if let a = r.area {
+                let h: CGFloat = r.field.kind == .files ? 74 : 86
+                r.label.frame = NSRect(x: 0, y: y + 4, width: w - 8, height: 18)
+                a.frame = NSRect(x: 0, y: y + 24, width: w - 8, height: h)
+                rowH = h + 32
+            } else if r.choice != nil || r.toggle != nil {
                 r.label.frame = NSRect(x: 0, y: y + 6, width: fieldX - 60, height: 18)
                 r.choice?.frame = NSRect(x: max(118, w - 236), y: y + 2, width: min(228, w - 118), height: 26)
                 r.toggle?.frame = NSRect(x: fieldX, y: y + 5, width: 22, height: 20)
@@ -823,7 +961,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
     }
 
     @objc private func presetPicked(_ sender: NSPopUpButton) {
-        guard let key = sender.identifier?.rawValue, let v = sender.titleOfSelectedItem, !v.isEmpty else { return }
+        guard let key = sender.identifier?.rawValue, let v = (sender.selectedItem?.representedObject as? String) ?? sender.titleOfSelectedItem, !v.isEmpty else { return }
         texts[key] = v
         rows.first { $0.field.key == key }?.text?.stringValue = v
         edited(key)
@@ -908,6 +1046,13 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
                 case .invalid(let m): parseErrors[f.key] = m
                 case .empty: break
                 }
+            case .lines, .files: inp.texts[f.key] = raw
+            case .date:
+                switch HTDates.parse(raw) {
+                case .value(let v): inp.values[f.key] = v
+                case .invalid(let m): parseErrors[f.key] = m
+                case .empty: break
+                }
             }
         }
         // nei campi collegati contano solo i dati attivi (bloccati + ultimi modificati)
@@ -931,6 +1076,8 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         copyButton.isEnabled = hasResult
         insertButton.isEnabled = hasResult
         exportButton.isEnabled = hasResult
+        dxfButton.isEnabled = hasResult && !output.drawings.isEmpty
+        actionButton.isEnabled = output.error == nil && output.missing.isEmpty
     }
 
     private func updatePlaceholder(_ r: HTFieldRow) {
@@ -940,7 +1087,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
             t.placeholderAttributedString = Style.label(fieldText(v, r.field), size: 13.5, color: Style.accent, spacing: 0, medium: true)
             t.setAccessibilityValueDescription("calcolato: " + fieldText(v, r.field))
         } else {
-            t.placeholderAttributedString = Style.label(r.field.help.isEmpty ? "—" : "", size: 12, color: Style.faint, spacing: 0)
+            t.placeholderAttributedString = Style.label(r.field.kind == .date ? "gg/mm/aaaa" : (r.field.help.isEmpty ? "—" : ""), size: 12, color: Style.faint, spacing: 0)
             t.setAccessibilityValueDescription(nil)
         }
     }
@@ -990,8 +1137,14 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
             for (i, r) in t.rows.enumerated() {
                 let chosen = t.chosen == i
                 let col = chosen ? Style.accent : (t.ok[i] ? Style.ink : Style.faint)
-                s.append(Style.label((chosen ? "▸ " : "") + r.joined(separator: "\t") + "\n", size: 11, color: col, spacing: 0, medium: chosen, paragraph: p))
+                let line = NSMutableAttributedString(attributedString: Style.label((chosen ? "▸ " : "") + r.joined(separator: "\t") + "\n", size: 11, color: col, spacing: 0, medium: chosen, paragraph: p))
+                if t.applyKey != nil, i < t.applyValues.count, !chosen {
+                    line.addAttribute(.link, value: "htapply:\(i)", range: NSRange(location: 0, length: max(0, line.length - 1)))
+                    line.addAttribute(.toolTip, value: "Clic: usa questa combinazione", range: NSRange(location: 0, length: max(0, line.length - 1)))
+                }
+                s.append(line)
             }
+            if t.applyKey != nil { s.append(Style.label("Clic su una riga per provarla.\n", size: 10, color: Style.faint, spacing: 0)) }
         }
         if o.error == nil && !o.formulas.isEmpty {
             section("Formule")
@@ -1003,6 +1156,22 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         }
         if s.length == 0 { s.append(Style.label("Scrivi i dati che conosci: il resto si calcola.", size: 12, color: Style.faint, spacing: 0)) }
         results.textStorage?.setAttributedString(s)
+        results.linkTextAttributes = [.cursor: NSCursor.pointingHand]
+    }
+
+    func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
+        guard textView === results, let l = link as? String, l.hasPrefix("htapply:"), let i = Int(l.dropFirst(8)),
+              let t = output.table, let key = t.applyKey, i < t.applyValues.count else { return false }
+        texts[key] = t.applyValues[i]
+        rows.first { $0.field.key == key }?.text?.stringValue = t.applyValues[i]
+        recompute()
+        return true
+    }
+
+    func textDidChange(_ notification: Notification) {
+        guard let tv = notification.object as? HTLinesTextView, let key = tv.identifier?.rawValue else { return }
+        texts[key] = tv.string
+        recompute()
     }
 
     // MARK: Copia, chat, PDF
@@ -1021,8 +1190,10 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
             case .slope:
                 let u = units[f.key] ?? f.unit
                 out.append((f.label, raw + (raw.hasSuffix("%") || raw.hasSuffix("°") ? "" : u) + (locks.contains(f.key) ? " (bloccato)" : "")))
-            case .number(let u): out.append((f.label, raw + " " + u))
-            case .count: out.append((f.label, raw))
+            case .number(let u): out.append((f.label, raw + (u.isEmpty ? "" : " " + u)))
+            case .count, .date: out.append((f.label, raw))
+            case .lines: out.append((f.label, raw.components(separatedBy: .newlines).filter { !$0.isEmpty }.joined(separator: " | ")))
+            case .files: out.append((f.label, raw.components(separatedBy: .newlines).filter { !$0.isEmpty }.map { ($0 as NSString).lastPathComponent }.joined(separator: ", ")))
             }
         }
         return out
@@ -1036,6 +1207,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         pb.clearContents()
         pb.setString(reportText(), forType: .string)
         say("Copiato negli appunti")
+        logHistory()
     }
 
     @objc private func insertResult() {
@@ -1060,6 +1232,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         }
         originConv = now
         chat.insertIntoDraft(text)
+        logHistory()
         say("Inserito nella bozza di «" + chat.visibleConvTitle + "»: non è stato inviato")
     }
 
@@ -1074,10 +1247,69 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
             guard resp == .OK, let u = s.url, let self = self else { return }
             if HTExport.writePDF(module: self.module, inputs: self.inputSummary(), output: self.output, to: u) {
                 self.say("PDF salvato: " + u.lastPathComponent)
+                self.logHistory()
             } else {
                 self.core.alert("Non riesco a salvare il PDF in quella posizione.")
             }
         }
+    }
+
+    @objc private func exportDXF() {
+        guard output.hasResult, !output.drawings.isEmpty else { return }
+        let s = NSSavePanel()
+        s.allowedFileTypes = ["dxf"]
+        s.nameFieldStringValue = AppCore.safeFileName("Hyper+ Tools " + module.title + ".dxf")
+        let dxf = HTDXF.write(output.drawings, title: module.title)
+        s.beginSheetModal(for: panel) { [weak self] resp in
+            guard resp == .OK, let u = s.url, let self = self else { return }
+            if let e = HTFileTools.safeWrite(to: u, { (try? dxf.data(using: .windowsCP1252, allowLossyConversion: true)?.write(to: $0)) != nil }) {
+                self.core.alert(e)
+            } else {
+                self.say("DXF salvato: " + u.lastPathComponent + " (metri, 1:1)")
+                self.logHistory()
+            }
+        }
+    }
+
+    @objc private func runAction() {
+        guard let a = module.action else { return }
+        var inp = HTInputs()
+        for f in module.fields where visible(f) {
+            let raw = texts[f.key] ?? ""
+            switch f.kind {
+            case .choice: inp.choices[f.key] = raw
+            case .toggle: inp.flags[f.key] = raw == "1"
+            case .lines, .files: inp.texts[f.key] = raw
+            default: if let v = HTNum.parse(raw).value { inp.values[f.key] = v }
+            }
+        }
+        actionButton.isEnabled = false
+        a.perform(inp) { [weak self] msg in
+            DispatchQueue.main.async {
+                self?.actionButton.isEnabled = true
+                self?.say(msg)
+            }
+        }
+    }
+
+    /// Cronologia locale: strumento, data e primo risultato. Niente dati dei campi a più righe né percorsi.
+    private func logHistory() {
+        guard historyOn, let first = output.results.first else { return }
+        let df = DateFormatter()
+        df.dateFormat = "dd/MM/yyyy HH:mm"
+        var h = defaults.stringArray(forKey: "hp.tools.history") ?? []
+        h.insert(df.string(from: Date()) + "  ·  " + module.title + "  ·  " + first.label + ": " + first.value, at: 0)
+        defaults.set(Array(h.prefix(historyLimit)), forKey: "hp.tools.history")
+    }
+
+    private func showHistory() {
+        let h = defaults.stringArray(forKey: "hp.tools.history") ?? []
+        let a = NSAlert()
+        a.messageText = "Cronologia di Hyper+ Tools"
+        a.informativeText = h.isEmpty ? "Vuota." : h.prefix(30).joined(separator: "\n")
+        a.addButton(withTitle: "Chiudi")
+        a.addButton(withTitle: "Cancella")
+        if a.runModal() == .alertSecondButtonReturn { defaults.removeObject(forKey: "hp.tools.history") }
     }
 
     private func say(_ t: String) {

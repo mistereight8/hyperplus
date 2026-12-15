@@ -16,6 +16,7 @@ enum HTRender {
     static var faint: NSColor { return printing ? NSColor(white: 0.62, alpha: 1) : Style.faint }
     static var accent: NSColor { return printing ? NSColor(srgbRed: 0.847, green: 0.353, blue: 0.188, alpha: 1) : Style.accent }
     static var paper: NSColor { return printing ? .white : Style.paper }
+    static var rule: NSColor { return printing ? NSColor(white: 0.8, alpha: 1) : Style.rule }
     /// Disegna gli schemi uno sotto l'altro nel rettangolo dato (coordinate con origine in basso).
     static func draw(_ drawings: [HTDrawing], in rect: NSRect) {
         guard !drawings.isEmpty else { return }
@@ -31,6 +32,13 @@ enum HTRender {
         if !d.caption.isEmpty {
             Style.label(d.caption.uppercased(), size: 9, color: muted, spacing: 0.9)
                 .draw(at: NSPoint(x: rect.minX + 2, y: rect.maxY - 13))
+        }
+        if let c = d.swatch, c.count == 3 {
+            let sw = NSRect(x: rect.minX + 20, y: rect.minY + 20, width: rect.width - 40, height: rect.height - 46)
+            NSColor(srgbRed: CGFloat(c[0]), green: CGFloat(c[1]), blue: CGFloat(c[2]), alpha: 1).setFill()
+            NSBezierPath.fill(sw)
+            rule.setStroke(); NSBezierPath(rect: sw).stroke()
+            return
         }
         var pts: [HTPt] = d.polys.flatMap { $0.pts } + d.dims.flatMap { [$0.a, $0.b] } + d.labels.map { $0.at } + d.arcs.map { $0.center }
         if pts.isEmpty { return }
@@ -49,10 +57,10 @@ enum HTRender {
         for p in d.polys where p.fill && p.pts.count >= 3 {
             let path = NSBezierPath()
             path.move(to: P(p.pts[0])); p.pts.dropFirst().forEach { path.line(to: P($0)) }; path.close()
-            (p.stroke == .accent ? accent.withAlphaComponent(0.14) : ink.withAlphaComponent(0.06)).setFill()
+            (p.stroke == .solid ? ink : (p.stroke == .accent ? accent.withAlphaComponent(0.14) : ink.withAlphaComponent(0.06))).setFill()
             path.fill()
         }
-        for p in d.polys where p.pts.count >= 2 {
+        for p in d.polys where p.pts.count >= 2 && p.stroke != .solid {
             let path = NSBezierPath()
             path.move(to: P(p.pts[0])); p.pts.dropFirst().forEach { path.line(to: P($0)) }
             if p.closed { path.close() }
@@ -85,6 +93,7 @@ enum HTRender {
         case .dashed: path.lineWidth = 0.75; path.setLineDash([5, 3], count: 2, phase: 0); muted.setStroke()
         case .accent: path.lineWidth = 1.25; accent.setStroke()
         case .faint: path.lineWidth = 0.6; path.setLineDash([2, 2], count: 2, phase: 0); faint.setStroke()
+        case .solid: path.lineWidth = 0; ink.setStroke()
         }
         path.lineCapStyle = .round
         path.lineJoinStyle = .round

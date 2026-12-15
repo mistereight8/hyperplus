@@ -138,7 +138,7 @@ enum HTFormat {
 
 struct HTPt: Equatable { var x: Double; var y: Double; init(_ x: Double, _ y: Double) { self.x = x; self.y = y } }
 
-enum HTStroke { case thin, strong, dashed, accent, faint }
+enum HTStroke { case thin, strong, dashed, accent, faint, solid }   // solid: campitura piena (QR)
 
 struct HTPoly { var pts: [HTPt]; var closed: Bool; var stroke: HTStroke; var fill: Bool }
 /// Quota: da a a b, spostata di `offset` punti tipografici (positivo a sinistra del verso a→b).
@@ -152,6 +152,7 @@ struct HTDrawing {
     var dims: [HTDim] = []
     var labels: [HTLabel] = []
     var arcs: [HTArc] = []
+    var swatch: [Double]? = nil      // campione di colore (r, g, b 0…1) disegnato al posto della geometria
 
     mutating func line(_ a: HTPt, _ b: HTPt, _ s: HTStroke = .thin) { polys.append(HTPoly(pts: [a, b], closed: false, stroke: s, fill: false)) }
     mutating func poly(_ p: [HTPt], closed: Bool = true, _ s: HTStroke = .strong, fill: Bool = false) {
