@@ -366,7 +366,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         plus.onClick = { [weak self] in self?.plusMenu() }
         c.addSubview(plus)
 
-        input.frame = NSRect(x: x0 + 54, y: H - composerH + 18, width: mainW - 54 - 100, height: 22)
+        input.frame = NSRect(x: x0 + 54, y: H - composerH + 18, width: mainW - 54 - 128, height: 22)
         input.isBordered = false
         input.drawsBackground = false
         input.focusRingType = .none
@@ -377,6 +377,15 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         input.delegate = self
         input.autoresizingMask = [.width, .minYMargin]
         c.addSubview(input)
+
+        // Hyper+ Tools: strumenti di calcolo, il risultato si inserisce nella bozza (mai inviato da solo)
+        let tools = TextButton("∑", size: 16, frame: NSRect(x: W - 114, y: H - composerH + 16, width: 22, height: 26))
+        tools.autoresizingMask = [.minXMargin, .minYMargin]
+        tools.toolTip = "Hyper+ Tools: scale, rampe, tetti, sottotetti, pixel…"
+        tools.setAccessibilityRole(.button)
+        tools.setAccessibilityLabel("Hyper+ Tools")
+        tools.onClick = { [weak self] in HyperToolsWindow.show(fromConv: self?.current.key) }
+        c.addSubview(tools)
 
         let later = TextButton("⏱", size: 16, frame: NSRect(x: W - 86, y: H - composerH + 16, width: 24, height: 26))
         later.autoresizingMask = [.minXMargin, .minYMargin]
@@ -454,7 +463,23 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         applyTheme()
     }
 
+    // MARK: Hyper+ Tools
+
+    /// Conversazione aperta adesso (nil se la finestra della chat non è visibile).
+    var visibleConvKey: String? { return window?.isVisible == true ? current.key : nil }
+    var visibleConvTitle: String { return core.title(current) }
+
+    /// Aggiunge il testo in fondo alla bozza, senza cancellare quello che c'è e senza inviare.
+    func insertIntoDraft(_ text: String) {
+        let old = input.stringValue
+        input.stringValue = old.isEmpty ? text : old + (old.hasSuffix(" ") || old.hasSuffix("\n") ? "" : "\n") + text
+        window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(input)
+        input.currentEditor()?.moveToEndOfDocument(nil)
+    }
+
     private func applyTheme() {
+        NotificationCenter.default.post(name: .hyperStyleChanged, object: nil)
         titleLabel.textColor = Style.ink
         titleLabel.font = Style.font(21, medium: true)
         input.textColor = Style.ink
@@ -1377,6 +1402,10 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         case "/corona":
             input.stringValue = ""
             CoronaOverlay.run(on: content)
+            return
+        case "/strumenti", "/tools":
+            input.stringValue = ""
+            HyperToolsWindow.show(fromConv: current.key)
             return
         case "/undo":
             input.stringValue = ""

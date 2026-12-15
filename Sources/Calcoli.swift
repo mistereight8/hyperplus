@@ -30,7 +30,8 @@ enum Calcoli {
         case "/pendenza": return pendenza(args)
         case "/rampa": return rampa(args)
         case "/scala": return scala(args)
-        case "/calcoli", "/aiuto", "/?", "/help": return help
+        case "/calcoli", "/aiuto", "/?", "/help": return help + "\n" + HTCommands.help
+        case "/gradini", "/tetto", "/dpi": return HTCommands.run(cmd, args)   // Hyper+ Tools
         default: return nil
         }
     }

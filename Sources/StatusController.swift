@@ -555,6 +555,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         if core.isSP { menu.addItem(action("Pratiche", #selector(openPratiche), key: "")) }
         menu.addItem(action("Da fare", #selector(openTodo), key: ""))
         menu.addItem(action("📡  Radar dello studio", #selector(showRadar), key: ""))
+        menu.addItem(action("∑  Hyper+ Tools", #selector(showTools), key: ""))
         menu.addItem(action("📋  Lascia le consegne…", #selector(leaveHandoff), key: ""))
         if !Handoff.shared.pending.isEmpty {
             menu.addItem(action("📋  Consegne ricevute (\(Handoff.shared.pending.count))", #selector(showHandoff), key: ""))
@@ -719,6 +720,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         AppCore.relaunch()
     }
     @objc private func showRadar() { RadarWindow.show() }
+    @objc private func showTools() { HyperToolsWindow.show(fromConv: ChatWindowController.shared.visibleConvKey) }
     @objc private func showHandoff() { HandoffWindow.show() }
 
     @objc private func showTokens() {

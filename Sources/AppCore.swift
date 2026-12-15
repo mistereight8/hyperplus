@@ -473,6 +473,7 @@ final class AppCore {
     }
 
     func start() {
+        HyperToolsWindow.installShortcut()   // scorciatoia di Hyper+ Tools (solo con Hyper+ in primo piano)
         NotificationCenter.default.addObserver(forName: .archivioProblema, object: nil, queue: .main) { _ in
             DispatchQueue.main.async { Archivio.alertIfNeeded() }
         }

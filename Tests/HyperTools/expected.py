@@ -1,0 +1,17 @@
+# Valori attesi calcolati in modo indipendente (Python, math) per i test di Hyper+ Tools.
+import math
+print("scala H=2.85 amax=.17 B=.63:", math.ceil(2.85/0.17), 2.85/17, 0.63-2*2.85/17, 16*(0.63-2*2.85/17))
+print("16 alzate a=", 2.85/16)
+print("H=3 amax=.15 ->", 3/0.15, "; H=3.0001 ->", math.ceil(3.0001/0.15))
+print("30deg %", 100*math.tan(math.radians(30)), "50% deg", math.degrees(math.atan(0.5)), "45deg", 100*math.tan(math.radians(45)))
+print("200% deg", math.degrees(math.atan(2)), "89.9deg %", 100*math.tan(math.radians(89.9)))
+print("rampa H=1 8%", 1/0.08, math.hypot(1, 12.5))
+print("tetto area", 176*math.sqrt(1.09), "asim x", 10*0.3/0.5, 6*0.2)
+print("padiglione displuvio", math.sqrt(52.25), math.sqrt(2*25+1.5**2))
+print("sottotetto", 10*15*(3-2)/(3-1), 10*15*(1+3)/2)
+print("A4 300", 21/2.54*300, 29.7/2.54*300, "inv ppi", 2480*2.54/21)
+print("pendenza .30/6 %", 0.30/6*100)
+print("hip area 10x15 t.3", 10*15*math.sqrt(1.09))
+print("gable zc mode: W=10 z1=0 z2=0 zc=2 x=4:", 2/4, 2/6)
+print("gronde diverse z1=0 z2=0.5 W=10 t1=t2=.3:", (0.5-0+10*0.3)/0.6)
+print("mansarda W=10 w1=1 tl=tan60 tu=tan20:", 1*math.tan(math.radians(60))+4*math.tan(math.radians(20)))
