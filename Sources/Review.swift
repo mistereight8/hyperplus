@@ -58,6 +58,21 @@ final class Reviews {
             .sorted { $0.date != $1.date ? $0.date < $1.date : $0.id < $1.id }
     }
 
+    /// Per il Radar: osservazioni recenti raggruppate per persona e file.
+    func recent(since: Date) -> [(author: String, msgId: String, convKey: String?, count: Int, date: Date)] {
+        var out: [String: (author: String, msgId: String, convKey: String?, count: Int, date: Date)] = [:]
+        for (msg, marks) in data.marks {
+            for m in marks.values where m.deleted != true && m.date > since {
+                let k = msg + "|" + m.authorName
+                var e = out[k] ?? (m.authorName, msg, data.convs[msg], 0, m.date)
+                e.count += 1
+                if m.date > e.date { e.date = m.date }
+                out[k] = e
+            }
+        }
+        return Array(out.values)
+    }
+
     func summary(_ msgId: String) -> (total: Int, resolved: Int, people: Int) {
         let m = marks(msgId)
         return (m.count, m.filter { $0.resolved == true }.count, Set(m.map { $0.author }).count)
