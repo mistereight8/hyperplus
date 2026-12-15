@@ -20,6 +20,10 @@ con dentro `Hyperplus.zip`.
 - **Compila e si pubblica. NON è mai stata provata su un Mac vero** (qui non c'è un Mac).
   Compilare non vuol dire funzionare.
 
+## Hyper+ Tools (ramo `hyper-tools`, dicembre 2026)
+Ambiente di strumenti parametrici (∑ accanto al campo di scrittura, menu, `/strumenti`, ⌥⌘T). File `Sources/HyperTools*.swift`;
+motore e catalogo solo Foundation, testati da `tools/hypertools-test.sh`. Rapporto e prove su Mac: `tools/verifica/HYPER-TOOLS.md`.
+
 ## Revisione 3 (ramo `verifica-1.0.87`, dicembre 2026)
 Correzioni dei 60 punti della revisione esterna su v1.0.87 (commit 9bb5f6d). Stato per punto, prove fatte e
 mancanti: `tools/verifica/REVISIONE-3.md`. Il ramo si compila su GitHub Actions ma **non pubblica**
