@@ -1,7 +1,19 @@
 import Cocoa
+import Quartz
 
 /// Contenuto della finestra: accetta file trascinati e segue il tema chiaro/scuro.
 final class DropView: NSView {
+    // Peek: questa vista fa da "controllore" del pannello Quick Look
+    override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { return true }
+    override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
+        panel.dataSource = PeekController.shared
+        panel.delegate = PeekController.shared
+    }
+    override func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
+        panel.dataSource = nil
+        panel.delegate = nil
+    }
+
     var onDrop: (([URL]) -> Void)?
     var onAppearanceChange: (() -> Void)?
     var sidebarWidth: CGFloat = 0
@@ -117,6 +129,14 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         NotificationCenter.default.addObserver(self, selector: #selector(typingChanged), name: .typingChanged, object: nil)
         // ⌘F: cerca nella conversazione
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
+            // barra spaziatrice con il campo vuoto: Peek
+            if let self = self, self.window.isKeyWindow, e.keyCode == 49,
+               e.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
+               self.input.stringValue.isEmpty, !(self.window.firstResponder is NSSearchField),
+               (self.window.firstResponder as? NSText)?.delegate !== self.search {
+                self.peek(from: nil)
+                return nil
+            }
             // ⌘⌥⇧E: gomma magica
             if let self = self, self.window.isKeyWindow, e.keyCode == 14,
                e.modifierFlags.intersection(.deviceIndependentFlagsMask).isSuperset(of: [.command, .option, .shift]) {
@@ -1390,6 +1410,23 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     }
 
     @objc private func attachFromMenu() { attachFiles() }
+
+    /// Tutti gli allegati della conversazione ancora presenti su disco (gli oscurati solo se già scoperti).
+    private func attachmentsForPeek() -> [(id: String, url: URL)] {
+        return (core.store.history[current.key] ?? []).compactMap { it in
+            guard let p = it.filePath, it.deleted != true, FileManager.default.fileExists(atPath: p) else { return nil }
+            if it.spoiler == true && !it.outgoing && !revealed.contains(it.id) { return nil }
+            return (it.id, URL(fileURLWithPath: p))
+        }
+    }
+
+    private func peek(from id: String?) {
+        let list = attachmentsForPeek()
+        let i = id.flatMap { m in list.firstIndex { $0.id == m } } ?? (list.count - 1)
+        PeekController.shared.toggle(list.map { $0.url }, at: i)
+    }
+
+    @objc private func peekFromMenu(_ sender: NSMenuItem) { peek(from: sender.representedObject as? String) }
     @objc private func launchPlane() { PaperPlanes.shared.askLaunch() }
     @objc private func openPlane(_ s: NSMenuItem) { if let id = s.representedObject as? String { PaperPlanes.shared.open(id) } }
     @objc private func openReturned(_ s: NSMenuItem) {
@@ -1643,6 +1680,13 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             add(it.spoiler == true ? "Togli l'oscuramento" : "Oscura per gli altri", #selector(toggleSpoiler(_:)))
         }
         add(it.pinned == true ? "Togli dai fissati" : "Fissa in alto", #selector(togglePin(_:)))
+        if it.filePath != nil, it.deleted != true {
+            let pk = NSMenuItem(title: "Anteprima (barra spaziatrice)", action: #selector(peekFromMenu(_:)), keyEquivalent: "")
+            pk.target = self
+            pk.representedObject = id
+            m.insertItem(pk, at: 0)
+            m.insertItem(.separator(), at: 1)
+        }
         if let path = it.filePath, PrintPlusLink.canPrint(path), it.deleted != true {
             let ann = NSMenuItem(title: "Annota sulla lavagna…", action: #selector(annotaFromMenu(_:)), keyEquivalent: "")
             ann.target = self
