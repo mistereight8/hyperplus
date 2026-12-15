@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         buildMainMenu()
         StartGuard.run("avvio") { AppCore.shared.start() }
         StartGuard.run("icona") { status = StatusController() }
+        StartGuard.run("consegne") { _ = Handoff.shared }
         if let step = crashedAt {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
                 let a = NSAlert()

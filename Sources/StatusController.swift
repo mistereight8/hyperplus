@@ -547,6 +547,10 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         menu.addItem(action("Invia file…", #selector(sendFilePanel), key: ""))
         if core.isSP { menu.addItem(action("Pratiche", #selector(openPratiche), key: "")) }
         menu.addItem(action("Da fare", #selector(openTodo), key: ""))
+        menu.addItem(action("📋  Lascia le consegne…", #selector(leaveHandoff), key: ""))
+        if !Handoff.shared.pending.isEmpty {
+            menu.addItem(action("📋  Consegne ricevute (\(Handoff.shared.pending.count))", #selector(showHandoff), key: ""))
+        }
         for c in Consegne.upcoming().prefix(3) {
             let t = "⏱  " + c.name + "  ·  " + Consegne.remaining(c.due) + (c.progress.map { "  ·  \($0.0)/\($0.1)" } ?? "")
             menu.addItem(action(t, AppCore.shared.isSP ? #selector(openPratiche) : #selector(openTodo), key: ""))
@@ -684,6 +688,9 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         i.target = self
         return i
     }
+
+    @objc private func leaveHandoff() { Handoff.shared.ask() }
+    @objc private func showHandoff() { HandoffWindow.show() }
 
     @objc private func showTokens() {
         Gesti.shared.showRanking()

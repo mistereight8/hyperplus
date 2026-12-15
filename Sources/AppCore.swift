@@ -1649,6 +1649,8 @@ final class AppCore {
             PaperPlanes.shared.receive(h)
         case "rvmark":
             Reviews.shared.receive(h)
+        case "handoff", "handoffok":
+            Handoff.shared.receive(h)
         case "punch":
             if let b = h.blob { PresenzeAdmin.shared.receive(b) }
         case "punchfix":

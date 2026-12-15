@@ -134,6 +134,7 @@ struct WireHeader: Codable {
     var rocket: Bool? = nil
     var plane: Plane? = nil        // aeroplanino a catena
     var rmark: ReviewMark? = nil   // segno di una revisione
+    var handoff: HandoffNote? = nil // consegne di fine giornata
 }
 
 /// Invio in attesa (destinatario offline o errore temporaneo).
