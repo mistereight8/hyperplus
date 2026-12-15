@@ -1589,7 +1589,8 @@ final class AppCore {
 
     private func handle(_ h: WireHeader) {
         touchPeer(h)
-        if h.type == "typing" { Typing.shared.receive(h); return }   // niente salvataggio né ridisegno completo
+        if h.type == "typing" { Typing.shared.receive(h); return }
+        if h.type == "bcur" || h.type == "bpres" { Pinboard.shared.receive(h); return }   // cursori: niente salvataggio   // niente salvataggio né ridisegno completo
         switch h.type {
         case "hello":
             flushQueue(for: h.fromId)
@@ -1651,6 +1652,8 @@ final class AppCore {
             Reviews.shared.receive(h)
         case "handoff", "handoffok":
             Handoff.shared.receive(h)
+        case "bitem", "bpres", "bcur":
+            Pinboard.shared.receive(h)
         case "punch":
             if let b = h.blob { PresenzeAdmin.shared.receive(b) }
         case "punchfix":
@@ -1678,6 +1681,10 @@ final class AppCore {
 
     private func handleFile(_ h: WireHeader, _ url: URL) {
         touchPeer(h)
+        if let b = h.boardImage {   // immagine della Pinboard
+            Pinboard.shared.receiveImage(b, url)
+            return
+        }
         if let p = h.poll {   // immagini di una votazione: non vanno nei ricevuti
             Votazioni.shared.receiveZip(h, p, url)
             changed()
@@ -2025,6 +2032,11 @@ final class AppCore {
     /// Messaggio di servizio che resta in coda finché il destinatario non è in rete.
     func queueExtra(_ h: WireHeader, to peer: String, conv c: ConvRef) {
         deliver(QueuedSend(id: UUID().uuidString, peerId: peer, header: h, filePath: nil, convKey: c.key, itemId: ""))
+    }
+
+    /// File di servizio (immagini della Pinboard) in coda finché il destinatario non è in rete.
+    func queueFile(_ h: WireHeader, file: URL, to peer: String) {
+        deliver(QueuedSend(id: UUID().uuidString, peerId: peer, header: h, filePath: file.path, convKey: ConvRef.all.key, itemId: ""))
     }
 
     /// Riga di servizio grigia in una conversazione ("🪙 Hai regalato un gettone…").

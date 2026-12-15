@@ -1468,6 +1468,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             m.addItem(i)
         }
         m.addItem(.separator())
+        let pb = NSMenuItem(title: "Pinboard dello studio", action: #selector(openPinboard), keyEquivalent: "")
+        pb.target = self
+        m.addItem(pb)
         let mt = NSMenuItem(title: "Riunione" + (Meeting.shared.items.isEmpty ? "…" : " (\(Meeting.shared.items.count) argomenti)…"),
                             action: #selector(startMeeting), keyEquivalent: "")
         mt.target = self
@@ -1518,6 +1521,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     @objc private func peekFromMenu(_ sender: NSMenuItem) { peek(from: sender.representedObject as? String) }
     @objc private func launchPlane() { PaperPlanes.shared.askLaunch() }
     @objc private func startMeeting() { Meeting.shared.start() }
+    @objc private func openPinboard() { PinboardWindow.show() }
     @objc private func openPlane(_ s: NSMenuItem) { if let id = s.representedObject as? String { PaperPlanes.shared.open(id) } }
     @objc private func openReturned(_ s: NSMenuItem) {
         if let id = s.representedObject as? String, let p = PaperPlanes.shared.returned.first(where: { $0.id == id }) { PlaneMapWindow.open(p) }
@@ -1750,6 +1754,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         if it.replyTo == nil && threadRoot == nil { add("Rispondi nel thread", #selector(replyInThread(_:))) }
         if it.text != nil { add("Registra decisione…", #selector(registerDecision(_:))) }
         add(Meeting.shared.contains(current.key, id) ? "Togli dalla riunione" : "Aggiungi alla riunione", #selector(toggleMeeting(_:)))
+        add("Metti sulla Pinboard", #selector(pinToBoard(_:)))
         let react = NSMenuItem(title: "Reazione", action: nil, keyEquivalent: "")
         let rm = NSMenu()
         for e in AppCore.reactionEmoji {
@@ -1830,6 +1835,11 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             if (v as? String) == id { found = r; stop.pointee = true }
         }
         return found
+    }
+
+    @objc private func pinToBoard(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String, let it = (core.store.history[current.key] ?? []).first(where: { $0.id == id }) else { return }
+        PinboardWindow.pin(it, convKey: current.key)
     }
 
     @objc private func toggleMeeting(_ sender: NSMenuItem) {
