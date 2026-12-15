@@ -179,6 +179,13 @@ Dal **+** accanto al campo di scrittura:
   membri della conversazione. A destra si accendono o spengono i livelli e si spunta ogni osservazione come risolta.
   ⌘Z e *Cancella tutto* toccano solo i propri segni. Sotto il file in chat compare lo stato della revisione.
 
+## Incarichi e modifiche
+
+- **Incarichi in un messaggio**: se almeno due righe iniziano con `@nome` (es. `@Marco aggiorna le piante`), ognuna diventa
+  un incarico con la casella. Solo la persona indicata può spuntare la sua riga; sotto compare *Incarichi 2/3*.
+- **Modifica con le differenze**: quando chi ha scritto modifica un messaggio, chi lo legge vede il testo tolto barrato e
+  quello nuovo evidenziato, con *✓ Ho visto la modifica*. Chi ha scritto vede "Modifica vista da …".
+
 ## Registro decisioni
 
 - Clic destro su un messaggio, *Registra decisione…*: si indica la **voce** (es. "Rivestimento facciata"), il testo (già
