@@ -20,6 +20,7 @@ struct Poll: Codable {
     var names: [String]       // nomi originali (didascalie)
     var blind: Bool
     var closed: Bool? = nil
+    var aspects: [String]? = nil   // Compare: voci da scegliere (pavimento, divano…), ognuna da un'immagine
 }
 
 struct PollVote: Codable {
@@ -28,6 +29,8 @@ struct PollVote: Codable {
     var choice: Int? = nil    // confronto: indice dell'immagine scelta
     var marks: [Int]? = nil   // match: per immagine 0 = da vedere, 1 = mi piace, 2 = preferita, 3 = da approfondire, -1 = scarta
     var date: Date
+    var picks: [Int]? = nil       // Compare: per voce, l'immagine scelta (-1 = non ancora)
+    var regions: [[Double]]? = nil // Compare: per voce, la porzione scelta [x, y, w, h] 0…1 (vuota = tutta l'immagine)
 }
 
 struct PollNote: Codable {
@@ -103,6 +106,7 @@ final class Votazioni {
         let n = completedVoters(p)
         if n >= expected(p) { return true }
         if !p.blind && p.kind == "confronto" && myVote(p.id)?.choice != nil { return true }
+        if !p.blind, let a = p.aspects, !a.isEmpty, let m = myVote(p.id)?.picks, m.count == a.count, !m.contains(-1) { return true }
         return false
     }
 
@@ -110,6 +114,7 @@ final class Votazioni {
     func completedVoters(_ p: Poll) -> Int {
         return votes(p.id).filter { v in
             if p.kind == "match" { return (v.marks ?? []).count == p.files.count && !(v.marks ?? []).contains(0) }
+            if let a = p.aspects, !a.isEmpty { return (v.picks ?? []).count == a.count && !(v.picks ?? []).contains(-1) }
             return v.choice != nil
         }.count
     }
@@ -123,7 +128,7 @@ final class Votazioni {
 
     // MARK: Creazione e invio
 
-    func create(kind: String, title: String, urls: [URL], blind: Bool, in c: ConvRef) {
+    func create(kind: String, title: String, urls: [URL], blind: Bool, aspects: [String]? = nil, in c: ConvRef) {
         let id = UUID().uuidString
         let dir = folder(id)
         let fm = FileManager.default
@@ -140,8 +145,9 @@ final class Votazioni {
             core.alert("Servono almeno due immagini leggibili.")
             return
         }
-        let p = Poll(id: id, convKey: c.key, by: core.myId, byName: core.myName, date: Date(), kind: kind,
+        var p = Poll(id: id, convKey: c.key, by: core.myId, byName: core.myName, date: Date(), kind: kind,
                      title: title, files: files, names: names, blind: blind)
+        if let a = aspects, !a.isEmpty { p.aspects = a }
         data.polls[id] = p
         save()
         // pacchetto unico da inviare
@@ -216,6 +222,55 @@ final class Votazioni {
         save()
         broadcast("pollvote", p) { $0.vote = v }
         if !wasRevealed && revealed(p) { revealNow(p) }
+    }
+
+    /// Compare: per la voce `aspect` sceglie l'immagine `image`, con la porzione (nil = tutta l'immagine).
+    func pick(_ pollId: String, aspect: Int, image: Int, region: [Double]?) {
+        guard let p = data.polls[pollId], p.closed != true, let asp = p.aspects, aspect < asp.count else { return }
+        let wasRevealed = revealed(p)
+        var v = data.votes[pollId]?[core.myId] ?? PollVote(poll: pollId, voter: core.myId, date: Date())
+        var picks = v.picks ?? [Int](repeating: -1, count: asp.count)
+        var regs = v.regions ?? [[Double]](repeating: [], count: asp.count)
+        if picks.count < asp.count { picks += [Int](repeating: -1, count: asp.count - picks.count) }
+        if regs.count < asp.count { regs += [[Double]](repeating: [], count: asp.count - regs.count) }
+        picks[aspect] = image
+        regs[aspect] = region ?? []
+        v.picks = picks
+        v.regions = regs
+        v.date = Date()
+        data.votes[pollId, default: [:]][core.myId] = v
+        save()
+        broadcast("pollvote", p) { $0.vote = v }
+        if !wasRevealed && revealed(p) { revealNow(p) }
+    }
+
+    struct AspectResult { var aspect: String; var image: Int; var votes: Int; var voters: Int; var region: [Double]?; var tally: [Int] }
+
+    /// Compare: per ogni voce l'immagine più scelta e la porzione media indicata da chi l'ha scelta.
+    func aspectResults(_ p: Poll) -> [AspectResult] {
+        guard let asp = p.aspects else { return [] }
+        let vs = votes(p.id)
+        return asp.enumerated().map { k, name in
+            var t = [Int](repeating: 0, count: p.files.count)
+            for v in vs { if let pk = v.picks, k < pk.count, pk[k] >= 0, pk[k] < t.count { t[pk[k]] += 1 } }
+            let best = t.indices.max(by: { t[$0] < t[$1] }) ?? 0
+            let regs = vs.compactMap { v -> [Double]? in
+                guard let pk = v.picks, k < pk.count, pk[k] == best, let r = v.regions, k < r.count, r[k].count == 4 else { return nil }
+                return r[k]
+            }
+            var avg: [Double]? = nil
+            if !regs.isEmpty { avg = (0..<4).map { i in regs.map { $0[i] }.reduce(0, +) / Double(regs.count) } }
+            return AspectResult(aspect: name, image: best, votes: t[best], voters: t.reduce(0, +), region: avg, tally: t)
+        }
+    }
+
+    /// Tavola riepilogativa (PDF A3 orizzontale): per ogni voce la porzione vincente.
+    func summaryPDF(_ p: Poll) -> Data {
+        let res = aspectResults(p)
+        let v = SummaryBoard(frame: NSRect(x: 0, y: 0, width: 1190, height: 842))
+        v.poll = p
+        v.results = res
+        return v.dataWithPDF(inside: v.bounds)
     }
 
     func addNote(_ pollId: String, image: Int, x: Double, y: Double, text: String) {
@@ -317,17 +372,26 @@ final class Votazioni {
         if urls.count < 2 { core.alert("Servono almeno due immagini."); return }
         if urls.count > maxN { urls = Array(urls.prefix(maxN)); core.alert("Prese le prime \(maxN) immagini.") }
 
-        let v = NSView(frame: NSRect(x: 0, y: 0, width: 320, height: match ? 30 : 58))
+        let v = NSView(frame: NSRect(x: 0, y: 0, width: 320, height: match ? 30 : 116))
         let t = NSTextField(frame: NSRect(x: 0, y: v.frame.height - 26, width: 320, height: 24))
         t.placeholderString = match ? "es. Moodboard materiali hall" : "es. Inquadratura render facciata"
         v.addSubview(t)
         var blindBox: NSButton?
+        var aspectsField: NSTextField?
         if !match {
             let b = NSButton(checkboxWithTitle: "Al buio: nessuno vede i voti fino alla chiusura", target: nil, action: nil)
-            b.frame = NSRect(x: 0, y: 0, width: 320, height: 22)
+            b.frame = NSRect(x: 0, y: 58, width: 320, height: 22)
             b.state = .on
             v.addSubview(b)
             blindBox = b
+            let al = NSTextField(labelWithString: "Voci da scegliere (facoltative, separate da virgole):")
+            al.font = Style.font(11)
+            al.frame = NSRect(x: 0, y: 34, width: 320, height: 16)
+            v.addSubview(al)
+            let af = NSTextField(frame: NSRect(x: 0, y: 6, width: 320, height: 24))
+            af.placeholderString = "es. Pavimento, Divano, Illuminazione, Composizione"
+            v.addSubview(af)
+            aspectsField = af
         }
         let a = NSAlert()
         a.messageText = match ? "Nuova moodboard (\(urls.count) immagini)" : "Nuovo confronto (\(urls.count) immagini)"
@@ -343,7 +407,9 @@ final class Votazioni {
         if title.isEmpty { title = match ? "Moodboard" : "Confronto" }
         // i PDF diventano immagini (prima pagina)
         let ready = urls.map { Votazioni.imageFile($0) }
-        create(kind: match ? "match" : "confronto", title: title, urls: ready, blind: match ? true : (blindBox?.state == .on), in: c)
+        let asp = (aspectsField?.stringValue ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        create(kind: match ? "match" : "confronto", title: title, urls: ready, blind: match ? true : (blindBox?.state == .on),
+               aspects: asp.isEmpty ? nil : Array(asp.prefix(8)), in: c)
     }
 
     /// PDF → PNG della prima pagina (in una cartella temporanea); le immagini restano come sono.
@@ -413,6 +479,11 @@ final class ImagePane: NSView {
     let zoom: ZoomState
     var onComment: ((Double, Double) -> Void)?
     private var dragStart: NSPoint?
+    // Compare: porzioni scelte (etichetta, [x, y, w, h] 0…1, colore) e selezione con il trascinamento
+    var selections: [(label: String, rect: [Double], color: NSColor)] = []
+    var onSelect: (([Double]?) -> Void)?
+    private var selStart: (Double, Double)?
+    private var selNow: (Double, Double)?
 
     init(frame: NSRect, zoom: ZoomState) {
         self.zoom = zoom
@@ -433,6 +504,20 @@ final class ImagePane: NSView {
             NSGraphicsContext.saveGraphicsState()
             NSBezierPath(rect: base).addClip()
             img.draw(in: r, from: .zero, operation: .sourceOver, fraction: 1)
+            for s in selections {
+                let sr = s.rect.count == 4 ? NSRect(x: r.minX + CGFloat(s.rect[0]) * r.width, y: r.minY + CGFloat(s.rect[1]) * r.height,
+                                                    width: CGFloat(s.rect[2]) * r.width, height: CGFloat(s.rect[3]) * r.height) : base.insetBy(dx: 3, dy: 3)
+                s.color.withAlphaComponent(0.12).setFill(); NSBezierPath.fill(sr)
+                let b = NSBezierPath(rect: sr); b.lineWidth = 2.5; s.color.setStroke(); b.stroke()
+                NSAttributedString(string: " " + s.label + " ", attributes: [.font: Style.font(11, medium: true), .foregroundColor: NSColor.white,
+                                                                             .backgroundColor: s.color]).draw(at: NSPoint(x: sr.minX + 3, y: sr.maxY - 18))
+            }
+            if let a = selStart, let b = selNow {
+                let sr = NSRect(x: r.minX + CGFloat(min(a.0, b.0)) * r.width, y: r.minY + CGFloat(min(a.1, b.1)) * r.height,
+                                width: CGFloat(abs(b.0 - a.0)) * r.width, height: CGFloat(abs(b.1 - a.1)) * r.height)
+                let d = NSBezierPath(rect: sr); d.setLineDash([5, 3], count: 2, phase: 0); d.lineWidth = 1.5
+                Style.accent.setStroke(); d.stroke()
+            }
             for p in pins {
                 let pt = NSPoint(x: r.minX + CGFloat(p.x) * r.width, y: r.minY + CGFloat(p.y) * r.height)
                 let c = NSRect(x: pt.x - 9, y: pt.y - 9, width: 18, height: 18)
@@ -498,10 +583,29 @@ final class ImagePane: NSView {
 
     override func mouseDown(with e: NSEvent) {
         dragStart = convert(e.locationInWindow, from: nil)
+        if onSelect != nil && !e.modifierFlags.contains(.option) {   // Compare: trascina = porzione, clic = tutta l'immagine
+            selStart = imagePoint(e)
+            selNow = selStart
+            return
+        }
         if e.clickCount == 2 { zoom.reset() }
     }
 
+    override func mouseUp(with e: NSEvent) {
+        guard let a = selStart, let f = onSelect else { return }
+        let b = selNow ?? a
+        selStart = nil
+        selNow = nil
+        let w = abs(b.0 - a.0), h = abs(b.1 - a.1)
+        f(w < 0.03 || h < 0.03 ? nil : [max(0, min(a.0, b.0)), max(0, min(a.1, b.1)), min(1, w), min(1, h)])
+        needsDisplay = true
+    }
+
     override func mouseDragged(with e: NSEvent) {
+        if selStart != nil {
+            if let p = imagePoint(e) { selNow = p; needsDisplay = true }
+            return
+        }
         guard let s = dragStart, let img = image else { return }
         let p = convert(e.locationInWindow, from: nil)
         let (base, _) = zoomedRect(img, in: fitRect, zoom)
@@ -684,6 +788,11 @@ final class PollWindowController: NSObject, NSWindowDelegate {
     private var mode = 0        // confronto: 0 griglia, 1 due a confronto
     private var leftIdx = 0, rightIdx = 1
     private var cursor = 0      // match: immagine corrente
+    private var aspectIdx = 0   // Compare: voce attiva
+    static let aspectColors: [NSColor] = [NSColor(srgbRed: 0.85, green: 0.2, blue: 0.15, alpha: 1), NSColor(srgbRed: 0.15, green: 0.45, blue: 0.85, alpha: 1),
+                                          NSColor(srgbRed: 0.1, green: 0.6, blue: 0.3, alpha: 1), NSColor(srgbRed: 0.85, green: 0.55, blue: 0.05, alpha: 1),
+                                          NSColor(srgbRed: 0.55, green: 0.25, blue: 0.75, alpha: 1), NSColor(srgbRed: 0.1, green: 0.6, blue: 0.65, alpha: 1),
+                                          NSColor(srgbRed: 0.75, green: 0.2, blue: 0.5, alpha: 1), NSColor(srgbRed: 0.4, green: 0.4, blue: 0.4, alpha: 1)]
     private var core: AppCore { return AppCore.shared }
     private var keyMonitor: Any?
 
@@ -799,6 +908,12 @@ final class PollWindowController: NSObject, NSWindowDelegate {
                     (label: vz.label(p, r.index) + (r.consensus >= 1 && voters > 1 ? "  ♥ match" : ""),
                      value: r.consensus, text: "\(Int((r.consensus * 100).rounded()))%", best: r.consensus >= 1 && voters > 1)
                 }
+            } else if let asp = p.aspects, !asp.isEmpty {
+                bars.rows = vz.aspectResults(p).map { r in
+                    let pct = r.voters == 0 ? 0 : Double(r.votes) / Double(r.voters)
+                    return (label: r.aspect + " → " + (Votazioni.letters[safe: r.image] ?? "?"), value: pct,
+                            text: "\(r.votes)/\(r.voters)", best: pct >= 0.5)
+                }
             } else {
                 let t = vz.tally(p), tot = max(t.reduce(0, +), 1), best = t.max() ?? 0
                 bars.rows = t.enumerated().map { i, n in
@@ -810,6 +925,15 @@ final class PollWindowController: NSObject, NSWindowDelegate {
             content.addSubview(bars)
             if animate { bars.animate(); if core.soundsOn { NSSound(named: "Glass")?.play() } }
             y -= h + 14
+            if let asp = p.aspects, !asp.isEmpty {
+                _ = textButton("Tavola riepilogativa (PDF)…", NSRect(x: sx, y: y - 18, width: sideW, height: 18)) { [weak self] in self?.exportSummary(print: false) }
+                y -= 24
+                if PrintPlusLink.isInstalled {
+                    _ = textButton("Stampa la tavola con Print+", NSRect(x: sx, y: y - 18, width: sideW, height: 18)) { [weak self] in self?.exportSummary(print: true) }
+                    y -= 24
+                }
+                y -= 6
+            }
         } else {
             let t = p.blind ? "Al buio: i risultati compaiono quando votano tutti o quando " + (p.by == core.myId ? "chiudi la votazione." : p.byName + " la chiude.")
                             : "I risultati compaiono dopo il tuo voto."
@@ -915,6 +1039,22 @@ final class PollWindowController: NSObject, NSWindowDelegate {
             return
         }
 
+        // Compare: voce attiva (si sceglie in alto), trascinando su un'immagine si indica la porzione
+        let asp = p.aspects ?? []
+        var r = r
+        if !asp.isEmpty {
+            let popup = NSPopUpButton(frame: NSRect(x: r.minX + 240, y: r.maxY + 5, width: 220, height: 26), pullsDown: false)
+            popup.addItems(withTitles: asp.enumerated().map { k, a in
+                let pk = vz.myVote(id)?.picks?[safe: k] ?? -1
+                return a + (pk >= 0 ? "  ✓ " + (Votazioni.letters[safe: pk] ?? "") : "")
+            })
+            popup.selectItem(at: min(aspectIdx, asp.count - 1))
+            popup.target = self
+            popup.action = #selector(aspectChanged(_:))
+            content.addSubview(popup)
+            label(canVote ? "Scegli la voce, poi trascina sull'immagine la parte che preferisci (clic = tutta l'immagine; ⌥ trascina = sposta)"
+                          : "Votazione chiusa.", 10.5, color: Style.muted, frame: NSRect(x: r.minX + 470, y: r.maxY + 10, width: r.width - 470, height: 14))
+        }
         // griglia: 2 → affiancate, 3 → in fila, 4 → 2×2, 5–6 → 3×2
         let cols = n <= 3 ? n : (n == 4 ? 2 : 3)
         let rowsN = Int(ceil(Double(n) / Double(cols)))
@@ -929,11 +1069,26 @@ final class PollWindowController: NSObject, NSWindowDelegate {
             pane.image = vz.image(p, i)
             pane.letter = Votazioni.letters[safe: i] ?? "\(i + 1)"
             pane.caption = p.names[safe: i] ?? ""
-            pane.chosen = mine == i
+            pane.chosen = asp.isEmpty && mine == i
             pane.pins = pins(p, i)
             pane.onComment = commentHandler(i)
+            if !asp.isEmpty {
+                let v = vz.myVote(id)
+                pane.selections = asp.enumerated().compactMap { k, a in
+                    guard let pk = v?.picks?[safe: k], pk == i else { return nil }
+                    return (label: a, rect: v?.regions?[safe: k] ?? [], color: PollWindowController.aspectColors[k % PollWindowController.aspectColors.count])
+                }
+                if canVote {
+                    pane.onSelect = { [weak self] region in
+                        guard let self = self else { return }
+                        Votazioni.shared.pick(self.id, aspect: self.aspectIdx, image: i, region: region)
+                        if self.aspectIdx < asp.count - 1 { self.aspectIdx += 1 }   // passa alla voce successiva
+                        self.rebuild(animate: false)
+                    }
+                }
+            }
             content.addSubview(pane)
-            if canVote {
+            if canVote && asp.isEmpty {
                 let t = (mine == i ? "✓ Il tuo voto: " : "Vota ") + pane.letter
                 _ = textButton(t, NSRect(x: f.minX, y: f.minY + 2, width: 150, height: 18)) { [weak self] in
                     guard let self = self else { return }
@@ -942,6 +1097,8 @@ final class PollWindowController: NSObject, NSWindowDelegate {
             }
         }
     }
+
+    @objc private func aspectChanged(_ s: NSPopUpButton) { aspectIdx = s.indexOfSelectedItem; rebuild(animate: false) }
 
     @objc private func modeChanged(_ s: NSSegmentedControl) { mode = s.selectedSegment; rebuild(animate: false) }
     @objc private func leftChanged(_ s: NSPopUpButton) { leftIdx = s.indexOfSelectedItem; rebuild(animate: false) }
@@ -1021,4 +1178,81 @@ final class PollWindowController: NSObject, NSWindowDelegate {
     }
 
     @objc private func markButton(_ b: NSButton) { mark(b.tag) }
+
+    private func exportSummary(print: Bool) {
+        guard let p = Votazioni.shared.poll(id) else { return }
+        let data = Votazioni.shared.summaryPDF(p)
+        let name = "Tavola " + p.title + ".pdf"
+        if print {
+            let u = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+            do { try data.write(to: u, options: .atomic) } catch { return }
+            if let e = PrintPlusLink.print([u]) { core.alert(e) }
+            return
+        }
+        let s = NSSavePanel()
+        s.allowedFileTypes = ["pdf"]
+        s.nameFieldStringValue = name
+        s.beginSheetModal(for: window) { r in
+            guard r == .OK, let u = s.url else { return }
+            try? data.write(to: u, options: .atomic)
+        }
+    }
+}
+
+// MARK: - Tavola riepilogativa del Compare
+
+/// A3 orizzontale: per ogni voce la porzione dell'immagine scelta dallo studio, con le percentuali.
+final class SummaryBoard: NSView {
+    var poll: Poll?
+    var results: [Votazioni.AspectResult] = []
+    override var isFlipped: Bool { return true }
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.white.setFill(); NSBezierPath.fill(bounds)
+        guard let p = poll else { return }
+        let ink = NSColor.black
+        func t(_ s: String, _ at: NSPoint, _ size: CGFloat, bold: Bool = false, color: NSColor = .black) {
+            NSAttributedString(string: s, attributes: [.font: NSFont(name: bold ? "HelveticaNeue-Medium" : "HelveticaNeue-Light", size: size) ?? NSFont.systemFont(ofSize: size),
+                                                       .foregroundColor: color]).draw(at: at)
+        }
+        let frame = bounds.insetBy(dx: 28, dy: 28)
+        let fb = NSBezierPath(rect: frame); fb.lineWidth = 1.2; ink.setStroke(); fb.stroke()
+        t(p.title.uppercased(), NSPoint(x: frame.minX + 20, y: frame.minY + 16), 20, bold: true)
+        t("Le preferenze dello studio, voce per voce", NSPoint(x: frame.minX + 20, y: frame.minY + 44), 11)
+        let n = max(results.count, 1)
+        let cols = n <= 2 ? n : (n <= 4 ? 2 : (n <= 6 ? 3 : 4))
+        let rows = Int(ceil(Double(n) / Double(cols)))
+        let area = NSRect(x: frame.minX + 20, y: frame.minY + 76, width: frame.width - 40, height: frame.height - 76 - 70)
+        let gap: CGFloat = 16
+        let cw = (area.width - gap * CGFloat(cols - 1)) / CGFloat(cols)
+        let ch = (area.height - gap * CGFloat(rows - 1)) / CGFloat(rows)
+        for (k, r) in results.enumerated() {
+            let c = k % cols, row = k / cols
+            let cell = NSRect(x: area.minX + CGFloat(c) * (cw + gap), y: area.minY + CGFloat(row) * (ch + gap), width: cw, height: ch)
+            let pic = NSRect(x: cell.minX, y: cell.minY, width: cell.width, height: cell.height - 40)
+            NSColor(white: 0.95, alpha: 1).setFill(); NSBezierPath.fill(pic)
+            if let img = Votazioni.shared.image(p, r.image), img.size.width > 0 {
+                var src = NSRect(origin: .zero, size: img.size)
+                if let g = r.region, g.count == 4 {
+                    src = NSRect(x: CGFloat(g[0]) * img.size.width, y: CGFloat(g[1]) * img.size.height,
+                                 width: max(4, CGFloat(g[2]) * img.size.width), height: max(4, CGFloat(g[3]) * img.size.height))
+                }
+                let k2 = min(pic.width / src.width, pic.height / src.height)
+                let dst = NSRect(x: pic.midX - src.width * k2 / 2, y: pic.midY - src.height * k2 / 2, width: src.width * k2, height: src.height * k2)
+                img.draw(in: dst, from: src, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            }
+            let col = PollWindowController.aspectColors[k % PollWindowController.aspectColors.count]
+            let bb = NSBezierPath(rect: pic); bb.lineWidth = 2; col.setStroke(); bb.stroke()
+            let pct = r.voters == 0 ? 0 : Int((Double(r.votes) / Double(r.voters) * 100).rounded())
+            t(r.aspect, NSPoint(x: cell.minX, y: pic.maxY + 6), 13, bold: true, color: col)
+            t("dalla " + (Votazioni.letters[safe: r.image] ?? "?") + (p.names[safe: r.image].map { " · " + $0 } ?? "")
+              + "   ·   \(r.votes) voti su \(r.voters) (\(pct)%)", NSPoint(x: cell.minX, y: pic.maxY + 23), 9.5)
+        }
+        // cartiglio
+        let cart = NSRect(x: frame.maxX - 330, y: frame.maxY - 56, width: 330, height: 56)
+        let cb = NSBezierPath(rect: cart); cb.lineWidth = 1.2; ink.setStroke(); cb.stroke()
+        t("SIGNOROTTO+PARTNERS", NSPoint(x: cart.minX + 10, y: cart.minY + 8), 13, bold: true)
+        let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "dd.MM.yyyy"
+        t("Compare · " + f.string(from: Date()) + " · " + Votazioni.shared.statusText(p), NSPoint(x: cart.minX + 10, y: cart.minY + 32), 9.5)
+    }
 }
