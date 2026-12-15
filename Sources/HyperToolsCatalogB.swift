@@ -795,7 +795,7 @@ enum HTCatalogB {
         fields: [
             HTField("modo", "Calcolo", .choice(ecoModi), section: "Calcolo"),
             HTField("x", "Importo", .number("€"), section: "Dati", when: ("modo", ["IVA da imponibile", "Scorporo IVA dal lordo", "Sconti successivi", "Costo unitario"])),
-            HTField("al", "Aliquota IVA", .number("%"), initial: "22", section: "Dati", when: ("modo", ["IVA da imponibile", "Scorporo IVA dal lordo"]), presets: ["22", "10", "5", "4"]),
+            HTField("al", "Aliquota IVA", .number("%"), initial: "22", section: "Dati", presets: ["22", "10", "5", "4"], when: ("modo", ["IVA da imponibile", "Scorporo IVA dal lordo"])),
             HTField("sc", "Sconti (es. 10+20)", .lines("10+20"), section: "Dati", when: ("modo", ["Sconti successivi"])),
             HTField("v0", "Valore iniziale", .number(""), section: "Dati", when: ("modo", ["Variazione percentuale"])),
             HTField("v1", "Valore finale", .number(""), section: "Dati", when: ("modo", ["Variazione percentuale", "Valore prima della variazione"])),
@@ -892,7 +892,7 @@ enum HTCatalogB {
         synonyms: ["scala", "1:100", "1:50", "stampa", "plotter", "formato", "a1", "a0", "foglio", "impaginare", "scala grafica", "autocad", "layout"],
         fields: [
             HTField("modo", "Calcolo", .choice(stampaModi), section: "Calcolo"),
-            HTField("N", "Scala 1:", .number(""), initial: "100", section: "Dati", when: ("modo", ["Da misura reale a misura su carta", "Da misura su carta a misura reale"]), presets: ["20", "50", "100", "200", "500", "1000", "2000"]),
+            HTField("N", "Scala 1:", .number(""), initial: "100", section: "Dati", presets: ["20", "50", "100", "200", "500", "1000", "2000"], when: ("modo", ["Da misura reale a misura su carta", "Da misura su carta a misura reale"])),
             HTField("Lr", "Misura reale", .length, section: "Dati", when: ("modo", ["Da misura reale a misura su carta"])),
             HTField("Lc", "Misura su carta", .number("mm"), section: "Dati", when: ("modo", ["Da misura su carta a misura reale"])),
             HTField("W", "Ingombro reale: larghezza", .length, section: "Dati", when: ("modo", ["Scala per far stare il disegno nel foglio"])),
