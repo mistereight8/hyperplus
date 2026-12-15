@@ -11,7 +11,7 @@ fino all'ultimo macOS). Vive nella barra dei menu. Funzioni: invio file e chat i
 
 Swift/AppKit compilato senza progetto Xcode (`swiftc`), binario universale x86_64 + arm64,
 niente Swift concurrency (compatibilità Mojave). La compilazione e la pubblicazione avvengono
-su GitHub Actions (`.github/workflows/build.yml`): ogni push crea la release `v1.0.<run_number>`
+su GitHub Actions (`.github/workflows/build.yml`): ogni push crea la release `v2.0.<run_number> (dalla 2.0; prima v1.0.<run_number>)`
 con dentro `Hyperplus.zip`.
 
 ## Stato attuale

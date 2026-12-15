@@ -2075,7 +2075,7 @@ final class AppCore {
         fired.insert(key)
         store.settings.alertsFired = Array(fired)
         let content = UNMutableNotificationContent()
-        content.title = "È uscita Hyper+ 1.0." + String(v)
+        content.title = "È uscita Hyper+ 2.0." + String(v)
         content.body = "Ce l'ha già " + name + ". Chiedigli il file oppure scaricala da GitHub."
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: key, content: content, trigger: nil),
                                                withCompletionHandler: nil)
