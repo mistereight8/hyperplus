@@ -138,7 +138,7 @@ enum HTFormat {
 
 struct HTPt: Equatable { var x: Double; var y: Double; init(_ x: Double, _ y: Double) { self.x = x; self.y = y } }
 
-enum HTStroke { case thin, strong, dashed, accent, faint, solid }   // solid: campitura piena (QR)
+enum HTStroke { case thin, strong, dashed, accent, faint, solid }   // solid: campitura piena
 
 struct HTPoly { var pts: [HTPt]; var closed: Bool; var stroke: HTStroke; var fill: Bool }
 /// Quota: da a a b, spostata di `offset` punti tipografici (positivo a sinistra del verso a→b).

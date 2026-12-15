@@ -65,7 +65,7 @@ struct HTTable {
     var applyValues: [String] = []
 }
 
-/// Operazione su file (PDF, immagini, QR): la esegue l'app, mai da sola; scrive solo dove sceglie l'utente.
+/// Operazione su file (PDF, immagini): la esegue l'app, mai da sola; scrive solo dove sceglie l'utente.
 struct HTAction {
     let title: String
     let perform: (HTInputs, @escaping (String) -> Void) -> Void
@@ -109,7 +109,7 @@ enum HTCatalog {
     static let categories = ["Architettura", "Urbanistica ed edilizia", "Geometria e materiali", "Economia", "Grafica e stampa", "PDF, immagini e utilità"]
 
     static let core: [HTModule] = [scale, pendenze, rampe, tetti, sottotetti].map { m -> HTModule in var x = m; x.dxf = true; return x } + [pixel]
-    /// Moduli che usano AppKit (PDF, immagini, QR): li registra l'app all'avvio.
+    /// Moduli che usano AppKit (PDF, immagini): li registra l'app all'avvio.
     static var appModules: [HTModule] = []
     static var all: [HTModule] { return core + HTCatalogB.modules + appModules }
 

@@ -31,7 +31,7 @@ cp Resources/Info.plist "$APPDIR/Contents/Info.plist"
 # numero di versione = numero della compilazione su GitHub (la release v1.0.N)
 BUILD_N="${GITHUB_RUN_NUMBER:-0}"
 plutil -replace CFBundleVersion -string "$BUILD_N" "$APPDIR/Contents/Info.plist"
-plutil -replace CFBundleShortVersionString -string "2.0.$BUILD_N" "$APPDIR/Contents/Info.plist"
+plutil -replace CFBundleShortVersionString -string "2.1.$BUILD_N" "$APPDIR/Contents/Info.plist"
 
 # Logo dello studio (facoltativo): Logo.png/.pdf e Logo-dark.png/.pdf
 shopt -s nullglob

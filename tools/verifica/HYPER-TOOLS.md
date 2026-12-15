@@ -1,6 +1,6 @@
 # Hyper+ Tools — rapporto (fasi A, B, C)
 
-Ramo `hyper-tools`, base 2.0.90 (`2a92dcc`). Nessuna release. `AdminKey.swift` e le presenze non sono stati toccati.
+Ramo `hyper-tools`, base 2.0.90 (`2a92dcc`). Pubblicato come 2.1 su richiesta, senza le prove su Mac (vedi sotto). `AdminKey.swift` e le presenze non sono stati toccati.
 Lo storico della revisione 3 resta in `REVISIONE-3.md`.
 
 ## Stato delle verifiche
@@ -17,7 +17,7 @@ Lo storico della revisione 3 resta in `REVISIONE-3.md`.
 - **Geometria e materiali**: Geometria piana (anche poligono da coordinate), Volumi dei solidi, Materiali e quantità.
 - **Economia**: IVA, sconti e costi (Decimal, centesimo commerciale), Riparto per millesimi (somma esatta).
 - **Grafica e stampa**: Pixel e risoluzione (confronto risoluzioni, immagine trascinata), Scale di stampa (scala grafica), Colori.
-- **PDF, immagini e utilità**: PDF (unisci, estrai, ruota, riordina, dividi), Immagini (ridimensiona, ritaglia, converti, comprimi), Codice QR, Date e scadenze, Conversioni.
+- **PDF, immagini e utilità**: PDF (unisci, estrai, ruota, riordina, dividi), Immagini (ridimensiona, ritaglia, converti, comprimi), Date e scadenze, Conversioni.
 - Trasversali: ricerca con sinonimi, preferiti, recenti, cronologia locale disattivabile, precisione, Copia / Inserisci in chat / PDF / DXF, scorciatoia globale (Carbon) configurabile, comandi `/strumenti /gradini /tetto /dpi`.
 
 ## Ancora aperti
@@ -36,6 +36,5 @@ Lo storico della revisione 3 resta in `REVISIONE-3.md`.
 6. Pixel: A4 300 → 2480 × 3508; immagine trascinata con e senza ppi; clic sulle righe del confronto.
 7. PDF: unione nell'ordine scritto; file protetto (password chiesta, non salvata); estrazione 1-3,5; divisione; avviso con firme o moduli.
 8. Immagini: copia ridimensionata e ritagliata, con e senza metadati; originale invariato.
-9. QR: lettura con il telefono del PNG e del PDF.
-10. Inserisci in chat: stessa conversazione, conversazione cambiata, chat chiusa. Mai inviato da solo.
-11. Regressione: `/pendenza /rampa /scala`, messaggi, allegati, notifiche, presenze.
+9. Inserisci in chat: stessa conversazione, conversazione cambiata, chat chiusa. Mai inviato da solo.
+10. Regressione: `/pendenza /rampa /scala`, messaggi, allegati, notifiche, presenze.

@@ -1,13 +1,12 @@
 import Cocoa
 import PDFKit
 import ImageIO
-import CoreImage
 
-// HYPER+ TOOLS · strumenti sui file (PDF, immagini, QR). Mai modificare gli originali: si scrive sempre
+// HYPER+ TOOLS · strumenti sui file (PDF, immagini). Mai modificare gli originali: si scrive sempre
 // un file nuovo, su temporaneo, e solo dove l'utente sceglie. Le password non si salvano.
 
 enum HTFileTools {
-    static let modules: [HTModule] = [pdf, immagini, qr]
+    static let modules: [HTModule] = [pdf, immagini]
 
     static func urls(_ inp: HTInputs, _ key: String = "files") -> [URL] {
         return inp.t(key).components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }
@@ -300,103 +299,5 @@ enum HTFileTools {
             if err == nil { ok += 1 } else { errors.append(u.lastPathComponent) }
         }
         done("Salvate \(ok) copie in «" + dir.lastPathComponent + "»" + (errors.isEmpty ? "" : "; non riuscite: " + errors.joined(separator: ", ")))
-    }
-
-    // MARK: QR
-
-    static let qr = HTModule(
-        id: "qr", title: "Codice QR", category: "PDF, immagini e utilità",
-        summary: "QR generato sul Mac, senza servizi esterni, con margine e contrasto corretti; PNG o PDF.",
-        synonyms: ["qr", "qrcode", "codice", "link", "cartello", "cantiere", "wifi"],
-        fields: [
-            HTField("txt", "Contenuto (testo o indirizzo)", .lines("https://"), section: "Contenuto"),
-            HTField("ecc", "Correzione d'errore", .choice(["M (15%)", "L (7%)", "Q (25%)", "H (30%)"]), section: "Aspetto"),
-            HTField("quiet", "Margine bianco", .number("moduli"), initial: "4", section: "Aspetto"),
-            HTField("mod", "Dimensione del modulo (PNG)", .number("px"), initial: "10", section: "Aspetto"),
-            HTField("fmt", "Salva come", .choice(["PNG", "PDF vettoriale"]), section: "Aspetto")],
-        action: HTAction(title: "Salva QR…", perform: { inp, done in runQR(inp, done) }),
-        solve: { inp in
-            var o = HTOutput()
-            let t = inp.t("txt").trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !t.isEmpty, t != "https://" else { o.missing = ["il contenuto del codice"]; return o }
-            guard let m = matrix(t, ecc: String(inp.c("ecc").prefix(1))) else { o.error = "contenuto troppo lungo per un codice QR"; return o }
-            let quiet = max(0, Int(inp.v("quiet") ?? 4))
-            let px = max(1, Int(inp.v("mod") ?? 10))
-            let n = m.count + 2 * quiet
-            o.results = [HTRow(label: "Moduli", value: "\(m.count) × \(m.count) (+ margine \(quiet))", highlight: true),
-                         HTRow(label: "PNG", value: "\(n * px) × \(n * px) px")]
-            if quiet < 4 { o.warnings.append("margine sotto i 4 moduli raccomandati: alcuni lettori potrebbero non riconoscerlo") }
-            o.assumptions = ["generato sul Mac (CoreImage), nessun servizio esterno", "il contenuto non viene aperto né verificato: controlla l'indirizzo prima di stamparlo"]
-            var d = HTDrawing()
-            d.caption = "Anteprima"
-            d.poly([HTPt(0, 0), HTPt(Double(n), 0), HTPt(Double(n), Double(n)), HTPt(0, Double(n))], closed: true, .faint)
-            for (y, row) in m.enumerated() {
-                for (x, on) in row.enumerated() where on {
-                    let X = Double(x + quiet), Y = Double(m.count - 1 - y + quiet)
-                    d.poly([HTPt(X, Y), HTPt(X + 1, Y), HTPt(X + 1, Y + 1), HTPt(X, Y + 1)], closed: true, .solid, fill: true)
-                }
-            }
-            o.drawings = [d]
-            return o
-        })
-
-    /// Matrice dei moduli (true = scuro), senza margine.
-    static func matrix(_ text: String, ecc: String) -> [[Bool]]? {
-        guard let f = CIFilter(name: "CIQRCodeGenerator") else { return nil }
-        f.setValue(text.data(using: .utf8), forKey: "inputMessage")
-        f.setValue(["L", "M", "Q", "H"].contains(ecc) ? ecc : "M", forKey: "inputCorrectionLevel")
-        guard let ci = f.outputImage else { return nil }
-        let ctx = CIContext(options: nil)
-        guard let cg = ctx.createCGImage(ci, from: ci.extent) else { return nil }
-        let w = cg.width, h = cg.height
-        guard let data = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(),
-                                   bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
-        data.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
-        guard let buf = data.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
-        var m: [[Bool]] = (0..<h).map { y in (0..<w).map { x in buf[y * w + x] < 128 } }
-        // via le righe e colonne bianche di bordo (il margine lo aggiungiamo noi)
-        while let r = m.first, !r.contains(true) { m.removeFirst() }
-        while let r = m.last, !r.contains(true) { m.removeLast() }
-        while !m.isEmpty, !m.contains(where: { $0.first == true }) { m = m.map { Array($0.dropFirst()) } }
-        while !m.isEmpty, !m.contains(where: { $0.last == true }) { m = m.map { Array($0.dropLast()) } }
-        return m.isEmpty ? nil : m
-    }
-
-    static func runQR(_ inp: HTInputs, _ done: @escaping (String) -> Void) {
-        let t = inp.t("txt").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let m = matrix(t, ecc: String(inp.c("ecc").prefix(1))) else { done("Contenuto non valido"); return }
-        let quiet = max(0, Int(inp.v("quiet") ?? 4)), px = max(1, Int(inp.v("mod") ?? 10))
-        let n = m.count + 2 * quiet
-        let pdf = inp.c("fmt").hasPrefix("PDF")
-        let s = NSSavePanel()
-        s.allowedFileTypes = [pdf ? "pdf" : "png"]
-        s.nameFieldStringValue = "QR." + (pdf ? "pdf" : "png")
-        guard s.runModal() == .OK, let dest = s.url else { done("Annullato"); return }
-        let err = safeWrite(to: dest) { tmp in
-            if pdf {
-                var box = CGRect(x: 0, y: 0, width: n * 8, height: n * 8)
-                guard let ctx = CGContext(tmp as CFURL, mediaBox: &box, nil) else { return false }
-                ctx.beginPDFPage(nil)
-                ctx.setFillColor(CGColor(gray: 1, alpha: 1)); ctx.fill(box)
-                ctx.setFillColor(CGColor(gray: 0, alpha: 1))
-                for (y, row) in m.enumerated() { for (x, on) in row.enumerated() where on {
-                    ctx.fill(CGRect(x: (x + quiet) * 8, y: (m.count - 1 - y + quiet) * 8, width: 8, height: 8))
-                } }
-                ctx.endPDFPage(); ctx.closePDF()
-                return true
-            }
-            let side = n * px
-            guard let ctx = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(),
-                                      bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
-            ctx.setFillColor(CGColor(gray: 1, alpha: 1)); ctx.fill(CGRect(x: 0, y: 0, width: side, height: side))
-            ctx.setFillColor(CGColor(gray: 0, alpha: 1))
-            for (y, row) in m.enumerated() { for (x, on) in row.enumerated() where on {
-                ctx.fill(CGRect(x: (x + quiet) * px, y: (m.count - 1 - y + quiet) * px, width: px, height: px))
-            } }
-            guard let img = ctx.makeImage(), let d = CGImageDestinationCreateWithURL(tmp as CFURL, "public.png" as CFString, 1, nil) else { return false }
-            CGImageDestinationAddImage(d, img, nil)
-            return CGImageDestinationFinalize(d)
-        }
-        done(err ?? "QR salvato: «" + dest.lastPathComponent + "»")
     }
 }
