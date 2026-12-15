@@ -1323,7 +1323,7 @@ final class AppCore {
     /// il messaggio originale (ancora in coda) riceve direttamente la versione aggiornata.
     private func sendMessageOp(_ type: String, _ itemId: String, in c: ConvRef, _ fill: (inout WireHeader) -> Void) {
         guard let item = store.history[c.key]?.first(where: { $0.id == itemId }) else { return }
-        if type != "pin" && type != "react" && !(item.outgoing && item.fromId == myId) { return }   // modifica/elimina solo l'autore
+        if !["pin", "react", "task"].contains(type) && !(item.outgoing && item.fromId == myId) { return }   // modifica/elimina solo l'autore
         var h = WireHeader(type: type, fromId: myId, fromName: myName)
         h.conv = c
         h.msgId = itemId
@@ -1371,7 +1371,23 @@ final class AppCore {
         updateItem(convKey, id) { it in
             switch h.type {
             case "edit", "merge":
-                if it.deleted != true, let t = h.text { it.text = t; it.edited = true }
+                if it.deleted != true, let t = h.text {
+                    // chi legge vede le differenze rispetto al testo che aveva visto (finché non conferma)
+                    if !it.outgoing && h.type == "edit" && t != it.text {
+                        if it.editSeen != false || it.previousText == nil { it.previousText = it.text }
+                        it.editSeen = false
+                    }
+                    if it.outgoing { it.editSeenBy = nil }
+                    it.text = t
+                    it.edited = true
+                }
+            case "task":
+                guard let t = it.text, let line = Int(h.text ?? ""),
+                      AppCore.shared.taskLines(t).contains(where: { $0.line == line && $0.who == author }) else { break }
+                var d = it.tasksDone ?? []
+                d.removeAll { $0 == line }
+                if h.pin == true { d.append(line) }
+                it.tasksDone = d.isEmpty ? nil : d.sorted()
             case "spoil":
                 if it.fileName != nil { it.spoiler = h.pin == true ? true : nil }
             case "delete":
@@ -1615,8 +1631,14 @@ final class AppCore {
                 }
                 store.history[c.key] = list
             }
-        case "edit", "delete", "pin", "react", "merge", "spoil":
+        case "edit", "delete", "pin", "react", "merge", "spoil", "task":
             applyMessageOp(h)
+        case "editseen":
+            if let id = h.msgId { updateItem(convOf(h).key, id) { it in
+                var w = it.editSeenBy ?? []
+                if !w.contains(h.fromName) { w.append(h.fromName) }
+                it.editSeenBy = w
+            } }
         case "knock", "five", "token", "tokstat":
             Gesti.shared.receive(h)
         case "decision":
@@ -1776,6 +1798,78 @@ final class AppCore {
             }
         }
         return false
+    }
+
+    // MARK: - Incarichi in un messaggio
+
+    /// Righe che iniziano con "@nome": incarichi (se sono almeno due). who = id della persona (nil se non riconosciuta).
+    func taskLines(_ text: String) -> [(line: Int, who: String?, text: String)] {
+        let people: [(String, String)] = [(myId, myName)] + store.peers.keys.map { ($0, peerName($0)) }
+        var out: [(line: Int, who: String?, text: String)] = []
+        for (i, l) in text.components(separatedBy: "\n").enumerated() {
+            let t = l.trimmingCharacters(in: .whitespaces)
+            guard t.hasPrefix("@"), t.count > 2 else { continue }
+            let low = String(t.dropFirst()).lowercased()
+            var who: String? = nil, best = 0
+            for (id, name) in people {
+                let full = name.lowercased(), first = full.components(separatedBy: " ").first ?? full
+                for cand in [full, first] where !cand.isEmpty && cand.count > best && low.hasPrefix(cand) {
+                    let rest = low.dropFirst(cand.count)
+                    if rest.isEmpty || !(rest.first!.isLetter || rest.first!.isNumber) { who = id; best = cand.count }
+                }
+            }
+            out.append((i, who, t))
+        }
+        return out.count >= 2 ? out : []
+    }
+
+    func toggleTask(_ itemId: String, line: Int, in c: ConvRef) {
+        guard let it = store.history[c.key]?.first(where: { $0.id == itemId }), let t = it.text,
+              taskLines(t).contains(where: { $0.line == line && $0.who == myId }) else { return }
+        let done = (it.tasksDone ?? []).contains(line)
+        sendMessageOp("task", itemId, in: c) { h in h.text = "\(line)"; h.pin = !done }
+    }
+
+    /// "Ho visto la modifica": spariscono le differenze e chi l'ha scritta lo sa.
+    func ackEdit(_ itemId: String, in c: ConvRef) {
+        guard let it = store.history[c.key]?.first(where: { $0.id == itemId }) else { return }
+        updateItem(c.key, itemId) { $0.editSeen = true; $0.previousText = nil }
+        changed()
+        var h = WireHeader(type: "editseen", fromId: myId, fromName: myName)
+        h.conv = c
+        h.msgId = itemId
+        if c.kind == .group { h.group = store.groups[c.id] }
+        queueExtra(h, to: it.fromId, conv: c)
+    }
+
+    /// Differenze parola per parola: (testo, 0 = uguale, -1 = tolto, 1 = aggiunto).
+    static func wordDiff(_ a: String, _ b: String) -> [(String, Int)] {
+        func tok(_ s: String) -> [String] {
+            var out: [String] = [], cur = ""
+            for ch in s {
+                if ch == " " || ch == "\n" { if !cur.isEmpty { out.append(cur) }; out.append(String(ch)); cur = "" } else { cur.append(ch) }
+            }
+            if !cur.isEmpty { out.append(cur) }
+            return out
+        }
+        let x = tok(a), y = tok(b)
+        guard x.count * y.count < 250_000 else { return [(a, -1), (b, 1)] }
+        var dp = [[Int]](repeating: [Int](repeating: 0, count: y.count + 1), count: x.count + 1)
+        for i in stride(from: x.count - 1, through: 0, by: -1) {
+            for j in stride(from: y.count - 1, through: 0, by: -1) {
+                dp[i][j] = x[i] == y[j] ? dp[i + 1][j + 1] + 1 : max(dp[i + 1][j], dp[i][j + 1])
+            }
+        }
+        var i = 0, j = 0, out: [(String, Int)] = []
+        func push(_ s: String, _ k: Int) { if let l = out.last, l.1 == k { out[out.count - 1].0 += s } else { out.append((s, k)) } }
+        while i < x.count && j < y.count {
+            if x[i] == y[j] { push(x[i], 0); i += 1; j += 1 }
+            else if dp[i + 1][j] >= dp[i][j + 1] { push(x[i], -1); i += 1 }
+            else { push(y[j], 1); j += 1 }
+        }
+        while i < x.count { push(x[i], -1); i += 1 }
+        while j < y.count { push(y[j], 1); j += 1 }
+        return out
     }
 
     /// Nomi da proporre dopo "@": prima i membri della conversazione.

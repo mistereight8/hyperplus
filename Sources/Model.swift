@@ -77,6 +77,10 @@ struct ChatItem: Codable {
     var spoiler: Bool? = nil      // allegato oscurato: chi lo riceve clicca per vederlo
     var pollId: String? = nil     // confronto o moodboard da votare
     var rocket: Bool? = nil       // lanciato come un razzo (invio tenuto premuto 5 secondi)
+    var tasksDone: [Int]? = nil   // incarichi (righe "@nome …") spuntati, per indice di riga
+    var previousText: String? = nil // testo prima della modifica (per mostrare le differenze a chi legge)
+    var editSeen: Bool? = nil     // chi legge ha confermato di aver visto la modifica
+    var editSeenBy: [String]? = nil // chi scrive: chi ha confermato di aver visto la modifica
 }
 
 /// Messaggio da inviare più tardi (parte dal Mac di chi lo programma, che deve essere acceso).

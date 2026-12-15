@@ -979,8 +979,54 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             out.append(ql)
         }
 
-        if let t = it.text {
-            let msg = ChatWindowController.formatted(t, body: body)
+        if let t0 = it.text {
+            // incarichi: le righe "@nome …" prendono la casella (spuntabile solo dalla persona indicata)
+            let tasks = core.taskLines(t0)
+            var t = t0
+            if !tasks.isEmpty {
+                var lines = t0.components(separatedBy: "\n")
+                for tk in tasks where tk.line < lines.count {
+                    lines[tk.line] = ((it.tasksDone ?? []).contains(tk.line) ? "\u{2611} " : "\u{2610} ") + lines[tk.line]
+                }
+                t = lines.joined(separator: "\n")
+            }
+            // modifica non ancora vista: si mostra cosa è cambiato
+            let showDiff = !it.outgoing && it.editSeen == false && it.previousText != nil
+            let msg: NSMutableAttributedString
+            if showDiff, let old = it.previousText {
+                msg = NSMutableAttributedString()
+                for (piece, k) in AppCore.wordDiff(AppCore.hidingSpoilers(old), AppCore.hidingSpoilers(t0)) {
+                    var a: [NSAttributedString.Key: Any] = [.font: Style.font(13.5), .foregroundColor: Style.ink, .paragraphStyle: body]
+                    if k < 0 { a[.strikethroughStyle] = NSUnderlineStyle.single.rawValue; a[.foregroundColor] = Style.muted }
+                    if k > 0 { a[.backgroundColor] = NSColor(srgbRed: 1, green: 0.85, blue: 0.2, alpha: 0.45); a[.font] = Style.font(13.5, medium: true) }
+                    msg.append(NSAttributedString(string: piece, attributes: a))
+                }
+            } else {
+                msg = ChatWindowController.formatted(t, body: body)
+            }
+            if !tasks.isEmpty {
+                var k = 0
+                let ns = msg.string as NSString
+                var pos = 0
+                while k < tasks.count {
+                    let r = ns.rangeOfCharacter(from: CharacterSet(charactersIn: "\u{2610}\u{2611}"), options: [], range: NSRange(location: pos, length: ns.length - pos))
+                    if r.location == NSNotFound { break }
+                    let tk = tasks[k]
+                    let mine = tk.who == core.myId
+                    let done = (it.tasksDone ?? []).contains(tk.line)
+                    var a: [NSAttributedString.Key: Any] = [.font: Style.font(16, medium: true), .foregroundColor: done ? Style.accent : (mine ? Style.ink : Style.faint)]
+                    if mine { a[.link] = "task|" + it.id + "|\(tk.line)"; a[.toolTip] = done ? "Togli la spunta" : "Segna come fatto" }
+                    else { a[.toolTip] = tk.who.map { "Può spuntarla solo " + core.peerName($0) } ?? "Nome non riconosciuto" }
+                    msg.addAttributes(a, range: r)
+                    if done, let lineEnd = Optional(ns.range(of: "\n", options: [], range: NSRange(location: r.location, length: ns.length - r.location))) {
+                        let end = lineEnd.location == NSNotFound ? ns.length : lineEnd.location
+                        msg.addAttributes([.strikethroughStyle: NSUnderlineStyle.single.rawValue, .foregroundColor: Style.muted],
+                                          range: NSRange(location: r.location + 2, length: max(0, end - r.location - 2)))
+                    }
+                    pos = r.location + r.length
+                    k += 1
+                }
+            }
             // parti ||oscurate||: nascoste finché non si clicca (chi scrive le vede sempre)
             let open = it.outgoing || revealed.contains(it.id)
             msg.enumerateAttribute(ChatWindowController.spoilerKey, in: NSRange(location: 0, length: msg.length), options: []) { v, r, _ in
@@ -1013,6 +1059,23 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                 }
             }
             out.append(msg)
+            let ip = body.mutableCopy() as! NSMutableParagraphStyle
+            ip.paragraphSpacingBefore = 2
+            if !tasks.isEmpty {
+                let done = tasks.filter { (it.tasksDone ?? []).contains($0.line) }.count
+                out.append(NSAttributedString(string: "Incarichi \(done)/\(tasks.count)" + (done == tasks.count ? "  ✓ tutti fatti" : "") + "\n", attributes: [
+                    .font: Style.font(11.5, medium: true), .foregroundColor: done == tasks.count ? Style.accent : Style.muted, .paragraphStyle: ip]))
+            }
+            if showDiff {
+                out.append(NSAttributedString(string: "✎ Modificato: barrato il testo tolto, evidenziato quello nuovo  ·  ", attributes: [
+                    .font: Style.font(11.5), .foregroundColor: Style.muted, .paragraphStyle: ip]))
+                out.append(NSAttributedString(string: "✓ Ho visto la modifica\n", attributes: [
+                    .font: Style.font(11.5, medium: true), .foregroundColor: Style.accent, .link: "editseen|" + it.id, .paragraphStyle: ip]))
+            }
+            if it.outgoing, let w = it.editSeenBy, !w.isEmpty {
+                out.append(NSAttributedString(string: "Modifica vista da " + AppCore.listText(w.map { core.firstName($0) }) + "\n", attributes: [
+                    .font: Style.font(11), .foregroundColor: Style.muted, .paragraphStyle: ip]))
+            }
         }
 
         if it.fileName != nil, it.spoiler == true, !it.outgoing, !revealed.contains(it.id) {
@@ -1576,6 +1639,12 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                 return true
             case "poll":
                 if parts.count > 1 { PollWindowController.open(parts[1]) }
+                return true
+            case "task":
+                if parts.count > 2, let line = Int(parts[2]) { core.toggleTask(parts[1], line: line, in: current) }
+                return true
+            case "editseen":
+                if parts.count > 1 { core.ackEdit(parts[1], in: current) }
                 return true
             case "rev":
                 if parts.count > 1, let it = (core.store.history[current.key] ?? []).first(where: { $0.id == parts[1] }),
