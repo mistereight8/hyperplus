@@ -200,6 +200,13 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         RecordWindowController.todo.show()
     }
 
+    /// Voce del cronometro nel menu: apre la finestra giusta sul record giusto (punto 48).
+    @objc private func openDeadline(_ sender: NSMenuItem) {
+        guard let s = sender.representedObject as? String, let bar = s.firstIndex(of: "|") else { return }
+        let col = String(s[..<bar]), id = String(s[s.index(after: bar)...])
+        (col == "pratiche" ? RecordWindowController.pratiche : RecordWindowController.todo).show(select: id)
+    }
+
     // MARK: - Timbratura (presenze)
 
     private func buildTimbraMenu() {
@@ -554,7 +561,9 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         }
         for c in Consegne.upcoming().prefix(3) {
             let t = "⏱  " + c.name + "  ·  " + Consegne.remaining(c.due) + (c.progress.map { "  ·  \($0.0)/\($0.1)" } ?? "")
-            menu.addItem(action(t, AppCore.shared.isSP ? #selector(openPratiche) : #selector(openTodo), key: ""))
+            let i = action(t, #selector(openDeadline(_:)), key: "")
+            i.representedObject = c.col + "|" + c.id
+            menu.addItem(i)
         }
         menu.addItem(action("🪙  Gettoni: \(Gesti.shared.leftThisWeek) da regalare · \(Gesti.shared.receivedThisMonth) ricevuti nel mese",
                             #selector(showTokens), key: ""))
@@ -592,6 +601,9 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         menu.addItem(action("Nuovo gruppo…", #selector(newGroup), key: ""))
         menu.addItem(action("Rinomina questo computer…", #selector(rename), key: ""))
         menu.addItem(action("Reset di questo Mac…", #selector(resetMac), key: ""))
+        if !StartGuard.skipped.isEmpty {
+            menu.addItem(action("Riprova i passaggi saltati all'avvio (" + StartGuard.skipped.joined(separator: ", ") + ")…", #selector(retrySkipped), key: ""))
+        }
         menu.addItem(action(core.hasMyPhoto ? "Cambia la mia foto…" : "La mia foto…", #selector(choosePhoto), key: ""))
         let bd = core.birthdayText
         menu.addItem(action(bd.isEmpty ? "Il mio compleanno…" : "Il mio compleanno: " + bd + "…", #selector(editBirthday), key: ""))
@@ -656,7 +668,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
             csub.addItem(disabled("Attivalo su UN solo Mac dell'ufficio"))
             csub.addItem(disabled("(con lo stesso iCloud lo vedono tutti)"))
             csub.addItem(.separator())
-            let off = action("Nessuno: questo Mac non scrive", #selector(pickCalendar(_:)), key: "")
+            let off = action("Nessuno: sospendi (gli eventi già scritti restano)", #selector(pickCalendar(_:)), key: "")
             off.representedObject = ""
             off.state = cs.calendarName == nil ? .on : .off
             csub.addItem(off)
@@ -671,6 +683,8 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
             } else {
                 csub.addItem(action("Consenti l'accesso al Calendario…", #selector(allowCalendar), key: ""))
             }
+            csub.addItem(.separator())
+            csub.addItem(action("Rimuovi gli eventi di Hyper+ dal calendario…", #selector(removeCalendarEvents), key: ""))
             calItem.submenu = csub
             menu.addItem(calItem)
         }
@@ -691,6 +705,19 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
     }
 
     @objc private func leaveHandoff() { Handoff.shared.ask() }
+
+    @objc private func retrySkipped() {
+        let a = NSAlert()
+        a.messageText = "Riprovare i passaggi saltati?"
+        a.informativeText = "Hyper+ si riavvia ed esegue di nuovo: " + StartGuard.skipped.joined(separator: ", ")
+            + ". Se uno di questi fa ancora chiudere l'app, verrà saltato di nuovo."
+        a.addButton(withTitle: "Riavvia e riprova")
+        a.addButton(withTitle: "Annulla")
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        StartGuard.reset()
+        AppCore.relaunch()
+    }
     @objc private func showRadar() { RadarWindow.show() }
     @objc private func showHandoff() { HandoffWindow.show() }
 
@@ -876,6 +903,8 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         CalendarSync.shared.setCalendar(n.isEmpty ? nil : n)
     }
 
+    @objc private func removeCalendarEvents() { CalendarSync.shared.askRemoveAll() }
+
     @objc private func allowCalendar() {
         CalendarSync.shared.requestAccess { ok in
             if ok { CalendarSync.shared.refreshNames() } else {
@@ -907,7 +936,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         let pw = NSSecureTextField(frame: NSRect(x: 0, y: 30, width: 240, height: 24))
         pw.placeholderString = "Password"
         v.addSubview(pw)
-        let files = NSButton(checkboxWithTitle: "Sposta nel Cestino anche i file ricevuti", target: nil, action: nil)
+        let files = NSButton(checkboxWithTitle: "Sposta nel Cestino i file ricevuti riconosciuti (la cartella resta)", target: nil, action: nil)
         files.frame = NSRect(x: 0, y: 2, width: 300, height: 20)
         v.addSubview(files)
         let a = NSAlert()
@@ -927,7 +956,24 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
             core.alert("Password non corretta.")
             return
         }
-        let trash = files.state == .on
+        guard !SharedDB.shared.loadFailed else {
+            core.alert("L'archivio delle pratiche di questo Mac non si legge: il reset è sospeso per non perdere i dati. Ripristina prima una copia valida.")
+            return
+        }
+        // file ricevuti: solo quelli riconosciuti, con riepilogo prima di confermare (punto 01)
+        var trash: [URL] = []
+        if files.state == .on {
+            let sel = core.receivedFilesForReset()
+            let names = sel.trash.prefix(12).map { "• " + $0.lastPathComponent }.joined(separator: "\n")
+            let w = NSAlert()
+            w.messageText = "\(sel.trash.count) file ricevuti andranno nel Cestino"
+            w.informativeText = (names.isEmpty ? "Nessun file riconosciuto." : names + (sel.trash.count > 12 ? "\n… e altri \(sel.trash.count - 12)" : ""))
+                + "\n\nRestano al loro posto la cartella, i file messi lì a mano e \(sel.kept) file ricevuti ma poi modificati, spostati o di provenienza incerta."
+            w.addButton(withTitle: "Continua")
+            w.addButton(withTitle: "Annulla")
+            guard w.runModal() == .alertFirstButtonReturn else { return }
+            trash = sel.trash
+        }
         if PresenzeAdmin.shared.isAdmin && core.onlineAdmins.isEmpty {
             let w = NSAlert()
             w.messageText = "Questo è l'unico Mac abilitato in rete"
@@ -937,19 +983,20 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
             w.addButton(withTitle: "Reset comunque")
             guard w.runModal() == .alertSecondButtonReturn else { return }
         }
-        // prima consegna accessi e richieste ai Mac abilitati: dopo il reset non sarebbero più recuperabili
-        core.flushToAdmins { [weak self] ok in
+        // prima consegna accessi e richieste ai Mac abilitati, con conferma di SALVATAGGIO (punto 22)
+        core.flushToAdmins { [weak self] res in
             guard let self = self else { return }
-            if !ok && !PresenzeAdmin.shared.isAdmin {
+            if !res.verified || !res.detail.isEmpty {
                 let w = NSAlert()
-                w.messageText = "Nessun Mac abilitato ha confermato di aver ricevuto gli accessi di questo Mac"
-                w.informativeText = "Se continui, gli accessi e le richieste non ancora arrivati all'ufficio si perdono. "
-                    + "Meglio accendere un Mac abilitato e riprovare."
+                w.messageText = res.verified ? "Consegna verificata, con alcune note" : "Salvataggio non verificato"
+                w.informativeText = (res.verified ? "Un Mac abilitato ha confermato di aver salvato accessi e richieste di questo Mac." :
+                    "Nessun Mac abilitato ha confermato di aver salvato accessi e richieste di questo Mac. Se continui, quello che non è già arrivato all'ufficio si perde. Meglio accendere un Mac abilitato aggiornato e riprovare.")
+                    + (res.detail.isEmpty ? "" : "\n\n" + res.detail.joined(separator: "\n"))
                 w.addButton(withTitle: "Annulla")
                 w.addButton(withTitle: "Reset comunque")
                 guard w.runModal() == .alertSecondButtonReturn else { return }
             }
-            self.core.resetThisMac(trashReceived: trash)
+            if let err = self.core.resetThisMac(trashFiles: trash) { self.core.alert(err) }
         }
     }
 

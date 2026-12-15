@@ -27,6 +27,7 @@ private struct PlaneStore: Codable {
     var holding: [Plane] = []
     var arrived: [String: Date] = [:]
     var returned: [Plane] = []
+    var legs: [String: Date]? = nil   // tappe già ricevute ("id|tappa"): un invio ritentato non torna dopo il rilancio (punto 58)
 }
 
 final class PaperPlanes {
@@ -41,12 +42,12 @@ final class PaperPlanes {
     var returned: [Plane] { return data.returned }
 
     private init() {
-        if let d = try? Data(contentsOf: url), let v = try? JSONDecoder().decode(PlaneStore.self, from: d) { data = v }
+        if case .letto(let v) = Archivio.load(url, as: PlaneStore.self) { data = v }
         timer = Timer.scheduledTimer(withTimeInterval: 600, repeats: true) { [weak self] _ in self?.autoRelaunch() }
     }
 
     private func save() {
-        if let d = try? JSONEncoder().encode(data) { try? d.write(to: url, options: .atomic) }
+        Archivio.write(data, to: url)
     }
 
     // MARK: Lancio
@@ -99,6 +100,12 @@ final class PaperPlanes {
             return
         }
         guard !data.holding.contains(where: { $0.id == p.id }) else { return }   // invio ritentato
+        // la tappa è il numero di colleghi già visitati: lo stesso giro può ripassare di qui solo con una tappa nuova
+        let leg = p.id + "|" + String(p.visited.count)
+        var legs = (data.legs ?? [:]).filter { $0.value > Date().addingTimeInterval(-60 * 86400) }
+        guard legs[leg] == nil else { return }
+        legs[leg] = Date()
+        data.legs = legs
         data.holding.append(p)
         data.arrived[p.id] = Date()
         save()

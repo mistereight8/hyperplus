@@ -86,14 +86,27 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     private let transcript = NSTextView()
     private let input = NSTextField()
 
-    private var current = ConvRef.all
+    private var current = ConvRef.all {
+        willSet { if newValue != current { stashDraft() } }
+        didSet { if oldValue != current { restoreDraft() } }
+    }
     private var sendButton: SendButton?
     // Live Message: superficie sopra il campo di scrittura
     private var livePanel: NSView?
     private var liveBoard: BoardView?
     private var liveQuote: (id: String, text: String)?
     private let aurora = AuroraView(frame: .zero)
-    private var threadRoot: String?      // vista thread: id del messaggio iniziale
+    private var threadRoot: String? {   // vista thread: id del messaggio iniziale
+        willSet { if newValue != threadRoot { stashDraft() } }
+        didSet {
+            if oldValue != threadRoot {
+                restoreDraft()
+                // letture: valgono per la vista aperta (chat principale o thread), non per tutta la cronologia (punto 18)
+                core.visibleThread = threadRoot
+                if core.visibleConvKey == current.key { core.markRead(current) }
+            }
+        }
+    }
     private var revealed = Set<String>()   // messaggi con spoiler già scoperti (solo su questo Mac, fino alla chiusura)
     private var pendingQuote: (id: String, text: String, author: String)?   // risposta a una frase
     private let quoteBar = NSTextField(labelWithString: "")
@@ -179,7 +192,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         c.autoresizingMask = [.width, .height]
         c.onDrop = { [weak self] urls in
             guard let self = self else { return }
-            self.core.sendFiles(urls, to: self.current)
+            self.core.sendFiles(urls, to: self.current, replyTo: self.threadRoot)
         }
         c.onAppearanceChange = { [weak self] in
             self?.updateLogo()
@@ -509,6 +522,14 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         render()
     }
 
+    static func convExists(_ c: ConvRef) -> Bool {
+        switch c.kind {
+        case .all: return true
+        case .group: return AppCore.shared.store.groups[c.id] != nil
+        case .direct: return AppCore.shared.store.peers[c.id] != nil
+        }
+    }
+
     private func exists(_ c: ConvRef) -> Bool {
         switch c.kind {
         case .all: return true
@@ -636,7 +657,18 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     /// Print+ installata: deciso a ogni ridisegno (pulsante "Stampa" sotto PDF e immagini).
     private var printPlusOK = false
 
+    private var lastRenderedView = ""
+
     private func render() {
+        // chi sta rileggendo più in alto non viene riportato in fondo a ogni aggiornamento (punto 49)
+        let viewKey = current.key + "|" + (threadRoot ?? "") + "|" + query
+        var keepY: CGFloat?
+        if viewKey == lastRenderedView, let ts = transcriptScroll, let doc = ts.documentView {
+            let y = ts.contentView.bounds.origin.y
+            let bottom = doc.frame.height - ts.contentView.bounds.height
+            if bottom - y > 40 { keepY = y }
+        }
+        lastRenderedView = viewKey
         printPlusOK = PrintPlusLink.isInstalled
         callButton?.isHidden = current.kind == .all
         addButton?.isHidden = current.kind == .all
@@ -705,7 +737,13 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         appendScheduled(to: out)
         if !q.isEmpty { highlight(q, in: out) }
         transcript.textStorage?.setAttributedString(out)
-        transcript.scrollToEndOfDocument(nil)
+        if let y = keepY, let ts = transcriptScroll {
+            transcript.layoutManager?.ensureLayout(for: transcript.textContainer!)
+            ts.contentView.scroll(to: NSPoint(x: 0, y: y))
+            ts.reflectScrolledClipView(ts.contentView)
+        } else {
+            transcript.scrollToEndOfDocument(nil)
+        }
         updatePinBar()
         rareEffects(items)
     }
@@ -765,15 +803,23 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
     /// Porta in vista un messaggio (se sta in un thread, apre il thread). false se non c'è più.
     @discardableResult
-    private func scrollToMessage(_ id: String) -> Bool {
+    private func scrollToMessage(_ id: String, depth: Int = 0) -> Bool {
         guard let storage = transcript.textStorage else { return false }
         var found: NSRange?
         storage.enumerateAttribute(ChatWindowController.msgKey, in: NSRange(location: 0, length: storage.length), options: []) { v, r, stop in
             if (v as? String) == id { found = r; stop.pointee = true }
         }
-        if found == nil, query.isEmpty, let it = (core.store.history[current.key] ?? []).first(where: { $0.id == id }) {
-            if let root = it.replyTo, root != threadRoot { openThread(root); return scrollToMessage(id) }
-            if it.replyTo == nil && threadRoot != nil { threadRoot = nil; render(); return scrollToMessage(id) }
+        // al massimo un nuovo tentativo; una risposta il cui messaggio iniziale non c'è più non apre il thread (punto 05)
+        if found == nil, depth == 0, query.isEmpty, let it = (core.store.history[current.key] ?? []).first(where: { $0.id == id }) {
+            let list = core.store.history[current.key] ?? []
+            if let root = it.replyTo, root != threadRoot {
+                guard list.contains(where: { $0.id == root }) else {
+                    core.alert("Il messaggio iniziale di questo thread non è più nella cronologia. La risposta dice:\n\n" + (it.text ?? it.fileName ?? ""))
+                    return true
+                }
+                openThread(root); return scrollToMessage(id, depth: 1)
+            }
+            if it.replyTo == nil && threadRoot != nil { threadRoot = nil; render(); return scrollToMessage(id, depth: 1) }
         }
         guard let r = found else { return false }
         transcript.scrollRangeToVisible(r)
@@ -990,7 +1036,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
         if let t0 = it.text {
             // incarichi: le righe "@nome …" prendono la casella (spuntabile solo dalla persona indicata)
-            let tasks = core.taskLines(t0)
+            let tasks = core.taskLines(t0, convKey: current.key)
             var t = t0
             if !tasks.isEmpty {
                 var lines = t0.components(separatedBy: "\n")
@@ -1082,7 +1128,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                     .font: Style.font(11.5, medium: true), .foregroundColor: Style.accent, .link: "editseen|" + it.id, .paragraphStyle: ip]))
             }
             if it.outgoing, let w = it.editSeenBy, !w.isEmpty {
-                out.append(NSAttributedString(string: "Modifica vista da " + AppCore.listText(w.map { core.firstName($0) }) + "\n", attributes: [
+                // id di chi ha confermato (le versioni vecchie salvavano il nome)
+                let names = w.map { core.store.peers[$0] != nil ? core.firstName(core.peerName($0)) : core.firstName($0) }
+                out.append(NSAttributedString(string: "Modifica vista da " + AppCore.listText(names) + "\n", attributes: [
                     .font: Style.font(11), .foregroundColor: Style.muted, .paragraphStyle: ip]))
             }
         }
@@ -1188,8 +1236,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             strip.addAttributes([.paragraphStyle: pp, .link: "poll|" + pid, .toolTip: "Apri e vota"], range: NSRange(location: 0, length: strip.length))
             out.append(strip)
             let vz = Votazioni.shared
-            let mine = p.kind == "match" ? (vz.myVote(pid)?.marks.map { !$0.contains(0) && $0.count == p.files.count } ?? false)
-                                         : vz.myVote(pid)?.choice != nil
+            let mine = vz.hasCompleted(p, vz.myVote(pid))
             let action = p.closed == true || vz.revealed(p) ? "Vedi i risultati" : (mine ? "Hai votato · apri" : "Apri e vota")
             out.append(NSAttributedString(string: action + "  ·  " + vz.statusText(p) + "\n", attributes: [
                 .font: Style.font(11.5, medium: true), .foregroundColor: Style.accent, .link: "poll|" + pid, .paragraphStyle: pp]))
@@ -1288,7 +1335,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                 let lost = it.lost ?? 0
                 if lost > 0 {
                     let who = it.total == 1 ? "" : " (\(lost))"
-                    s.append(Style.label("  ·  non inviato\(who): file spostato o cancellato", size: 10.5, color: Style.accent, spacing: 0.4))
+                    s.append(Style.label("  ·  non inviato\(who): file spostato, cancellato o modificato dopo l'invio", size: 10.5, color: Style.accent, spacing: 0.4))
                 }
                 if queued > 0 {
                     s.append(Style.label("  ·  \(queued) in coda", size: 10.5, color: Style.accent, spacing: 0.4))
@@ -1306,8 +1353,11 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
     @objc private func sendText() {
         if livePanel != nil { sendLive(); return }   // messaggio grafico aperto: Invio manda la composizione
+        // la conversazione di questa bozza non c'è più: non si manda niente altrove (punto 03)
+        guard exists(current) else { core.alert("Questa conversazione non esiste più: il messaggio non è stato inviato."); return }
         var t = input.stringValue
         guard !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        lastRenderedView = ""   // dopo un proprio invio si torna in fondo
         let cmd = t.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let secret = cmd.replacingOccurrences(of: "/", with: "").components(separatedBy: .whitespaces).filter { !$0.isEmpty }.joined(separator: " ")
         if secret == "cantiere di merda" {
@@ -1522,19 +1572,33 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
     /// Apre (o chiude) la superficie del messaggio grafico sopra il campo di scrittura.
     private func toggleLive(from item: ChatItem?) {
-        if let p = livePanel, item == nil {
-            p.removeFromSuperview(); livePanel = nil; liveBoard = nil; liveQuote = nil
-            showLiveSpace(false)
-            return
-        }
+        if livePanel != nil && item == nil { closeLive(); return }
+        let d = LiveMessages.draft(from: item?.liveId)
+        var q: (id: String, text: String)?
+        if let it = item, it.liveId != nil { q = (it.id, "✎ messaggio grafico di " + (it.outgoing ? "te" : core.firstName(it.fromName))) }
+        openLive(folder: d.folder, items: d.items, quote: q)
+    }
+
+    /// Chiude il pannello (la composizione, se c'è, resta nella bozza della conversazione: vedi stashDraft).
+    private func closeLive() {
         livePanel?.removeFromSuperview()
+        livePanel = nil; liveBoard = nil; liveQuote = nil
+        showLiveSpace(false)
+    }
+
+    private var liveHeight: CGFloat = 360
+
+    private func openLive(folder: URL, items: [BoardItem], quote: (id: String, text: String)?) {
+        if livePanel != nil { livePanel?.removeFromSuperview(); livePanel = nil; showLiveSpace(false) }
         let W = content.bounds.width, H = content.bounds.height
-        let ph: CGFloat = 360
+        // altezza in base allo spazio: alla cronologia restano almeno 140 punti (revisione 3, punto 12)
+        let ph: CGFloat = max(150, min(360, (transcriptScroll?.frame.height ?? 400) - 140))
+        liveHeight = ph
         let panel = NSView(frame: NSRect(x: sideW, y: H - 58 - ph, width: W - sideW, height: ph))
         panel.wantsLayer = true
         panel.layer?.backgroundColor = Style.paper.cgColor
         panel.autoresizingMask = [.width, .minYMargin]
-        let d = LiveMessages.draft(from: item?.liveId)
+        let d = (folder: folder, items: items)
         let board = BoardView(frame: NSRect(x: 0, y: 0, width: 2400, height: 1400), folder: d.folder)
         board.items = d.items
         let sv = NSScrollView(frame: NSRect(x: 16, y: 4, width: panel.frame.width - 32, height: ph - 36))
@@ -1561,7 +1625,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         panel.addSubview(close)
         board.onImport = { [weak self, weak board] u, p in if let b = board { self?.liveImport(u, at: p, b) } }
         board.showVotes = false
-        if let it = item, it.liveId != nil { liveQuote = (it.id, "✎ messaggio grafico di " + (it.outgoing ? "te" : core.firstName(it.fromName))) }
+        liveQuote = quote
         content.addSubview(panel)
         livePanel = panel
         liveBoard = board
@@ -1581,16 +1645,64 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         guard liveShown != show, let ts = transcriptScroll else { return }
         liveShown = show
         var f = ts.frame
-        f.size.height += show ? -360 : 360
+        f.size.height += show ? -liveHeight : liveHeight
         ts.frame = f
     }
 
+    /// Destinatario e thread si fissano adesso; il testo parte solo quando il pacchetto grafico è pronto, nello stesso
+    /// thread (punto 11). Se la preparazione fallisce la composizione resta lì.
     private func sendLive() {
         guard let b = liveBoard, b.items.contains(where: { $0.deleted != true }) else { NSSound.beep(); return }
-        LiveMessages.send(b, to: current, quote: liveQuote?.text, quoteOf: liveQuote?.id)
+        let c = current, thread = threadRoot, q = liveQuote
         let t = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !t.isEmpty { input.stringValue = ""; core.sendText(t, to: current, replyTo: threadRoot) }
-        toggleLive(from: nil)
+        let panel = livePanel
+        panel?.alphaValue = 0.5
+        LiveMessages.send(b, to: c, replyTo: thread, quote: q?.text, quoteOf: q?.id) { [weak self] ok in
+            guard let self = self else { return }
+            panel?.alphaValue = 1
+            guard ok else { self.core.alert("Il messaggio grafico non si è potuto preparare: la composizione è ancora qui."); return }
+            if !t.isEmpty { self.core.sendText(t, to: c, replyTo: thread) }
+            // si pulisce solo se si è ancora sulla stessa bozza
+            if self.livePanel === panel {
+                if self.input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) == t { self.input.stringValue = "" }
+                self.closeLive()
+            } else {
+                self.drafts.removeValue(forKey: c.key + "|" + (thread ?? ""))
+            }
+        }
+    }
+
+    // MARK: - Bozze per conversazione e thread (revisione 3, punto 03)
+
+    private struct Draft {
+        var text: String
+        var quote: (id: String, text: String, author: String)?
+        var live: (folder: URL, items: [BoardItem], quote: (id: String, text: String)?)?
+    }
+    private var drafts: [String: Draft] = [:]
+    private var draftKey: String { return current.key + "|" + (threadRoot ?? "") }
+    private var restoring = false
+
+    private func stashDraft() {
+        guard !restoring else { return }
+        let live = liveBoard.map { (folder: $0.folder, items: $0.items, quote: liveQuote) }
+        let t = input.stringValue
+        if t.isEmpty && pendingQuote == nil && live == nil { drafts.removeValue(forKey: draftKey) }
+        else { drafts[draftKey] = Draft(text: t, quote: pendingQuote, live: live) }
+        input.stringValue = ""
+        pendingQuote = nil
+        showQuoteBar(false)
+        closeLive()
+    }
+
+    private func restoreDraft() {
+        guard !restoring else { return }
+        restoring = true
+        defer { restoring = false }
+        let d = drafts[draftKey]
+        input.stringValue = d?.text ?? ""
+        if let q = d?.quote { setQuote(id: q.id, text: q.text, author: q.author) } else { pendingQuote = nil; showQuoteBar(false) }
+        if let l = d?.live { openLive(folder: l.folder, items: l.items, quote: l.quote) }
     }
 
     /// Tutti gli allegati della conversazione ancora presenti su disco (gli oscurati solo se già scoperti).
@@ -1648,9 +1760,10 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         p.accessoryView = spoil
         p.isAccessoryViewDisclosed = true
         let target = current
+        let thread = threadRoot   // il thread in cui si è premuto Allega, anche se nel frattempo si cambia vista
         p.beginSheetModal(for: window) { [weak self] resp in
             guard resp == .OK else { return }
-            self?.core.sendFiles(p.urls, to: target, spoiler: spoil.state == .on)
+            self?.core.sendFiles(p.urls, to: target, spoiler: spoil.state == .on, replyTo: thread)
         }
     }
 
@@ -2204,7 +2317,8 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "EEE d/M 'alle' HH:mm"
         for m in list {
             let line = NSMutableAttributedString()
-            line.append(Style.label("⏱ Programmato " + f.string(from: m.at) + ":  ", size: 11, color: Style.muted, spacing: 0.3, medium: true))
+            line.append(Style.label((m.sospeso.map { "⏸ Sospeso (" + $0 + "), era per " } ?? "⏱ Programmato ") + f.string(from: m.at) + ":  ",
+                                    size: 11, color: Style.muted, spacing: 0.3, medium: true))
             line.append(NSAttributedString(string: m.text + "   ", attributes: [.font: Style.font(12.5), .foregroundColor: Style.muted]))
             line.append(NSAttributedString(string: "Annulla", attributes: [.font: Style.font(11.5, medium: true),
                                                                           .foregroundColor: Style.accent, .link: "unsched|" + m.id]))

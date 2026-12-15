@@ -188,11 +188,11 @@ final class Gesti {
     private var fiveWaiting: [String: GestureCard] = [:]   // id del cinque -> scheda di chi aspetta
 
     private init() {
-        if let d = try? Data(contentsOf: url), let t = try? JSONDecoder().decode(TokenStore.self, from: d) { tokens = t }
+        if case .letto(let t) = Archivio.load(url, as: TokenStore.self) { tokens = t }
     }
 
     private func save() {
-        if let d = try? JSONEncoder().encode(tokens) { try? d.write(to: url, options: .atomic) }
+        Archivio.write(tokens, to: url)
     }
 
     private func header(_ type: String) -> WireHeader {

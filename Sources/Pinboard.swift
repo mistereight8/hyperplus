@@ -19,17 +19,40 @@ final class Pinboard {
 
     private init() {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        if let d = try? Data(contentsOf: url), let v = try? JSONDecoder().decode([String: BoardItem].self, from: d) { items = v }
+        if case .letto(let v) = Archivio.load(url, as: [String: BoardItem].self) { items = v }
     }
 
     private func save() {
-        if let d = try? JSONEncoder().encode(items) { try? d.write(to: url, options: .atomic) }
+        Archivio.write(items, to: url)
         NotificationCenter.default.post(name: .pinboardChanged, object: nil)
     }
 
     private var everyone: [String] { return core.store.peers.keys.filter { $0 != core.myId } }
 
-    func update(_ it: BoardItem) {
+    /// Unione di due versioni dello stesso elemento: vince la revisione più alta (a parità, l'id di chi ha modificato,
+    /// uguale su tutti i Mac); i ♥ si uniscono voto per voto tenendo l'azione più recente di ciascuno (punto 13).
+    static func merged(_ a: BoardItem?, _ b: BoardItem) -> BoardItem {
+        guard let a = a else { return b }
+        func key(_ x: BoardItem) -> String { return x.editor ?? x.by }
+        var w = (b.rev > a.rev || (b.rev == a.rev && key(b) > key(a))) ? b : a
+        if a.deleted == true || b.deleted == true { w.deleted = true }   // un'eliminazione non torna indietro
+        if a.voteLog != nil || b.voteLog != nil {
+            var log: [String: Double] = [:]
+            for x in [a, b] {
+                for v in x.votes ?? [] where log[v] == nil { log[v] = 0 }
+                for (k, t) in x.voteLog ?? [:] where abs(t) >= abs(log[k] ?? 0) { log[k] = t }
+            }
+            w.voteLog = log
+            let v = log.filter { $0.value >= 0 }.map { $0.key }.sorted()
+            w.votes = v.isEmpty ? nil : v
+        }
+        return w
+    }
+
+    func update(_ it0: BoardItem) {
+        var it = it0
+        it.editor = core.myId
+        it = Pinboard.merged(items[it.id], it)
         items[it.id] = it
         save()
         for p in everyone {
@@ -46,7 +69,7 @@ final class Pinboard {
         let name = imp.0, size = imp.1
         let k = min(1, 420 / max(size.width, size.height))
         let it = BoardItem(id: UUID().uuidString, kind: "image", x: Double(p.x), y: Double(p.y), w: Double(size.width * k), h: Double(size.height * k),
-                           file: name, link: src.path)
+                           file: name, link: nil)   // nessun percorso locale nella superficie condivisa (punto 56)
         let fileURL = folder.appendingPathComponent(name)
         for peer in everyone {
             var h = WireHeader(type: "file", fromId: core.myId, fromName: core.myName)
@@ -62,8 +85,7 @@ final class Pinboard {
         switch h.type {
         case "bitem":
             guard let it = h.bitem else { return }
-            if let old = items[it.id], old.rev > it.rev || (old.rev == it.rev && old.by >= it.by && old.by != it.by) { return }
-            items[it.id] = it
+            items[it.id] = Pinboard.merged(items[it.id], it)
             save()
         case "bpres":
             if h.text == "open" {
@@ -127,16 +149,34 @@ final class PinboardWindow: NSObject, NSWindowDelegate {
     }
 
     /// Da un messaggio della chat: immagine/file come immagine, testo come post-it collegato all'originale.
+    /// Prima di fissare si mostra cosa vedranno tutti; da una conversazione privata o con parti oscurate serve conferma (punto 56).
     static func pin(_ it: ChatItem, convKey: String) {
+        let priv = ConvRef(key: convKey)?.kind != .all
+        let hiddenFile = it.spoiler == true
+        let hiddenText = (it.text ?? "").contains("||")
+        let who = it.outgoing ? AppCore.shared.myName : it.fromName
+        let shown = AppCore.shared.firstName(who) + ": "
+            + (it.text.map { AppCore.hidingSpoilers($0) } ?? (hiddenFile ? "📎 Allegato oscurato" : (it.fileName.map { "📎 " + $0 } ?? "")))
+        let a = NSAlert()
+        a.messageText = "Fissare nella Pinboard dello studio?"
+        var info = "La Pinboard la vedono tutti i Mac dello studio."
+        if priv { info += "\nIl messaggio viene da una conversazione privata: chi non ne fa parte lo vedrà." }
+        if hiddenFile { info += "\nL'allegato è oscurato: nella Pinboard va solo un riquadro, non l'immagine." }
+        if hiddenText { info += "\nLe parti oscurate restano oscurate." }
+        a.informativeText = info + "\n\nAnteprima:\n" + String(shown.prefix(300))
+        a.addButton(withTitle: "Fissa")
+        a.addButton(withTitle: "Annulla")
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn else { return }
         show()
         guard let w = current else { return }
         let p = w.board.visibleCenter
-        if let path = it.filePath, FileManager.default.fileExists(atPath: path), PrintPlusLink.canPrint(path) {
-            if let b = Pinboard.shared.addImage(URL(fileURLWithPath: path), at: p) { w.board.add(b) }
+        let link = convKey + "|" + it.id
+        if !hiddenFile, let path = it.filePath, FileManager.default.fileExists(atPath: path), PrintPlusLink.canPrint(path) {
+            if var b = Pinboard.shared.addImage(URL(fileURLWithPath: path), at: p) { b.link = link; w.board.add(b) }
         } else {
-            let who = it.outgoing ? AppCore.shared.myName : it.fromName
             w.board.add(BoardItem(id: UUID().uuidString, kind: "link", x: Double(p.x), y: Double(p.y), w: 240, h: 130,
-                                  text: AppCore.shared.firstName(who) + ": " + (it.text ?? it.fileName ?? ""), link: convKey + "|" + it.id))
+                                  text: shown, link: link))
         }
     }
 
@@ -235,8 +275,8 @@ final class PinboardWindow: NSObject, NSWindowDelegate {
     }
 
     @objc private func printPlus() {
-        let u = FileManager.default.temporaryDirectory.appendingPathComponent("Pinboard.pdf")
-        do { try pdf().write(to: u, options: .atomic) } catch { return }
+        let u = AppCore.tempFile("Pinboard.pdf")
+        do { try pdf().write(to: u, options: .atomic) } catch { core.alert("Non riesco a preparare il PDF della Pinboard."); return }
         if let e = PrintPlusLink.print([u]) { core.alert(e) }
     }
 }

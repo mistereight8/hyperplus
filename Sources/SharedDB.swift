@@ -55,20 +55,58 @@ final class SharedDB {
     /// Chiamata a ogni modifica locale: AppCore la inoltra agli altri Mac.
     var onLocalChange: (([Rec]) -> Void)?
 
+    /// shared.json esiste ma non si legge: niente scritture sopra, niente calendario, niente reset (punti 02, 23, 55).
+    private(set) var loadFailed = false
+    /// Modifiche locali non ancora salvate su disco: non si mandano ai colleghi finché il salvataggio non riesce.
+    private var unsavedLocal = Set<String>()
+
     private init() {
         url = Store.shared.dir.appendingPathComponent("shared.json")
-        if let d = try? Data(contentsOf: url), let r = try? JSONDecoder().decode([String: Rec].self, from: d) {
-            recs = r
+        // reset interrotto dopo aver tolto i dati ma prima di rimettere le pratiche: si riprende la copia verificata
+        let staged = Store.shared.dir.deletingLastPathComponent().appendingPathComponent("Hyperplus-reset/shared.json")
+        if !FileManager.default.fileExists(atPath: url.path) && FileManager.default.fileExists(atPath: staged.path) {
+            try? FileManager.default.copyItem(at: staged, to: url)
+        }
+        switch Archivio.load(url, as: [String: Rec].self) {
+        case .letto(let r): recs = r
+        case .illeggibile: loadFailed = true
+        case .assente: break
         }
         for r in recs.values {
             for fv in r.f.values where fv.s.c > clock { clock = fv.s.c }
         }
     }
 
-    func save() {
-        if let d = try? JSONEncoder().encode(recs) {
-            try? d.write(to: url, options: .atomic)
-        }
+    /// true = scritto davvero su disco.
+    @discardableResult
+    func save() -> Bool {
+        return Archivio.write(recs, to: url)
+    }
+
+    /// Ritenta il salvataggio delle modifiche rimaste solo in memoria; se riesce, le manda ai colleghi.
+    func retryUnsaved() {
+        guard !unsavedLocal.isEmpty, save() else { return }
+        let list = unsavedLocal.compactMap { recs[$0] }
+        unsavedLocal.removeAll()
+        onLocalChange?(list)
+    }
+
+    /// I dati in memoria sono completi (archivio letto o assente al primo avvio) e salvati.
+    var isReliable: Bool { return !loadFailed && unsavedLocal.isEmpty }
+
+    /// Ripristina shared.json da una copia (ultima valida o copia giornaliera) e lo ricarica.
+    func restore(from copy: URL) -> Bool {
+        guard let d = try? Data(contentsOf: copy), let r = try? JSONDecoder().decode([String: Rec].self, from: d) else { return false }
+        Archivio.allowOverwrite(url)
+        // si conserva quello che nel frattempo è arrivato dai colleghi
+        let arrived = recs
+        recs = r
+        loadFailed = false
+        for rec in r.values { for fv in rec.f.values where fv.s.c > clock { clock = fv.s.c } }
+        merge(Array(arrived.values))
+        let ok = save()
+        NotificationCenter.default.post(name: .dbChanged, object: nil)
+        return ok
     }
 
     static func val(_ r: Rec, _ k: String) -> String {
@@ -99,8 +137,11 @@ final class SharedDB {
         }
         guard changed else { return }
         recs[id] = r
-        save()
-        onLocalChange?([r])
+        if save() {
+            onLocalChange?([r])
+        } else {
+            unsavedLocal.insert(id)   // resta in memoria; si ritenta e si avvisa (punto 55)
+        }
         NotificationCenter.default.post(name: .dbChanged, object: nil)
     }
 
@@ -109,6 +150,7 @@ final class SharedDB {
         let id = UUID().uuidString
         let now = Date()
         set(id, col: "timbrature", ["_del": "0", "persona": myId, "nome": myName,
+                                    "team": AppCore.shared.myTeam, "ruolo": AppCore.shared.myRole ?? "",
                                     "kind": kind, "ts": isoStampNow(now), "giorno": DateText.iso.string(from: now)])
     }
     private func isoStampNow(_ d: Date) -> String { return DateText.isoStamp.string(from: d) }
@@ -252,14 +294,23 @@ enum Pratica {
     /// Fine lavori del PdC: al massimo 3 anni dall'inizio (art. 15, c. 2, DPR 380/2001).
     /// La compila solo se è vuota o se era stata calcolata in automatico: una data scritta a mano
     /// (termine più breve nel titolo, proroga) non viene mai toccata.
+    /// Origine della fine lavori (revisione 3, punto 15): "_fineOrig" = "auto" quando la scrive il calcolo,
+    /// "manuale" quando la scrive una persona. Se mancano i dati di partenza (inizio tolto, titolo non più PdC)
+    /// si toglie solo una fine sicuramente automatica; negli archivi vecchi senza "_fineOrig" non si tocca niente.
     static func autoFill(_ id: String) {
-        guard let r = SharedDB.shared.recs[id], isPdC(r) else { return }
+        guard let r = SharedDB.shared.recs[id] else { return }
         let inizio = SharedDB.val(r, "inizio")
-        guard !inizio.isEmpty else { return }
+        let fine = SharedDB.val(r, "fine"), auto = SharedDB.val(r, "_fineAuto"), orig = SharedDB.val(r, "_fineOrig")
+        guard isPdC(r), !inizio.isEmpty else {
+            if orig == "auto" && !auto.isEmpty && fine == auto {
+                SharedDB.shared.set(id, col: "pratiche", ["fine": "", "_fineAuto": "", "_fineOrig": ""])
+            }
+            return
+        }
         let want = addYears(inizio, 3)
-        let fine = SharedDB.val(r, "fine"), auto = SharedDB.val(r, "_fineAuto")
-        if (fine.isEmpty || fine == auto) && fine != want {
-            SharedDB.shared.set(id, col: "pratiche", ["fine": want, "_fineAuto": want])
+        let isAuto = fine.isEmpty || (fine == auto && orig != "manuale")
+        if isAuto && fine != want {
+            SharedDB.shared.set(id, col: "pratiche", ["fine": want, "_fineAuto": want, "_fineOrig": "auto"])
         }
     }
 }

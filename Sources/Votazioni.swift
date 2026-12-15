@@ -21,6 +21,8 @@ struct Poll: Codable {
     var blind: Bool
     var closed: Bool? = nil
     var aspects: [String]? = nil   // Compare: voci da scegliere (pavimento, divano…), ognuna da un'immagine
+    var voters: [String]? = nil    // aventi diritto fissati alla creazione (punto 38); nil nelle votazioni vecchie
+    var closedAt: Date? = nil      // chiusura: valgono i voti espressi prima di questo istante (punto 37)
 }
 
 struct PollVote: Codable {
@@ -49,6 +51,7 @@ private struct PollStore: Codable {
     var polls: [String: Poll] = [:]
     var votes: [String: [String: PollVote]] = [:]   // votazione -> votante -> voto
     var notes: [String: [PollNote]] = [:]
+    var early: [String: [WireHeader]]? = nil          // voti/note/chiusure arrivati prima delle immagini (punto 37)
 }
 
 extension Notification.Name {
@@ -66,11 +69,11 @@ final class Votazioni {
 
     private init() {
         try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
-        if let d = try? Data(contentsOf: url), let v = try? JSONDecoder().decode(PollStore.self, from: d) { data = v }
+        if case .letto(let v) = Archivio.load(url, as: PollStore.self) { data = v }
     }
 
     private func save() {
-        if let d = try? JSONEncoder().encode(data) { try? d.write(to: url, options: .atomic) }
+        Archivio.write(data, to: url)
         NotificationCenter.default.post(name: .votazioniChanged, object: nil)
     }
 
@@ -98,6 +101,7 @@ final class Votazioni {
 
     /// Quanti dovrebbero votare: i membri della conversazione, me compreso.
     func expected(_ p: Poll) -> Int {
+        if let v = p.voters, !v.isEmpty { return v.count }
         guard let c = ConvRef(key: p.convKey) else { return 1 }
         switch c.kind {
         case .all: return core.store.peers.count + 1
@@ -111,18 +115,22 @@ final class Votazioni {
         if p.closed == true { return true }
         let n = completedVoters(p)
         if n >= expected(p) { return true }
-        if !p.blind && p.kind == "confronto" && myVote(p.id)?.choice != nil { return true }
-        if !p.blind, let a = p.aspects, !a.isEmpty, let m = myVote(p.id)?.picks, m.count == a.count, !m.contains(-1) { return true }
+        if !p.blind && p.kind == "confronto" && hasCompleted(p, myVote(p.id)) { return true }
         return false
+    }
+
+    /// Ha completato il voto (stesso criterio per chat, conteggio e finestra: punto 60).
+    func hasCompleted(_ p: Poll, _ v: PollVote?) -> Bool {
+        guard let v = v else { return false }
+        if p.kind == "match" { return (v.marks ?? []).count == p.files.count && !(v.marks ?? []).contains(0) }
+        if let a = p.aspects, !a.isEmpty { return (v.picks ?? []).count == a.count && !(v.picks ?? []).contains(-1) }
+        return v.choice != nil
     }
 
     /// Chi ha finito di votare (nel match: chi ha giudicato tutte le immagini).
     func completedVoters(_ p: Poll) -> Int {
-        return votes(p.id).filter { v in
-            if p.kind == "match" { return (v.marks ?? []).count == p.files.count && !(v.marks ?? []).contains(0) }
-            if let a = p.aspects, !a.isEmpty { return (v.picks ?? []).count == a.count && !(v.picks ?? []).contains(-1) }
-            return v.choice != nil
-        }.count
+        // solo gli aventi diritto fissati alla creazione, quando ci sono (punto 38)
+        return votes(p.id).filter { v in (p.voters == nil || p.voters!.contains(v.voter)) && hasCompleted(p, v) }.count
     }
 
     func statusText(_ p: Poll) -> String {
@@ -153,6 +161,7 @@ final class Votazioni {
         }
         var p = Poll(id: id, convKey: c.key, by: core.myId, byName: core.myName, date: Date(), kind: kind,
                      title: title, files: files, names: names, blind: blind)
+        p.voters = [core.myId] + core.recipients(for: c)
         if let a = aspects, !a.isEmpty { p.aspects = a }
         data.polls[id] = p
         save()
@@ -183,18 +192,27 @@ final class Votazioni {
         let c = core.convOf(h)
         p.convKey = c.key
         let dir = folder(p.id)
+        let tmp = base.appendingPathComponent("arrivo-" + UUID().uuidString, isDirectory: true)
         DispatchQueue.global(qos: .userInitiated).async {
-            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let fm = FileManager.default
+            try? fm.createDirectory(at: tmp, withIntermediateDirectories: true)
             let pr = Process()
             pr.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
-            pr.arguments = ["-x", "-k", zip.path, dir.path]
+            pr.arguments = ["-x", "-k", zip.path, tmp.path]
             var ok = false
             do { try pr.run(); pr.waitUntilExit(); ok = pr.terminationStatus == 0 } catch {}
-            try? FileManager.default.removeItem(at: zip)
+            // tutte le immagini annunciate devono esserci (punto 09)
+            ok = ok && p.files.allSatisfy { fm.fileExists(atPath: tmp.appendingPathComponent($0).path) }
+            if ok { try? fm.removeItem(at: dir); ok = (try? fm.moveItem(at: tmp, to: dir)) != nil }
+            if ok { try? fm.removeItem(at: zip) } else { try? fm.removeItem(at: tmp) }
             DispatchQueue.main.async { [weak self] in
-                guard let self = self, ok else { return }
+                guard let self = self, ok else {
+                    AppCore.shared.notifySimple(title: "Votazione non importata", body: "Da " + h.fromName + ": il pacchetto delle immagini non è completo.")
+                    return
+                }
                 self.data.polls[p.id] = p
                 self.save()
+                self.applyEarly(p.id)
                 var item = ChatItem(id: h.msgId ?? UUID().uuidString, date: h.date ?? Date(), fromId: h.fromId, fromName: h.fromName,
                                     text: (p.kind == "match" ? "♡ Moodboard: " : "▦ Confronto: ") + p.title,
                                     fileName: nil, filePath: nil, fileSize: nil, outgoing: false)
@@ -206,7 +224,10 @@ final class Votazioni {
 
     private func broadcast(_ type: String, _ p: Poll, _ fill: (inout WireHeader) -> Void) {
         guard let c = ConvRef(key: p.convKey) else { return }
-        for peer in core.recipients(for: c) {
+        // solo agli aventi diritto che fanno ancora parte della conversazione
+        let now = core.recipients(for: c)
+        let to = p.voters.map { v in now.filter { v.contains($0) } } ?? now
+        for peer in to {
             var h = WireHeader(type: type, fromId: core.myId, fromName: core.myName)
             h.conv = c
             if c.kind == .group { h.group = core.store.groups[c.id] }
@@ -250,7 +271,10 @@ final class Votazioni {
         if !wasRevealed && revealed(p) { revealNow(p) }
     }
 
-    struct AspectResult { var aspect: String; var image: Int; var votes: Int; var voters: Int; var region: [Double]?; var tally: [Int] }
+    struct AspectResult {
+        var aspect: String; var image: Int; var votes: Int; var voters: Int; var region: [Double]?; var tally: [Int]
+        var undecided: String? = nil   // "nessun voto" o "pari merito tra A e B": niente vincitrice (punto 39)
+    }
 
     /// Compare: per ogni voce l'immagine più scelta e la porzione media indicata da chi l'ha scelta.
     func aspectResults(_ p: Poll) -> [AspectResult] {
@@ -260,13 +284,22 @@ final class Votazioni {
             var t = [Int](repeating: 0, count: p.files.count)
             for v in vs { if let pk = v.picks, k < pk.count, pk[k] >= 0, pk[k] < t.count { t[pk[k]] += 1 } }
             let best = t.indices.max(by: { t[$0] < t[$1] }) ?? 0
+            let top = t.indices.filter { t[$0] == t[best] }
+            var und: String?
+            if t[best] == 0 { und = "nessun voto" }
+            else if top.count > 1 { und = "pari merito tra " + top.map { Votazioni.letters[safe: $0] ?? "\($0 + 1)" }.joined(separator: " e ") }
             let regs = vs.compactMap { v -> [Double]? in
                 guard let pk = v.picks, k < pk.count, pk[k] == best, let r = v.regions, k < r.count, r[k].count == 4 else { return nil }
                 return r[k]
             }
-            var avg: [Double]? = nil
-            if !regs.isEmpty { avg = (0..<4).map { i in regs.map { $0[i] }.reduce(0, +) / Double(regs.count) } }
-            return AspectResult(aspect: name, image: best, votes: t[best], voters: t.reduce(0, +), region: avg, tally: t)
+            // non la media (due riquadri lontani darebbero una zona che nessuno ha scelto) ma la selezione reale
+            // più condivisa: quella che si sovrappone di più alle altre
+            func overlap(_ a: [Double], _ b: [Double]) -> Double {
+                let w = max(0, min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])), h = max(0, min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]))
+                return w * h
+            }
+            let chosen = regs.max { x, y in regs.reduce(0) { $0 + overlap(x, $1) } < regs.reduce(0) { $0 + overlap(y, $1) } }
+            return AspectResult(aspect: name, image: best, votes: t[best], voters: t.reduce(0, +), region: und == nil ? chosen : nil, tally: t, undecided: und)
         }
     }
 
@@ -291,16 +324,48 @@ final class Votazioni {
     func close(_ pollId: String) {
         guard var p = data.polls[pollId], p.by == core.myId, p.closed != true else { return }
         p.closed = true
+        p.closedAt = Date()
         data.polls[pollId] = p
         save()
-        broadcast("pollclose", p) { h in h.text = pollId }
+        let at = p.closedAt
+        broadcast("pollclose", p) { h in h.text = pollId; h.date = at }
         revealNow(p)
     }
 
+    /// Operazioni arrivate prima del pacchetto: si conservano e si applicano una volta, dopo l'importazione (punto 37).
+    private func earlyKey(_ h: WireHeader) -> String? {
+        switch h.type {
+        case "pollvote": return h.vote?.poll
+        case "pollnote": return h.note?.poll
+        case "pollclose": return h.text
+        default: return nil
+        }
+    }
+
+    func applyEarly(_ pollId: String) {
+        guard let ops = data.early?.removeValue(forKey: pollId) else { return }
+        save()
+        for h in ops { receive(h) }
+    }
+
     func receive(_ h: WireHeader) {
+        if let k = earlyKey(h), data.polls[k] == nil {
+            var e = data.early ?? [:]
+            var list = e[k] ?? []
+            if list.count < 500 { list.append(h) }
+            e[k] = list
+            data.early = e
+            save()
+            return
+        }
         switch h.type {
         case "pollvote":
             guard let v = h.vote, v.voter == h.fromId, let p = data.polls[v.poll] else { return }
+            if let el = p.voters, !el.contains(v.voter) { return }   // non era tra gli aventi diritto alla creazione
+            // voto della stessa persona arrivato fuori ordine: vale il più recente
+            if let old = data.votes[v.poll]?[v.voter], old.date > v.date { return }
+            // a votazione chiusa valgono solo i voti espressi prima della chiusura (anche se arrivano dopo)
+            if p.closed == true, let ca = p.closedAt, v.date > ca { return }
             let was = revealed(p)
             data.votes[v.poll, default: [:]][v.voter] = v
             save()
@@ -313,6 +378,7 @@ final class Votazioni {
         case "pollclose":
             guard let id = h.text, var p = data.polls[id], p.by == h.fromId, p.closed != true else { return }
             p.closed = true
+            p.closedAt = h.date ?? Date()
             data.polls[id] = p
             save()
             revealNow(p)
@@ -403,7 +469,7 @@ final class Votazioni {
         a.messageText = match ? "Nuova moodboard (\(urls.count) immagini)" : "Nuovo confronto (\(urls.count) immagini)"
         a.informativeText = match
             ? "Ognuno sfoglia le immagini per conto suo: → mi piace, ← scarta, ↑ preferita, ↓ da approfondire. Le percentuali si vedono quando hanno finito tutti o quando chiudi."
-            : "L'app non mostra mai chi ha votato cosa. Al buio, i risultati compaiono solo alla chiusura (o quando hanno votato tutti)."
+            : "Voto al buio: i risultati compaiono solo alla chiusura (o quando hanno votato tutti) e l'app non mostra chi ha votato cosa; i voti però partono dal Mac di chi vota, quindi non è un voto anonimo in senso stretto."
         a.accessoryView = v
         a.addButton(withTitle: "Invia")
         a.addButton(withTitle: "Annulla")
@@ -895,7 +961,7 @@ final class PollWindowController: NSObject, NSWindowDelegate {
         let sideW: CGFloat = 280
         label(p.title, 19, medium: true, frame: NSRect(x: 24, y: H - 46, width: W - sideW - 60, height: 26))
         let who = p.by == core.myId ? "tu" : p.byName
-        label("Proposto da " + who + "  ·  " + vz.statusText(p) + (p.blind ? "  ·  voto anonimo" : ""), 11.5, color: Style.muted,
+        label("Proposto da " + who + "  ·  " + vz.statusText(p) + (p.blind ? "  ·  voto al buio: risultati alla chiusura o quando hanno votato tutti" : ""), 11.5, color: Style.muted,
               frame: NSRect(x: 24, y: H - 66, width: W - sideW - 60, height: 16))
 
         let main = NSRect(x: 24, y: 64, width: W - sideW - 60, height: H - 64 - 80)
@@ -918,8 +984,8 @@ final class PollWindowController: NSObject, NSWindowDelegate {
             } else if let asp = p.aspects, !asp.isEmpty {
                 bars.rows = vz.aspectResults(p).map { r in
                     let pct = r.voters == 0 ? 0 : Double(r.votes) / Double(r.voters)
-                    return (label: r.aspect + " → " + (Votazioni.letters[safe: r.image] ?? "?"), value: pct,
-                            text: "\(r.votes)/\(r.voters)", best: pct >= 0.5)
+                    return (label: r.aspect + " → " + (r.undecided ?? (Votazioni.letters[safe: r.image] ?? "?")), value: r.undecided == nil ? pct : 0,
+                            text: "\(r.votes)/\(r.voters)", best: r.undecided == nil && pct >= 0.5)
                 }
             } else {
                 let t = vz.tally(p), tot = max(t.reduce(0, +), 1), best = t.max() ?? 0
@@ -1189,10 +1255,10 @@ final class PollWindowController: NSObject, NSWindowDelegate {
     private func exportSummary(print: Bool) {
         guard let p = Votazioni.shared.poll(id) else { return }
         let data = Votazioni.shared.summaryPDF(p)
-        let name = "Tavola " + p.title + ".pdf"
+        let name = AppCore.safeFileName("Tavola " + p.title + ".pdf")
         if print {
-            let u = FileManager.default.temporaryDirectory.appendingPathComponent(name)
-            do { try data.write(to: u, options: .atomic) } catch { return }
+            let u = AppCore.tempFile(name)
+            do { try data.write(to: u, options: .atomic) } catch { core.alert("Non riesco a preparare la tavola riepilogativa."); return }
             if let e = PrintPlusLink.print([u]) { core.alert(e) }
             return
         }
@@ -1238,7 +1304,9 @@ final class SummaryBoard: NSView {
             let cell = NSRect(x: area.minX + CGFloat(c) * (cw + gap), y: area.minY + CGFloat(row) * (ch + gap), width: cw, height: ch)
             let pic = NSRect(x: cell.minX, y: cell.minY, width: cell.width, height: cell.height - 40)
             NSColor(white: 0.95, alpha: 1).setFill(); NSBezierPath.fill(pic)
-            if let img = Votazioni.shared.image(p, r.image), img.size.width > 0 {
+            if let u = r.undecided {
+                t("Nessuna preferenza univoca: " + u, NSPoint(x: pic.minX + 12, y: pic.midY - 8), 13, bold: true, color: NSColor(white: 0.4, alpha: 1))
+            } else if let img = Votazioni.shared.image(p, r.image), img.size.width > 0 {
                 var src = NSRect(origin: .zero, size: img.size)
                 if let g = r.region, g.count == 4 {
                     src = NSRect(x: CGFloat(g[0]) * img.size.width, y: CGFloat(g[1]) * img.size.height,
@@ -1252,8 +1320,9 @@ final class SummaryBoard: NSView {
             let bb = NSBezierPath(rect: pic); bb.lineWidth = 2; col.setStroke(); bb.stroke()
             let pct = r.voters == 0 ? 0 : Int((Double(r.votes) / Double(r.voters) * 100).rounded())
             t(r.aspect, NSPoint(x: cell.minX, y: pic.maxY + 6), 13, bold: true, color: col)
-            t("dalla " + (Votazioni.letters[safe: r.image] ?? "?") + (p.names[safe: r.image].map { " · " + $0 } ?? "")
-              + "   ·   \(r.votes) voti su \(r.voters) (\(pct)%)", NSPoint(x: cell.minX, y: pic.maxY + 23), 9.5)
+            t((r.undecided ?? ("dalla " + (Votazioni.letters[safe: r.image] ?? "?") + (p.names[safe: r.image].map { " · " + $0 } ?? "")))
+              + "   ·   \(r.votes) voti su \(r.voters) (\(pct)%)" + (r.region != nil ? "   ·   riquadro: la scelta più condivisa" : ""),
+              NSPoint(x: cell.minX, y: pic.maxY + 23), 9.5)
         }
         // cartiglio
         let cart = NSRect(x: frame.maxX - 330, y: frame.maxY - 56, width: 330, height: 56)

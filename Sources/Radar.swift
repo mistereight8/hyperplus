@@ -134,12 +134,21 @@ final class RadarWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTa
             flush()
         }
         // decisioni
-        for d in Decisioni.shared.list(convKey: nil) where d.date > since {
+        // registrazione e annullamento sono due eventi distinti, ciascuno con la sua data e il suo autore (punto 59)
+        for d in Decisioni.shared.list(convKey: nil) {
             let t = ConvRef(key: d.convKey).map { core.title($0) } ?? ""
             let key = d.convKey
-            ev.append(RadarEvent(date: d.date, who: d.byName, text: name(d.byName) + (d.byName == me ? " hai" : " ha")
-                                    + (d.revoked == true ? " annullato la decisione · " : " registrato una decisione · ") + d.voce + ": " + d.testo,
-                                 commessa: d.pratica ?? t, icon: "⚖︎", open: { DecisioniWindowController.shared.show(convKey: key) }))
+            if d.date > since {
+                ev.append(RadarEvent(date: d.date, who: d.byName, text: name(d.byName) + (d.byName == me ? " hai" : " ha")
+                                        + " registrato una decisione · " + d.voce + ": " + d.testo,
+                                     commessa: d.pratica ?? t, icon: "⚖︎", open: { DecisioniWindowController.shared.show(convKey: key) }))
+            }
+            if d.revoked == true, let at = d.revokedAt, at > since {
+                let who = d.revokedBy ?? "?"
+                ev.append(RadarEvent(date: at, who: who, text: name(who) + (who == me ? " hai" : " ha")
+                                        + " annullato la decisione · " + d.voce + ": " + d.testo,
+                                     commessa: d.pratica ?? t, icon: "⚖︎", open: { DecisioniWindowController.shared.show(convKey: key) }))
+            }
         }
         // revisioni
         for r in Reviews.shared.recent(since: since) {

@@ -82,6 +82,8 @@ struct ChatItem: Codable {
     var editSeen: Bool? = nil     // chi legge ha confermato di aver visto la modifica
     var editSeenBy: [String]? = nil // chi scrive: chi ha confermato di aver visto la modifica
     var liveId: String? = nil     // messaggio grafico (Live Message): cartella della composizione
+    var recvMtime: Double? = nil  // file ricevuto: data di modifica all'arrivo (per riconoscerlo nel reset, punto 01)
+    var editRev: Int? = nil       // numero della modifica (punti 07 e 53)
 }
 
 /// Messaggio da inviare più tardi (parte dal Mac di chi lo programma, che deve essere acceso).
@@ -91,6 +93,7 @@ struct ScheduledMsg: Codable {
     var text: String
     var at: Date
     var replyTo: String?
+    var sospeso: String? = nil   // motivo per cui non è partito (la conversazione non c'è più)
 }
 
 /// Intestazione JSON che precede ogni trasmissione in rete.
@@ -134,6 +137,7 @@ struct WireHeader: Codable {
     var note: PollNote? = nil
     var rocket: Bool? = nil
     var plane: Plane? = nil        // aeroplanino a catena
+    var rev: Int? = nil            // numero di revisione (modifiche e conferme di lettura delle modifiche)
     var rmark: ReviewMark? = nil   // segno di una revisione
     var handoff: HandoffNote? = nil // consegne di fine giornata
     var bitem: BoardItem? = nil    // elemento della Pinboard
@@ -149,6 +153,8 @@ struct QueuedSend: Codable {
     var filePath: String?
     var convKey: String
     var itemId: String
+    var srcSize: Int64? = nil     // versione del file alla presa in carico (punto 25)
+    var srcMtime: Double? = nil
 }
 
 struct Settings: Codable {
@@ -168,6 +174,9 @@ struct Settings: Codable {
     var homeFolderMigrated: Bool? = nil   // ricevuti spostati da Download/Hyper+ alla cartella Inizio
     var sidebarAdded: Bool? = nil
     var ruolo: String? = nil      // "dipendente" | "collaboratore" (indicato da chi usa il Mac); nil = non ancora indicato
+    var calendarId: String? = nil // calendario scelto (identificativo: tra calendari omonimi si usa sempre quello)
+    var leftGroups: [String: Int]? = nil // gruppi lasciati o da cui sono stato tolto: versione dell'uscita (punto 28)
+    var absorbedIds: [String]? = nil // messaggi uniti dentro un altro: se arrivano tardi non ricompaiono (punto 53)
 }
 
 // MARK: - Archivio locale (~/Library/Application Support/Hyperplus)
@@ -216,67 +225,134 @@ final class Store {
         let sc: [ScheduledMsg]? = Store.load("scheduled.json", in: d)
         scheduled = sc ?? []
 
-        // Cartella ricevuti: da Download/Hyperplus a Download/Hyper+ (una volta sola, con tutto il contenuto)
+        // Migrazioni della cartella dei ricevuti (revisione 3, punto 04). Ogni file spostato viene annotato in un registro
+        // (migrazione-allegati.json) con il percorso realmente ottenuto; chat e coda puntano a quel percorso. La cartella
+        // di partenza si toglie solo se è davvero vuota. Se l'app si interrompe a metà, al riavvio si riprende da dove
+        // si era: i file ancora nella vecchia cartella vengono spostati, i riferimenti si riparano dal registro.
+        let oldDir = dl.appendingPathComponent("Hyperplus", isDirectory: true)
         if settings.folderMigrated != true {
-            let oldDir = dl.appendingPathComponent("Hyperplus", isDirectory: true)
             if settings.receiveFolder == oldDir.path {
-                if !fm.fileExists(atPath: downloads.path) {
-                    try? fm.moveItem(at: oldDir, to: downloads)
-                } else if let items = try? fm.contentsOfDirectory(atPath: oldDir.path) {
-                    for i in items {
-                        let dst = PeerService.uniqueURL(downloads.appendingPathComponent(i))
-                        try? fm.moveItem(at: oldDir.appendingPathComponent(i), to: dst)
-                    }
-                    try? fm.removeItem(at: oldDir)
-                }
+                if Store.migrateFolder(from: oldDir, to: downloads, journal: d) { settings.folderMigrated = true }
                 settings.receiveFolder = downloads.path
+            } else if fm.fileExists(atPath: oldDir.path) && Store.journalHas(from: oldDir, journal: d)
+                        && (settings.receiveFolder == downloads.path || settings.receiveFolder == homeFolder.path) {
+                // ripresa di una migrazione interrotta: i file rimasti vanno dove si trova ora la cartella
+                if Store.migrateFolder(from: oldDir, to: URL(fileURLWithPath: settings.receiveFolder, isDirectory: true), journal: d) {
+                    settings.folderMigrated = true
+                }
+            } else {
+                settings.folderMigrated = true
             }
-            settings.folderMigrated = true
         }
-        // Da Download/Hyper+ alla cartella Inizio (una volta sola, con tutto il contenuto). Se l'utente
-        // aveva scelto un'altra cartella dal menu, non si tocca.
+        // Da Download/Hyper+ alla cartella Inizio. Se l'utente aveva scelto un'altra cartella dal menu, non si tocca.
         if settings.homeFolderMigrated != true {
             if settings.receiveFolder == downloads.path {
-                if !fm.fileExists(atPath: homeFolder.path) {
-                    try? fm.moveItem(at: downloads, to: homeFolder)
-                } else if let items = try? fm.contentsOfDirectory(atPath: downloads.path) {
-                    try? fm.createDirectory(at: homeFolder, withIntermediateDirectories: true)
-                    for i in items {
-                        let dst = PeerService.uniqueURL(homeFolder.appendingPathComponent(i))
-                        try? fm.moveItem(at: downloads.appendingPathComponent(i), to: dst)
-                    }
-                    if ((try? fm.contentsOfDirectory(atPath: downloads.path)) ?? []).isEmpty {
-                        try? fm.removeItem(at: downloads)
-                    }
-                }
-                // i file già ricevuti nella chat puntano alla nuova posizione
-                let old = downloads.path + "/"
-                for (k, list) in history {
-                    history[k] = list.map { it in
-                        var x = it
-                        if let p = x.filePath, p.hasPrefix(old) { x.filePath = homeFolder.path + "/" + p.dropFirst(old.count) }
-                        return x
-                    }
+                if Store.migrateFolder(from: downloads, to: homeFolder, journal: d) {
+                    settings.homeFolderMigrated = true
                 }
                 settings.receiveFolder = homeFolder.path
                 settings.sidebarAdded = nil
+            } else {
+                settings.homeFolderMigrated = true
             }
-            settings.homeFolderMigrated = true
+        } else if fm.fileExists(atPath: downloads.path) && settings.receiveFolder == homeFolder.path
+                    && Store.journalHas(from: downloads, journal: d) {
+            _ = Store.migrateFolder(from: downloads, to: homeFolder, journal: d)   // ripresa dopo un'interruzione
+        }
+        // riferimenti in chat e in coda: dal registro (anche le catene vecchia → intermedia → nuova)
+        let map = Store.journal(d)
+        if !map.isEmpty {
+            func fix(_ p: String) -> String? {
+                var cur = p, changed = false
+                for _ in 0..<3 {   // al massimo due passaggi di migrazione
+                    if let n = map[cur] { cur = n; changed = true; continue }
+                    // file dentro una cartella spostata
+                    var found = false
+                    for (o, n) in map where cur.hasPrefix(o + "/") { cur = n + String(cur.dropFirst(o.count)); changed = true; found = true; break }
+                    if !found { break }
+                }
+                return changed ? cur : nil
+            }
+            for (k, list) in history {
+                history[k] = list.map { it in
+                    var x = it
+                    if let p = x.filePath, !fm.fileExists(atPath: p), let n = fix(p) { x.filePath = n }
+                    return x
+                }
+            }
+            queue = queue.map { q in
+                var x = q
+                if let p = x.filePath, !fm.fileExists(atPath: p), let n = fix(p) { x.filePath = n }
+                return x
+            }
         }
         try? fm.createDirectory(atPath: settings.receiveFolder, withIntermediateDirectories: true)
         save()
     }
 
+    /// nil sia per file assente sia per file illeggibile; nel secondo caso Archivio conserva l'originale e
+    /// sospende le scritture su quel file (revisione 3, punto 02).
     private static func load<T: Decodable>(_ name: String, in dir: URL) -> T? {
-        guard let data = try? Data(contentsOf: dir.appendingPathComponent(name)) else { return nil }
-        return try? JSONDecoder().decode(T.self, from: data)
+        if case .letto(let v) = Archivio.load(dir.appendingPathComponent(name), as: T.self) { return v }
+        return nil
     }
 
     private func write<T: Encodable>(_ value: T, _ name: String) {
-        if let data = try? JSONEncoder().encode(value) {
-            try? data.write(to: dir.appendingPathComponent(name), options: .atomic)
-        }
+        Archivio.write(value, to: dir.appendingPathComponent(name))
     }
+
+    /// settings.json illeggibile: l'identità in memoria è provvisoria e non va annunciata in rete.
+    var settingsDamaged: Bool { return Archivio.damaged.contains(dir.appendingPathComponent("settings.json").path) }
+
+    // MARK: Migrazione dei ricevuti (punto 04)
+
+    private static func journalURL(_ d: URL) -> URL { return d.appendingPathComponent("migrazione-allegati.json") }
+
+    static func journal(_ d: URL) -> [String: String] {
+        guard let data = try? Data(contentsOf: journalURL(d)),
+              let m = try? JSONDecoder().decode([String: String].self, from: data) else { return [:] }
+        return m
+    }
+
+    static func journalHas(from: URL, journal d: URL) -> Bool {
+        return journal(d).keys.contains { $0.hasPrefix(from.path + "/") }
+    }
+
+    /// Sposta il contenuto di `from` in `to`, voce per voce, annotando ogni spostamento riuscito.
+    /// true = la cartella di partenza è vuota (e rimossa) o non esiste più.
+    static func migrateFolder(from: URL, to: URL, journal d: URL) -> Bool {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: from.path) else { return true }
+        // cartella di arrivo assente: basta rinominare (un'operazione sola, niente stati intermedi)
+        if !fm.fileExists(atPath: to.path) {
+            if (try? fm.moveItem(at: from, to: to)) != nil {
+                var m = journal(d)
+                m[from.path] = to.path
+                Archivio.write(m, to: journalURL(d))
+                return true
+            }
+        }
+        try? fm.createDirectory(at: to, withIntermediateDirectories: true)
+        guard let items = try? fm.contentsOfDirectory(atPath: from.path) else { return false }   // illeggibile: non è "vuota"
+        var m = journal(d)
+        for i in items {
+            let src = from.appendingPathComponent(i)
+            let dst = PeerService.uniqueURL(to.appendingPathComponent(i))
+            if (try? fm.moveItem(at: src, to: dst)) != nil {
+                m[src.path] = dst.path   // il percorso realmente ottenuto (es. "Pianta 2.pdf")
+                Archivio.write(m, to: journalURL(d))
+            }
+        }
+        guard let rest = try? fm.contentsOfDirectory(atPath: from.path) else { return false }
+        if rest.filter({ $0 != ".DS_Store" }).isEmpty {
+            try? fm.removeItem(at: from)
+            return true
+        }
+        return false   // qualcosa non si è spostato: resta lì, si riprova al prossimo avvio
+    }
+
+    /// Solo la coda (leggera): prima di ogni primo tentativo d'invio.
+    func saveQueue() { write(queue, "queue.json") }
 
     func save() {
         write(settings, "settings.json")

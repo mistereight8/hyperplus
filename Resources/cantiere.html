@@ -582,12 +582,20 @@ function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length)
       return p.rain;
     });
   }
+  var PLAY_BTN = {
+    x: LW / 2 - 90,
+    y: 254,
+    w: 180,
+    h: 30
+  };
   function newRun() {
     found = {};
     runFrames = 0;
     runStamps = 0;
     runTotal = 0;
     helmet = false;
+    shotCd = 0;
+    ammo = 0;
     phase = 'play';
     loadLevel('l1');
   }
@@ -1938,7 +1946,7 @@ function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length)
       bold: 1,
       kern: .8
     });
-    fill('#fff', LW / 2 - 90, 254, 180, 30);
+    fill('#fff', PLAY_BTN.x, PLAY_BTN.y, PLAY_BTN.w, PLAY_BTN.h);
     text('GIOCA  (Invio)', 12, LW / 2, 262, {
       bold: 1,
       center: 1,
@@ -2115,7 +2123,8 @@ function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length)
           openPicker();
           return;
         }
-        if (p.y > 250 && p.y < 290) newRun();
+        var b = PLAY_BTN;
+        if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) newRun();
         return;
       }
       if (phase !== 'play') confirm();

@@ -11,6 +11,11 @@ enum Anteprime {
     private static let queue = DispatchQueue(label: "hyperplus.anteprime", qos: .utility)
     private static var cache: [String: NSImage] = [:]     // chiave: percorso|data modifica; immagine vuota = nessuna anteprima
     private static var pending = Set<String>()
+    private static var order: [String] = []               // uso più recente in fondo (punto 49: si toglie il più vecchio)
+    private static func touch(_ key: String) {
+        if let i = order.lastIndex(of: key) { order.remove(at: i) }
+        order.append(key)
+    }
 
     private static let imageExt: Set<String> = ["jpg", "jpeg", "png", "gif", "tif", "tiff", "heic", "bmp", "psd", "webp"]
 
@@ -21,7 +26,7 @@ enum Anteprime {
               let size = (attrs[.size] as? NSNumber)?.int64Value, size > 0, size < 400_000_000,
               let mod = attrs[.modificationDate] as? Date else { return nil }
         let key = path + "|" + String(mod.timeIntervalSince1970)
-        if let img = cache[key] { return img.size.width > 0 ? img : nil }
+        if let img = cache[key] { touch(key); return img.size.width > 0 ? img : nil }
         if pending.contains(key) { return nil }
         pending.insert(key)
         let url = URL(fileURLWithPath: path)
@@ -30,7 +35,9 @@ enum Anteprime {
             DispatchQueue.main.async {
                 pending.remove(key)
                 cache[key] = img ?? NSImage()
-                if cache.count > 300 { cache.removeAll() }   // tetto alla memoria
+                touch(key)
+                // tetto alla memoria: si tolgono le meno usate, non tutte insieme (prima la chat ridisegnava tutto da capo)
+                while cache.count > 300, !order.isEmpty { cache.removeValue(forKey: order.removeFirst()) }
                 if img != nil { ready() }
             }
         }

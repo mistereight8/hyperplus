@@ -20,6 +20,7 @@ struct HandoffNote: Codable {
 private struct HandoffStore: Codable {
     var received: [HandoffNote] = []
     var shownDay: String = ""
+    var acked: [String]? = nil   // prese in carico già segnate (una riga sola anche se l'invio si ripete, punto 58)
 }
 
 final class Handoff {
@@ -32,13 +33,13 @@ final class Handoff {
     var pending: [HandoffNote] { return data.received.filter { $0.taken != true } }
 
     private init() {
-        if let d = try? Data(contentsOf: url), let v = try? JSONDecoder().decode(HandoffStore.self, from: d) { data = v }
+        if case .letto(let v) = Archivio.load(url, as: HandoffStore.self) { data = v }
         timer = Timer.scheduledTimer(withTimeInterval: 600, repeats: true) { [weak self] _ in self?.morningCheck() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in self?.morningCheck() }
     }
 
     private func save() {
-        if let d = try? JSONEncoder().encode(data) { try? d.write(to: url, options: .atomic) }
+        Archivio.write(data, to: url)
     }
 
     private static func dayKey(_ d: Date = Date()) -> String {
@@ -64,7 +65,9 @@ final class Handoff {
         guard !peers.isEmpty else { core.alert("Non c'è nessun altro Mac a cui lasciare le consegne."); return }
         // attività aperte assegnate a me nei "Da fare", come punto di partenza
         let mine = SharedDB.shared.records("todo", deleted: false).filter {
-            SharedDB.val($0, "fatto") != "1" && SharedDB.val($0, "assegnato") == core.myId
+            // assegnatoId (formato della finestra Da fare); "assegnato" con l'id solo nei record creati dalle riunioni 1.0.87
+            SharedDB.val($0, "fatto") != "1" && (SharedDB.val($0, "assegnatoId") == core.myId
+                || (SharedDB.val($0, "assegnatoId").isEmpty && SharedDB.val($0, "assegnato") == core.myId))
         }.map { r -> String in
             let e = SharedDB.val(r, "entro")
             return SharedDB.val(r, "lavoro") + (e.isEmpty ? "" : " (entro " + e + ")")
@@ -117,16 +120,22 @@ final class Handoff {
             p.prompt = "Allega"
             if p.runModal() == .OK { urls = p.urls }
         }
+        // di nuovo dopo la scelta dei file: annullando il pannello le consegne potrebbero essere vuote (punto 57)
+        guard !text.isEmpty || !list.isEmpty || !urls.isEmpty else { core.alert("Le consegne sono vuote: non è stato inviato niente."); return }
         let c = ConvRef(kind: .direct, id: to)
         if !urls.isEmpty { core.sendFiles(urls, to: c) }
         let n = HandoffNote(id: UUID().uuidString, from: core.myId, fromName: core.myName, to: to, text: text, tasks: list,
-                            files: urls.map { $0.lastPathComponent }, date: Date())
+                            files: urls.map { u -> String in
+                                // le cartelle viaggiano compresse: il nome è quello che arriva davvero
+                                var d: ObjCBool = false
+                                return FileManager.default.fileExists(atPath: u.path, isDirectory: &d) && d.boolValue ? u.lastPathComponent + ".zip" : u.lastPathComponent
+                            }, date: Date())
         var h = WireHeader(type: "handoff", fromId: core.myId, fromName: core.myName)
         h.conv = c
         h.handoff = n
         core.queueExtra(h, to: to, conv: c)
         core.systemLine("📋  Hai lasciato le consegne a " + core.firstName(core.peerName(to))
-                        + " (\(list.count) attività" + (urls.isEmpty ? "" : ", \(urls.count) file") + ")", in: c)
+                        + " (\(list.count) attività" + (urls.isEmpty ? "" : ", \(urls.count) file: lo stato di consegna è sotto ciascun file") + ")", in: c)
     }
 
     // MARK: Ricevere
@@ -134,6 +143,12 @@ final class Handoff {
     func receive(_ h: WireHeader) {
         guard let n = h.handoff else { return }
         if h.type == "handoffok" {
+            var ack = data.acked ?? []
+            guard !ack.contains(n.id) else { return }
+            ack.append(n.id)
+            if ack.count > 500 { ack.removeFirst(ack.count - 500) }
+            data.acked = ack
+            save()
             core.systemLine("📋  " + h.fromName + " ha preso in carico le tue consegne"
                             + (n.done.map { $0.isEmpty ? "" : " (\($0.count)/\(n.tasks.count) attività già fatte)" } ?? ""), in: core.convOf(h))
             return

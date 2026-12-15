@@ -20,6 +20,20 @@ con dentro `Hyperplus.zip`.
 - **Compila e si pubblica. NON è mai stata provata su un Mac vero** (qui non c'è un Mac).
   Compilare non vuol dire funzionare.
 
+## Revisione 3 (ramo `verifica-1.0.87`, dicembre 2026)
+Correzioni dei 60 punti della revisione esterna su v1.0.87 (commit 9bb5f6d). Stato per punto, prove fatte e
+mancanti: `tools/verifica/REVISIONE-3.md`. Il ramo si compila su GitHub Actions ma **non pubblica**
+(la release si fa solo da `main`). `Sources/AdminKey.swift` e `tools/presenze/genkey.py` non sono stati toccati.
+Novità strutturali da conoscere:
+- `Sources/Archivi.swift` (`Archivio`): lettura/scrittura di tutti gli archivi JSON con copia di recupero,
+  rifiuto di scrivere sopra un file illeggibile, ultima copia valida, avviso con ripristino.
+- Reset del Mac in due fasi con area di transito `Hyperplus-reset` (riprende se interrotto).
+- Coda invii salvata prima del primo tentativo; versione del file fissata alla presa in carico.
+- Passaggio presenze/assenze ai Mac abilitati con conferma di salvataggio (`pack`) per ogni ID.
+- Campi nuovi (tutti facoltativi, compatibili con gli archivi 1.0.87): `editRev`/`rev` per le modifiche,
+  `leftGroups`, `absorbedIds`, `calendarId`, `Poll.voters/closedAt`, `BoardItem.editor/voteLog`,
+  `Decision.revokedAt`, `_teamPrev` nei record, `team`/`ruolo` nelle timbrature.
+
 ## Fatto
 - Invio file/cartelle e messaggi in LAN, con gruppi; trascinamento sull'icona.
 - Rinomina del computer, loghi (Signorotto / Super Connective / eight o' clock), modalità cianografia.

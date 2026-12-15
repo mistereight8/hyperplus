@@ -264,6 +264,15 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
 
     private var minuteTimer: Timer?
 
+    /// Apre la finestra e seleziona un record (dal menu delle consegne, punto 48).
+    func show(select id: String) {
+        show()
+        if let i = rows.firstIndex(where: { $0.id == id }) {
+            table.selectRowIndexes(IndexSet(integer: i), byExtendingSelection: false)
+            table.scrollRowToVisible(i)
+        }
+    }
+
     func show() {
         reload()
         NSApp.activate(ignoringOtherApps: true)
@@ -419,7 +428,9 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         case .text:
             v = ((object as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        SharedDB.shared.set(r.id, col: col, [s.key: v])
+        var ch = [s.key: v]
+        if col == "pratiche" && s.key == "fine" { ch["_fineOrig"] = v.isEmpty ? "" : "manuale"; ch["_fineAuto"] = "" }   // origine esplicita (punto 15)
+        SharedDB.shared.set(r.id, col: col, ch)
         if col == "pratiche" { Pratica.autoFill(r.id) }
     }
 
@@ -573,7 +584,24 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
     @objc private func setTeam(_ sender: NSMenuItem) {
         guard let id = assignTarget, let t = sender.representedObject as? String else { return }
         assignTarget = nil
-        SharedDB.shared.set(id, col: col, ["_team": t])
+        guard let r = SharedDB.shared.all.first(where: { $0.id == id }) else { return }
+        let old = SharedDB.teamOf(r)
+        guard old != t else { return }
+        // il reparto precedente riceve solo il riferimento con il nuovo reparto, così la riga sparisce anche da lui (punto 30)
+        var prev = SharedDB.val(r, "_teamPrev").split(separator: ",").map(String.init)
+        if !prev.contains(old) { prev.append(old) }
+        var fields = ["_team": t, "_teamPrev": prev.joined(separator: ",")]
+        // assegnatario che non fa parte del nuovo reparto: l'incarico resta senza assegnatario
+        let core = AppCore.shared
+        let who = SharedDB.val(r, "assegnatoId")
+        if !who.isEmpty {
+            let teamsOfWho: Set<String> = who == core.myId ? Set(core.myTeams) : core.peerTeams(who)
+            if !teamsOfWho.isEmpty && !teamsOfWho.contains(t) {
+                fields["assegnatoId"] = ""; fields["assegnato"] = ""
+                core.alert(SharedDB.val(r, "assegnato") + " non fa parte di " + AppCore.teamTitle(t) + ": il lavoro resta senza assegnatario.")
+            }
+        }
+        SharedDB.shared.set(id, col: col, fields)
     }
 
     private func chooseCompany() {

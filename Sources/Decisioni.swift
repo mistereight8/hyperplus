@@ -17,6 +17,7 @@ struct Decision: Codable {
     var revoked: Bool? = nil
     var revokedBy: String? = nil
     var rev: Int = 1
+    var revokedAt: Date? = nil    // quando è stata annullata (le revoche 1.0.87 non ce l'hanno: non si inventa, punto 59)
 }
 
 extension Notification.Name {
@@ -30,11 +31,11 @@ final class Decisioni {
     private(set) var all: [String: Decision] = [:]
 
     private init() {
-        if let d = try? Data(contentsOf: url), let v = try? JSONDecoder().decode([String: Decision].self, from: d) { all = v }
+        if case .letto(let v) = Archivio.load(url, as: [String: Decision].self) { all = v }
     }
 
     private func save() {
-        if let d = try? JSONEncoder().encode(all) { try? d.write(to: url, options: .atomic) }
+        Archivio.write(all, to: url)
         NotificationCenter.default.post(name: .decisioniChanged, object: nil)
     }
 
@@ -104,7 +105,8 @@ final class Decisioni {
 
     // MARK: Registrazione e rete
 
-    func register(convKey: String, voce: String, testo: String, msgId: String?, pratica: String?) {
+    @discardableResult
+    func register(convKey: String, voce: String, testo: String, msgId: String?, pratica: String?) -> Decision {
         let d = Decision(id: UUID().uuidString, convKey: convKey, voce: voce, testo: testo, by: core.myId, byName: core.myName,
                          date: Date(), msgId: msgId, pratica: pratica)
         let prev = current(convKey, voce)
@@ -114,12 +116,14 @@ final class Decisioni {
         if let c = ConvRef(key: convKey) {
             core.systemLine("⚖︎  Hai registrato una decisione · " + voce + (prev != nil ? " (sostituisce la precedente)" : ""), in: c)
         }
+        return d
     }
 
     func revoke(_ id: String) {
         guard var d = all[id], d.revoked != true else { return }
         d.revoked = true
         d.revokedBy = core.myName
+        d.revokedAt = Date()
         d.rev += 1
         all[id] = d
         save()
@@ -157,7 +161,9 @@ final class Decisioni {
     // MARK: Finestra di registrazione
 
     /// Chiede voce, testo ed eventuale pratica. testo = testo del messaggio (modificabile).
-    func ask(convKey: String, text: String, msgId: String?) {
+    /// Restituisce la decisione creata (nil se annullato), così chi chiama non deve indovinarla (punto 31).
+    @discardableResult
+    func ask(convKey: String, text: String, msgId: String?) -> Decision? {
         let w: CGFloat = 380
         let isSP = core.isSP
         let v = NSView(frame: NSRect(x: 0, y: 0, width: w, height: isSP ? 196 : 160))
@@ -213,14 +219,14 @@ final class Decisioni {
         a.addButton(withTitle: "Annulla")
         a.window.initialFirstResponder = voce
         NSApp.activate(ignoringOtherApps: true)
-        guard a.runModal() == .alertFirstButtonReturn else { return }
+        guard a.runModal() == .alertFirstButtonReturn else { return nil }
         let vo = voce.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         let te = tv.string.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !vo.isEmpty, !te.isEmpty else { core.alert("Servono la voce e il testo della decisione."); return }
+        guard !vo.isEmpty, !te.isEmpty else { core.alert("Servono la voce e il testo della decisione."); return nil }
         // stessa voce scritta in modo diverso: si usa la forma già presente
         let existing = voci(convKey).first { Decisioni.key($0) == Decisioni.key(vo) } ?? vo
         let pr = praticaPop.flatMap { $0.indexOfSelectedItem > 0 ? $0.titleOfSelectedItem : nil }
-        register(convKey: convKey, voce: existing, testo: te, msgId: msgId, pratica: pr)
+        return register(convKey: convKey, voce: existing, testo: te, msgId: msgId, pratica: pr)
     }
 }
 

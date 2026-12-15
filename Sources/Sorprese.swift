@@ -501,8 +501,8 @@ final class PlotWindowController: NSObject, NSWindowDelegate {
     }
 
     @objc private func printPlus() {
-        let u = FileManager.default.temporaryDirectory.appendingPathComponent("Tavola " + plot.title + ".pdf")
-        do { try pdfData().write(to: u, options: .atomic) } catch { return }
+        let u = AppCore.tempFile("Tavola " + plot.title + ".pdf")
+        do { try pdfData().write(to: u, options: .atomic) } catch { AppCore.shared.alert("Non riesco a preparare il PDF della tavola."); return }
         if let e = PrintPlusLink.print([u]) { AppCore.shared.alert(e) }
     }
 }

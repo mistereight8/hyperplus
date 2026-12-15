@@ -622,7 +622,9 @@ final class LavagnaWindowController: NSObject, NSWindowDelegate {
         case .alertFirstButtonReturn: copy(hex)
         case .alertSecondButtonReturn: copy(all)
         case .alertThirdButtonReturn:
-            view.segni.append(Segno(kind: .campione, color: c, width: view.lineWidth, points: [p], text: " " + hex + " "))
+            // in Review il campione è un segno del mio livello e va pubblicato come gli altri (punto 34)
+            let seg = Segno(kind: .campione, color: c, width: view.lineWidth, points: [p], text: " " + hex + " ")
+            if let f = view.onNewSegno { f(seg) } else { view.segni.append(seg) }
             view.needsDisplay = true
         default: break
         }
@@ -662,7 +664,7 @@ final class LavagnaWindowController: NSObject, NSWindowDelegate {
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bmp)
         img.draw(in: NSRect(origin: .zero, size: size), from: .zero, operation: .copy, fraction: 1)
-        for s in view.segni { disegna(s, pageSize: size) }
+        for s in view.background + view.segni { disegna(s, pageSize: size) }   // anche i livelli Review accesi (punto 33)
         NSGraphicsContext.restoreGraphicsState()
         let jpeg = url.pathExtension.lowercased() == "jpg"
         guard let d = jpeg ? bmp.representation(using: .jpeg, properties: [.compressionFactor: 0.9])

@@ -105,19 +105,24 @@ final class Assenze {
         mineURL = d.appendingPathComponent("assenze-mie.json")
         allURL = d.appendingPathComponent("assenze-resoconto.json")
         closuresURL = d.appendingPathComponent("chiusure.json")
-        if let x = try? Data(contentsOf: mineURL), let v = try? JSONDecoder().decode([String: Absence].self, from: x) { mine = v }
-        if let x = try? Data(contentsOf: allURL), let v = try? JSONDecoder().decode([String: Absence].self, from: x) { all = v }
-        if let x = try? Data(contentsOf: closuresURL), let v = try? JSONDecoder().decode([String: Closure].self, from: x) { closures = v }
+        if case .letto(let v) = Archivio.load(mineURL, as: [String: Absence].self) { mine = v }
+        if case .letto(let v) = Archivio.load(allURL, as: [String: Absence].self) { all = v }
+        if case .letto(let v) = Archivio.load(closuresURL, as: [String: Closure].self) { closures = v }
+    }
+
+    /// ID delle richieste davvero presenti nel resoconto su disco (riletto), per la conferma al mittente (punto 22).
+    func persistedAllIDs() -> Set<String> {
+        guard let d = try? Data(contentsOf: allURL), let v = try? JSONDecoder().decode([String: Absence].self, from: d) else { return [] }
+        return Set(v.keys)
     }
 
     private func save() {
         let e = JSONEncoder()
-        if let d = try? e.encode(mine) { try? d.write(to: mineURL, options: .atomic) }
+        if let d = try? e.encode(mine) { Archivio.write(d, to: mineURL) }
         if PresenzeAdmin.shared.isAdmin, let d = try? e.encode(all) {
-            try? d.write(to: allURL, options: .atomic)
-            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: allURL.path)
+            Archivio.write(d, to: allURL, privateFile: true)
         }
-        if let d = try? e.encode(closures) { try? d.write(to: closuresURL, options: .atomic) }
+        if let d = try? e.encode(closures) { Archivio.write(d, to: closuresURL) }
         NotificationCenter.default.post(name: .assenzeChanged, object: nil)
     }
 
@@ -144,10 +149,27 @@ final class Assenze {
         return true
     }
 
+    /// Ordine totale tra due decisioni firmate (punto 44): data, poi l'eliminazione vince, poi la firma come spareggio.
+    /// Stesso risultato su ogni Mac in qualunque ordine arrivino.
+    static func newer(_ a: Absence, than b: Absence) -> Bool {
+        let ka = a.decisoIl ?? "", kb = b.decisoIl ?? ""
+        if ka != kb { return ka > kb }
+        let da = a.deleted == true ? 1 : 0, db = b.deleted == true ? 1 : 0
+        if da != db { return da > db }
+        return (a.sig ?? "") > (b.sig ?? "")
+    }
+
+    static func newer(_ a: Closure, than b: Closure) -> Bool {
+        if a.at != b.at { return a.at > b.at }
+        let da = a.deleted == true ? 1 : 0, db = b.deleted == true ? 1 : 0
+        if da != db { return da > db }
+        return (a.sig ?? "") > (b.sig ?? "")
+    }
+
     /// Decisione arrivata da un Mac abilitato: valida solo se firmata. Restituisce il testo per la notifica.
     func receiveDecision(_ a: Absence, myId: String) -> String? {
         guard a.persona == myId, a.decisionVerified, var cur = mine[a.id] else { return nil }
-        if let old = cur.decisoIl, let new = a.decisoIl, new <= old { return nil }
+        if cur.decisoIl != nil && !Assenze.newer(a, than: cur) { return nil }
         cur.stato = a.stato
         cur.decisoDa = a.decisoDa
         cur.decisoIl = a.decisoIl
@@ -172,7 +194,7 @@ final class Assenze {
         var changed = false
         for var a in list {
             if var cur = all[a.id] {
-                if a.decisionVerified, let n = a.decisoIl, (cur.decisoIl ?? "") < n {
+                if a.decisionVerified, let n = a.decisoIl, cur.decisoIl == nil || Assenze.newer(a, than: cur) {
                     cur.stato = a.stato; cur.decisoDa = a.decisoDa; cur.decisoIl = n
                     cur.nota = a.nota; cur.deleted = a.deleted; cur.sig = a.sig
                     all[a.id] = cur
@@ -242,7 +264,7 @@ final class Assenze {
     func mergeClosures(_ list: [Closure]) {
         var changed = false
         for c in list where c.verified {
-            if let cur = closures[c.id], cur.at >= c.at { continue }
+            if let cur = closures[c.id], !Assenze.newer(c, than: cur) { continue }
             closures[c.id] = c
             changed = true
         }

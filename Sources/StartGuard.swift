@@ -19,6 +19,16 @@ enum StartGuard {
             let text = "Eccezione: \(e.name.rawValue)\nMotivo: \(e.reason ?? "")\n\n" + e.callStackSymbols.joined(separator: "\n")
             try? text.write(to: StartGuard.errorURL, atomically: true, encoding: .utf8)
         }
+        // nuova versione dell'app: i passaggi saltati si riprovano (la correzione può essere arrivata con l'aggiornamento, punto 50)
+        let ver = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? ""
+        if UserDefaults.standard.string(forKey: "hp.startguard.version") != ver {
+            UserDefaults.standard.set(ver, forKey: "hp.startguard.version")
+            if !skipped.isEmpty || FileManager.default.fileExists(atPath: stepURL.path) {
+                UserDefaults.standard.removeObject(forKey: skipKey)
+                try? FileManager.default.removeItem(at: stepURL)
+                return nil
+            }
+        }
         guard let step = try? String(contentsOf: stepURL, encoding: .utf8), !step.isEmpty else { return nil }
         try? FileManager.default.removeItem(at: stepURL)
         var s = skipped

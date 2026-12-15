@@ -44,7 +44,8 @@ enum Calcoli {
         if t.hasSuffix("mm") { k = 0.001; t = String(t.dropLast(2)) }
         else if t.hasSuffix("cm") { k = 0.01; t = String(t.dropLast(2)) }
         else if t.hasSuffix("m") { t = String(t.dropLast(1)) }
-        guard let v = Double(t), v.isFinite, v >= 0 else { return nil }
+        // valori plausibili per un edificio: oltre 100 km il dato è certamente sbagliato (e i conteggi interi resterebbero sicuri)
+        guard let v = Double(t), v.isFinite, v >= 0, v * k <= 100_000 else { return nil }
         return v * k
     }
 
@@ -73,7 +74,9 @@ enum Calcoli {
 
     static func ok(_ b: Bool) -> String { return b ? "✓" : "✗" }
 
-    static func verifiche(_ p: Double) -> String {
+    static func verifiche(_ p0: Double) -> String {
+        // confronto sul valore arrotondato: 0,30 su 6 m dà 5,000000000000001 e non deve risultare oltre il 5% (punto 46)
+        let p = (p0 * 10000).rounded() / 10000
         var out: [String] = []
         out.append("\(ok(p <= 5)) Veneto, DGR 1428/2011 all. B art. 20 – nuove costruzioni: max 5%")
         out.append("\(ok(p <= 8)) Veneto, DGR 1428/2011 art. 20 – ristrutturazioni, e DM 236/89 p. 8.1.11: max 8%")
@@ -88,7 +91,7 @@ enum Calcoli {
 
     /// Ripiani intermedi per uno sviluppo inclinato (uno ogni 10 m).
     static func ripiani(_ lunghezza: Double) -> Int {
-        guard lunghezza > 10 else { return 0 }
+        guard lunghezza > 10 + 1e-9 else { return 0 }
         return Int(ceil(lunghezza / 10 - 1e-9)) - 1
     }
 
@@ -102,7 +105,7 @@ enum Calcoli {
             let h = l * pc / 100
             return "Al \(f(pc, pc == pc.rounded() ? 0 : 1))% su \(f(l)) m in pianta il dislivello è \(f(h)) m (\(f(h * 100, 1)) cm)\n\n" + verifiche(pc)
         }
-        guard a.count == 2, let h = meters(a[0]), let l = meters(a[1]), l > 0 else {
+        guard a.count == 2, let h = meters(a[0]), let l = meters(a[1]), l > 0, h / l < 10 else {
             return "Scrivi dislivello e lunghezza in pianta (/pendenza 0,45 6), dislivello e pendenza (/pendenza 0,45 8%) oppure pendenza e lunghezza (/pendenza 8% 6)"
         }
         let p = h / l * 100
@@ -118,11 +121,15 @@ enum Calcoli {
     }
 
     static func rampa(_ a: [String]) -> String {
-        guard let first = a.first, let h = meters(first), h > 0 else {
+        guard a.count <= 2, let first = a.first, let h = meters(first), h > 0 else {
             return "Scrivi il dislivello, per esempio:  /rampa 0,60   oppure   /rampa 0,60 6%"
         }
         var list: [Double] = [5, 8]
-        if a.count > 1, let p = percent(a[1]) ?? Double(a[1].replacingOccurrences(of: ",", with: ".")).flatMap({ $0 > 0 && $0 < 100 ? $0 : nil }) {
+        if a.count > 1 {
+            // una seconda voce scritta male non fa partire il calcolo con le percentuali d'esempio (punto 47)
+            guard let p = percent(a[1]) ?? Double(a[1].replacingOccurrences(of: ",", with: ".")).flatMap({ $0 > 0 && $0 < 100 ? $0 : nil }) else {
+                return "Pendenza non valida: \u{201C}" + a[1] + "\u{201D}. Scrivi per esempio  /rampa 0,60 6%"
+            }
             list = [p]
         }
         var s = "Rampa per \(f(h)) m di dislivello:\n"
@@ -152,7 +159,8 @@ enum Calcoli {
         if a.count == 1, a[0].contains(":") {
             let p = a[0].split(separator: ":")
             guard p.count == 2, let x = Double(p[0].replacingOccurrences(of: ",", with: ".")),
-                  let y = Double(p[1].replacingOccurrences(of: ",", with: ".")), x > 0, y > 0 else {
+                  let y = Double(p[1].replacingOccurrences(of: ",", with: ".")), x > 0, y > 0, x.isFinite, y.isFinite,
+                  y / x >= 0.01, y / x <= 1_000_000 else {
                 return "Scrivi la scala così:  /scala 1:100"
             }
             return impostazioni(y / x)
@@ -193,7 +201,8 @@ enum Calcoli {
     static func impostazioni(_ n: Double) -> String {
         let mm = 1000 / n          // mm di carta per 1 m di disegno
         let unit = n / 1000        // unità di disegno per 1 mm di carta
-        let nStr = n == n.rounded() ? String(Int(n)) : f(n, 1)
+        // denominatore mostrato con la precisione con cui si calcola (prima 1:33,3 per 1:33,333…)
+        let nStr = n == n.rounded() ? String(Int(n)) : f(n, 4).replacingOccurrences(of: "0+$", with: "", options: .regularExpression)
         var s = "Scala 1:\(nStr), disegno in metri, carta in mm\n"
         s += "\nStampa dal modello: \(f(mm, 3)) mm = 1 unità  (cioè 1 mm = \(f(unit, 4)) unità)"
         s += "\nFinestra nel layout: ZOOM \(f(mm, 3))xp"

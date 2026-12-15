@@ -154,9 +154,7 @@ final class PresenzeAdmin {
         dataURL = Store.shared.dir.appendingPathComponent("presenze-resoconto.json")
         if let raw = try? Data(contentsOf: keyURL), let k = PresenzeCrypto.privateKey(raw) {
             key = k
-            if let d = try? Data(contentsOf: dataURL), let p = try? JSONDecoder().decode([String: Punch].self, from: d) {
-                punches = p
-            }
+            if case .letto(let p) = Archivio.load(dataURL, as: [String: Punch].self) { punches = p }
         }
     }
 
@@ -180,17 +178,24 @@ final class PresenzeAdmin {
         NotificationCenter.default.post(name: .presenzeChanged, object: nil)
     }
 
-    private func save() {
-        guard let d = try? JSONEncoder().encode(punches) else { return }
-        try? d.write(to: dataURL, options: .atomic)
-        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: dataURL.path)
+    @discardableResult
+    private func save() -> Bool {
+        return Archivio.write(punches, to: dataURL, privateFile: true)
+    }
+
+    /// ID delle timbrature davvero presenti nel file su disco (riletto), per la conferma al mittente (punto 22).
+    func persistedIDs() -> Set<String> {
+        guard let d = try? Data(contentsOf: dataURL), let p = try? JSONDecoder().decode([String: Punch].self, from: d) else { return [] }
+        return Set(p.keys)
     }
 
     /// Timbrature arrivate cifrate da un altro Mac. Una timbratura già ricevuta non viene mai
     /// sovrascritta (non si può correggere a posteriori); si tiene solo l'ora di arrivo più vecchia.
-    func receive(_ blob: Data) {
+    /// Restituisce gli ID ricevuti che risultano salvati su disco (vuoto se niente è stato acquisito).
+    @discardableResult
+    func receive(_ blob: Data) -> [String] {
         guard let k = key, let plain = PresenzeCrypto.decrypt(blob, with: k),
-              let list = try? JSONDecoder().decode([Punch].self, from: plain) else { return }
+              let list = try? JSONDecoder().decode([Punch].self, from: plain) else { return [] }
         let now = DateText.isoStamp.string(from: Date())
         var changed = false
         for var p in list {
@@ -198,7 +203,8 @@ final class PresenzeAdmin {
                 // orari e tipo non cambiano mai; si aggiornano solo l'ora di arrivo più vecchia e il ruolo
                 var recChanged = false
                 if let a = p.arrivo, let b = cur.arrivo, a < b { cur.arrivo = a; recChanged = true }
-                if let r = p.ruolo, r != cur.ruolo { cur.ruolo = r; recChanged = true }
+                // il ruolo si completa se mancava, ma non si riscrive a posteriori (punto 43)
+                if let r = p.ruolo, cur.ruolo == nil { cur.ruolo = r; recChanged = true }
                 if p.deleted == true && cur.deleted != true { cur.deleted = true; recChanged = true }
                 if recChanged { punches[p.id] = cur; changed = true }
                 continue
@@ -211,6 +217,8 @@ final class PresenzeAdmin {
             save()
             NotificationCenter.default.post(name: .presenzeChanged, object: nil)
         }
+        let onDisk = persistedIDs()
+        return list.map { $0.id }.filter { onDisk.contains($0) }
     }
 
     /// Le timbrature di questo Mac, aggiunte al resoconto (ricevute "subito").

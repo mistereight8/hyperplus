@@ -22,6 +22,8 @@ struct BoardItem: Codable {
     var z: Double = 0
     var rev: Int = 1
     var deleted: Bool? = nil
+    var editor: String? = nil            // chi ha fatto l'ultima modifica (spareggio a parità di revisione, punto 13)
+    var voteLog: [String: Double]? = nil // votante -> istante; negativo = voto tolto (i ♥ si uniscono, non si sovrascrivono)
 
     var rect: NSRect { return NSRect(x: x, y: y, width: w, height: h) }
     var color: NSColor { return NSColor(srgbRed: CGFloat(rgba[safe: 0] ?? 0), green: CGFloat(rgba[safe: 1] ?? 0), blue: CGFloat(rgba[safe: 2] ?? 0), alpha: CGFloat(rgba[safe: 3] ?? 1)) }
@@ -346,6 +348,10 @@ final class BoardView: NSView {
             add(mine ? "Togli il tuo ♥" : "♥ Mi piace") { [weak self] in
                 var x = it; var v = x.votes ?? []
                 if mine { v.removeAll { $0 == me } } else { v.append(me) }
+                var log = x.voteLog ?? [:]
+                for o in it.votes ?? [] where log[o] == nil { log[o] = 0 }   // voti di prima: valgono fino a modifica
+                log[me] = (mine ? -1 : 1) * Date().timeIntervalSince1970
+                x.voteLog = log
                 x.votes = v.isEmpty ? nil : v; x.rev += 1; self?.commit(x)
             }
         }

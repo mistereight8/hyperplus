@@ -44,11 +44,11 @@ final class Reviews {
     private var data = ReviewStore()
 
     private init() {
-        if let d = try? Data(contentsOf: url), let v = try? JSONDecoder().decode(ReviewStore.self, from: d) { data = v }
+        if case .letto(let v) = Archivio.load(url, as: ReviewStore.self) { data = v }
     }
 
     private func save() {
-        if let d = try? JSONEncoder().encode(data) { try? d.write(to: url, options: .atomic) }
+        Archivio.write(data, to: url)
         NotificationCenter.default.post(name: .reviewChanged, object: nil)
     }
 
@@ -121,10 +121,23 @@ final class Reviews {
     }
 
     func receive(_ h: WireHeader) {
-        guard let m = h.rmark else { return }
-        if let old = data.marks[m.msgId]?[m.id], old.rev >= m.rev { return }
-        // un segno nuovo lo può mandare solo il suo autore; "risolta" chiunque
-        if data.marks[m.msgId]?[m.id] == nil && m.author != h.fromId { return }
+        guard var m = h.rmark else { return }
+        let old = data.marks[m.msgId]?[m.id]
+        // un segno nuovo lo può mandare solo il suo autore; "risolta" chiunque; cancellare solo l'autore
+        if old == nil && m.author != h.fromId { return }
+        if m.deleted == true && m.author != h.fromId && old?.deleted != true { m.deleted = old?.deleted }
+        if let o = old {
+            // regola di unione (punto 14): la cancellazione vince sempre; a parità di revisione "risolta" vince su "aperta";
+            // altrimenti vale la revisione più alta. Il disegno resta quello dell'autore.
+            if o.deleted == true { return }
+            if o.rev > m.rev && m.deleted != true { return }
+            if o.rev == m.rev && m.deleted != true {
+                if o.resolved == true && m.resolved != true { return }
+                if o.resolved == m.resolved { return }
+            }
+            if m.author != h.fromId { m.points = o.points; m.text = o.text; m.rgba = o.rgba; m.width = o.width; m.author = o.author }
+            m.rev = max(m.rev, o.rev)
+        }
         data.convs[m.msgId] = core.convOf(h).key
         data.marks[m.msgId, default: [:]][m.id] = m
         save()

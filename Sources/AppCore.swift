@@ -50,6 +50,7 @@ final class AppCore {
     static let versionText: String = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
     /// Conversazione visibile in primo piano (per non segnare come "non letto")
     var visibleConvKey: String?
+    var visibleThread: String?   // thread aperto nella chat visibile (nil = chat principale)
 
     private var sending = Set<String>()
     private var sendingItems: [String: String] = [:]   // id invio -> id messaggio (per la barra in chat)
@@ -138,18 +139,23 @@ final class AppCore {
         if let l = lastRingSent, Date().timeIntervalSince(l) < 5 { return }   // niente raffiche
         lastRingSent = Date()
         let rcpts = recipients(for: c).filter { net.isOnline($0) }
-        for p in rcpts {
-            var h = WireHeader(type: "ring", fromId: myId, fromName: myName)
-            h.conv = c
-            if c.kind == .group { h.group = store.groups[c.id] }
-            net.send(to: p, header: h, fileURL: nil, label: "") { _ in }
-        }
         var item = ChatItem(id: UUID().uuidString, date: Date(), fromId: myId, fromName: myName,
                             text: rcpts.isEmpty ? "🔔  Chiamata: nessuno in rete" : "🔔  Chiamata",
                             fileName: nil, filePath: nil, fileSize: nil, outgoing: true)
         item.total = rcpts.count
-        item.delivered = rcpts.count
+        item.delivered = 0   // si conta solo l'invio riuscito (punto 52)
         append(item, to: c)
+        let itemId = item.id
+        for p in rcpts {
+            var h = WireHeader(type: "ring", fromId: myId, fromName: myName)
+            h.conv = c
+            if c.kind == .group { h.group = store.groups[c.id] }
+            net.send(to: p, header: h, fileURL: nil, label: "") { [weak self] ok in
+                guard ok, let self = self else { return }
+                self.updateItem(c.key, itemId) { $0.delivered += 1 }
+                self.changed()
+            }
+        }
         changed()
     }
 
@@ -164,18 +170,23 @@ final class AppCore {
             let others = targets.filter { $0 != p }.map { firstName(peerName($0)) }
             let c = ConvRef(kind: .direct, id: p)
             let online = net.isOnline(p)
-            if online {
-                var h = WireHeader(type: "ring", fromId: myId, fromName: myName)
-                h.conv = c
-                h.names = others
-                net.send(to: p, header: h, fileURL: nil, label: "") { _ in }
-            }
             var item = ChatItem(id: UUID().uuidString, date: Date(), fromId: myId, fromName: myName,
                                 text: "🔔  Chiamata insieme a " + AppCore.listText(others) + (online ? "" : "  (non in rete)"),
                                 fileName: nil, filePath: nil, fileSize: nil, outgoing: true)
             item.total = online ? 1 : 0
-            item.delivered = item.total
+            item.delivered = 0
             append(item, to: c)
+            let itemId = item.id
+            if online {
+                var h = WireHeader(type: "ring", fromId: myId, fromName: myName)
+                h.conv = c
+                h.names = others
+                net.send(to: p, header: h, fileURL: nil, label: "") { [weak self] ok in
+                    guard ok, let self = self else { return }
+                    self.updateItem(c.key, itemId) { $0.delivered += 1 }
+                    self.changed()
+                }
+            }
         }
         changed()
     }
@@ -452,7 +463,44 @@ final class AppCore {
         return (myTeams.contains(team) ? [(id: myId, name: myName)] : []) + others
     }
 
+    /// Riapre l'app (dopo un ripristino o un reset).
+    static func relaunch() {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = ["-c", "sleep 2; /usr/bin/open \"$0\"", Bundle.main.bundlePath]
+        try? p.run()
+        exit(0)
+    }
+
     func start() {
+        NotificationCenter.default.addObserver(forName: .archivioProblema, object: nil, queue: .main) { _ in
+            DispatchQueue.main.async { Archivio.alertIfNeeded() }
+        }
+        // identità illeggibile: non si annuncia in rete un'identità nuova creata per errore (punto 02)
+        if store.settingsDamaged {
+            let a = NSAlert()
+            a.messageText = "Le impostazioni di Hyper+ non si leggono"
+            a.informativeText = "Il file con nome e identità di questo Mac è danneggiato. Non è stato toccato (copia in "
+                + Archivio.recoveryDir.path + "). Finché non si risolve, Hyper+ non si collega agli altri Mac, "
+                + "per non presentarsi come un computer nuovo."
+            let canRestore = Archivio.lastGood(store.dir.appendingPathComponent("settings.json")) != nil
+            if canRestore { a.addButton(withTitle: "Ripristina l'ultima copia valida e riavvia") }
+            a.addButton(withTitle: "Riparti come Mac nuovo")
+            a.addButton(withTitle: "Esci")
+            NSApp.activate(ignoringOtherApps: true)
+            let r = a.runModal()
+            if canRestore && r == .alertFirstButtonReturn {
+                if Archivio.restore(store.dir.appendingPathComponent("settings.json")) { AppCore.relaunch() }
+                alert("Ripristino non riuscito.")
+                exit(0)
+            } else if r == (canRestore ? .alertSecondButtonReturn : .alertFirstButtonReturn) {
+                Archivio.allowOverwrite(store.dir.appendingPathComponent("settings.json"))
+                store.save()
+            } else {
+                exit(0)
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { Archivio.alertIfNeeded() }
         let db = SharedDB.shared
         db.myId = myId
         db.myName = myName
@@ -464,7 +512,9 @@ final class AppCore {
         timers.append(Timer.scheduledTimer(withTimeInterval: 600, repeats: true) { [weak self] _ in
             // ogni 10 minuti riallinea tutto con i Mac in rete (copre eventuali invii persi)
             guard let self = self else { return }
-            for id in self.net.onlineIds { self.sendDB(to: id, SharedDB.shared.all) }
+            SharedDB.shared.retryUnsaved()
+            // un archivio illeggibile non si propaga: si aspetta il ripristino (punto 55)
+            if !SharedDB.shared.loadFailed { for id in self.net.onlineIds { self.sendDB(to: id, SharedDB.shared.all) } }
             self.sendPunchesToAdmins()   // timbrature non ancora arrivate (Mac abilitato spento, rete caduta)
             self.sendAbsencesToAdmins()
         })
@@ -628,10 +678,13 @@ final class AppCore {
         return SharedDB.shared.records("timbrature", deleted: false)
             .filter { SharedDB.val($0, "persona") == myId && SharedDB.val($0, "giorno") >= from }
             .map { r in
-                Punch(id: r.id, persona: myId, nome: SharedDB.val(r, "nome"), team: myTeam,
+                // reparto e ruolo del giorno della timbratura (punto 43); le timbrature 1.0.87 non li hanno: si usa il profilo attuale
+                Punch(id: r.id, persona: myId, nome: SharedDB.val(r, "nome"),
+                      team: SharedDB.val(r, "team").isEmpty ? myTeam : SharedDB.val(r, "team"),
                       kind: SharedDB.val(r, "kind"), ts: SharedDB.val(r, "ts"), giorno: SharedDB.val(r, "giorno"),
                       arrivo: nil, manuale: SharedDB.val(r, "manuale").isEmpty ? nil : SharedDB.val(r, "manuale"),
-                      ruolo: myRole, sig: SharedDB.val(r, "sig").isEmpty ? nil : SharedDB.val(r, "sig"))
+                      ruolo: SharedDB.val(r, "ruolo").isEmpty ? myRole : SharedDB.val(r, "ruolo"),
+                      sig: SharedDB.val(r, "sig").isEmpty ? nil : SharedDB.val(r, "sig"))
             }
     }
 
@@ -699,8 +752,15 @@ final class AppCore {
 
     private func receiveAbsences(_ h: WireHeader) {
         guard let b = h.blob, let k = PresenzeAdmin.shared.key, let plain = PresenzeCrypto.decrypt(b, with: k),
-              let list = try? JSONDecoder().decode([Absence].self, from: plain) else { return }
+              let list = try? JSONDecoder().decode([Absence].self, from: plain) else {
+            if let r = h.msgId { sendSaveAck(r, [], to: h.fromId) }
+            return
+        }
         let fresh = Assenze.shared.adminMerge(list)
+        if let r = h.msgId {
+            let onDisk = Assenze.shared.persistedAllIDs()
+            sendSaveAck(r, list.map { $0.id }.filter { onDisk.contains($0) }, to: h.fromId)
+        }
         var fired = Set(store.settings.alertsFired ?? [])
         for a in fresh where !fired.contains("abs|" + a.id) {
             fired.insert("abs|" + a.id)
@@ -816,6 +876,7 @@ final class AppCore {
     func declareForgotten(_ k: Timbro, at date: Date) {
         let id = UUID().uuidString
         SharedDB.shared.set(id, col: "timbrature", ["_del": "0", "persona": myId, "nome": myName, "kind": k.rawValue,
+                                                    "team": myTeam, "ruolo": myRole ?? "",
                                                     "ts": DateText.isoStamp.string(from: date),
                                                     "giorno": DateText.iso.string(from: date),
                                                     "manuale": "dichiarata dal dipendente il " + AppCore.nowText()])
@@ -841,6 +902,7 @@ final class AppCore {
     private func storeOwnFix(_ p: Punch) {
         guard SharedDB.shared.recs[p.id] == nil else { return }
         SharedDB.shared.set(p.id, col: "timbrature", ["_del": "0", "persona": myId, "nome": p.nome, "kind": p.kind,
+                                                      "team": p.team, "ruolo": p.ruolo ?? "",
                                                       "ts": p.ts, "giorno": p.giorno, "manuale": p.manuale ?? "ufficio",
                                                       "sig": p.sig ?? ""])
     }
@@ -950,7 +1012,13 @@ final class AppCore {
         let pt = peerTeams(id)
         guard !pt.isEmpty else { return }
         // le timbrature non viaggiano con i dati condivisi: vanno cifrate ai soli Mac abilitati (sendPunches)
-        let out = recs.filter { $0.col != "timbrature" && pt.contains(SharedDB.teamOf($0)) }
+        var out = recs.filter { $0.col != "timbrature" && pt.contains(SharedDB.teamOf($0)) }
+        // lavori passati a un altro reparto: al reparto di prima va solo il riferimento (id e reparto nuovo, punto 30)
+        for r in recs where r.col != "timbrature" && !pt.contains(SharedDB.teamOf(r)) {
+            let prev = Set(SharedDB.val(r, "_teamPrev").split(separator: ",").map(String.init))
+            guard !prev.isDisjoint(with: pt) else { continue }
+            out.append(Rec(id: r.id, col: r.col, f: r.f.filter { $0.key == "_team" || $0.key == "_teamPrev" }))
+        }
         guard !out.isEmpty else { return }
         var h = WireHeader(type: "db", fromId: myId, fromName: myName)
         h.db = out
@@ -959,7 +1027,13 @@ final class AppCore {
 
     private func receiveDB(_ recs: [Rec]) {
         let mine = Set(myTeams)
-        let accepted = recs.filter { $0.col != "timbrature" && mine.contains(SharedDB.teamOf($0)) }
+        let known = Set(SharedDB.shared.all.map { $0.id })
+        let accepted = recs.filter { r in
+            guard r.col != "timbrature" else { return false }
+            if mine.contains(SharedDB.teamOf(r)) { return true }
+            // riferimento di un lavoro che avevo e che è passato a un altro reparto: si aggiorna solo il reparto
+            return known.contains(r.id) && Set(r.f.keys).isSubset(of: ["_team", "_teamPrev"])
+        }
         SharedDB.shared.merge(accepted)
     }
 
@@ -1014,6 +1088,7 @@ final class AppCore {
         let dir = store.dir.appendingPathComponent("Backup", isDirectory: true)
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         let today = DateText.iso.string(from: Date())
+        guard SharedDB.shared.isReliable else { return }
         var sets: [(String, [ColumnSpec])] = [("todo", RecordWindowController.todoSpecs)]
         if isSP { sets.append(("pratiche", RecordWindowController.praticheSpecs)) }
         for (col, specs) in sets {
@@ -1026,11 +1101,15 @@ final class AppCore {
                 for f in old.prefix(old.count - 30) { try? fm.removeItem(at: dir.appendingPathComponent(f)) }
             }
         }
-        // copia completa dei dati condivisi (per ripristino)
+        // copia completa dei dati condivisi (per ripristino). Mai da un archivio illeggibile (sarebbe vuota) e le copie
+        // vecchie si tolgono solo dopo aver riletto bene quella nuova (revisione 3, punto 55).
+        guard SharedDB.shared.isReliable else { return }
         let raw = dir.appendingPathComponent("shared-" + today + ".json")
         if !fm.fileExists(atPath: raw.path), let d = try? JSONEncoder().encode(SharedDB.shared.recs) {
             try? d.write(to: raw, options: .atomic)
         }
+        guard let back = try? Data(contentsOf: raw), let check = try? JSONDecoder().decode([String: Rec].self, from: back),
+              !check.isEmpty || SharedDB.shared.recs.isEmpty else { return }   // copia nuova non valida: le vecchie restano
         let olds = ((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0.hasPrefix("shared-") }.sorted()
         if olds.count > 30 {
             for f in olds.prefix(olds.count - 30) { try? fm.removeItem(at: dir.appendingPathComponent(f)) }
@@ -1112,29 +1191,147 @@ final class AppCore {
         return net.onlineIds.filter { store.peers[$0]?.admin == true }
     }
 
-    /// Consegna accessi e richieste di questo Mac ai Mac abilitati in rete.
-    /// completion(true) se almeno uno ha confermato di aver ricevuto tutto.
-    func flushToAdmins(completion: @escaping (Bool) -> Void) {
+    // MARK: - Consegna verificata prima del reset (revisione 3, punto 22)
+
+    private var ackWaiters: [String: (Set<String>) -> Void] = [:]
+
+    private func sendSaveAck(_ req: String, _ ids: [String], to peer: String) {
+        var h = WireHeader(type: "pack", fromId: myId, fromName: myName)
+        h.msgId = req
+        h.ids = ids
+        net.send(to: peer, header: h, fileURL: nil, label: "") { _ in }
+    }
+
+    /// Esito della consegna: verificato solo se un Mac abilitato conferma di aver SALVATO tutti gli elementi
+    /// (non basta la ricezione in rete). Un Mac abilitato con una versione vecchia non conferma: "non verificato".
+    struct FlushResult { var verified: Bool; var detail: [String] }
+
+    func flushToAdmins(completion: @escaping (FlushResult) -> Void) {
         let admins = onlineAdmins
-        guard !admins.isEmpty else { completion(false); return }
+        let isAdmin = PresenzeAdmin.shared.isAdmin
+        // chi è abilitato passa tutto il resoconto (accessi e richieste di tutti) all'altro Mac abilitato
+        var punches = myPunches(days: 62)
+        var absences = Array(Assenze.shared.mine.values)
+        if isAdmin {
+            let all = PresenzeAdmin.shared.all, ids = Set(all.map { $0.id })
+            punches = all + punches.filter { !ids.contains($0.id) }
+            let aa = Array(Assenze.shared.all.values), aids = Set(aa.map { $0.id })
+            absences = aa + absences.filter { !aids.contains($0.id) }
+        }
+        var detail: [String] = []
+        if !isAdmin {
+            let older = myPunches(days: nil).count - myPunches(days: 62).count
+            if older > 0 { detail.append("\(older) accessi più vecchi di 62 giorni non vengono ritrasmessi: se l'ufficio non li ha già ricevuti, dopo il reset non ci sono più.") }
+        }
+        guard !admins.isEmpty else {
+            detail.insert("Nessun Mac abilitato è in rete.", at: 0)
+            completion(FlushResult(verified: punches.isEmpty && absences.isEmpty, detail: detail))
+            return
+        }
+        let wantP = Set(punches.map { $0.id }), wantA = Set(absences.map { $0.id })
         var pending = admins.count
         var anyOK = false
-        for id in admins {
-            sendPunches(to: id) { [weak self] ok1 in
-                self?.sendAbsences(to: id) { ok2 in
-                    DispatchQueue.main.async {
-                        if ok1 && ok2 { anyOK = true }
-                        pending -= 1
-                        if pending == 0 { completion(anyOK) }
-                    }
-                }
+        var finished = false
+        func done(_ admin: String, _ ok: Bool, _ why: String?) {
+            if ok { anyOK = true } else if let w = why { detail.append(peerName(admin) + ": " + w) }
+            pending -= 1
+            if pending == 0 && !finished { finished = true; completion(FlushResult(verified: anyOK, detail: detail)) }
+        }
+        for admin in admins {
+            var gotP: Set<String>? = wantP.isEmpty ? [] : nil
+            var gotA: Set<String>? = wantA.isEmpty ? [] : nil
+            var closed = false
+            let check = {
+                guard !closed, let p = gotP, let a = gotA else { return }
+                closed = true
+                let ok = wantP.isSubset(of: p) && wantA.isSubset(of: a)
+                done(admin, ok, ok ? nil : "ha ricevuto ma non ha confermato il salvataggio di tutto")
+            }
+            if !wantP.isEmpty, let plain = try? JSONEncoder().encode(punches), let blob = PresenzeCrypto.encrypt(plain) {
+                let r = UUID().uuidString
+                ackWaiters[r] = { ids in gotP = ids; check() }
+                var h = WireHeader(type: "punch", fromId: myId, fromName: myName)
+                h.blob = blob
+                h.msgId = r
+                net.send(to: admin, header: h, fileURL: nil, label: "") { _ in }
+            }
+            if !wantA.isEmpty, let plain = try? JSONEncoder().encode(absences), let blob = PresenzeCrypto.encrypt(plain) {
+                let r = UUID().uuidString
+                ackWaiters[r] = { ids in gotA = ids; check() }
+                var h = WireHeader(type: "absreq", fromId: myId, fromName: myName)
+                h.blob = blob
+                h.msgId = r
+                net.send(to: admin, header: h, fileURL: nil, label: "") { _ in }
+            }
+            check()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 25) {
+                guard !closed else { return }
+                closed = true
+                done(admin, false, "nessuna conferma di salvataggio (spento, rete lenta o versione vecchia di Hyper+)")
             }
         }
     }
 
+    // MARK: - File ricevuti da togliere nel reset (revisione 3, punto 01)
+
+    /// Solo i file ricevuti e riconoscibili: dentro la cartella dei ricevuti, arrivati da altri, ancora uguali a come
+    /// sono arrivati (stessa dimensione; stessa data di modifica se registrata). Tutto il resto si conserva.
+    func receivedFilesForReset() -> (trash: [URL], kept: Int) {
+        let fm = FileManager.default
+        let root = URL(fileURLWithPath: store.settings.receiveFolder, isDirectory: true).standardizedFileURL.path + "/"
+        var trash: [URL] = [], seen = Set<String>(), kept = 0
+        for list in store.history.values {
+            for it in list where !it.outgoing && it.fileName != nil {
+                guard let p = it.filePath else { continue }
+                let u = URL(fileURLWithPath: p).standardizedFileURL
+                guard u.path.hasPrefix(root), !seen.contains(u.path), fm.fileExists(atPath: u.path) else { continue }
+                seen.insert(u.path)
+                var isDir: ObjCBool = false
+                fm.fileExists(atPath: u.path, isDirectory: &isDir)
+                let attrs = try? fm.attributesOfItem(atPath: u.path)
+                let size = (attrs?[.size] as? NSNumber)?.int64Value
+                let mtime = (attrs?[.modificationDate] as? Date)?.timeIntervalSince1970
+                var ok = !isDir.boolValue && size != nil && size == it.fileSize
+                if ok, let rec = it.recvMtime, let m = mtime { ok = abs(rec - m) < 2 }
+                else if ok, let m = mtime { ok = m <= it.date.addingTimeInterval(7 * 86400).timeIntervalSince1970 }   // modificato molto dopo: si tiene
+                if ok { trash.append(u) } else { kept += 1 }
+            }
+        }
+        return (trash, kept)
+    }
+
     /// Azzera questo Mac: nuova identità, niente chat, gruppi, foto, accessi, richieste, chiave del resoconto.
-    /// Restano pratiche e "Da fare" (dati dell'ufficio). Poi l'app si riavvia come nuova.
-    func resetThisMac(trashReceived: Bool) {
+    /// Restano pratiche e "Da fare" (dati dell'ufficio). Revisione 3, punti 01 e 21: prima si prepara e si verifica
+    /// fuori dalla cartella dei dati una copia dei soli dati da tenere; se qualcosa non torna il reset si ferma
+    /// prima di ogni operazione irreversibile. Dei ricevuti si cestinano solo i file indicati (mai la cartella).
+    /// nil = reset avviato; altrimenti il motivo per cui non si è fatto nulla.
+    static var resetStaging: URL {
+        return Store.shared.dir.deletingLastPathComponent().appendingPathComponent("Hyperplus-reset", isDirectory: true)
+    }
+
+    private var resetting = false
+
+    func resetThisMac(trashFiles: [URL]) -> String? {
+        let fm = FileManager.default
+        let db = SharedDB.shared
+        guard !db.loadFailed else { return "L'archivio delle pratiche non si legge: il reset è sospeso per non perderle. Ripristina prima una copia valida." }
+        // 1. copia dei soli dati da tenere (pratiche e Da fare, senza accessi), scritta, riletta e confrontata
+        let keep = db.recs.filter { $0.value.col != "timbrature" }
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.sortedKeys]
+        guard let data = try? enc.encode(keep) else { return "Non riesco a preparare la copia delle pratiche." }
+        let stage = AppCore.resetStaging
+        try? fm.removeItem(at: stage)
+        do { try fm.createDirectory(at: stage, withIntermediateDirectories: true) } catch { return "Non riesco a creare la copia di sicurezza: " + error.localizedDescription }
+        let staged = stage.appendingPathComponent("shared.json")
+        do { try data.write(to: staged, options: .atomic) } catch { return "Non riesco a scrivere la copia di sicurezza: " + error.localizedDescription }
+        guard let back = try? Data(contentsOf: staged), let check = try? JSONDecoder().decode([String: Rec].self, from: back),
+              let again = try? enc.encode(check), again == data, Set(check.keys) == Set(keep.keys) else {
+            try? fm.removeItem(at: stage)
+            return "La copia di sicurezza delle pratiche non corrisponde all'originale: reset annullato."
+        }
+        // 2. da qui niente più aggiornamenti in arrivo, poi le operazioni irreversibili
+        resetting = true
         for id in net.onlineIds {
             let h = WireHeader(type: "bye", fromId: myId, fromName: myName)
             net.send(to: id, header: h, fileURL: nil, label: "") { _ in }
@@ -1142,27 +1339,23 @@ final class AppCore {
         let center = UNUserNotificationCenter.current()
         center.removeAllPendingNotificationRequests()   // promemoria programmati
         center.removeAllDeliveredNotifications()
-        let fm = FileManager.default
-        if trashReceived {
-            try? fm.trashItem(at: URL(fileURLWithPath: store.settings.receiveFolder, isDirectory: true), resultingItemURL: nil)
+        for u in trashFiles where fm.fileExists(atPath: u.path) {
+            try? fm.trashItem(at: u, resultingItemURL: nil)   // uno per uno: la cartella e gli altri file restano
         }
-        // dati dell'ufficio: si tengono, senza gli accessi di chi lasciava la postazione
-        let keep = SharedDB.shared.recs.filter { $0.value.col != "timbrature" }
-        let shared = try? JSONEncoder().encode(keep)
-        // un attimo per far partire i "bye", poi via tutto e riavvio
+        // un attimo per far partire i "bye", poi via i dati personali, dentro la copia verificata e riavvio
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
             guard let self = self else { return }
             let dir = self.store.dir
             for f in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] {
                 try? fm.removeItem(at: dir.appendingPathComponent(f))
             }
-            if let d = shared { try? d.write(to: dir.appendingPathComponent("shared.json"), options: .atomic) }
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: "/bin/sh")
-            p.arguments = ["-c", "sleep 2; /usr/bin/open \"$0\"", Bundle.main.bundlePath]
-            try? p.run()
-            exit(0)   // niente salvataggi in uscita: i file sono già stati azzerati
+            try? fm.removeItem(at: Archivio.recoveryDir)   // copie di recupero con chat e accessi della postazione
+            let dst = dir.appendingPathComponent("shared.json")
+            if (try? fm.moveItem(at: staged, to: dst)) == nil { try? fm.copyItem(at: staged, to: dst) }
+            if let d = try? Data(contentsOf: dst), d == data { try? fm.removeItem(at: stage) }   // altrimenti resta per il recupero all'avvio
+            AppCore.relaunch()   // niente salvataggi in uscita: i file sono già stati azzerati
         }
+        return nil
     }
 
     func forgetPeer(_ id: String) {
@@ -1229,7 +1422,9 @@ final class AppCore {
         let content = UNMutableNotificationContent()
         content.title = "Promemoria · " + title(c)
         let who = it.outgoing ? "Tu" : it.fromName
-        content.body = who + ": " + (it.text ?? it.fileName.map { "📎 " + $0 } ?? "")
+        // le parti oscurate restano oscurate anche nel promemoria (punto 32)
+        content.body = who + ": " + (it.text.map { AppCore.hidingSpoilers($0) }
+            ?? (it.spoiler == true ? "📎 Allegato oscurato" : it.fileName.map { "📎 " + $0 }) ?? "")
         content.sound = UNNotificationSound.default
         content.userInfo = ["conv": c.key]
         let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
@@ -1251,15 +1446,22 @@ final class AppCore {
     }
 
     /// Invia i messaggi programmati scaduti (anche in ritardo, se il Mac era spento all'ora prevista).
+    /// Uno alla volta: si toglie dalla lista e si salva insieme all'invio in coda, così un'interruzione non perde i
+    /// successivi. Se la conversazione non esiste più il messaggio resta, sospeso, con il motivo (punto 27).
     func sendDueScheduled() {
         let now = Date()
-        let due = store.scheduled.filter { $0.at <= now }
-        guard !due.isEmpty else { return }
-        store.scheduled.removeAll { $0.at <= now }
-        for m in due {
-            if let c = ConvRef(key: m.convKey) { sendText(m.text, to: c, replyTo: m.replyTo) }
+        for m in store.scheduled where m.at <= now && m.sospeso == nil {
+            guard let c = ConvRef(key: m.convKey), ChatWindowController.convExists(c), !recipients(for: c).isEmpty else {
+                if let i = store.scheduled.firstIndex(where: { $0.id == m.id }) {
+                    store.scheduled[i].sospeso = "la conversazione non esiste più o non ha destinatari"
+                    store.save()
+                    notifySimple(title: "Messaggio programmato sospeso", body: "\u{201C}" + String(AppCore.hidingSpoilers(m.text).prefix(60)) + "\u{201D}: la conversazione non esiste più.")
+                }
+                continue
+            }
+            store.scheduled.removeAll { $0.id == m.id }
+            sendText(m.text, to: c, replyTo: m.replyTo)   // salva storico, coda e programmati insieme
         }
-        changed()
     }
 
     // MARK: - Modifica, eliminazione e messaggi fissati
@@ -1270,7 +1472,8 @@ final class AppCore {
     func editMessage(_ itemId: String, in c: ConvRef, text: String) {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
-        sendMessageOp("edit", itemId, in: c) { h in h.text = t }
+        let cur = store.history[c.key]?.first(where: { $0.id == itemId })?.editRev ?? 0
+        sendMessageOp("edit", itemId, in: c) { h in h.text = t; h.rev = cur + 1 }
     }
 
     func deleteMessage(_ itemId: String, in c: ConvRef) {
@@ -1298,6 +1501,12 @@ final class AppCore {
         let items = ids.compactMap { id in list.first { $0.id == id } }
         guard items.count == ids.count, items.allSatisfy({ $0.outgoing && $0.fromId == myId && $0.text != nil && $0.deleted != true })
         else { return }
+        // ricontrollo al momento dell'unione: i messaggi assorbiti non devono avere risposte (arrivate nel frattempo, punto 53)
+        let absorbed = Set(ids.dropFirst())
+        if list.contains(where: { $0.replyTo.map { absorbed.contains($0) } ?? false }) {
+            alert("Uno dei messaggi da unire ha ricevuto una risposta: l'unione non si fa, per non staccare la risposta dal suo messaggio.")
+            return
+        }
         let joined = items.compactMap { $0.text }.joined(separator: "\n")
         sendMessageOp("merge", ids[0], in: c) { h in h.text = joined; h.ids = Array(ids.dropFirst()) }
     }
@@ -1305,6 +1514,22 @@ final class AppCore {
     /// Oscura (o rende visibile) un mio allegato per chi lo riceve.
     func setSpoiler(_ itemId: String, in c: ConvRef, _ on: Bool) {
         sendMessageOp("spoil", itemId, in: c) { h in h.pin = on }
+    }
+
+    /// Nome di file sicuro: niente "/" o ":" (un titolo "Cantiere A/B" creerebbe una sottocartella), niente punto iniziale.
+    static func safeFileName(_ s: String) -> String {
+        var t = s.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+            .replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
+        while t.hasPrefix(".") { t.removeFirst() }
+        if t.isEmpty { t = "documento" }
+        return String(t.prefix(180))
+    }
+
+    /// File temporaneo in una cartella propria (due esportazioni con lo stesso nome non si sovrascrivono: punto 36).
+    static func tempFile(_ name: String) -> URL {
+        let d = FileManager.default.temporaryDirectory.appendingPathComponent("hyperplus-" + UUID().uuidString, isDirectory: true)
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        return d.appendingPathComponent(safeFileName(name))
     }
 
     /// Testo con le parti ||oscurate|| sostituite (notifiche, anteprime, barra dei fissati).
@@ -1334,7 +1559,8 @@ final class AppCore {
         var pendingOriginal = Set<String>()
         if type == "edit" || type == "delete" || type == "merge" || type == "spoil" {
             for i in store.queue.indices where store.queue[i].itemId == itemId {
-                pendingOriginal.insert(store.queue[i].peerId)
+                // invio già in corso: la copia in viaggio è quella vecchia, quindi l'operazione parte a parte (punto 17)
+                if !sending.contains(store.queue[i].id) { pendingOriginal.insert(store.queue[i].peerId) }
                 if type == "edit" || type == "merge" { store.queue[i].header.text = h.text }
                 if type == "spoil" { store.queue[i].header.spoiler = h.pin == true ? true : nil }
             }
@@ -1367,10 +1593,17 @@ final class AppCore {
         guard let id = h.msgId else { return }
         if h.type == "merge", let gone = h.ids {
             store.history[convKey]?.removeAll { gone.contains($0.id) && $0.fromId == author && $0.id != id }
+            var ab = store.settings.absorbedIds ?? []
+            ab.append(contentsOf: gone.filter { !ab.contains($0) })
+            if ab.count > 2000 { ab.removeFirst(ab.count - 2000) }
+            store.settings.absorbedIds = ab
         }
+        let oldTasks = store.history[convKey]?.first(where: { $0.id == id }).flatMap { it in it.text.map { taskLines($0, convKey: convKey) } } ?? []
         updateItem(convKey, id) { it in
             switch h.type {
             case "edit", "merge":
+                // modifica più vecchia di quella già applicata (arrivata fuori ordine): si ignora (punto 53)
+                if let r = h.rev, let cur = it.editRev, r <= cur { break }
                 if it.deleted != true, let t = h.text {
                     // chi legge vede le differenze rispetto al testo che aveva visto (finché non conferma)
                     if !it.outgoing && h.type == "edit" && t != it.text {
@@ -1380,10 +1613,22 @@ final class AppCore {
                     if it.outgoing { it.editSeenBy = nil }
                     it.text = t
                     it.edited = true
+                    it.editRev = h.rev ?? ((it.editRev ?? 0) + 1)
+                    // spunte degli incarichi: restano solo sulla stessa riga (stessa persona, stesso testo); mai a terzi (punto 06)
+                    if let done = it.tasksDone, !done.isEmpty {
+                        let newTasks = AppCore.shared.taskLines(t, convKey: convKey)
+                        var keep: [Int] = []
+                        for d in done {
+                            guard let o = oldTasks.first(where: { $0.line == d }) else { continue }
+                            if let n = newTasks.first(where: { $0.who == o.who && $0.text == o.text && !keep.contains($0.line) }) { keep.append(n.line) }
+                        }
+                        it.tasksDone = keep.isEmpty ? nil : keep.sorted()
+                    }
                 }
             case "task":
+                // spunta valida solo se la manda la persona a cui è assegnata quella riga (chi esegue, non l'autore: punto 06)
                 guard let t = it.text, let line = Int(h.text ?? ""),
-                      AppCore.shared.taskLines(t).contains(where: { $0.line == line && $0.who == author }) else { break }
+                      AppCore.shared.taskLines(t, convKey: convKey).contains(where: { $0.line == line && $0.who == h.fromId }) else { break }
                 var d = it.tasksDone ?? []
                 d.removeAll { $0 == line }
                 if h.pin == true { d.append(line) }
@@ -1418,7 +1663,7 @@ final class AppCore {
         for h in ops { applyMessageOp(h) }
     }
 
-    func sendFiles(_ urls: [URL], to c: ConvRef, spoiler: Bool = false, quote: String? = nil, quoteOf: String? = nil) {
+    func sendFiles(_ urls: [URL], to c: ConvRef, spoiler: Bool = false, quote: String? = nil, quoteOf: String? = nil, replyTo: String? = nil) {
         for url in urls {
             var isDir: ObjCBool = false
             guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) else { continue }
@@ -1426,18 +1671,19 @@ final class AppCore {
                 zipFolder(url) { [weak self] zip in
                     guard let self = self else { return }
                     if let zip = zip {
-                        self.sendFile(zip, to: c, spoiler: spoiler, quote: quote, quoteOf: quoteOf)
+                        self.sendFile(zip, to: c, spoiler: spoiler, quote: quote, quoteOf: quoteOf, replyTo: replyTo)
                     } else {
                         self.alert("Impossibile comprimere la cartella \"\(url.lastPathComponent)\".")
                     }
                 }
             } else {
-                sendFile(url, to: c, spoiler: spoiler, quote: quote, quoteOf: quoteOf)
+                sendFile(url, to: c, spoiler: spoiler, quote: quote, quoteOf: quoteOf, replyTo: replyTo)
             }
         }
     }
 
-    private func sendFile(_ url: URL, to c: ConvRef, spoiler: Bool = false, quote: String? = nil, quoteOf: String? = nil) {
+    /// replyTo: allegato mandato da un thread, che resta in quel thread anche per chi lo riceve (punto 54).
+    private func sendFile(_ url: URL, to c: ConvRef, spoiler: Bool = false, quote: String? = nil, quoteOf: String? = nil, replyTo: String? = nil) {
         let rcpts = recipients(for: c)
         let msgId = UUID().uuidString
         let now = Date()
@@ -1449,9 +1695,11 @@ final class AppCore {
         if spoiler { item.spoiler = true }
         item.quote = quote
         item.quoteOf = quoteOf
+        item.replyTo = replyTo
         append(item, to: c)
         for p in rcpts {
             var h = WireHeader(type: "file", fromId: myId, fromName: myName)
+            h.replyTo = replyTo
             h.conv = c
             h.msgId = msgId
             h.fileName = url.lastPathComponent
@@ -1488,7 +1736,26 @@ final class AppCore {
     }
 
     /// Invia subito se il destinatario è in rete, altrimenti mette in coda.
-    private func deliver(_ q: QueuedSend) {
+    private func deliver(_ q0: QueuedSend) {
+        var q = q0
+        // versione del file: si fissa alla presa in carico; se poi il file cambia, quell'invio non parte (punto 25)
+        if let path = q.filePath, let at = try? FileManager.default.attributesOfItem(atPath: path) {
+            let size = (at[.size] as? NSNumber)?.int64Value ?? -1
+            let mt = (at[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+            if q.srcSize == nil {
+                q.srcSize = size; q.srcMtime = mt
+                if let i = store.queue.firstIndex(where: { $0.id == q.id }) { store.queue[i] = q; store.saveQueue() }
+            } else if q.srcSize != size || abs((q.srcMtime ?? 0) - mt) > 0.001 {
+                store.queue.removeAll { $0.id == q.id }
+                store.saveQueue()
+                updateItem(q.convKey, q.itemId) { $0.lost = ($0.lost ?? 0) + 1 }
+                notifySimple(title: "Invio non eseguito",
+                             body: (q.header.fileName ?? "Il file") + " è cambiato dopo l'invio: a " + peerName(q.peerId)
+                                + " non è stato mandato, per non consegnare una versione diversa. Rimandalo se serve.")
+                changed()
+                return
+            }
+        }
         if let path = q.filePath, !FileManager.default.fileExists(atPath: path) {
             // file originale spostato o cancellato: l'invio non è più possibile, lo si segna nella chat
             store.queue.removeAll { $0.id == q.id }
@@ -1501,6 +1768,12 @@ final class AppCore {
             return
         }
         guard !sending.contains(q.id) else { return }
+        // l'invio si annota su disco PRIMA del primo tentativo (revisione 3, punto 26): se l'app si chiude a metà,
+        // al riavvio riparte con la stessa identità (il destinatario scarta i doppioni per id del messaggio)
+        if !store.queue.contains(where: { $0.id == q.id }) {
+            store.queue.append(q)
+            store.saveQueue()
+        }
         sending.insert(q.id)
         sendingItems[q.id] = q.itemId
         let url = q.filePath.map { URL(fileURLWithPath: $0) }
@@ -1518,9 +1791,9 @@ final class AppCore {
             if ok {
                 self.store.queue.removeAll { $0.id == q.id }
                 self.updateItem(q.convKey, q.itemId) { $0.delivered += 1 }
-            } else {
-                self.enqueue(q)
             }
+            // se è fallito la voce resta in coda così com'è ORA (aggiornata da una modifica, o tolta da un'eliminazione):
+            // non si rimette la copia vecchia (punto 17)
             self.changed()
         }
     }
@@ -1588,6 +1861,7 @@ final class AppCore {
     }
 
     private func handle(_ h: WireHeader) {
+        if resetting { return }
         touchPeer(h)
         if h.type == "typing" { Typing.shared.receive(h); return }
         if h.type == "bcur" || h.type == "bpres" { Pinboard.shared.receive(h); return }   // cursori: niente salvataggio   // niente salvataggio né ridisegno completo
@@ -1635,9 +1909,12 @@ final class AppCore {
         case "edit", "delete", "pin", "react", "merge", "spoil", "task":
             applyMessageOp(h)
         case "editseen":
+            // vale solo per la modifica attuale (punto 07); si registra l'id di chi conferma
             if let id = h.msgId { updateItem(convOf(h).key, id) { it in
+                guard h.rev == nil || h.rev == (it.editRev ?? 0) else { return }
+                if h.rev == nil && (it.editRev ?? 0) > 1 { return }   // conferma di una versione vecchia senza numero
                 var w = it.editSeenBy ?? []
-                if !w.contains(h.fromName) { w.append(h.fromName) }
+                if !w.contains(h.fromId) { w.append(h.fromId) }
                 it.editSeenBy = w
             } }
         case "knock", "five", "token", "tokstat":
@@ -1655,7 +1932,12 @@ final class AppCore {
         case "bitem", "bpres", "bcur":
             Pinboard.shared.receive(h)
         case "punch":
-            if let b = h.blob { PresenzeAdmin.shared.receive(b) }
+            if let b = h.blob {
+                let saved = PresenzeAdmin.shared.receive(b)
+                if let r = h.msgId { sendSaveAck(r, saved, to: h.fromId) }   // conferma di ciò che è davvero su disco
+            }
+        case "pack":
+            if let r = h.msgId, let w = ackWaiters.removeValue(forKey: r) { w(Set(h.ids ?? [])) }
         case "punchfix":
             receivePunchFix(h)
         case "absreq":
@@ -1680,6 +1962,7 @@ final class AppCore {
     }
 
     private func handleFile(_ h: WireHeader, _ url: URL) {
+        if resetting { try? FileManager.default.removeItem(at: url); return }
         touchPeer(h)
         if let l = h.live {   // messaggio grafico
             LiveMessages.receiveZip(h, l, url)
@@ -1705,9 +1988,11 @@ final class AppCore {
                             fromName: h.fromName, text: nil, fileName: url.lastPathComponent,
                             filePath: url.path, fileSize: h.fileSize, outgoing: false)
         var it2 = item
+        it2.recvMtime = ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date)?.timeIntervalSince1970
         if h.spoiler == true { it2.spoiler = true }
         it2.quote = h.quote
         it2.quoteOf = h.quoteOf
+        it2.replyTo = h.replyTo
         receivedItem(it2, in: c, body: h.spoiler == true ? "📎 Allegato oscurato" : "📎 " + url.lastPathComponent,
                      filePath: h.spoiler == true ? nil : url.path)
         flushPendingOps(item.id)
@@ -1716,6 +2001,7 @@ final class AppCore {
 
     /// Il mittente ritenta se non riceve la conferma: se il messaggio era già arrivato, non va mostrato di nuovo.
     private func alreadyReceived(_ h: WireHeader, in c: ConvRef) -> Bool {
+        if let id = h.msgId, (store.settings.absorbedIds ?? []).contains(id) { return true }   // già unito in un altro
         guard let id = h.msgId, let list = store.history[c.key] else { return false }
         return list.contains { !$0.outgoing && $0.id == id && $0.fromId == h.fromId }
     }
@@ -1803,11 +2089,14 @@ final class AppCore {
         let full = myName.lowercased()
         let first = full.components(separatedBy: .whitespaces).first ?? full
         for n in Set([full, first, "tutti"]) where !n.isEmpty {
-            if let r = t.range(of: "@" + n) {
+            // tutte le occorrenze, non solo la prima ("@Marianna e @Maria": punto 08)
+            var from = t.startIndex
+            while let r = t.range(of: "@" + n, range: from..<t.endIndex) {
                 // la menzione deve finire lì (non "@giuliano" per "@giulio")
                 if r.upperBound == t.endIndex { return true }
                 let next = t[r.upperBound]
                 if !next.isLetter && !next.isNumber { return true }
+                from = r.upperBound
             }
         }
         return false
@@ -1816,29 +2105,35 @@ final class AppCore {
     // MARK: - Incarichi in un messaggio
 
     /// Righe che iniziano con "@nome": incarichi (se sono almeno due). who = id della persona (nil se non riconosciuta).
-    func taskLines(_ text: String) -> [(line: Int, who: String?, text: String)] {
-        let people: [(String, String)] = [(myId, myName)] + store.peers.keys.map { ($0, peerName($0)) }
+    func taskLines(_ text: String, convKey: String? = nil) -> [(line: Int, who: String?, text: String)] {
+        // solo chi partecipa alla conversazione; due persone con lo stesso nome = assegnazione ambigua (punto 08)
+        var ids = Array(store.peers.keys)
+        if let k = convKey, let c = ConvRef(key: k) { ids = recipients(for: c) }
+        let people: [(String, String)] = [(myId, myName)] + ids.filter { $0 != myId }.map { ($0, peerName($0)) }
         var out: [(line: Int, who: String?, text: String)] = []
         for (i, l) in text.components(separatedBy: "\n").enumerated() {
             let t = l.trimmingCharacters(in: .whitespaces)
             guard t.hasPrefix("@"), t.count > 2 else { continue }
             let low = String(t.dropFirst()).lowercased()
-            var who: String? = nil, best = 0
+            var who: String? = nil, best = 0, ambiguous = false
             for (id, name) in people {
                 let full = name.lowercased(), first = full.components(separatedBy: " ").first ?? full
-                for cand in [full, first] where !cand.isEmpty && cand.count > best && low.hasPrefix(cand) {
+                for cand in [full, first] where !cand.isEmpty && cand.count >= best && low.hasPrefix(cand) {
                     let rest = low.dropFirst(cand.count)
-                    if rest.isEmpty || !(rest.first!.isLetter || rest.first!.isNumber) { who = id; best = cand.count }
+                    guard rest.isEmpty || !(rest.first!.isLetter || rest.first!.isNumber) else { continue }
+                    if cand.count == best && who != nil && who != id { ambiguous = true; continue }
+                    if cand.count > best { ambiguous = false }
+                    who = id; best = cand.count
                 }
             }
-            out.append((i, who, t))
+            out.append((i, ambiguous ? nil : who, t))
         }
         return out.count >= 2 ? out : []
     }
 
     func toggleTask(_ itemId: String, line: Int, in c: ConvRef) {
         guard let it = store.history[c.key]?.first(where: { $0.id == itemId }), let t = it.text,
-              taskLines(t).contains(where: { $0.line == line && $0.who == myId }) else { return }
+              taskLines(t, convKey: c.key).contains(where: { $0.line == line && $0.who == myId }) else { return }
         let done = (it.tasksDone ?? []).contains(line)
         sendMessageOp("task", itemId, in: c) { h in h.text = "\(line)"; h.pin = !done }
     }
@@ -1851,6 +2146,7 @@ final class AppCore {
         var h = WireHeader(type: "editseen", fromId: myId, fromName: myName)
         h.conv = c
         h.msgId = itemId
+        h.rev = it.editRev
         if c.kind == .group { h.group = store.groups[c.id] }
         queueExtra(h, to: it.fromId, conv: c)
     }
@@ -1897,7 +2193,13 @@ final class AppCore {
     func sendReads(_ c: ConvRef) {
         guard var list = store.history[c.key] else { return }
         var bySender: [String: [String]] = [:]
-        for i in list.indices where !list[i].outgoing && list[i].readSent != true && list[i].system != true {
+        // solo i messaggi della vista aperta: le risposte di un thread si confermano quando si apre il thread (punto 18)
+        let root = visibleConvKey == c.key ? visibleThread : nil
+        func shown(_ it: ChatItem) -> Bool {
+            if let r = root { return it.id == r || it.replyTo == r }
+            return it.replyTo == nil
+        }
+        for i in list.indices where !list[i].outgoing && list[i].readSent != true && list[i].system != true && shown(list[i]) {
             bySender[list[i].fromId, default: []].append(list[i].id)
             list[i].readSent = true
         }
@@ -1944,14 +2246,24 @@ final class AppCore {
         if let e = old {
             if e.version > g.version { return }
             if e.version == g.version {
-                // due modifiche contemporanee: vince sempre la stessa su tutti i Mac
-                if e.members.sorted().joined() >= g.members.sorted().joined() { return }
+                // due modifiche contemporanee: vince sempre la stessa su tutti i Mac (membri e nome, punto 28)
+                let ke = e.members.sorted().joined(separator: ",") + "|" + e.name
+                let kg = g.members.sorted().joined(separator: ",") + "|" + g.name
+                if ke >= kg { return }
             }
+        } else if let left = store.settings.leftGroups?[g.id], g.version <= left {
+            return   // composizione vecchia arrivata in ritardo: il gruppo lasciato non ricompare (punto 28)
         }
         if g.members.contains(myId) {
             store.groups[g.id] = g
+            store.settings.leftGroups?.removeValue(forKey: g.id)   // nuovo invito, successivo all'uscita
             if let who = by { groupNote(g, old: old, by: who) }
         } else {
+            if old != nil || store.settings.leftGroups?[g.id] != nil {
+                var l = store.settings.leftGroups ?? [:]
+                l[g.id] = max(l[g.id] ?? 0, g.version)
+                store.settings.leftGroups = l
+            }
             store.groups.removeValue(forKey: g.id)   // sono stato tolto dal gruppo
         }
     }
@@ -2015,6 +2327,9 @@ final class AppCore {
         guard var g = store.groups[id] else { return }
         g.members.removeAll { $0 == myId }
         g.version += 1
+        var l = store.settings.leftGroups ?? [:]
+        l[id] = g.version
+        store.settings.leftGroups = l
         store.groups.removeValue(forKey: id)
         store.unread.remove(ConvRef(kind: .group, id: id).key)
         broadcastGroup(g, to: Set(g.members))
@@ -2057,16 +2372,18 @@ final class AppCore {
     /// Messaggio ricevuto da un'altra funzione (votazioni): suono, notifica, non letti.
     func receivedExtra(_ item: ChatItem, in c: ConvRef, body: String) {
         receivedItem(item, in: c, body: body, filePath: nil)
+        flushPendingOps(item.id)   // fissato/eliminato/reazioni arrivati prima del pacchetto (punto 10)
         changed()
     }
 
     /// Messaggio grafico: anteprima in chat per chi lo manda, pacchetto .zip per gli altri.
-    func sendLive(id: String, preview: URL, zip: URL, to c: ConvRef, quote: String?, quoteOf: String?) {
+    func sendLive(id: String, preview: URL, zip: URL, to c: ConvRef, replyTo: String? = nil, quote: String?, quoteOf: String?) {
         let rcpts = recipients(for: c)
         let msgId = UUID().uuidString
         var item = ChatItem(id: msgId, date: Date(), fromId: myId, fromName: myName, text: nil,
                             fileName: "Messaggio grafico.png", filePath: preview.path, fileSize: nil, outgoing: true)
         item.liveId = id
+        item.replyTo = replyTo
         item.quote = quote
         item.quoteOf = quoteOf
         item.total = rcpts.count
@@ -2078,6 +2395,7 @@ final class AppCore {
             h.date = item.date
             h.fileName = zip.lastPathComponent
             h.live = id
+            h.replyTo = replyTo
             h.quote = quote
             h.quoteOf = quoteOf
             if c.kind == .group { h.group = store.groups[c.id] }

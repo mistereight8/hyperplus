@@ -9,11 +9,25 @@ enum Consegne {
     static func due(_ r: Rec) -> Date? {
         let d = SharedDB.val(r, "consegna")
         guard !d.isEmpty, let day = DateText.iso.date(from: d) else { return nil }
-        var h = 18, m = 0
-        let o = SharedDB.val(r, "oraConsegna").replacingOccurrences(of: ".", with: ":")
-        let p = o.split(separator: ":").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
-        if let hh = p.first, hh >= 0, hh < 24 { h = hh; m = p.count > 1 ? min(max(p[1], 0), 59) : 0 }
-        return Calendar.current.date(bySettingHour: h, minute: m, second: 0, of: day)
+        let t = time(r) ?? (18, 0)   // ora assente o non valida: le 18:00 (quella non valida è segnalata)
+        return Calendar.current.date(bySettingHour: t.0, minute: t.1, second: 0, of: day)
+    }
+
+    /// Ora di consegna letta in modo rigoroso: "9", "9:30", "09.30". nil se assente o non valida (punto 48).
+    static func time(_ r: Rec) -> (Int, Int)? {
+        let o = SharedDB.val(r, "oraConsegna").trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ".", with: ":")
+        guard !o.isEmpty else { return nil }
+        let parts = o.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count <= 2, let h = Int(parts[0]), (0..<24).contains(h) else { return nil }
+        if parts.count == 2 {
+            guard parts[1].count == 2, let m = Int(parts[1]), (0..<60).contains(m) else { return nil }
+            return (h, m)
+        }
+        return (h, 0)
+    }
+
+    static func badTime(_ r: Rec) -> Bool {
+        return !SharedDB.val(r, "oraConsegna").trimmingCharacters(in: .whitespaces).isEmpty && time(r) == nil
     }
 
     /// "14/18" → (14, 18)
@@ -43,21 +57,23 @@ enum Consegne {
         guard let d = due(r) else { return "" }
         var t = remaining(d)
         if let (a, b) = progress(r) { t += "  ·  \(a)/\(b) elaborati" }
+        if badTime(r) { t += "  ·  ora non valida: considerate le 18:00" }
         return t
     }
 
     /// Consegne dei prossimi giorni (pratiche e Da fare), dalla più vicina.
-    static func upcoming(days: Int = 14) -> [(name: String, due: Date, progress: (Int, Int)?)] {
+    static func upcoming(days: Int = 14) -> [(name: String, due: Date, progress: (Int, Int)?, col: String, id: String)] {
         let now = Date(), limit = now.addingTimeInterval(Double(days) * 86400)
-        var out: [(name: String, due: Date, progress: (Int, Int)?)] = []
+        var out: [(name: String, due: Date, progress: (Int, Int)?, col: String, id: String)] = []
         let sp = AppCore.shared.isSP
         for col in ["pratiche", "todo"] where col != "pratiche" || sp {
             for r in SharedDB.shared.records(col, deleted: false) {
                 guard let d = due(r), d > now.addingTimeInterval(-86400), d < limit else { continue }
                 if col == "todo" && SharedDB.val(r, "fatto") == "1" { continue }
+                if col == "pratiche" && Pratica.closed(r) { continue }   // come negli avvisi
                 let n = col == "pratiche" ? [SharedDB.val(r, "nome"), SharedDB.val(r, "progetto")].filter { !$0.isEmpty }.joined(separator: " · ")
                                           : SharedDB.val(r, "lavoro")
-                out.append((n.isEmpty ? "Consegna" : n, d, progress(r)))
+                out.append((n.isEmpty ? "Consegna" : n, d, progress(r), col, r.id))
             }
         }
         return out.sorted { $0.due < $1.due }

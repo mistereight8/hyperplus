@@ -55,6 +55,7 @@ enum SystemVolume {
     struct State {
         let volume: Int
         let muted: Bool
+        var setTo: Int? = nil   // volume impostato dall'app (si ripristina solo se è ancora quello, punto 52)
     }
 
     @discardableResult
@@ -67,14 +68,18 @@ enum SystemVolume {
     static func ensureAtLeast(_ minimum: Int) -> State? {
         guard let v = run("output volume of (get volume settings)"),
               let m = run("output muted of (get volume settings)") else { return nil }
-        let state = State(volume: Int(v.int32Value), muted: m.booleanValue)
+        var state = State(volume: Int(v.int32Value), muted: m.booleanValue)
         guard state.muted || state.volume < minimum else { return nil }
         if state.volume < minimum { run("set volume output volume \(minimum)") }
         if state.muted { run("set volume without output muted") }
+        state.setTo = run("output volume of (get volume settings)").map { Int($0.int32Value) }
         return state
     }
 
+    /// Ripristina solo se nel frattempo nessuno ha toccato il volume o il muto.
     static func restore(_ s: State) {
+        guard let now = run("output volume of (get volume settings)"), let mu = run("output muted of (get volume settings)") else { return }
+        guard !mu.booleanValue, s.setTo == nil || Int(now.int32Value) == s.setTo else { return }
         run("set volume output volume \(s.volume)")
         if s.muted { run("set volume with output muted") }
     }

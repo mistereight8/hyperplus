@@ -22,9 +22,9 @@ enum LiveMessages {
     }
 
     /// Prepara il pacchetto e lo manda nella conversazione.
-    static func send(_ board: BoardView, to c: ConvRef, quote: String?, quoteOf: String?) {
+    static func send(_ board: BoardView, to c: ConvRef, replyTo: String?, quote: String?, quoteOf: String?, done: @escaping (Bool) -> Void) {
         let items = board.items.filter { $0.deleted != true }
-        guard !items.isEmpty else { return }
+        guard !items.isEmpty else { done(false); return }
         let id = UUID().uuidString
         let dir = base.appendingPathComponent(id, isDirectory: true)
         let fm = FileManager.default
@@ -47,32 +47,55 @@ enum LiveMessages {
             var ok = false
             do { try p.run(); p.waitUntilExit(); ok = p.terminationStatus == 0 } catch {}
             DispatchQueue.main.async {
-                if ok { AppCore.shared.sendLive(id: id, preview: dir.appendingPathComponent("anteprima.png"), zip: zip, to: c, quote: quote, quoteOf: quoteOf) }
-                else { AppCore.shared.alert("Non riesco a preparare il messaggio grafico.") }
+                let prev = dir.appendingPathComponent("anteprima.png")
+                let ready = ok && FileManager.default.fileExists(atPath: prev.path)
+                if ready { AppCore.shared.sendLive(id: id, preview: prev, zip: zip, to: c, replyTo: replyTo, quote: quote, quoteOf: quoteOf) }
+                done(ready)
             }
         }
     }
 
+    /// Importazione verificata (revisione 3, punto 09): si estrae in una cartella temporanea, si controlla che ci siano
+    /// composizione e anteprima, poi si sposta al suo posto. Una cartella rimasta a metà non conta come "già ricevuto".
     static func receiveZip(_ h: WireHeader, _ id: String, _ zip: URL) {
+        let fm = FileManager.default
         let dir = base.appendingPathComponent(id, isDirectory: true)
-        if FileManager.default.fileExists(atPath: dir.path) { try? FileManager.default.removeItem(at: zip); return }   // invio ritentato
+        func complete(_ d: URL) -> Bool {
+            return fm.fileExists(atPath: d.appendingPathComponent("anteprima.png").path)
+                && fm.fileExists(atPath: d.appendingPathComponent("composizione.json").path)
+        }
+        if complete(dir) && AppCore.shared.store.history.values.contains(where: { $0.contains { $0.liveId == id } }) {
+            try? fm.removeItem(at: zip); return   // invio ritentato di un messaggio già importato
+        }
         let c = AppCore.shared.convOf(h)
+        let tmp = base.appendingPathComponent("arrivo-" + UUID().uuidString, isDirectory: true)
         DispatchQueue.global(qos: .userInitiated).async {
-            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try? fm.createDirectory(at: tmp, withIntermediateDirectories: true)
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
-            p.arguments = ["-x", "-k", zip.path, dir.path]
+            p.arguments = ["-x", "-k", zip.path, tmp.path]
             var ok = false
             do { try p.run(); p.waitUntilExit(); ok = p.terminationStatus == 0 } catch {}
-            try? FileManager.default.removeItem(at: zip)
+            ok = ok && complete(tmp)
+            if ok {
+                try? fm.removeItem(at: dir)
+                ok = (try? fm.moveItem(at: tmp, to: dir)) != nil
+            }
+            if ok { try? fm.removeItem(at: zip) } else { try? fm.removeItem(at: tmp) }   // lo zip resta nei ricevuti per il recupero
             DispatchQueue.main.async {
-                guard ok else { return }
+                guard ok else {
+                    AppCore.shared.notifySimple(title: "Messaggio grafico non importato",
+                                                body: "Da " + h.fromName + ": il pacchetto non è completo. Il file è rimasto nei ricevuti.")
+                    return
+                }
                 let prev = dir.appendingPathComponent("anteprima.png")
                 var item = ChatItem(id: h.msgId ?? UUID().uuidString, date: h.date ?? Date(), fromId: h.fromId, fromName: h.fromName, text: nil,
                                     fileName: "Messaggio grafico.png", filePath: prev.path, fileSize: nil, outgoing: false)
                 item.liveId = id
+                item.replyTo = h.replyTo
                 item.quote = h.quote
                 item.quoteOf = h.quoteOf
+                guard !(AppCore.shared.store.history[c.key] ?? []).contains(where: { $0.id == item.id }) else { return }
                 AppCore.shared.receivedExtra(item, in: c, body: "✎ Messaggio grafico")
             }
         }

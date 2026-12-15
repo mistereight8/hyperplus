@@ -91,7 +91,15 @@ installata, oppure con una chiavetta o una cartella condivisa.
 - Nessuna cifratura dei dati in transito: pensata per la rete interna e fidata dell'ufficio.
 - I nomi dei computer sono dichiarati da chi li usa e non vengono verificati.
 - Un file in coda viene letto dal percorso originale al momento dell'invio: se lo sposti o lo cancelli
-  prima che il destinatario torni in rete, quell'invio salta.
+  prima che il destinatario torni in rete, quell'invio salta. Se lo **modifichi** dopo averlo mandato,
+  l'invio a chi non l'ha ancora ricevuto non parte (avviso + "non inviato" sotto il messaggio): così nessuno
+  riceve una versione diversa da quella mandata. Va rimandato a mano.
+- Archivi illeggibili: il file originale si copia in `~/Library/Application Support/Hyperplus-Recupero` e
+  non viene più sovrascritto; Hyper+ propone di ripristinare l'ultima copia valida (`*.ultima-valida`).
+- "Letto" vuol dire che il messaggio era nella vista aperta (chat principale o thread), non che è stato
+  davvero guardato. Le risposte in un thread si confermano quando si apre il thread.
+- Voto "al buio": i risultati si vedono alla chiusura o quando hanno votato tutti, e l'app non mostra chi
+  ha votato cosa; ma ogni voto parte dal Mac di chi vota, quindi non è anonimo in senso tecnico.
 - Lo storico delle chat è salvato su ciascun Mac (`~/Library/Application Support/Hyperplus`), non è condiviso.
 - Se la rete isola i dispositivi tra loro (Wi-Fi "ospiti", VLAN separate) i computer non si trovano.
 

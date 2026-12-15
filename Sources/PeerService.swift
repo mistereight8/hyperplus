@@ -39,9 +39,11 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
         set { folderLock.lock(); _receiveFolder = newValue; folderLock.unlock() }
     }
 
-    var onlineIds: Set<String> { return Set(seen.keys) }
+    var onlineIds: Set<String> { return Set(seen.keys).union(stale) }
+    /// Colleghi visti dalla ricerca precedente, in attesa di essere ritrovati da quella nuova (punto 51).
+    private var stale = Set<String>()
 
-    func isOnline(_ id: String) -> Bool { return seen[id] != nil }
+    func isOnline(_ id: String) -> Bool { return seen[id] != nil || stale.contains(id) }
 
     func start() {
         startListener()
@@ -73,23 +75,38 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
 
     // MARK: - Ricerca degli altri computer
 
+    /// Nuova ricerca: i conteggi ripartono da zero (quelli del browser vecchio potevano restare sbilanciati);
+    /// chi era in rete resta tale per 10 secondi, poi, se non è ricomparso, risulta fuori rete.
     private func startBrowser() {
         browser?.stop()
+        stale.formUnion(seen.keys)
+        seen = [:]
         let b = NetServiceBrowser()
         b.delegate = self
         browser = b
         b.searchForServices(ofType: PeerService.serviceType + ".", inDomain: "local.")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+            guard let self = self, self.browser === b else { return }
+            let gone = self.stale
+            self.stale = []
+            for id in gone where self.seen[id] == nil { self.onLost?(id) }
+        }
     }
 
     func netServiceBrowser(_ browser: NetServiceBrowser, didFind service: NetService, moreComing: Bool) {
+        guard browser === self.browser else { return }   // callback di una ricerca superata
         let id = service.name
         guard id != myId, !id.isEmpty else { return }
         let n = (seen[id] ?? 0) + 1
         seen[id] = n
-        if n == 1 { onFound?(id) }
+        if n == 1 {
+            if stale.remove(id) != nil { return }   // già considerato in rete: niente doppio "ritrovato"
+            onFound?(id)
+        }
     }
 
     func netServiceBrowser(_ browser: NetServiceBrowser, didRemove service: NetService, moreComing: Bool) {
+        guard browser === self.browser else { return }
         let id = service.name
         guard let n = seen[id] else { return }
         if n <= 1 {
@@ -101,6 +118,7 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
     }
 
     func netServiceBrowser(_ browser: NetServiceBrowser, didNotSearch errorDict: [String: NSNumber]) {
+        guard browser === self.browser else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.startBrowser() }
     }
 
@@ -210,7 +228,10 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
             let mod = (attrs[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
             h.fmod = mod
             // stesso file, stessa dimensione e stessa data = stesso trasferimento (si può riprendere)
-            if h.resume == true { h.xfer = (h.xfer ?? key) + "-" + String(size) + "-" + String(Int(mod)) }
+            // la data va al millesimo e c'è anche il numero del file su disco: un parziale di una versione precedente
+            // con stessa dimensione e stesso secondo non viene completato con la nuova (punto 25)
+            let ino = (attrs[.systemFileNumber] as? NSNumber)?.int64Value ?? 0
+            if h.resume == true { h.xfer = (h.xfer ?? key) + "-" + String(size) + "-" + String(Int64(mod * 1000)) + "-" + String(ino) }
         }
         guard let head = PeerService.frame(h) else {
             if let fd = handle { close(fd) }

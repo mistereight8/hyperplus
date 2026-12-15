@@ -39,7 +39,7 @@ final class Meeting {
 
     /// Prepara la riunione: titolo, poi presentazione.
     func start() {
-        let list = items.filter { chatItem($0) != nil }
+        let list = items.filter { chatItem($0).map { $0.deleted != true } ?? false }   // niente argomenti eliminati (punto 32)
         guard !list.isEmpty else {
             AppCore.shared.alert("Per preparare la riunione: clic destro sui messaggi, le immagini e i documenti da discutere, poi \u{201C}Aggiungi alla riunione\u{201D}.")
             return
@@ -161,7 +161,10 @@ final class PresentationWindow: NSObject {
         text(who + "  ·  " + f.string(from: it.date) + "  ·  " + conv, NSRect(x: content.minX, y: content.minY, width: content.width, height: 24), 15, color: muted)
         let body = NSRect(x: content.minX, y: content.minY + 40, width: content.width, height: content.height - 40)
         var img: NSImage?
-        if let p = it.filePath, FileManager.default.fileExists(atPath: p) {
+        let hiddenFile = it.spoiler == true   // allegato oscurato: in proiezione non si mostra (punto 32)
+        if hiddenFile {
+            text("📎  Allegato oscurato", NSRect(x: body.minX, y: body.minY + body.height * 0.35, width: body.width, height: 60), 34, medium: true, center: true)
+        } else if let p = it.filePath, FileManager.default.fileExists(atPath: p) {
             if UnoPerCento.isImage(p) { img = NSImage(contentsOfFile: p) }
             else if p.lowercased().hasSuffix(".pdf") { img = NSImage(contentsOf: Votazioni.imageFile(URL(fileURLWithPath: p))) }
         } else if let pid = it.pollId, let p = Votazioni.shared.poll(pid) {
@@ -173,8 +176,9 @@ final class PresentationWindow: NSObject {
             let k = min(area.width / im.size.width, area.height / im.size.height)
             let dst = NSRect(x: area.midX - im.size.width * k / 2, y: area.minY, width: im.size.width * k, height: im.size.height * k)
             im.draw(in: dst, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-            if hasText { text(it.text ?? "", NSRect(x: body.minX, y: body.maxY - 70, width: body.width, height: 70), 20) }
-            if img != nil && it.filePath == nil { text(it.text ?? "", NSRect(x: body.minX, y: body.maxY - 30, width: body.width, height: 30), 16, color: muted) }
+            if hasText { text(AppCore.hidingSpoilers(it.text ?? ""), NSRect(x: body.minX, y: body.maxY - 70, width: body.width, height: 70), 20) }
+            if img != nil && it.filePath == nil { text(AppCore.hidingSpoilers(it.text ?? ""), NSRect(x: body.minX, y: body.maxY - 30, width: body.width, height: 30), 16, color: muted) }
+        } else if hiddenFile {
         } else if let fn = it.fileName {
             text("📎  " + fn, NSRect(x: body.minX, y: body.minY + body.height * 0.35, width: body.width, height: 60), 34, medium: true, center: true)
         } else {
@@ -222,14 +226,10 @@ final class PresentationWindow: NSObject {
         let mi = items[index]
         let it = Meeting.shared.chatItem(mi)
         window.level = .normal
-        let before = Decisioni.shared.list(convKey: mi.convKey).count
-        Decisioni.shared.ask(convKey: mi.convKey, text: it?.text ?? "", msgId: it?.text != nil ? mi.msgId : nil)
+        let d = Decisioni.shared.ask(convKey: mi.convKey, text: it?.text ?? "", msgId: it?.text != nil ? mi.msgId : nil)
         window.level = .floating
         window.makeFirstResponder(view)
-        if let d = Decisioni.shared.list(convKey: mi.convKey).sorted(by: { $0.date > $1.date }).first,
-           Decisioni.shared.list(convKey: mi.convKey).count > before {
-            minutes.append(MinuteEntry(kind: .decisione, text: d.voce + ": " + d.testo, slide: index))
-        }
+        if let d = d { minutes.append(MinuteEntry(kind: .decisione, text: d.voce + ": " + d.testo, slide: index)) }
         view.needsDisplay = true
     }
 
@@ -247,7 +247,8 @@ final class PresentationWindow: NSObject {
         let p = peers[max(0, who.indexOfSelectedItem)]
         let id = SharedDB.shared.create("todo", team: core.myTeam)
         let conv = ConvRef(key: items[index].convKey).map { core.title($0) } ?? ""
-        SharedDB.shared.set(id, col: "todo", ["lavoro": t, "assegnato": p, "entro": DateText.iso.string(from: date.dateValue),
+        // stesso formato della finestra Da fare: id per i filtri, nome per la lettura (punto 29)
+        SharedDB.shared.set(id, col: "todo", ["lavoro": t, "assegnatoId": p, "assegnato": p == core.myId ? core.myName : core.peerName(p), "entro": DateText.iso.string(from: date.dateValue),
                                               "progetto": conv, "note": "Dalla riunione: " + title])
         minutes.append(MinuteEntry(kind: .incarico, text: t + " → " + core.peerName(p) + ", entro " + Decisioni.day.string(from: date.dateValue), slide: index))
         view.needsDisplay = true
@@ -274,27 +275,73 @@ final class PresentationWindow: NSObject {
         a.addButton(withTitle: "Chiudi")
         NSApp.activate(ignoringOtherApps: true)
         let r = a.runModal()
-        let name = "Verbale " + title + " " + Decisioni.day.string(from: started).replacingOccurrences(of: "/", with: "-") + ".pdf"
-        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try? FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
-        let u = tmp.appendingPathComponent(name)
+        let name = AppCore.safeFileName("Verbale " + title + " " + Decisioni.day.string(from: started).replacingOccurrences(of: "/", with: "-") + ".pdf")
+        let u = AppCore.tempFile(name)
         switch r {
         case .alertFirstButtonReturn:
             let s = NSSavePanel()
             s.allowedFileTypes = ["pdf"]
             s.nameFieldStringValue = name
-            if s.runModal() == .OK, let dest = s.url { PresentationWindow.writePDF(doc, to: dest) }
+            if s.runModal() == .OK, let dest = s.url, !PresentationWindow.writePDF(doc, to: dest) { core.alert("Non riesco a salvare il verbale in PDF.") }
         case .alertSecondButtonReturn:
-            PresentationWindow.writePDF(doc, to: u)
-            let c = ConvRef(key: items[0].convKey) ?? ConvRef.all
+            // destinazione scelta esplicitamente, senza ripieghi; con argomenti di altre chat si può escluderli (punto 24)
+            guard let dest = askDestination() else { return }
+            let c = dest.0
+            let text = dest.1 ? minutesText(onlyConv: c.key) : doc
+            guard ChatWindowController.convExists(c) else {
+                core.alert("La conversazione scelta non esiste più: il verbale non è stato inviato."); return
+            }
+            guard PresentationWindow.writePDF(text, to: u), FileManager.default.fileExists(atPath: u.path) else {
+                core.alert("Il PDF del verbale non si è potuto creare: non è stato inviato niente."); return
+            }
             core.sendFiles([u], to: c)
             ChatWindowController.shared.show(convKey: c.key)
         case .alertThirdButtonReturn where PrintPlusLink.isInstalled:
-            PresentationWindow.writePDF(doc, to: u)
+            guard PresentationWindow.writePDF(doc, to: u) else { core.alert("Il PDF del verbale non si è potuto creare."); return }
             if let e = PrintPlusLink.print([u]) { core.alert(e) }
         default: break
         }
     }
+
+    /// Scelta della chat a cui mandare il verbale. nil = annullato. only = solo gli argomenti di quella chat.
+    private func askDestination() -> (ConvRef, Bool)? {
+        var keys: [String] = []
+        for m in items where !keys.contains(m.convKey) { keys.append(m.convKey) }
+        let convs = keys.compactMap { ConvRef(key: $0) }.filter { ChatWindowController.convExists($0) }
+        guard !convs.isEmpty else { core.alert("Le conversazioni degli argomenti non esistono più: salva il verbale in PDF."); return nil }
+        let v = NSView(frame: NSRect(x: 0, y: 0, width: 360, height: 60))
+        let pop = NSPopUpButton(frame: NSRect(x: 0, y: 32, width: 360, height: 26), pullsDown: false)
+        pop.addItems(withTitles: convs.map { c in core.title(c) + "  (\(items.filter { $0.convKey == c.key }.count) argomenti)" })
+        v.addSubview(pop)
+        let only = NSButton(checkboxWithTitle: "Solo gli argomenti di questa conversazione", target: nil, action: nil)
+        only.frame = NSRect(x: 0, y: 4, width: 360, height: 20)
+        only.state = keys.count > 1 ? .on : .off
+        only.isEnabled = keys.count > 1
+        v.addSubview(only)
+        let a = NSAlert()
+        a.messageText = "A quale conversazione mando il verbale?"
+        a.informativeText = keys.count > 1
+            ? "Gli argomenti vengono da \(keys.count) conversazioni diverse: chi riceve il verbale vedrebbe anche quelli delle altre, a meno che non li escludi."
+            : "Il verbale riporta gli argomenti di questa conversazione."
+        a.accessoryView = v
+        a.addButton(withTitle: "Invia il verbale")
+        a.addButton(withTitle: "Annulla")
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn else { return nil }
+        return (convs[max(0, pop.indexOfSelectedItem)], only.state == .on)
+    }
+
+    private func minutesText(onlyConv: String) -> NSAttributedString {
+        let keepIdx = Set(items.enumerated().filter { $0.element.convKey == onlyConv }.map { $0.offset })
+        let saved = minutes
+        minutes = minutes.filter { keepIdx.contains($0.slide) }
+        let savedItems = itemsFilter
+        itemsFilter = keepIdx
+        defer { minutes = saved; itemsFilter = savedItems }
+        return minutesText()
+    }
+
+    private var itemsFilter: Set<Int>?
 
     private func minutesText() -> NSAttributedString {
         let s = NSMutableAttributedString()
@@ -308,8 +355,9 @@ final class PresentationWindow: NSObject {
         add(f.string(from: started) + " – " + DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .short) + "  ·  redatto da " + core.myName,
             10.5, color: NSColor(white: 0.4, alpha: 1), space: 16)
         for (i, m) in items.enumerated() {
-            guard let it = Meeting.shared.chatItem(m) else { continue }
-            let head = "\(i + 1). " + String((it.text ?? it.fileName ?? "").replacingOccurrences(of: "\n", with: " ").prefix(140))
+            if let f = itemsFilter, !f.contains(i) { continue }
+            guard let it = Meeting.shared.chatItem(m), it.deleted != true else { continue }
+            let head = "\(i + 1). " + String((it.text.map { AppCore.hidingSpoilers($0) } ?? (it.spoiler == true ? "Allegato oscurato" : it.fileName) ?? "").replacingOccurrences(of: "\n", with: " ").prefix(140))
             add(head, 12.5, medium: true, space: 4)
             add("da " + (it.outgoing ? core.myName : it.fromName) + ", " + (ConvRef(key: m.convKey).map { core.title($0) } ?? ""), 9.5,
                 color: NSColor(white: 0.45, alpha: 1), space: 4)
@@ -326,7 +374,8 @@ final class PresentationWindow: NSObject {
     }
 
     /// PDF A4 a più pagine dal testo del verbale.
-    static func writePDF(_ text: NSAttributedString, to url: URL) {
+    @discardableResult
+    static func writePDF(_ text: NSAttributedString, to url: URL) -> Bool {
         let pi = NSPrintInfo()
         pi.paperSize = NSSize(width: 595, height: 842)
         pi.topMargin = 56; pi.bottomMargin = 56; pi.leftMargin = 56; pi.rightMargin = 56
@@ -340,6 +389,7 @@ final class PresentationWindow: NSObject {
         let op = NSPrintOperation(view: tv, printInfo: pi)
         op.showsPrintPanel = false
         op.showsProgressPanel = false
-        op.run()
+        try? FileManager.default.removeItem(at: url)
+        return op.run() && FileManager.default.fileExists(atPath: url.path)
     }
 }

@@ -197,8 +197,11 @@ function respawn() {
   px = checkX; py = startY + (26 - ph); vx = 0; vy = 0; inv = 100; ride = null;
   projs = projs.filter(p => p.rain);
 }
+var PLAY_BTN = { x: LW / 2 - 90, y: 254, w: 180, h: 30 };
+
 function newRun() {
   found = {}; runFrames = 0; runStamps = 0; runTotal = 0; helmet = false;
+  shotCd = 0; ammo = 0;   // ogni partita riparte da matita e senza attesa (punto 20)
   phase = 'play'; loadLevel('l1');
 }
 
@@ -891,7 +894,7 @@ function drawTitle() {
   text(player().name, 16, LW / 2 - 40, 160, { bold: 1, kern: .4 });
   text(selected === 0 ? (CFG.people ? 'sei tu' : 'giocatore') : 'giocatore scelto', 9, LW / 2 - 40, 184, { kern: .6, color: 'rgba(255,255,255,.6)' });
   if (people.length > 1) text('cambia personaggio  ▾', 10, LW / 2 - 40, 214, { bold: 1, kern: .8 });
-  fill('#fff', LW / 2 - 90, 254, 180, 30);
+  fill('#fff', PLAY_BTN.x, PLAY_BTN.y, PLAY_BTN.w, PLAY_BTN.h);
   text('GIOCA  (Invio)', 12, LW / 2, 262, { bold: 1, center: 1, color: BLUE, kern: 2 });
   if (best) text('record: ' + time(best), 9, LW / 2, 292, { center: 1, kern: .6, color: 'rgba(255,255,255,.6)' });
   text('← →  corri  ·  ↑ / spazio  salta  ·  F  tira matite, squadre e gomme  ·  M  musica  ·  Esc  menu', 9, LW / 2, 326, { center: 1, kern: .5, color: 'rgba(255,255,255,.6)' });
@@ -986,7 +989,8 @@ cv.addEventListener(window.PointerEvent ? 'pointerdown' : 'mousedown', e => { tr
   if (phase === 'title') {
     const p = logical(e);
     if (people.length > 1 && p.x > LW / 2 - 150 && p.x < LW / 2 + 150 && p.y > 132 && p.y < 242) { openPicker(); return; }
-    if (p.y > 250 && p.y < 290) newRun();
+    const b = PLAY_BTN;   // stesso rettangolo del disegno (punto 19)
+    if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) newRun();
     return;
   }
   if (phase !== 'play') confirm();

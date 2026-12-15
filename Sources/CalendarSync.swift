@@ -55,14 +55,54 @@ final class CalendarSync {
         }
     }
 
+    /// "Nessuno" sospende soltanto: gli eventi già scritti restano (revisione 3, punto 23). Cambiando calendario si
+    /// chiede esplicitamente se togliere quelli del calendario precedente (punto 16).
     func setCalendar(_ name: String?) {
         let old = calendarName
+        if let o = old { UserDefaults.standard.set(o, forKey: "hp.calendar.last") }
         core.store.settings.calendar = name
+        if name != old { core.store.settings.calendarId = nil }
         core.changed()
-        if name == nil, let o = old {
-            removeAll(from: o)
-        } else {
+        if let o = old, let n = name, o != n {
+            countEvents(in: o) { [weak self] count in
+                guard let self = self, count > 0 else { self?.sync(); return }
+                let a = NSAlert()
+                a.messageText = "Nel calendario \u{201C}" + o + "\u{201D} ci sono \(count) scadenze scritte da Hyper+"
+                a.informativeText = "Da ora Hyper+ scrive in \u{201C}" + n + "\u{201D}. Quelle vecchie restano dove sono, a meno che tu non scelga di toglierle."
+                a.addButton(withTitle: "Lasciale")
+                a.addButton(withTitle: "Toglile da \u{201C}" + o + "\u{201D}")
+                NSApp.activate(ignoringOtherApps: true)
+                if a.runModal() == .alertSecondButtonReturn { self.removeAll(from: o) }
+                self.sync()
+            }
+        } else if name != nil {
             sync()
+        }
+    }
+
+    /// Rimozione volontaria (voce di menu separata), con anteprima del numero e conferma.
+    func askRemoveAll() {
+        guard let name = calendarName ?? lastCalendar else { core.alert("Non c'è un calendario scelto."); return }
+        countEvents(in: name) { [weak self] count in
+            guard let self = self else { return }
+            guard count > 0 else { self.core.alert("Nel calendario \u{201C}" + name + "\u{201D} non ci sono scadenze di Hyper+."); return }
+            let a = NSAlert()
+            a.messageText = "Togliere \(count) scadenze di Hyper+ da \u{201C}" + name + "\u{201D}?"
+            a.informativeText = "Si tolgono solo gli eventi scritti da Hyper+ (quelli con l'indirizzo hyperplus://). Gli altri eventi del calendario non si toccano."
+            a.addButton(withTitle: "Annulla")
+            a.addButton(withTitle: "Togli \(count) eventi")
+            a.alertStyle = .warning
+            NSApp.activate(ignoringOtherApps: true)
+            if a.runModal() == .alertSecondButtonReturn { self.removeAll(from: name) }
+        }
+    }
+
+    private var lastCalendar: String? { return UserDefaults.standard.string(forKey: "hp.calendar.last") }
+
+    private func countEvents(in name: String, _ done: @escaping (Int) -> Void) {
+        requestAccess { [weak self] ok in
+            guard let self = self, ok, let cal = self.calendar(named: name) else { done(0); return }
+            done(self.existing(in: cal, dedupe: false).count)
         }
     }
 
@@ -83,26 +123,44 @@ final class CalendarSync {
         var notes: String
     }
 
+    /// Calendari omonimi: si usa quello scelto la prima volta (identificativo salvato), mai uno a caso.
     private func calendar(named name: String) -> EKCalendar? {
-        return store.calendars(for: .event).first { $0.title == name && $0.allowsContentModifications }
+        let all = store.calendars(for: .event).filter { $0.title == name && $0.allowsContentModifications }
+        if let id = core.store.settings.calendarId, let c = all.first(where: { $0.calendarIdentifier == id }) { return c }
+        if let c = all.first {
+            if all.count == 1 || core.store.settings.calendarId == nil { core.store.settings.calendarId = c.calendarIdentifier }
+            return c
+        }
+        return nil
+    }
+
+    /// Stessa finestra per la ricerca e per la scrittura (punto 16).
+    private var window: (Date, Date) {
+        let now = Date(), year: TimeInterval = 365 * 86400
+        return (now - year, now + 7 * year)
     }
 
     /// Eventi di Hyper+ già presenti nel calendario, per chiave.
-    private func existing(in cal: EKCalendar) -> [String: EKEvent] {
+    private func existing(in cal: EKCalendar, dedupe: Bool = true) -> [String: EKEvent] {
         var out: [String: EKEvent] = [:]
-        let now = Date()
-        // EventKit cerca al massimo 4 anni per volta: due finestre coprono da un anno fa a 7 anni avanti
+        let (from, to) = window
         let year: TimeInterval = 365 * 86400
-        for (a, b) in [(now - year, now + 3 * year), (now + 3 * year, now + 7 * year)] {
+        // EventKit cerca al massimo 4 anni per volta: due finestre coprono da un anno fa a 7 anni avanti
+        for (a, b) in [(from, from + 4 * year), (from + 4 * year, to)] {
             let pred = store.predicateForEvents(withStart: a, end: b, calendars: [cal])
             for e in store.events(matching: pred) {
                 guard let u = e.url, u.scheme == "hyperplus" else { continue }
                 let key = u.host.map { $0 + u.path } ?? u.path
-                if out[key] != nil { try? store.remove(e, span: .thisEvent, commit: false) } else { out[key] = e }
+                if out[key] != nil {
+                    if dedupe, (try? store.remove(e, span: .thisEvent, commit: false)) == nil { errors += 1 }
+                } else { out[key] = e }
             }
         }
         return out
     }
+
+    private var errors = 0
+    private var warnedMass = false
 
     private func wanted() -> [String: Wanted] {
         var out: [String: Wanted] = [:]
@@ -111,10 +169,10 @@ final class CalendarSync {
             let label = name.isEmpty ? "pratica senza nome" : name
             let tipo = SharedDB.val(r, "tipo")
             let note = "Da Hyper+ · Pratiche" + (tipo.isEmpty ? "" : " · " + tipo)
-            if let d = DateText.iso.date(from: SharedDB.val(r, "fine")) {
+            if let d = DateText.iso.date(from: SharedDB.val(r, "fine")), inWindow(d) {
                 out["pratica/" + r.id + "/fine"] = Wanted(title: "Fine lavori · " + label, date: d, notes: note)
             }
-            if let d = DateText.iso.date(from: Pratica.inizioEntro(r)) {
+            if let d = DateText.iso.date(from: Pratica.inizioEntro(r)), inWindow(d) {
                 out["pratica/" + r.id + "/inizio"] = Wanted(title: "Inizio lavori entro · " + label, date: d,
                                                          notes: note + "\nTermine massimo: 1 anno dal rilascio (art. 15 DPR 380/2001).")
             }
@@ -122,10 +180,26 @@ final class CalendarSync {
         return out
     }
 
+    private func inWindow(_ d: Date) -> Bool { let (a, b) = window; return d >= a && d <= b }
+
+    /// Un evento si toglie solo per un motivo confermato: pratica cancellata o chiusa, oppure quella data non c'è più
+    /// in una pratica presente e leggibile. Una pratica che non si vede (reparto tolto, archivio non letto) non è un motivo.
+    private func confirmedGone(_ key: String) -> Bool {
+        let p = key.split(separator: "/").map(String.init)
+        guard p.count == 3, p[0] == "pratica", let r = SharedDB.shared.recs[p[1]] else { return false }
+        if SharedDB.shared.isDeleted(r) || Pratica.closed(r) { return true }
+        if p[2] == "fine" { return DateText.iso.date(from: SharedDB.val(r, "fine")) == nil }
+        if p[2] == "inizio" { return DateText.iso.date(from: Pratica.inizioEntro(r)) == nil }
+        return false
+    }
+
     func sync() {
         guard let name = calendarName else { return }
+        // senza il reparto Signorotto o con l'archivio non letto/non salvato non si scrive niente (punto 23)
+        guard core.isSP, SharedDB.shared.isReliable else { return }
         requestAccess { [weak self] ok in
             guard let self = self, ok, let cal = self.calendar(named: name) else { return }
+            self.errors = 0
             let have = self.existing(in: cal)
             let want = self.wanted()
             for (key, w) in want {
@@ -145,20 +219,33 @@ final class CalendarSync {
                     e.addAlarm(EKAlarm(relativeOffset: -30 * 86400 + 9 * 3600))
                     e.addAlarm(EKAlarm(relativeOffset: -7 * 86400 + 9 * 3600))
                 }
-                try? self.store.save(e, span: .thisEvent, commit: false)
+                if (try? self.store.save(e, span: .thisEvent, commit: false)) == nil { self.errors += 1 }
             }
-            for (key, e) in have where want[key] == nil {
-                try? self.store.remove(e, span: .thisEvent, commit: false)
+            let gone = have.filter { want[$0.key] == nil && self.confirmedGone($0.key) }
+            // molte rimozioni insieme: si sospende e si avvisa invece di cancellare
+            if gone.count > 5 && gone.count * 3 > have.count {
+                if !self.warnedMass {
+                    self.warnedMass = true
+                    self.core.notifySimple(title: "Calendario: rimozioni sospese",
+                                           body: "Hyper+ dovrebbe togliere \(gone.count) scadenze insieme: non l'ha fatto. Controlla le pratiche; per toglierle usa il menu.")
+                }
+            } else {
+                for (_, e) in gone where (try? self.store.remove(e, span: .thisEvent, commit: false)) == nil { self.errors += 1 }
             }
-            try? self.store.commit()
+            do { try self.store.commit() } catch { self.errors += 1 }
+            if self.errors > 0 {
+                self.core.notifySimple(title: "Calendario", body: "\(self.errors) scadenze non sono state scritte nel calendario: si riprova al prossimo cambiamento.")
+            }
         }
     }
 
     private func removeAll(from name: String) {
         requestAccess { [weak self] ok in
             guard let self = self, ok, let cal = self.calendar(named: name) else { return }
-            for (_, e) in self.existing(in: cal) { try? self.store.remove(e, span: .thisEvent, commit: false) }
-            try? self.store.commit()
+            var err = 0
+            for (_, e) in self.existing(in: cal, dedupe: false) where (try? self.store.remove(e, span: .thisEvent, commit: false)) == nil { err += 1 }
+            do { try self.store.commit() } catch { err += 1 }
+            if err > 0 { self.core.alert("Alcuni eventi non sono stati tolti (\(err)).") }
         }
     }
 }

@@ -208,6 +208,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         var ids: [String]
         var assenza: String = ""     // ferie, permesso, malattia, chiusura collettiva
         var permesso: Int? = nil     // minuti di permesso approvato nel giorno
+        var giorniTipi: [String] = [] // causali di assenza dell'intera giornata (Ferie, Malattia, Chiusura, Assenza), punto 45
     }
     private var rows: [Row] = []
     private var core: AppCore { return AppCore.shared }
@@ -363,9 +364,11 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         let punches = all.filter { $0.deleted != true }
         let inMonth = punches.filter { $0.giorno.hasPrefix(monthPrefix) }
         // nome, società e ruolo più recenti di ogni persona
+        // profilo di riferimento: il più recente entro la fine del mese del rapporto, non uno successivo (punto 43)
         var info: [String: (nome: String, team: String, collab: Bool)] = [:]
         var latestTs: [String: String] = [:]
-        for p in punches where (latestTs[p.persona] ?? "") < p.ts {
+        let upTo = punches.filter { String($0.giorno.prefix(7)) <= monthPrefix }
+        for p in (upTo.isEmpty ? punches : upTo) where (latestTs[p.persona] ?? "") < p.ts {
             latestTs[p.persona] = p.ts
             info[p.persona] = (p.nome, p.team, p.ruolo == "collaboratore")
         }
@@ -382,12 +385,44 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
             return out
         }
         func permessi(_ persona: String, _ day: String) -> [(Int, Int)] {
-            return abs.filter { $0.persona == persona && $0.tipo == "permesso" && $0.dal == day }.compactMap { a in
+            let raw = abs.filter { $0.persona == persona && $0.tipo == "permesso" && $0.dal == day }.compactMap { a -> (Int, Int)? in
                 guard let f = a.oraDa.flatMap({ Orario.parse($0) }), let t = a.oraA.flatMap({ Orario.parse($0) }), t > f else { return nil }
                 return (f, t)
+            }.sorted { $0.0 < $1.0 }
+            // permessi sovrapposti contano una volta sola: unione degli intervalli (punto 41)
+            var merged: [(Int, Int)] = []
+            for iv in raw {
+                if let last = merged.last, iv.0 <= last.1 { merged[merged.count - 1].1 = max(last.1, iv.1) } else { merged.append(iv) }
             }
+            return merged
         }
         func overlap(_ a: (Int, Int), _ b: (Int, Int)) -> Int { return max(0, min(a.1, b.1) - max(a.0, b.0)) }
+        /// Causali strutturate della giornata, non ricavate dal testo mostrato (punto 45).
+        func dayCategories(_ persona: String, _ day: String) -> [String] {
+            var out: [String] = []
+            for a in abs where a.persona == persona && a.covers(day) && a.tipo != "permesso" {
+                let k = a.tipo == "ferie" ? "Ferie" : (a.tipo == "malattia" ? "Malattia" : "Assenza")
+                if !out.contains(k) { out.append(k) }
+            }
+            if info[persona]?.collab != true, closures.contains(where: { $0.deleted != true && day >= $0.dal && day <= $0.al }) {
+                out.append("Chiusura")
+            }
+            return out
+        }
+        /// Giorni di un periodo che cadono nel mese del rapporto (niente tetto fisso: punto 45).
+        func monthDays(_ from: String, _ to: String) -> [String] {
+            let start = max(from, monthPrefix + "-01")
+            guard var d = DateText.iso.date(from: start) else { return [] }
+            var out: [String] = []
+            while out.count < 3700 {
+                let s = DateText.iso.string(from: d)
+                guard s.hasPrefix(monthPrefix), s <= to else { break }
+                out.append(s)
+                guard let n = Calendar.current.date(byAdding: .day, value: 1, to: d) else { break }
+                d = n
+            }
+            return out
+        }
 
         var groups: [String: [Punch]] = [:]
         for p in inMonth { groups[p.persona + "|" + p.giorno, default: []].append(p) }
@@ -395,7 +430,10 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         for (_, list) in groups {
             let stamps = list.sorted { $0.ts < $1.ts }
             guard let first = stamps.first else { continue }
-            let who = info[first.persona] ?? (first.nome, first.team, first.ruolo == "collaboratore")
+            // reparto e ruolo registrati quel giorno (ultima timbratura del giorno), non quelli attuali
+            let base = info[first.persona] ?? (first.nome, first.team, first.ruolo == "collaboratore")
+            let dayCtx = stamps.last ?? first
+            let who = (nome: base.nome, team: dayCtx.team, collab: dayCtx.ruolo == "collaboratore")
             let collab = who.collab
             let inP = stamps.first { $0.kind == "entrata" }
             let outP = stamps.last { $0.kind == "uscita" }
@@ -410,11 +448,11 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
             if !collab {
                 if let a = inP, let m = Orario.minuteOfDay(a.ts) {
                     let covered = perm.reduce(0) { $0 + overlap($1, (Orario.inizio, m)) }
-                    rit = max(0, Orario.count(m - Orario.inizio) - covered)
+                    rit = Orario.count(max(0, (m - Orario.inizio) - covered))   // tolleranza e arrotondamento sul residuo (punto 41)
                 }
                 if let b = outP, let m = Orario.minuteOfDay(b.ts) {
                     let covered = perm.reduce(0) { $0 + overlap($1, (m, Orario.fine)) }
-                    ant = max(0, Orario.count(Orario.fine - m) - covered)
+                    ant = Orario.count(max(0, (Orario.fine - m) - covered))
                 }
             }
             var notes: [String] = []
@@ -457,14 +495,16 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
             guard !labels.isEmpty else { return }
             let perm = permessi(persona, day).reduce(0) { $0 + ($1.1 - $1.0) }
             have.insert(persona + "|" + day)
+            let cats = dayCategories(persona, day)
             out.append(Row(team: who.collab ? "Collaboratore esterno" : AppCore.teamTitle(who.team), persona: persona,
                            nome: who.nome, day: day, entrata: "", uscita: "", minutes: nil, ritardo: nil, anticipata: nil,
-                           note: "", collab: who.collab, ids: [], assenza: labels.joined(separator: ", "),
-                           permesso: perm > 0 ? perm : nil))
+                           note: cats.count > 1 ? "più causali nello stesso giorno (" + cats.joined(separator: " + ") + "): da verificare" : "",
+                           collab: who.collab, ids: [], assenza: labels.joined(separator: ", "),
+                           permesso: perm > 0 ? perm : nil, giorniTipi: cats))
         }
-        for a in abs { for d in Assenze.days(a.dal, a.al) { addEmpty(a.persona, d) } }
+        for a in abs { for d in monthDays(a.dal, a.al) { addEmpty(a.persona, d) } }
         for c in closures where c.deleted != true {
-            for d in Assenze.days(c.dal, c.al) {
+            for d in monthDays(c.dal, c.al) {
                 for (persona, who) in info where !who.collab { addEmpty(persona, d) }
             }
         }
@@ -694,15 +734,24 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         p.nameFieldStringValue = "Accessi " + monthPrefix() + who + ".csv"
         p.beginSheetModal(for: window) { [weak self] resp in
             guard let self = self, resp == .OK, let u = p.url else { return }
-            func esc(_ s: String) -> String {
-                return s.contains(";") || s.contains("\"") ? "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : s
+            func esc(_ s0: String) -> String {
+                // testo che inizia con = + - @ non diventa una formula in Excel
+                let s = s0.first.map { "=+-@".contains($0) } == true ? "'" + s0 : s0
+                return s.contains(";") || s.contains("\"") || s.contains("\n") || s.contains("\r")
+                    ? "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : s
             }
             func n(_ v: Int?) -> String { return (v ?? 0) > 0 ? String(v!) : "" }
             var out = [esc("Orario di riferimento " + Orario.hhmm(Orario.inizio) + "-" + Orario.hhmm(Orario.fine)
                        + ", tolleranza \(Orario.tolleranza) min, pausa \(Orario.pausa) min oltre 6 ore, "
                        + (Orario.passo > 1 ? "arrotondamento \(Orario.passo) min" : "minuti effettivi")), ""]
 
-            func section(_ list: [Row], ritardi: Bool) {
+            func section(_ list0: [Row], ritardi: Bool) {
+                // righe raggruppate per persona (id), nell'ordine in cui compaiono: omonimi o righe non contigue
+                // non spezzano né mescolano i totali (punto 42)
+                var order: [String] = []
+                var byId: [String: [Row]] = [:]
+                for r in list0 { if byId[r.persona] == nil { order.append(r.persona) }; byId[r.persona, default: []].append(r) }
+                let list = order.flatMap { byId[$0] ?? [] }
                 out.append(ritardi ? "Società;Persona;Giorno;Entrata;Uscita;Ore;Minuti;Ritardo (min);Uscita anticipata (min);Da giustificare (min);Assenza;Permesso (min);Note"
                                    : "Persona;Giorno;Entrata;Uscita;Ore;Minuti;Assenza;Note")
                 var currentId = "", currentName = ""
@@ -731,8 +780,8 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
                     sumR += r.ritardo ?? 0
                     sumA += r.anticipata ?? 0
                     sumP += r.permesso ?? 0
-                    if r.ids.isEmpty {   // giorno intero di assenza
-                        for k in ["Ferie", "Malattia", "Chiusura", "Assenza"] where r.assenza.hasPrefix(k) { gg[k, default: 0] += 1 }
+                    if r.ids.isEmpty {   // giorno intero di assenza: ogni causale conta (le sovrapposizioni sono segnalate nelle note)
+                        for k in r.giorniTipi { gg[k, default: 0] += 1 }
                     }
                     let h = ResocontoWindowController.hm(r.minutes ?? 0)
                     let m = r.minutes.map { String($0) } ?? ""
