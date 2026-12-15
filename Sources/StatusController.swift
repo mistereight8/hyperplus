@@ -547,6 +547,10 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         menu.addItem(action("Invia file…", #selector(sendFilePanel), key: ""))
         if core.isSP { menu.addItem(action("Pratiche", #selector(openPratiche), key: "")) }
         menu.addItem(action("Da fare", #selector(openTodo), key: ""))
+        for c in Consegne.upcoming().prefix(3) {
+            let t = "⏱  " + c.name + "  ·  " + Consegne.remaining(c.due) + (c.progress.map { "  ·  \($0.0)/\($0.1)" } ?? "")
+            menu.addItem(action(t, AppCore.shared.isSP ? #selector(openPratiche) : #selector(openTodo), key: ""))
+        }
         menu.addItem(action("🪙  Gettoni: \(Gesti.shared.leftThisWeek) da regalare · \(Gesti.shared.receivedThisMonth) ricevuti nel mese",
                             #selector(showTokens), key: ""))
 

@@ -67,6 +67,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
 
     static let praticheSpecs: [ColumnSpec] = [
         ColumnSpec(key: "nome", title: "Nome", width: 150, kind: .text),
+        ColumnSpec(key: "countdown", title: "Cronometro consegna", width: 250, kind: .computed(Consegne.countdown)),
         ColumnSpec(key: "progetto", title: "Progetto", width: 170, kind: .text),
         ColumnSpec(key: "tipo", title: "Titolo", width: 96, kind: .choice(Pratica.tipi)),
         ColumnSpec(key: "stato", title: "Stato", width: 130, kind: .choice(Pratica.stati)),
@@ -77,6 +78,9 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         ColumnSpec(key: "varianti", title: "Varianti successive", width: 180, kind: .text),
         ColumnSpec(key: "fine", title: "Fine lavori", width: 86, kind: .date),
         ColumnSpec(key: "mancano", title: "Scadenza", width: 110, kind: .days("fine")),
+        ColumnSpec(key: "consegna", title: "Consegna", width: 86, kind: .date),
+        ColumnSpec(key: "oraConsegna", title: "Ora", width: 50, kind: .text),
+        ColumnSpec(key: "elaborati", title: "Elaborati fatti/totali", width: 130, kind: .text),
         ColumnSpec(key: "note", title: "Note", width: 240, kind: .text)
     ]
 
@@ -88,6 +92,10 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         ColumnSpec(key: "assegnato", title: "Assegnato a", width: 150, kind: .person),
         ColumnSpec(key: "entro", title: "Entro", width: 86, kind: .date),
         ColumnSpec(key: "mancano", title: "", width: 100, kind: .days("entro")),
+        ColumnSpec(key: "countdown", title: "Cronometro consegna", width: 250, kind: .computed(Consegne.countdown)),
+        ColumnSpec(key: "consegna", title: "Consegna", width: 86, kind: .date),
+        ColumnSpec(key: "oraConsegna", title: "Ora", width: 50, kind: .text),
+        ColumnSpec(key: "elaborati", title: "Elaborati fatti/totali", width: 130, kind: .text),
         ColumnSpec(key: "note", title: "Note", width: 240, kind: .text)
     ]
 
@@ -254,10 +262,20 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
 
     // MARK: - Apertura e aggiornamento
 
+    private var minuteTimer: Timer?
+
     func show() {
         reload()
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+        // il cronometro delle consegne scorre: un aggiornamento al minuto finché la finestra è aperta
+        if minuteTimer == nil {
+            minuteTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] t in
+                guard let self = self else { t.invalidate(); return }
+                if !self.window.isVisible { t.invalidate(); self.minuteTimer = nil; return }
+                self.scheduleReload()
+            }
+        }
     }
 
     @objc private func dbChanged() {
