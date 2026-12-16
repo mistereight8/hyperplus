@@ -267,6 +267,8 @@ final class AppCore {
             guard (1...maxDay).contains(d) else { return false }
             store.settings.birthday = String(format: "%02d-%02d", m, d)
         }
+        Ricorrenze.mioCompleanno = store.settings.birthday
+        NotificationCenter.default.post(name: .festaChanged, object: nil)
         for id in net.onlineIds { sendHello(to: id) }
         changed()
         checkBirthdays()
@@ -473,6 +475,8 @@ final class AppCore {
     }
 
     func start() {
+        Ricorrenze.mioCompleanno = store.settings.birthday
+        Ricorrenze.mioNome = myName
         HyperToolsWindow.installShortcut()   // scorciatoia di Hyper+ Tools (solo con Hyper+ in primo piano)
         NotificationCenter.default.addObserver(forName: .archivioProblema, object: nil, queue: .main) { _ in
             DispatchQueue.main.async { Archivio.alertIfNeeded() }
@@ -1144,6 +1148,7 @@ final class AppCore {
         guard !n.isEmpty else { return }
         store.settings.myName = n
         SharedDB.shared.myName = n
+        Ricorrenze.mioNome = n
         for id in net.onlineIds { sendHello(to: id) }
         changed()
     }

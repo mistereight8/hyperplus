@@ -701,9 +701,15 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         callButton?.isHidden = current.kind == .all
         addButton?.isHidden = current.kind == .all
         titleLabel.stringValue = core.title(current)
-        if let f = Ricorrenze.active {
+        let others = Ricorrenze.compleanniColleghi
+        if Ricorrenze.active != nil || !others.isEmpty {
             let s = NSMutableAttributedString(attributedString: titleLabel.attributedStringValue)
-            s.append(NSAttributedString(string: "   " + f.saluto, attributes: [.font: Style.font(13, medium: true), .foregroundColor: f.accent]))
+            if let f = Ricorrenze.active {
+                s.append(NSAttributedString(string: "   " + f.saluto, attributes: [.font: Style.font(13, medium: true), .foregroundColor: f.accent]))
+            }
+            if !others.isEmpty {
+                s.append(NSAttributedString(string: "   🎂 oggi compie gli anni " + AppCore.listText(others), attributes: [.font: Style.font(12), .foregroundColor: Style.muted]))
+            }
             titleLabel.attributedStringValue = s
         }
         metaLabel.attributedStringValue = Style.label(metaText(), size: 11)
@@ -1401,9 +1407,10 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         if cmd == "/festa" || cmd.hasPrefix("/festa ") || cmd == "/feste" {
             input.stringValue = ""
             let want = cmd.split(separator: " ").dropFirst().first.map { String($0) }
-            guard let f = want.flatMap({ w in Ricorrenze.tutte.first { $0.id == w } }) ?? Ricorrenze.active else {
+            let chosen = want == "compleanno" ? Ricorrenze.compleanno(core.myName) : want.flatMap({ w in Ricorrenze.tutte.first { $0.id == w } })
+            guard let f = chosen ?? Ricorrenze.active else {
                 core.alert("Oggi non c'è nessuna ricorrenza. Per vederne una in anteprima scrivi /festa seguito da: "
-                           + Ricorrenze.tutte.map { $0.id }.joined(separator: ", "))
+                           + (Ricorrenze.tutte.map { $0.id } + ["compleanno"]).joined(separator: ", "))
                 return
             }
             Ricorrenze.showPreview(f)
