@@ -223,24 +223,36 @@ final class AppCore {
     /// Suono + voce italiana di macOS.
     /// Sempre attiva. Se sei in call (fotocamera o microfono in uso) resta solo la notifica, senza suono.
     /// Se il volume è sotto 1/4 (o in muto) lo alza a 1/4 per l'annuncio e poi lo rimette com'era.
+    /// Il volume si alza prima del campanello; la voce parte solo quando il campanello è finito, con la voce già
+    /// caricata e una parola d'attacco ("Chiamata"), così il nome non si perde (prima partiva a tempo fisso,
+    /// sulla coda del suono e mentre la voce si stava ancora caricando).
     private func announce(_ sentence: String) {
         if CallDetector.inCall() { return }
         let previous = SystemVolume.ensureAtLeast(25)
-        NSSound(named: "Hero")?.play()
-        speak(sentence, after: 1.3)
+        let voice = preparedSynth()
+        let chime = NSSound(named: "Hero")
+        chime?.play()
+        let wait = min(3, max(0.8, chime?.duration ?? 1.3)) + 0.35
+        speak("Chiamata. " + sentence, with: voice, after: wait)
         if let p = previous {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { SystemVolume.restore(p) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait + 9) { SystemVolume.restore(p) }
         }
     }
 
-    private func speak(_ text: String, after delay: Double) {
+    /// Sintetizzatore con la voce italiana già impostata (si prepara mentre suona il campanello).
+    private func preparedSynth() -> NSSpeechSynthesizer {
+        let s = NSSpeechSynthesizer()
+        let italian = NSSpeechSynthesizer.availableVoices.first { v in
+            let loc = NSSpeechSynthesizer.attributes(forVoice: v)[NSSpeechSynthesizer.VoiceAttributeKey.localeIdentifier] as? String
+            return loc?.hasPrefix("it") == true
+        }
+        if let v = italian { _ = s.setVoice(v) }
+        return s
+    }
+
+    private func speak(_ text: String, with voice: NSSpeechSynthesizer? = nil, after delay: Double) {
+        let s = voice ?? preparedSynth()
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-            let s = NSSpeechSynthesizer()
-            let italian = NSSpeechSynthesizer.availableVoices.first { v in
-                let loc = NSSpeechSynthesizer.attributes(forVoice: v)[NSSpeechSynthesizer.VoiceAttributeKey.localeIdentifier] as? String
-                return loc?.hasPrefix("it") == true
-            }
-            if let v = italian { _ = s.setVoice(v) }
             self?.synth = s
             _ = s.startSpeaking(text)
         }
