@@ -571,6 +571,10 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         menu.addItem(action("Da fare", #selector(openTodo), key: ""))
         menu.addItem(action("📡  Radar dello studio", #selector(showRadar), key: ""))
         menu.addItem(action("∑  Hyper+ Tools", #selector(showTools), key: ""))
+        let feste = action("Temi delle ricorrenze" + (Ricorrenze.active.map { " (oggi: " + $0.nome + ")" } ?? ""), #selector(toggleFeste), key: "")
+        feste.state = Ricorrenze.enabled ? .on : .off
+        feste.toolTip = "Halloween, Natale, Capodanno, Pasqua e inizio delle stagioni: per quel giorno cambiano colore e saluto"
+        menu.addItem(feste)
         menu.addItem(action("📋  Lascia le consegne…", #selector(leaveHandoff), key: ""))
         if !Handoff.shared.pending.isEmpty {
             menu.addItem(action("📋  Consegne ricevute (\(Handoff.shared.pending.count))", #selector(showHandoff), key: ""))
@@ -735,6 +739,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         AppCore.relaunch()
     }
     @objc private func showRadar() { RadarWindow.show() }
+    @objc private func toggleFeste() { Ricorrenze.enabled = !Ricorrenze.enabled }
     @objc private func showTools() { HyperToolsWindow.show(fromConv: ChatWindowController.shared.visibleConvKey) }
     @objc private func showHandoff() { HandoffWindow.show() }
 

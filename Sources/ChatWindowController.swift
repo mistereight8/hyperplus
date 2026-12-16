@@ -131,6 +131,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         super.init()
         build()
         NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .pfChanged, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(festaChanged), name: .festaChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(transfersChanged), name: .transfersChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(changedSoon), name: .decisioniChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(changedSoon), name: .votazioniChanged, object: nil)
@@ -478,6 +479,8 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         input.currentEditor()?.moveToEndOfDocument(nil)
     }
 
+    @objc private func festaChanged() { applyTheme() }
+
     private func applyTheme() {
         NotificationCenter.default.post(name: .hyperStyleChanged, object: nil)
         titleLabel.textColor = Style.ink
@@ -698,6 +701,11 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         callButton?.isHidden = current.kind == .all
         addButton?.isHidden = current.kind == .all
         titleLabel.stringValue = core.title(current)
+        if let f = Ricorrenze.active {
+            let s = NSMutableAttributedString(attributedString: titleLabel.attributedStringValue)
+            s.append(NSAttributedString(string: "   " + f.saluto, attributes: [.font: Style.font(13, medium: true), .foregroundColor: f.accent]))
+            titleLabel.attributedStringValue = s
+        }
         metaLabel.attributedStringValue = Style.label(metaText(), size: 11)
         input.placeholderAttributedString = Style.label(placeholderText(), size: 13.5, color: Style.faint, spacing: 0)
 
@@ -1388,6 +1396,18 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         if secret == "cantiere di merda" {
             input.stringValue = ""
             GameWindowController.open()   // easter egg: il gioco
+            return
+        }
+        if cmd == "/festa" || cmd.hasPrefix("/festa ") || cmd == "/feste" {
+            input.stringValue = ""
+            let want = cmd.split(separator: " ").dropFirst().first.map { String($0) }
+            guard let f = want.flatMap({ w in Ricorrenze.tutte.first { $0.id == w } }) ?? Ricorrenze.active else {
+                core.alert("Oggi non c'è nessuna ricorrenza. Per vederne una in anteprima scrivi /festa seguito da: "
+                           + Ricorrenze.tutte.map { $0.id }.joined(separator: ", "))
+                return
+            }
+            Ricorrenze.showPreview(f)
+            Ricorrenze.greetIfNeeded(on: content)
             return
         }
         switch cmd {
@@ -2520,6 +2540,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     func windowDidBecomeKey(_ notification: Notification) {
         core.visibleConvKey = current.key
         core.markRead(current)
+        Ricorrenze.greetIfNeeded(on: content)
     }
 
     func windowDidResignKey(_ notification: Notification) {

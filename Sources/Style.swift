@@ -4,6 +4,7 @@ import Cocoa
 enum Style {
     static var accent: NSColor {
         if let e = Epoca.current { return e.accent }
+        if !blueprint && !rainbow, let f = Ricorrenze.active { return f.accent }   // per un giorno, il colore della festa
         return rainbow ? NSColor(srgbRed: 0.93, green: 0.18, blue: 0.55, alpha: 1) : NSColor(srgbRed: 0.847, green: 0.353, blue: 0.188, alpha: 1)
     }
 
