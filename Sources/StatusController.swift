@@ -212,10 +212,20 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
     private func buildTimbraMenu() {
         let m = timbraMenu
         m.removeAllItems()
-        m.addItem(disabled("Accessi — " + core.myName + (core.isCollaboratore ? " (collaboratore)" : "")))
+        m.addItem(disabled("Accessi — " + core.myName + (core.isCollaboratore ? " (collaboratore)" : (core.isTitolare ? " (titolare)" : ""))))
         let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "EEEE d MMMM"
         m.addItem(disabled(f.string(from: Date()).capitalized))
         m.addItem(.separator())
+        if core.isTitolare {
+            // niente entrata e uscita: resta solo il controllo degli accessi (con la password)
+            m.addItem(disabled("Questo Mac non registra entrate e uscite"))
+            if let cl = Assenze.shared.upcomingClosure() {
+                m.addItem(disabled("Chiusura " + cl.nome + ": " + DateText.display(cl.dal) + " – " + DateText.display(cl.al)))
+            }
+            m.addItem(.separator())
+            addAdminItems(m)
+            return
+        }
         let t = core.todayTimes()
         m.addItem(disabled("Oggi:  entrata " + (t.entrata ?? "—") + "   ·   uscita " + (t.uscita ?? "—")))
         // avviso rosso: timbrature incomplete del mese (le più recenti; le altre in "Le mie timbrature")
@@ -246,6 +256,10 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
             m.addItem(disabled("Chiusura " + cl.nome + ": " + DateText.display(cl.dal) + " – " + DateText.display(cl.al)))
         }
         m.addItem(.separator())
+        addAdminItems(m)
+    }
+
+    private func addAdminItems(_ m: NSMenu) {
         if PresenzeAdmin.shared.isAdmin {
             m.addItem(timbra("Resoconto accessi…", #selector(openResoconto)))
             let n = Assenze.shared.pending.count
@@ -344,6 +358,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
 
     private func confirmTimbra(_ k: AppCore.Timbro) {
         if core.myRole == nil && !askRole() { return }
+        guard !core.isTitolare else { return }
         let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "HH:mm"
         let ora = f.string(from: Date())
         let a = NSAlert()
@@ -755,22 +770,25 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
     }
 
     @objc private func rename() {
-        let v = NSView(frame: NSRect(x: 0, y: 0, width: 280, height: 84))
-        let f = NSTextField(frame: NSRect(x: 0, y: 58, width: 280, height: 24))
+        let v = NSView(frame: NSRect(x: 0, y: 0, width: 330, height: 108))
+        let f = NSTextField(frame: NSRect(x: 0, y: 82, width: 280, height: 24))
         f.stringValue = core.myName
         v.addSubview(f)
         let dip = NSButton(radioButtonWithTitle: "Dipendente", target: nil, action: nil)
-        dip.frame = NSRect(x: 0, y: 28, width: 280, height: 20)
+        dip.frame = NSRect(x: 0, y: 52, width: 280, height: 20)
         let col = NSButton(radioButtonWithTitle: "Collaboratore esterno", target: nil, action: nil)
-        col.frame = NSRect(x: 0, y: 4, width: 280, height: 20)
-        // i due radio stanno nella stessa vista con la stessa azione: si escludono a vicenda
-        let pick = RadioPair(dip, col)   // resta in vita legata al primo bottone
-        dip.target = pick; dip.action = #selector(RadioPair.clicked(_:))
-        col.target = pick; col.action = #selector(RadioPair.clicked(_:))
-        dip.state = core.isCollaboratore ? .off : (core.myRole == nil ? .off : .on)
+        col.frame = NSRect(x: 0, y: 28, width: 280, height: 20)
+        let tit = NSButton(radioButtonWithTitle: "Titolare (non timbra: anche per la sala riunioni)", target: nil, action: nil)
+        tit.frame = NSRect(x: 0, y: 4, width: 330, height: 20)
+        // i radio stanno nella stessa vista con la stessa azione: si escludono a vicenda
+        let pick = RadioPair(dip, col, tit)   // resta in vita legata al primo bottone
+        for b in [dip, col, tit] { b.target = pick; b.action = #selector(RadioPair.clicked(_:)) }
+        dip.state = core.myRole == "dipendente" ? .on : .off
         col.state = core.isCollaboratore ? .on : .off
+        tit.state = core.isTitolare ? .on : .off
         v.addSubview(dip)
         v.addSubview(col)
+        v.addSubview(tit)
         let a = NSAlert()
         a.messageText = "Rinomina questo computer"
         a.informativeText = "Il nome è quello che vedranno gli altri (es. \"Giulio\" o \"Marco – Ufficio tecnico\")."
@@ -784,20 +802,23 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         if !n.isEmpty && n != core.myName { core.rename(n) }
         if dip.state == .on { core.setRole("dipendente") }
         if col.state == .on { core.setRole("collaboratore") }
+        if tit.state == .on { core.setRole("titolare") }
     }
 
     /// Chiede se si è dipendente o collaboratore (la prima volta che si usa il registro accessi).
     private func askRole() -> Bool {
         let a = NSAlert()
-        a.messageText = "Sei dipendente o collaboratore esterno?"
-        a.informativeText = "Serve a distinguere i dipendenti dagli esterni nel registro accessi. Si può cambiare da \"Rinomina questo computer…\"."
+        a.messageText = "Sei dipendente, collaboratore esterno o titolare?"
+        a.informativeText = "Serve a distinguere i dipendenti dagli esterni nel registro accessi. Il titolare (o il Mac della sala riunioni) non timbra. Si può cambiare da \"Rinomina questo computer…\"."
         a.addButton(withTitle: "Dipendente")
         a.addButton(withTitle: "Collaboratore esterno")
+        a.addButton(withTitle: "Titolare")
         a.addButton(withTitle: "Annulla")
         NSApp.activate(ignoringOtherApps: true)
         switch a.runModal() {
         case .alertFirstButtonReturn: core.setRole("dipendente"); return true
         case .alertSecondButtonReturn: core.setRole("collaboratore"); return true
+        case .alertThirdButtonReturn: core.setRole("titolare"); return false
         default: return false
         }
     }
@@ -1038,17 +1059,14 @@ enum LoginItem {
 /// Due radio button che si escludono a vicenda (dentro un NSAlert non c'è un gruppo automatico).
 final class RadioPair: NSObject {
     private static var key: UInt8 = 0
-    let a: NSButton
-    let b: NSButton
-    init(_ a: NSButton, _ b: NSButton) {
-        self.a = a
-        self.b = b
+    let buttons: [NSButton]
+    init(_ list: NSButton...) {
+        buttons = list
         super.init()
-        objc_setAssociatedObject(a, &RadioPair.key, self, .OBJC_ASSOCIATION_RETAIN)
+        if let a = list.first { objc_setAssociatedObject(a, &RadioPair.key, self, .OBJC_ASSOCIATION_RETAIN) }
     }
     @objc func clicked(_ sender: NSButton) {
-        a.state = sender === a ? .on : .off
-        b.state = sender === b ? .on : .off
+        for b in buttons { b.state = sender === b ? .on : .off }
     }
 }
 

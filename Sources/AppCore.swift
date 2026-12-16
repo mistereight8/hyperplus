@@ -863,6 +863,7 @@ final class AppCore {
     /// Timbratura dimenticata che il dipendente può ancora dichiarare: solo quella del giorno lavorativo
     /// precedente, quindi entro il giorno lavorativo successivo (di lunedì per il venerdì).
     func declarableMissing() -> (day: String, missing: Timbro, other: String?)? {
+        if isTitolare { return nil }
         guard let day = previousWorkday() else { return nil }
         let recs = SharedDB.shared.records("timbrature", deleted: false)
             .filter { SharedDB.val($0, "persona") == myId && SharedDB.val($0, "giorno") == day }
@@ -945,6 +946,7 @@ final class AppCore {
     /// Irregolarità del mese in corso (oggi escluso), dalla più recente. Per l'avviso rosso nel menu.
     /// Comprende anche il giorno lavorativo precedente quando cade nel mese prima (es. il 1° del mese).
     func missingPunches() -> [(day: String, missing: String)] {
+        if isTitolare { return [] }
         var start = String(DateText.iso.string(from: Date()).prefix(7)) + "-01"
         if let prev = previousWorkday(), prev < start { start = prev }
         let byDay = myPunchKinds(from: start)
@@ -969,7 +971,7 @@ final class AppCore {
     /// Notifica (una volta sola) se nel giorno lavorativo precedente manca l'uscita o l'entrata.
     /// Parte all'avvio e ogni ora: di fatto il primo giorno in cui riaccende il Mac.
     func checkMissingPunches() {
-        guard let day = previousWorkday() else { return }
+        guard !isTitolare, let day = previousWorkday() else { return }
         let byDay = myPunchKinds(from: day)
         guard let missing = AppCore.missingKind(byDay[day] ?? []) else { return }
         var fired = Set(store.settings.alertsFired ?? [])
@@ -1122,12 +1124,18 @@ final class AppCore {
     /// stanno a parte e senza conteggio ore.
     var myRole: String? { return store.settings.ruolo }
     var isCollaboratore: Bool { return store.settings.ruolo == "collaboratore" }
+    /// Titolare (o Mac della sala riunioni): non timbra, niente avvisi di timbrature mancanti né richieste di ferie.
+    /// Il resoconto degli accessi resta a parte: si abilita con la password, come prima.
+    var isTitolare: Bool { return store.settings.ruolo == "titolare" }
 
     func setRole(_ r: String) {
-        guard r == "dipendente" || r == "collaboratore", store.settings.ruolo != r else { return }
+        guard ["dipendente", "collaboratore", "titolare"].contains(r), store.settings.ruolo != r else { return }
         store.settings.ruolo = r
-        PresenzeAdmin.shared.updateOwnRole(myId, r)
-        sendPunchesToAdmins()
+        if r != "titolare" {
+            // le timbrature già registrate da titolare non esistono; quelle vecchie restano col ruolo di allora
+            PresenzeAdmin.shared.updateOwnRole(myId, r)
+            sendPunchesToAdmins()
+        }
         changed()
     }
 

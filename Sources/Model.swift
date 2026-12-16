@@ -173,7 +173,7 @@ struct Settings: Codable {
     var folderMigrated: Bool? = nil
     var homeFolderMigrated: Bool? = nil   // ricevuti spostati da Download/Hyper+ alla cartella Inizio
     var sidebarAdded: Bool? = nil
-    var ruolo: String? = nil      // "dipendente" | "collaboratore" (indicato da chi usa il Mac); nil = non ancora indicato
+    var ruolo: String? = nil      // "dipendente" | "collaboratore" | "titolare" (indicato da chi usa il Mac); nil = non ancora indicato
     var calendarId: String? = nil // calendario scelto (identificativo: tra calendari omonimi si usa sempre quello)
     var leftGroups: [String: Int]? = nil // gruppi lasciati o da cui sono stato tolto: versione dell'uscita (punto 28)
     var absorbedIds: [String]? = nil // messaggi uniti dentro un altro: se arrivano tardi non ricompaiono (punto 53)
