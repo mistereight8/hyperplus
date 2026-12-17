@@ -665,7 +665,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
             if let i = f.initial { texts[f.key] = i }
             switch f.kind {
             case .length, .slope: units[f.key] = f.unit
-            case .choice(let c): texts[f.key] = c.first ?? ""
+            case .choice(let c): texts[f.key] = f.initial.flatMap { c.contains($0) ? $0 : nil } ?? c.first ?? ""
             default: break
             }
         }

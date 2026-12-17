@@ -5,6 +5,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build
 xcrun swiftc -O -swift-version 5 \
-  Sources/HyperToolsMath.swift Sources/HyperToolsCatalog.swift Sources/HyperToolsCatalogB.swift Sources/Calcoli.swift \
+  Sources/HyperToolsMath.swift Sources/HyperToolsCatalog.swift Sources/HyperToolsCatalogB.swift Sources/HyperToolsCatalogC.swift Sources/HyperToolsCatalogD.swift Sources/HyperToolsCatalogE.swift Sources/Calcoli.swift \
   Tests/HyperTools/main.swift -o build/hypertools-test
 build/hypertools-test

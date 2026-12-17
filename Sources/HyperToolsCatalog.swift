@@ -106,12 +106,12 @@ struct HTModule {
 // MARK: - Catalogo
 
 enum HTCatalog {
-    static let categories = ["Architettura", "Urbanistica ed edilizia", "Geometria e materiali", "Economia", "Grafica e stampa", "PDF, immagini e utilità"]
+    static let categories = ["Architettura", "Urbanistica ed edilizia", "Energia e impianti", "Geometria e materiali", "Economia", "Grafica e stampa", "PDF, immagini e utilità"]
 
     static let core: [HTModule] = [scale, pendenze, rampe, tetti, sottotetti].map { m -> HTModule in var x = m; x.dxf = true; return x } + [pixel]
     /// Moduli che usano AppKit (PDF, immagini): li registra l'app all'avvio.
     static var appModules: [HTModule] = []
-    static var all: [HTModule] { return core + HTCatalogB.modules + appModules }
+    static var all: [HTModule] { return core + HTCatalogB.modules + HTCatalogC.modules + HTCatalogD.modules + HTCatalogE.modules + appModules }
 
     static func module(_ id: String) -> HTModule? { return all.first { $0.id == id } }
 

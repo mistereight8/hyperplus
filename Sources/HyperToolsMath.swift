@@ -586,7 +586,9 @@ enum HTPixels {
     static func memory(w: Int, h: Int, channels: Int, bytes: Int) -> Double { return Double(w) * Double(h) * Double(channels) * Double(bytes) }
 
     static let formats: [(name: String, w: Double, h: Double)] = [
-        ("A0", 84.1, 118.9), ("A1", 59.4, 84.1), ("A2", 42.0, 59.4), ("A3", 29.7, 42.0), ("A4", 21.0, 29.7), ("A5", 14.8, 21.0)]
+        ("A0", 84.1, 118.9), ("A1", 59.4, 84.1), ("A2", 42.0, 59.4), ("A3", 29.7, 42.0), ("A4", 21.0, 29.7), ("A5", 14.8, 21.0),
+        ("A6", 10.5, 14.8), ("B0", 100, 141.4), ("B1", 70.7, 100), ("B2", 50, 70.7), ("B3", 35.3, 50), ("B4", 25, 35.3), ("B5", 17.6, 25),
+        ("Poster 50×70", 50, 70), ("Poster 70×100", 70, 100), ("Manifesto 100×140", 100, 140)]
     static let ratios: [(name: String, w: Double, h: Double)] = [("16:9", 16, 9), ("4:3", 4, 3), ("3:2", 3, 2), ("1:1", 1, 1), ("9:16", 9, 16)]
 
     static func bytesText(_ b: Double) -> String {
