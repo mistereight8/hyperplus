@@ -27,6 +27,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         updateExtraIcons()
         // ogni 5 minuti: a mezzanotte l'arco torna vuoto e le scadenze passano al giorno dopo
         Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in self?.updateExtraIcons() }
+        Finestre.shared.start()
     }
 
     // MARK: - Anteprima dei messaggi in arrivo sotto il "+"
@@ -616,6 +617,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         menu.addItem(action("Da fare", #selector(openTodo), key: ""))
         menu.addItem(action("📡  Radar dello studio", #selector(showRadar), key: ""))
         menu.addItem(action("∑  Hyper+ Tools", #selector(showTools), key: ""))
+        menu.addItem(finestreMenuItem())
         let feste = action("Temi delle ricorrenze" + (Ricorrenze.active.map { " (oggi: " + $0.nome + ")" } ?? ""), #selector(toggleFeste), key: "")
         feste.state = Ricorrenze.enabled ? .on : .off
         feste.toolTip = "Halloween, Natale, Capodanno, Pasqua e inizio delle stagioni: per quel giorno cambiano colore e saluto"
@@ -785,6 +787,59 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
     }
     @objc private func showRadar() { RadarWindow.show() }
     @objc private func toggleFeste() { Ricorrenze.enabled = !Ricorrenze.enabled }
+
+    // MARK: Disposizione delle finestre
+
+    private func finestreMenuItem() -> NSMenuItem {
+        let f = Finestre.shared
+        f.refresh()
+        let root = NSMenuItem(title: "▦  Disposizione finestre", action: nil, keyEquivalent: "")
+        let m = NSMenu()
+        m.autoenablesItems = false
+        func zona(_ t: String, _ z: Finestre.Zona, _ key: String, _ extra: NSEvent.ModifierFlags = []) {
+            let i = NSMenuItem(title: t, action: #selector(finestraZona(_:)), keyEquivalent: key)
+            i.keyEquivalentModifierMask = [.control, .option].union(extra)
+            i.target = self
+            i.tag = Int(z.rawValue)
+            m.addItem(i)
+        }
+        func arrow(_ k: Int) -> String { return String(Character(UnicodeScalar(UInt16(k))!)) }
+        if !f.isTrusted() {
+            let a = action("⚠︎  Consenti in Privacy › Accessibilità…", #selector(finestrePermesso), key: "")
+            m.addItem(a)
+            m.addItem(.separator())
+        }
+        zona("Metà sinistra", .sinistra, arrow(NSLeftArrowFunctionKey))
+        zona("Metà destra", .destra, arrow(NSRightArrowFunctionKey))
+        zona("Metà alta", .alto, arrow(NSUpArrowFunctionKey))
+        zona("Metà bassa", .basso, arrow(NSDownArrowFunctionKey))
+        zona("Massimo", .massimo, "\r")
+        zona("Al centro", .centro, "c")
+        zona("Torna com'era", .annulla, "\u{8}")
+        m.addItem(.separator())
+        m.addItem(disabled("Ripeti ⌃⌥← o ⌃⌥→: metà, 2/3, 1/3"))
+        m.addItem(disabled("Quarti ⌃⌥U I J K · terzi ⌃⌥D F G · due terzi ⌃⌥E R"))
+        m.addItem(disabled("Altro schermo ⌃⌥⌘← ⌃⌥⌘→"))
+        m.addItem(.separator())
+        let sc = action("Scorciatoie ⌃⌥ attive", #selector(toggleFinestreScorciatoie), key: "")
+        sc.state = f.scorciatoie ? .on : .off
+        m.addItem(sc)
+        let tr = action("Trascina contro il bordo dello schermo", #selector(toggleFinestreTrascina), key: "")
+        tr.state = f.trascina ? .on : .off
+        tr.toolTip = "Bordo sinistro o destro: metà · in alto: massimo · negli angoli: quarti"
+        m.addItem(tr)
+        root.submenu = m
+        return root
+    }
+
+    @objc private func finestraZona(_ sender: NSMenuItem) {
+        guard let z = Finestre.Zona(rawValue: UInt32(sender.tag)) else { return }
+        // il menu si chiude prima: la finestra in primo piano torna quella dell'app di prima
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { Finestre.shared.esegui(z) }
+    }
+    @objc private func finestrePermesso() { Finestre.shared.openPrivacy() }
+    @objc private func toggleFinestreScorciatoie() { Finestre.shared.scorciatoie = !Finestre.shared.scorciatoie }
+    @objc private func toggleFinestreTrascina() { Finestre.shared.trascina = !Finestre.shared.trascina }
     @objc private func showTools() { HyperToolsWindow.show(fromConv: ChatWindowController.shared.visibleConvKey) }
     @objc private func showHandoff() { HandoffWindow.show() }
 

@@ -19,7 +19,12 @@ enum HTHotKey {
         }
         if !handlerInstalled {
             var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-            InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
+            InstallEventHandler(GetApplicationEventTarget(), { _, event, _ in
+                // solo la propria scorciatoia: le altre (disposizione delle finestre) proseguono
+                var hk = EventHotKeyID()
+                let st = GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                                           nil, MemoryLayout<EventHotKeyID>.size, nil, &hk)
+                guard st == noErr, hk.signature == OSType(0x48505453) else { return OSStatus(eventNotHandledErr) }
                 DispatchQueue.main.async { HTHotKey.action?() }
                 return noErr
             }, 1, &spec, nil, nil)

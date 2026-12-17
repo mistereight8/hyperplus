@@ -113,6 +113,7 @@ installata, oppure con una chiavetta o una cartella condivisa.
 | `Sources/ChatWindowController.swift` | Finestra chat |
 | `Sources/Dialogs.swift` | Finestre per rinomina e gruppi |
 | `Sources/Model.swift` | Tipi di dati e salvataggio |
+| `Sources/Finestre.swift` | Disposizione delle finestre (Accessibilità, scorciatoie ⌃⌥, trascinamento ai bordi) |
 | `Sources/main.swift` | Avvio app, notifiche, menu Modifica |
 
 ## Pratiche e Da fare (dati condivisi)
@@ -307,6 +308,19 @@ Il gioco vero e proprio si modifica in `tools/cantiere/game.js` (JavaScript mode
 `npm i @babel/core @babel/preset-env && node tools/cantiere/build.js`: Babel lo converte in ES5 e lo inserisce in
 `cantiere.html` tra i marcatori `GIOCO:INIZIO`/`GIOCO:FINE`. Serve per il WebKit di macOS 10.14 Mojave, dove il codice
 moderno non partiva (finestra blu). Gli errori del gioco compaiono in un riquadro rosso con il messaggio completo.
+
+## Disposizione delle finestre
+
+Menu "+" > *▦ Disposizione finestre*: sposta e ridimensiona la finestra in primo piano di qualsiasi app (come BetterTouchTool o Rectangle).
+
+- Scorciatoie: ⌃⌥← / ⌃⌥→ metà sinistra / destra (ripetendo: 2/3, poi 1/3), ⌃⌥↑ / ⌃⌥↓ metà alta / bassa, ⌃⌥↩ massimo,
+  ⌃⌥C al centro, ⌃⌥U I J K quarti, ⌃⌥D F G terzi, ⌃⌥E R due terzi, ⌃⌥⌘← / ⌃⌥⌘→ sull'altro schermo, ⌃⌥⌫ torna com'era.
+- Trascinando una finestra dalla barra del titolo contro il bordo dello schermo: sinistra o destra = metà, in alto = massimo,
+  negli angoli = quarti. Mentre si trascina compare l'anteprima della zona nel colore dell'app.
+- Serve il permesso in Preferenze di Sistema › Sicurezza e privacy › Privacy › Accessibilità (Hyper+ lo chiede al primo uso).
+  Hyper+ è firmato senza certificato Apple: dopo ogni aggiornamento macOS non riconosce il permesso dato alla versione
+  precedente, e va tolto con «−» e ridato. Hyper+ lo segnala con le istruzioni.
+- Le due funzioni si spengono dallo stesso menu. Finestre a tutto schermo e a misura fissa: solo spostate o lasciate stare.
 
 ## Accessi (timbratura)
 
