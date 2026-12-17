@@ -52,9 +52,20 @@ if [ -f Resources/AppIcon.png ]; then
   iconutil -c icns "$ICONSET" -o "$APPDIR/Contents/Resources/AppIcon.icns"
 fi
 
-# Firma "ad hoc" (senza account sviluppatore): necessaria su Apple Silicon
-codesign --force --deep --sign - "$APPDIR"
+# Firma. Con il certificato dello studio (HP_SIGN_ID, impostato dalla compilazione su GitHub) l'identità resta
+# la stessa a ogni versione e macOS ricorda i permessi dati a Hyper+ (Accessibilità per la disposizione delle
+# finestre). Senza certificato: firma "ad hoc", necessaria su Apple Silicon, ma i permessi vanno ridati a ogni
+# aggiornamento.
+if [ -n "${HP_SIGN_ID:-}" ]; then
+  codesign --force --deep --timestamp=none --sign "$HP_SIGN_ID" ${HP_SIGN_KC:+--keychain "$HP_SIGN_KC"} "$APPDIR"
+  codesign -d -r- "$APPDIR" 2>&1 | grep -q "certificate leaf" || { echo "Firma con certificato non riuscita"; exit 1; }
+  echo "Firmato con il certificato dello studio"
+else
+  codesign --force --deep --sign - "$APPDIR"
+  echo "Firma ad hoc (nessun certificato configurato)"
+fi
 codesign --verify --verbose "$APPDIR"
+codesign -d -r- "$APPDIR" 2>&1 | grep -i "designated" || true
 
 lipo -info "$APPDIR/Contents/MacOS/$APP"
 (cd "$OUT" && ditto -c -k --keepParent "$BUNDLE.app" "$APP.zip")

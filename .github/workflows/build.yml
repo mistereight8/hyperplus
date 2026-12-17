@@ -20,6 +20,31 @@ jobs:
           echo "Uso $X"
           sudo xcode-select -s "$X/Contents/Developer"
 
+      - name: Certificato di firma dello studio (se configurato nei segreti)
+        env:
+          HP_SIGN_P12: ${{ secrets.HP_SIGN_P12 }}
+          HP_SIGN_PASS: ${{ secrets.HP_SIGN_PASS }}
+        run: |
+          if [ -z "$HP_SIGN_P12" ] || [ -z "$HP_SIGN_PASS" ]; then echo "Nessun certificato: firma ad hoc"; exit 0; fi
+          set -e
+          KC="$RUNNER_TEMP/hyperplus.keychain-db"
+          KP=$(uuidgen)
+          printf '%s' "$HP_SIGN_P12" | base64 --decode > "$RUNNER_TEMP/hp.p12"
+          security create-keychain -p "$KP" "$KC"
+          security set-keychain-settings -lut 3600 "$KC"
+          security unlock-keychain -p "$KP" "$KC"
+          security import "$RUNNER_TEMP/hp.p12" -k "$KC" -P "$HP_SIGN_PASS" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/hp.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KP" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          # il certificato è autofirmato: lo si rende fidato per la firma solo su questa macchina di compilazione
+          security find-certificate -c "Hyper+ Studio Signorotto" -p "$KC" > "$RUNNER_TEMP/hp.cer"
+          sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$RUNNER_TEMP/hp.cer" \
+            || echo "Fiducia non impostata: si prova a firmare lo stesso"
+          security find-identity -p codesigning "$KC" | sed 's/[0-9A-F]\{40\}/<impronta>/'
+          echo "HP_SIGN_ID=Hyper+ Studio Signorotto" >> "$GITHUB_ENV"
+          echo "HP_SIGN_KC=$KC" >> "$GITHUB_ENV"
+
       - name: Compila
         run: |
           chmod +x build.sh

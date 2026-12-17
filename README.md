@@ -318,8 +318,10 @@ Menu "+" > *▦ Disposizione finestre*: sposta e ridimensiona la finestra in pri
 - Trascinando una finestra dalla barra del titolo contro il bordo dello schermo: sinistra o destra = metà, in alto = massimo,
   negli angoli = quarti. Mentre si trascina compare l'anteprima della zona nel colore dell'app.
 - Serve il permesso in Preferenze di Sistema › Sicurezza e privacy › Privacy › Accessibilità (Hyper+ lo chiede al primo uso).
-  Hyper+ è firmato senza certificato Apple: dopo ogni aggiornamento macOS non riconosce il permesso dato alla versione
-  precedente, e va tolto con «−» e ridato. Hyper+ lo segnala con le istruzioni.
+  Le versioni compilate su GitHub sono firmate con il certificato dello studio (autofirmato, segreti `HP_SIGN_P12` e
+  `HP_SIGN_PASS` del repository): l'identità resta la stessa e il permesso vale anche per gli aggiornamenti. Senza
+  certificato (firma ad hoc, per esempio compilando con ./build.sh) il permesso va tolto con «−» e ridato dopo ogni
+  aggiornamento; Hyper+ lo segnala con le istruzioni.
 - Le due funzioni si spengono dallo stesso menu. Finestre a tutto schermo e a misura fissa: solo spostate o lasciate stare.
 
 ## Accessi (timbratura)
