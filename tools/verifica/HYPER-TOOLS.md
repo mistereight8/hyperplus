@@ -27,6 +27,35 @@ Lo storico della revisione 3 resta in `REVISIONE-3.md`.
 - Preset normativi (DM 236/1989, norme venete, regolamenti locali): non inseriti finché le fonti non sono verificate.
 - Fase D (schede condivise in chat, confronto documenti): richiede approvazione perché cambia il protocollo tra i Mac.
 
+## Fase D — dicembre 2026: 29 strumenti nuovi
+
+Ramo `tools2`, base 2.1.116. `AdminKey.swift` e le presenze non toccati. File nuovi solo Foundation (`HyperToolsCatalogC/D/E.swift`),
+compilati anche nei test. Nuova categoria del pannello: **Energia e impianti**.
+
+**Grafica e stampa (9):** Proporzioni, Ingrandimento e riduzione, Tipografia, Formati (A, B, buste, americani, foto, poster,
+schermi, social), Risoluzione e distanza di visione, Schermi, Peso dei video, Carta, Colonne e griglia. Pixel e Scale di stampa
+hanno in più A6, serie B e poster.
+
+**Architetti (20):** Tolleranze costruttive (art. 34-bis DPR 380/2001 dopo il Salva Casa), Superficie catastale (DPR 138/1998
+all. C), Trasmittanza delle pareti e dei serramenti (UNI EN ISO 6946 e 10077-1, limiti DM 26/6/2015 dal 2021, appendici A e B),
+Contributo di costruzione (DM 10/5/1977 n. 801, tariffe e aliquota del Comune scritte a mano), Accessibilità (DM 236/1989),
+Distanze (DM 1444/1968 art. 9, c.c. 873, 905, 906), Sterri e riporti (prismi), Valore catastale (IMU L. 160/2019, registro),
+Superfici RET (SC = SU + 60 % SA), Requisiti degli alloggi (DM 5/7/1975 e art. 24 c. 5-bis), Parcella (DM 17/6/2016),
+Illuminotecnica (flusso totale, UNI EN 12464-1), Parapetti (NTC 2018 tab. 3.1.II, DM 236 8.1.8), Livellazione,
+Ergonomia e arredo (indicativo), Piastrelle e posa, Fotovoltaico (All. III D.Lgs. 199/2021 come modificato dal D.Lgs. 5/2026),
+Recupero dell'acqua piovana (metodo semplificato), Ricambi d'aria (UNI EN 16798-1 app. B).
+
+**Fonti verificate (dicembre 2026):** linee guida MIT sul Salva Casa (scaglioni 2–6 %), testo del DM 801/1977, DM 236/1989,
+art. 24 DPR 380/2001 (deroghe 2,40 m e 20/28 m²), tavole Z-1 e Z-2 del DM 17/6/2016 (il P per V = 200 000 € coincide con
+quello dei calcolatori pubblicati, 10,5786 %), moltiplicatori IMU dei Comuni, D.Lgs. 5/2026 (k 0,05 / 0,025, dal 3/8/2026).
+Valori presi dalla memoria e non ritrovati in una fonte primaria: limiti di coperture e pavimenti dell'appendice B (2021) e
+G di E.05–E.07 confermati solo da fonti secondarie; indicati come da verificare nel modulo.
+
+**Test:** ~90 controlli nuovi in `Tests/HyperTools/main.swift`, valori attesi in `expected.py`.
+
+**Da provare su Mac:** apertura dei nuovi moduli dal pannello, scelte con valore iniziale (zona E, A3), tabelle lunghe
+(Parcella), esportazione PDF degli schemi di Proporzioni e Colonne.
+
 ## Prove da fare su Mac (in quest'ordine)
 1. `./tools/hypertools-test.sh` → "✓ 151 controlli superati".
 2. Pannello: apertura da ∑, menu, `/strumenti`, ⌥⌘T anche con un'altra app davanti; modalità compatta sotto 820 px; temi; Tab e VoiceOver.
