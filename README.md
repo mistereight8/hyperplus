@@ -117,7 +117,7 @@ installata, oppure con una chiavetta o una cartella condivisa.
 
 ## Pratiche e Da fare (dati condivisi)
 
-- **△** nella barra in alto: registro **Pratiche** (pallino vermiglio: una pratica scade entro 7 giorni). Compare solo a chi ha spuntato Signorotto + Partners in *Dipartimenti*,
+- **△** nella barra in alto: registro **Pratiche** (pallino: una pratica scade entro 7 giorni). Compare solo a chi ha spuntato Signorotto + Partners in *Dipartimenti*,
   e i dati delle pratiche viaggiano solo tra quei Mac. Nota: è una separazione pratica, non una protezione:
   chiunque spunti quel dipartimento entra nel gruppo.
 - **○** nella barra in alto: elenco **Da fare** (pallino quando qualcosa scade entro domani). L'elenco è separato per dipartimento: ognuno vede e riceve solo quelli dei dipartimenti
@@ -316,7 +316,7 @@ segna un accesso). Per gli esterni funziona tutto uguale; nel resoconto stanno i
 senza conteggio ore.
 
 Icona Accessi (arco) a sé nella barra: un portale vuoto se oggi non si è timbrato, con un puntino ciano dopo l'entrata e
-magenta dopo l'uscita, pallino vermiglio se manca una timbratura dei giorni passati. Dal menu: "Timbra entrata" / "Timbra uscita". Registra l'ora attuale (niente date da inserire, quindi niente timbrature anticipate o retroattive), con conferma perché non è modificabile.
+magenta dopo l'uscita, pallino se manca una timbratura dei giorni passati. Dal menu: "Timbra entrata" / "Timbra uscita". Registra l'ora attuale (niente date da inserire, quindi niente timbrature anticipate o retroattive), con conferma perché non è modificabile.
 
 - **Chi timbra** vede gli orari di entrata e uscita del giorno corrente (menu dell'icona Accessi e *Le mie timbrature*);
   per gli altri giorni del mese solo se ha timbrato (✓ / —). Niente ore né totali.

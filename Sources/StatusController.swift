@@ -152,12 +152,10 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
     // MARK: Disegno delle icone
     //
     // Stessa grammatica del "+": griglia 18×18, tratto 1,7 pt, estremità tagliate, solo forme pure.
-    // Un solo segnale d'avviso per tutte: il pallino vermiglio dell'app in alto a destra, con la forma
-    // scavata attorno perché non si incolli alla linea. Senza colori l'icona resta "template" (la colora
+    // Un solo segnale d'avviso per tutte: il pallino in alto a destra, nel colore della barra, con la forma
+    // scavata attorno perché non si incolli alla linea (il colore resta solo al puntino ciano/magenta dell'arco). Senza colori l'icona resta "template" (la colora
     // macOS, anche quando il menu è aperto); con un colore si disegna con l'inchiostro della barra
     // del momento, chiara o scura, letto a ogni disegno.
-
-    static let vermiglio = NSColor(srgbRed: 0.847, green: 0.353, blue: 0.188, alpha: 1)
 
     /// Inchiostro della barra dei menu nel contesto di disegno attuale.
     private static func barInk() -> NSColor {
@@ -168,7 +166,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
 
     /// `draw` riceve l'inchiostro da usare per le linee.
     private static func barIcon(colored: Bool, dot: Bool, _ draw: @escaping (NSColor) -> Void) -> NSImage {
-        let template = !colored && !dot
+        let template = !colored
         let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
             let ink = template ? NSColor.black : barInk()
             draw(ink)
@@ -177,7 +175,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
                 ctx.compositingOperation = .clear
                 NSBezierPath(ovalIn: NSRect(x: 10.6, y: 10.6, width: 8, height: 8)).fill()
                 ctx.restoreGraphicsState()
-                vermiglio.setFill()
+                ink.setFill()
                 NSBezierPath(ovalIn: NSRect(x: 12.1, y: 12.1, width: 5, height: 5)).fill()
             }
             return true
