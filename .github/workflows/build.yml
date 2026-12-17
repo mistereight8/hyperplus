@@ -27,6 +27,9 @@ jobs:
         run: |
           if [ -z "$HP_SIGN_P12" ] || [ -z "$HP_SIGN_PASS" ]; then echo "Nessun certificato: firma ad hoc"; exit 0; fi
           set -e
+          # incollati dal telefono possono avere spazi o a capo in più
+          HP_SIGN_P12=$(printf '%s' "$HP_SIGN_P12" | tr -d ' \r\n\t')
+          HP_SIGN_PASS=$(printf '%s' "$HP_SIGN_PASS" | tr -d ' \r\n\t')
           KC="$RUNNER_TEMP/hyperplus.keychain-db"
           KP=$(uuidgen)
           printf '%s' "$HP_SIGN_P12" | base64 --decode > "$RUNNER_TEMP/hp.p12"
