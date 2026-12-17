@@ -244,10 +244,10 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
             arch.appendArc(withCenter: NSPoint(x: 9, y: 9.4), radius: 5.5, startAngle: 180, endAngle: 0, clockwise: true)
             arch.line(to: NSPoint(x: 14.5, y: 2.5))
             if stato != .fuori {
-                let dark = ink == .white
+                // gli stessi ciano e magenta dell'icona di Print+
                 let fill: NSColor = stato == .dentro
-                    ? (dark ? NSColor(srgbRed: 0, green: 0.68, blue: 0.94, alpha: 1) : NSColor(srgbRed: 0, green: 0.59, blue: 0.84, alpha: 1))
-                    : (dark ? NSColor(srgbRed: 0.93, green: 0.0, blue: 0.55, alpha: 1) : NSColor(srgbRed: 0.84, green: 0.0, blue: 0.5, alpha: 1))
+                    ? NSColor(calibratedRed: 0, green: 160 / 255, blue: 227 / 255, alpha: 1)
+                    : NSColor(calibratedRed: 229 / 255, green: 0, blue: 126 / 255, alpha: 1)
                 fill.setFill()
                 let solid = arch.copy() as! NSBezierPath
                 solid.close()
