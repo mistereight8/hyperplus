@@ -798,7 +798,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         m.autoenablesItems = false
         func zona(_ t: String, _ z: Finestre.Zona, _ key: String, _ extra: NSEvent.ModifierFlags = []) {
             let i = NSMenuItem(title: t, action: #selector(finestraZona(_:)), keyEquivalent: key)
-            i.keyEquivalentModifierMask = [.control, .option].union(extra)
+            i.keyEquivalentModifierMask = NSEvent.ModifierFlags([.control, .option]).union(extra)
             i.target = self
             i.tag = Int(z.rawValue)
             m.addItem(i)
