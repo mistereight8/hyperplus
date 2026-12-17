@@ -136,7 +136,7 @@ installata, oppure con una chiavetta o una cartella condivisa.
 
 ## Ferie, permessi, malattia e chiusure collettive
 
-- Menu dell'orologio: *Richiedi ferie o permesso…* (ferie da/a, permesso a ore, altro con motivo; da oggi in poi),
+- Menu dell'icona Accessi (⇥): *Richiedi ferie o permesso…* (ferie da/a, permesso a ore, altro con motivo; da oggi in poi),
   *Segna malattia…* (solo date, anche passate, nessun dato sanitario), *Le mie richieste…* (stato, annullamento se
   ancora da decidere). I colleghi non vedono le assenze degli altri.
 - Le richieste viaggiano cifrate ai soli Mac abilitati, che le approvano o rifiutano (*Ferie, permessi e malattie…*).
@@ -315,19 +315,19 @@ non per stipendi. **Dipendente o collaboratore esterno**: si indica in *Rinomina
 segna un accesso). Per gli esterni funziona tutto uguale; nel resoconto stanno in fondo e nel CSV in una sezione a parte,
 senza conteggio ore.
 
-Icona a orologio a sé nella barra: "Timbra entrata" / "Timbra uscita". Registra l'ora attuale (niente date da inserire, quindi niente timbrature anticipate o retroattive), con conferma perché non è modificabile.
+Icona Accessi (⇥) a sé nella barra: "Timbra entrata" / "Timbra uscita". Registra l'ora attuale (niente date da inserire, quindi niente timbrature anticipate o retroattive), con conferma perché non è modificabile.
 
-- **Chi timbra** vede gli orari di entrata e uscita del giorno corrente (menu dell'orologio e *Le mie timbrature*);
+- **Chi timbra** vede gli orari di entrata e uscita del giorno corrente (menu dell'icona Accessi e *Le mie timbrature*);
   per gli altri giorni del mese solo se ha timbrato (✓ / —). Niente ore né totali.
 - **Timbratura dimenticata**: se nel giorno lavorativo precedente (di lunedì il venerdì) manca l'uscita o l'entrata,
-  al primo avvio arriva una notifica, una sola volta. Nel menu dell'orologio un avviso rosso ⚠︎ elenca le timbrature
+  al primo avvio arriva una notifica, una sola volta. Nel menu dell'icona Accessi un avviso rosso ⚠︎ elenca le timbrature
   incomplete del mese in corso. Entro il giorno lavorativo successivo il dipendente può *dichiarare* l'orario dimenticato
   (solo per il giorno lavorativo precedente, una volta): nel resoconto compare "dichiarata dal dipendente il …", non come
   timbratura, e non è modificabile. Dopo, solo l'ufficio può aggiungerla.
 - **Timbratura dimenticata** (solo Mac abilitati): nel resoconto *+ Timbratura dimenticata* > persona, entrata/uscita,
   giorno e ora. Entra nel resoconto marcata "aggiunta a mano (chi, quando)", va agli altri Mac abilitati e al Mac della
   persona (che vede la spunta e non ha più l'avviso; se è spento, appena torna in rete). Le timbrature originali non cambiano.
-- **Resoconto accessi**: solo sui Mac abilitati dal menu dell'orologio > *Abilita resoconto su questo Mac…* (serve la password).
+- **Resoconto accessi**: solo sui Mac abilitati dal menu dell'icona Accessi > *Abilita resoconto su questo Mac…* (serve la password).
   Tutte le persone del mese con entrata, uscita, ore (meno la pausa oltre le 6 ore) e note; per i **dipendenti** anche ritardo
   e uscita anticipata, calcolati con *Orario e ritardi…* (inizio, fine, pausa, tolleranza, minuti effettivi o arrotondamento
   se previsto dal CCNL). Filtro per persona, *Esporta per Excel* (CSV: dipendenti con totali e minuti da giustificare,

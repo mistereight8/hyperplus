@@ -88,18 +88,18 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         updateExtraIcons()
     }
 
-    // MARK: - Icone "/" (Pratiche) e "−" (Da fare)
+    // MARK: - Icone Pratiche (△), Da fare (✓) e Accessi (⇥)
 
     private var praticheItem: NSStatusItem?
     private var todoItem: NSStatusItem?
     private var timbraItem: NSStatusItem?
     private let timbraMenu = NSMenu()
 
-    /// Le icone compaiono a sinistra del "+": prima "/" (solo Signorotto + Partners), poi "−".
+    /// Le icone compaiono a sinistra del "+": prima △ Pratiche (solo Signorotto + Partners), poi ✓ Da fare.
     private func updateExtraIcons() {
         let bar = NSStatusBar.system
         let wantPratiche = core.isSP
-        // l'ordine di creazione decide la posizione: se cambia "/" si ricrea anche "−"
+        // l'ordine di creazione decide la posizione: se cambia △ si ricrea anche ✓
         if wantPratiche != (praticheItem != nil) {
             if let t = todoItem { bar.removeStatusItem(t); todoItem = nil }
             if let p = praticheItem { bar.removeStatusItem(p); praticheItem = nil }
@@ -120,7 +120,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         }
         if timbraItem == nil {
             let t = bar.statusItem(withLength: NSStatusItem.squareLength)
-            t.button?.image = StatusController.clockIcon()
+            t.button?.image = StatusController.accessiIcon()
             t.button?.toolTip = "Hyper+ — Accessi"
             timbraMenu.delegate = self
             timbraMenu.autoenablesItems = false
@@ -136,60 +136,54 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
             guard SharedDB.val(r, "fatto") != "1", let d = DateText.days(SharedDB.val(r, "entro")) else { return false }
             return d <= 1
         }
-        praticheItem?.button?.image = StatusController.slashIcon(dot: praticheDot)
-        todoItem?.button?.image = StatusController.dashIcon(dot: todoDot)
+        praticheItem?.button?.image = StatusController.praticheIcon(dot: praticheDot)
+        todoItem?.button?.image = StatusController.todoIcon(dot: todoDot)
     }
 
-    static func slashIcon(dot: Bool) -> NSImage {
+    /// Stesso tratto del "+": 1,7 pt, estremità tagliate, griglia 18×18.
+    private static func strokeIcon(_ draw: @escaping (NSBezierPath) -> Void, dot: NSPoint? = nil) -> NSImage {
         let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
             NSColor.black.setStroke()
             NSColor.black.setFill()
             let p = NSBezierPath()
             p.lineWidth = 1.7
             p.lineCapStyle = .butt
-            p.move(to: NSPoint(x: 5, y: 2.5))
-            p.line(to: NSPoint(x: 12, y: 15.5))
+            p.lineJoinStyle = .miter
+            draw(p)
             p.stroke()
-            if dot { NSBezierPath(ovalIn: NSRect(x: 12.8, y: 1.5, width: 4.6, height: 4.6)).fill() }
+            if let d = dot { NSBezierPath(ovalIn: NSRect(x: d.x, y: d.y, width: 4.6, height: 4.6)).fill() }
             return true
         }
         img.isTemplate = true
         return img
     }
 
-    static func dashIcon(dot: Bool) -> NSImage {
-        let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
-            NSColor.black.setStroke()
-            NSColor.black.setFill()
-            let p = NSBezierPath()
-            p.lineWidth = 1.7
-            p.lineCapStyle = .butt
-            p.move(to: NSPoint(x: 3, y: 9))
-            p.line(to: NSPoint(x: 15, y: 9))
-            p.stroke()
-            if dot { NSBezierPath(ovalIn: NSRect(x: 12.8, y: 12.8, width: 4.6, height: 4.6)).fill() }
-            return true
-        }
-        img.isTemplate = true
-        return img
+    /// Pratiche: triangolo (pallino in alto a destra se una pratica scade entro 7 giorni).
+    static func praticheIcon(dot: Bool) -> NSImage {
+        return strokeIcon({ p in
+            p.move(to: NSPoint(x: 9, y: 15.2))
+            p.line(to: NSPoint(x: 15.6, y: 3))
+            p.line(to: NSPoint(x: 2.4, y: 3))
+            p.close()
+        }, dot: dot ? NSPoint(x: 12.8, y: 12.8) : nil)
     }
 
-    static func clockIcon() -> NSImage {
-        let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
-            NSColor.black.setStroke()
-            let c = NSBezierPath(ovalIn: NSRect(x: 2.4, y: 2.4, width: 13.2, height: 13.2))
-            c.lineWidth = 1.7
-            c.stroke()
-            let h = NSBezierPath()
-            h.lineWidth = 1.7
-            h.lineCapStyle = .round
-            h.move(to: NSPoint(x: 9, y: 9)); h.line(to: NSPoint(x: 9, y: 13))     // lancetta ore
-            h.move(to: NSPoint(x: 9, y: 9)); h.line(to: NSPoint(x: 12, y: 9))     // lancetta minuti
-            h.stroke()
-            return true
+    /// Da fare: spunta (pallino in basso a destra se qualcosa scade entro domani).
+    static func todoIcon(dot: Bool) -> NSImage {
+        return strokeIcon({ p in
+            p.move(to: NSPoint(x: 3, y: 8.5))
+            p.line(to: NSPoint(x: 7, y: 4.5))
+            p.line(to: NSPoint(x: 15, y: 13.5))
+        }, dot: dot ? NSPoint(x: 12.8, y: 0.8) : nil)
+    }
+
+    /// Accessi: freccia che entra contro una battuta (⇥).
+    static func accessiIcon() -> NSImage {
+        return strokeIcon { p in
+            p.move(to: NSPoint(x: 2.5, y: 9)); p.line(to: NSPoint(x: 11.5, y: 9))
+            p.move(to: NSPoint(x: 8, y: 12.5)); p.line(to: NSPoint(x: 11.5, y: 9)); p.line(to: NSPoint(x: 8, y: 5.5))
+            p.move(to: NSPoint(x: 15, y: 14.5)); p.line(to: NSPoint(x: 15, y: 3.5))
         }
-        img.isTemplate = true
-        return img
     }
 
     @objc private func openPratiche() {
