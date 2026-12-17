@@ -58,7 +58,8 @@ fi
 # aggiornamento.
 if [ -n "${HP_SIGN_ID:-}" ]; then
   codesign --force --deep --timestamp=none --sign "$HP_SIGN_ID" ${HP_SIGN_KC:+--keychain "$HP_SIGN_KC"} "$APPDIR"
-  codesign -d -r- "$APPDIR" 2>&1 | grep -q "certificate leaf" || { echo "Firma con certificato non riuscita"; exit 1; }
+  # requisito designato legato al certificato (per un autofirmato: "certificate root"), non al singolo binario
+  codesign -d -r- "$APPDIR" 2>&1 | grep -Eq "certificate (root|leaf)" || { codesign -d -r- "$APPDIR"; echo "Firma con certificato non riuscita"; exit 1; }
   echo "Firmato con il certificato dello studio"
 else
   codesign --force --deep --sign - "$APPDIR"
