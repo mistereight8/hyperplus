@@ -120,8 +120,7 @@ installata, oppure con una chiavetta o una cartella condivisa.
 - **△** nella barra in alto: registro **Pratiche** (pallino vermiglio: una pratica scade entro 7 giorni). Compare solo a chi ha spuntato Signorotto + Partners in *Dipartimenti*,
   e i dati delle pratiche viaggiano solo tra quei Mac. Nota: è una separazione pratica, non una protezione:
   chiunque spunti quel dipartimento entra nel gruppo.
-- **○** nella barra in alto: elenco **Da fare**. Nel cerchio il numero dei propri lavori aperti (9+ oltre nove), vermiglio se
-  qualcosa scade entro domani. L'elenco è separato per dipartimento: ognuno vede e riceve solo quelli dei dipartimenti
+- **○** nella barra in alto: elenco **Da fare** (pallino quando qualcosa scade entro domani). L'elenco è separato per dipartimento: ognuno vede e riceve solo quelli dei dipartimenti
   spuntati in menu "+" > *Dipartimenti* (anche più di una; all'inizio vale quella del logo). Chi ne segue più di una
   ha la colonna *Dipartimento* e il filtro *Tutti i dipartimenti*. Il logo è solo estetico.
 - Ognuno ha un **colore personale** (menu "+" > *Il mio colore*). Nei "Da fare" un clic sulla colonna *Assegnato a*
@@ -316,7 +315,7 @@ non per stipendi. **Dipendente o collaboratore esterno**: si indica in *Rinomina
 segna un accesso). Per gli esterni funziona tutto uguale; nel resoconto stanno in fondo e nel CSV in una sezione a parte,
 senza conteggio ore.
 
-Icona Accessi (arco) a sé nella barra: un portale vuoto se oggi non si è timbrato, con la porta ciano dopo l'entrata e
+Icona Accessi (arco) a sé nella barra: un portale vuoto se oggi non si è timbrato, con un puntino ciano dopo l'entrata e
 magenta dopo l'uscita, pallino vermiglio se manca una timbratura dei giorni passati. Dal menu: "Timbra entrata" / "Timbra uscita". Registra l'ora attuale (niente date da inserire, quindi niente timbrature anticipate o retroattive), con conferma perché non è modificabile.
 
 - **Chi timbra** vede gli orari di entrata e uscita del giorno corrente (menu dell'icona Accessi e *Le mie timbrature*);

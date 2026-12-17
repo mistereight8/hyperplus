@@ -90,7 +90,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         updateExtraIcons()
     }
 
-    // MARK: - Icone Pratiche (△), Da fare (○ con il numero) e Accessi (arco)
+    // MARK: - Icone Pratiche (△), Da fare (○) e Accessi (arco)
 
     private var praticheItem: NSStatusItem?
     private var todoItem: NSStatusItem?
@@ -133,17 +133,12 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
             guard let d = DateText.days(SharedDB.val(r, "fine")) else { return false }
             return d >= 0 && d <= 7
         }
-        let me = core.myId
-        let aperti = db.records("todo", deleted: false).filter { SharedDB.val($0, "fatto") != "1" }
-        // i miei: assegnatoId; i record delle riunioni 1.0.87 hanno l'id in "assegnato"
-        let miei = aperti.filter { SharedDB.val($0, "assegnatoId") == me
-            || (SharedDB.val($0, "assegnatoId").isEmpty && SharedDB.val($0, "assegnato") == me) }.count
-        let todoHot = aperti.contains { r in
-            guard let d = DateText.days(SharedDB.val(r, "entro")) else { return false }
+        let todoHot = db.records("todo", deleted: false).contains { r in
+            guard SharedDB.val(r, "fatto") != "1", let d = DateText.days(SharedDB.val(r, "entro")) else { return false }
             return d <= 1
         }
         praticheItem?.button?.image = StatusController.praticheIcon(dot: praticheDot)
-        todoItem?.button?.image = StatusController.todoIcon(count: miei, hot: todoHot)
+        todoItem?.button?.image = StatusController.todoIcon(hot: todoHot)
         let stato: StatusController.StatoAccessi
         switch core.lastPunchToday() {
         case "entrata"?: stato = .dentro
@@ -213,30 +208,20 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         }
     }
 
-    /// Da fare: cerchio con il numero dei miei lavori aperti (vuoto se zero, "9+" oltre nove).
-    /// `hot`: qualcosa scade entro domani → numero vermiglio, o pallino se il numero non c'è.
-    static func todoIcon(count: Int, hot: Bool) -> NSImage {
-        let text = count <= 0 ? "" : (count > 9 ? "9+" : String(count))
-        return barIcon(colored: hot && !text.isEmpty, dot: hot && text.isEmpty) { ink in
+    /// Da fare: cerchio pulito; pallino d'avviso se qualcosa scade entro domani.
+    static func todoIcon(hot: Bool) -> NSImage {
+        return barIcon(colored: false, dot: hot) { ink in
             ink.setStroke()
             let c = NSBezierPath(ovalIn: NSRect(x: 2.5, y: 2.5, width: 13, height: 13))
             c.lineWidth = 1.7
             c.stroke()
-            guard !text.isEmpty else { return }
-            let size: CGFloat = text.count > 1 ? 7.6 : 9.4
-            let font = NSFont(name: "HelveticaNeue-Medium", size: size) ?? NSFont.systemFont(ofSize: size, weight: .medium)
-            let s = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: hot ? vermiglio : ink])
-            let w = s.size().width
-            // linea di base a metà altezza delle maiuscole: le cifre stanno al centro del cerchio
-            s.draw(at: NSPoint(x: 9 - w / 2, y: 9 - font.capHeight / 2 + font.descender))
         }
     }
 
     enum StatoAccessi { case fuori, dentro, uscito }
 
-    /// Accessi: un portale. Vuoto = oggi non timbrato; con la porta ciano dentro = entrata; magenta = uscita.
-    /// La porta è staccata dal contorno (che resta nel colore della barra). Pallino vermiglio se manca
-    /// una timbratura dei giorni passati.
+    /// Accessi: un portale. Vuoto = oggi non timbrato; puntino ciano dentro = entrata; magenta = uscita.
+    /// Il contorno resta nel colore della barra. Pallino d'avviso se manca una timbratura dei giorni passati.
     static func accessiIcon(_ stato: StatoAccessi, dot: Bool) -> NSImage {
         return barIcon(colored: stato != .fuori, dot: dot) { ink in
             func portale(_ r: CGFloat) -> NSBezierPath {
@@ -253,9 +238,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
                     ? NSColor(calibratedRed: 0, green: 160 / 255, blue: 227 / 255, alpha: 1)
                     : NSColor(calibratedRed: 229 / 255, green: 0, blue: 126 / 255, alpha: 1)
                 fill.setFill()
-                let porta = portale(3)
-                porta.close()
-                porta.fill()
+                NSBezierPath(ovalIn: NSRect(x: 9 - 2.1, y: 7.4 - 2.1, width: 4.2, height: 4.2)).fill()
             }
             ink.setStroke()
             let arco = portale(5.5)
