@@ -25,6 +25,8 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .dbChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(incoming(_:)), name: .incomingMessage, object: nil)
         updateExtraIcons()
+        // ogni 5 minuti: a mezzanotte l'arco torna vuoto e le scadenze passano al giorno dopo
+        Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in self?.updateExtraIcons() }
     }
 
     // MARK: - Anteprima dei messaggi in arrivo sotto il "+"
@@ -88,18 +90,18 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         updateExtraIcons()
     }
 
-    // MARK: - Icone Pratiche (△), Da fare (✓) e Accessi (⇥)
+    // MARK: - Icone Pratiche (△), Da fare (○ con il numero) e Accessi (arco)
 
     private var praticheItem: NSStatusItem?
     private var todoItem: NSStatusItem?
     private var timbraItem: NSStatusItem?
     private let timbraMenu = NSMenu()
 
-    /// Le icone compaiono a sinistra del "+": prima △ Pratiche (solo Signorotto + Partners), poi ✓ Da fare.
+    /// Le icone compaiono a sinistra del "+": prima △ Pratiche (solo Signorotto + Partners), poi ○ Da fare.
     private func updateExtraIcons() {
         let bar = NSStatusBar.system
         let wantPratiche = core.isSP
-        // l'ordine di creazione decide la posizione: se cambia △ si ricrea anche ✓
+        // l'ordine di creazione decide la posizione: se cambia △ si ricrea anche ○
         if wantPratiche != (praticheItem != nil) {
             if let t = todoItem { bar.removeStatusItem(t); todoItem = nil }
             if let p = praticheItem { bar.removeStatusItem(p); praticheItem = nil }
@@ -120,7 +122,6 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         }
         if timbraItem == nil {
             let t = bar.statusItem(withLength: NSStatusItem.squareLength)
-            t.button?.image = StatusController.accessiIcon()
             t.button?.toolTip = "Hyper+ — Accessi"
             timbraMenu.delegate = self
             timbraMenu.autoenablesItems = false
@@ -132,57 +133,132 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
             guard let d = DateText.days(SharedDB.val(r, "fine")) else { return false }
             return d >= 0 && d <= 7
         }
-        let todoDot = db.records("todo", deleted: false).contains { r in
-            guard SharedDB.val(r, "fatto") != "1", let d = DateText.days(SharedDB.val(r, "entro")) else { return false }
+        let me = core.myId
+        let aperti = db.records("todo", deleted: false).filter { SharedDB.val($0, "fatto") != "1" }
+        // i miei: assegnatoId; i record delle riunioni 1.0.87 hanno l'id in "assegnato"
+        let miei = aperti.filter { SharedDB.val($0, "assegnatoId") == me
+            || (SharedDB.val($0, "assegnatoId").isEmpty && SharedDB.val($0, "assegnato") == me) }.count
+        let todoHot = aperti.contains { r in
+            guard let d = DateText.days(SharedDB.val(r, "entro")) else { return false }
             return d <= 1
         }
         praticheItem?.button?.image = StatusController.praticheIcon(dot: praticheDot)
-        todoItem?.button?.image = StatusController.todoIcon(dot: todoDot)
+        todoItem?.button?.image = StatusController.todoIcon(count: miei, hot: todoHot)
+        let stato: StatusController.StatoAccessi
+        switch core.lastPunchToday() {
+        case "entrata"?: stato = .dentro
+        case "uscita"?: stato = .uscito
+        default: stato = .fuori
+        }
+        timbraItem?.button?.image = StatusController.accessiIcon(stato, dot: !core.missingPunches().isEmpty)
+        timbraItem?.button?.toolTip = "Hyper+ — Accessi" + (stato == .dentro ? " · entrata timbrata" : stato == .uscito ? " · uscita timbrata" : "")
     }
 
-    /// Stesso tratto del "+": 1,7 pt, estremità tagliate, griglia 18×18.
-    private static func strokeIcon(_ draw: @escaping (NSBezierPath) -> Void, dot: NSPoint? = nil) -> NSImage {
+    // MARK: Disegno delle icone
+    //
+    // Stessa grammatica del "+": griglia 18×18, tratto 1,7 pt, estremità tagliate, solo forme pure.
+    // Un solo segnale d'avviso per tutte: il pallino vermiglio dell'app in alto a destra, con la forma
+    // scavata attorno perché non si incolli alla linea. Senza colori l'icona resta "template" (la colora
+    // macOS, anche quando il menu è aperto); con un colore si disegna con l'inchiostro della barra
+    // del momento, chiara o scura, letto a ogni disegno.
+
+    static let vermiglio = NSColor(srgbRed: 0.847, green: 0.353, blue: 0.188, alpha: 1)
+
+    /// Inchiostro della barra dei menu nel contesto di disegno attuale.
+    private static func barInk() -> NSColor {
+        if #available(macOS 10.14, *),
+           NSAppearance.current.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua { return .white }
+        return .black
+    }
+
+    /// `draw` riceve l'inchiostro da usare per le linee.
+    private static func barIcon(colored: Bool, dot: Bool, _ draw: @escaping (NSColor) -> Void) -> NSImage {
+        let template = !colored && !dot
         let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
-            NSColor.black.setStroke()
-            NSColor.black.setFill()
-            let p = NSBezierPath()
-            p.lineWidth = 1.7
-            p.lineCapStyle = .butt
-            p.lineJoinStyle = .miter
-            draw(p)
-            p.stroke()
-            if let d = dot { NSBezierPath(ovalIn: NSRect(x: d.x, y: d.y, width: 4.6, height: 4.6)).fill() }
+            let ink = template ? NSColor.black : barInk()
+            draw(ink)
+            if dot, let ctx = NSGraphicsContext.current {
+                ctx.saveGraphicsState()
+                ctx.compositingOperation = .clear
+                NSBezierPath(ovalIn: NSRect(x: 10.6, y: 10.6, width: 8, height: 8)).fill()
+                ctx.restoreGraphicsState()
+                vermiglio.setFill()
+                NSBezierPath(ovalIn: NSRect(x: 12.1, y: 12.1, width: 5, height: 5)).fill()
+            }
             return true
         }
-        img.isTemplate = true
+        img.isTemplate = template
+        if !template { img.cacheMode = .never }   // la barra può passare da chiara a scura
         return img
     }
 
-    /// Pratiche: triangolo (pallino in alto a destra se una pratica scade entro 7 giorni).
+    private static func line() -> NSBezierPath {
+        let p = NSBezierPath()
+        p.lineWidth = 1.7
+        p.lineCapStyle = .butt
+        p.lineJoinStyle = .miter
+        return p
+    }
+
+    /// Pratiche: triangolo, otticamente un po' più grande delle altre forme (i triangoli sembrano più piccoli).
     static func praticheIcon(dot: Bool) -> NSImage {
-        return strokeIcon({ p in
-            p.move(to: NSPoint(x: 9, y: 15.2))
-            p.line(to: NSPoint(x: 15.6, y: 3))
-            p.line(to: NSPoint(x: 2.4, y: 3))
+        return barIcon(colored: false, dot: dot) { ink in
+            ink.setStroke()
+            let p = line()
+            p.move(to: NSPoint(x: 9, y: 15.6))
+            p.line(to: NSPoint(x: 16.1, y: 2.6))
+            p.line(to: NSPoint(x: 1.9, y: 2.6))
             p.close()
-        }, dot: dot ? NSPoint(x: 12.8, y: 12.8) : nil)
+            p.stroke()
+        }
     }
 
-    /// Da fare: spunta (pallino in basso a destra se qualcosa scade entro domani).
-    static func todoIcon(dot: Bool) -> NSImage {
-        return strokeIcon({ p in
-            p.move(to: NSPoint(x: 3, y: 8.5))
-            p.line(to: NSPoint(x: 7, y: 4.5))
-            p.line(to: NSPoint(x: 15, y: 13.5))
-        }, dot: dot ? NSPoint(x: 12.8, y: 0.8) : nil)
+    /// Da fare: cerchio con il numero dei miei lavori aperti (vuoto se zero, "9+" oltre nove).
+    /// `hot`: qualcosa scade entro domani → numero vermiglio, o pallino se il numero non c'è.
+    static func todoIcon(count: Int, hot: Bool) -> NSImage {
+        let text = count <= 0 ? "" : (count > 9 ? "9+" : String(count))
+        return barIcon(colored: hot && !text.isEmpty, dot: hot && text.isEmpty) { ink in
+            ink.setStroke()
+            let c = NSBezierPath(ovalIn: NSRect(x: 2.5, y: 2.5, width: 13, height: 13))
+            c.lineWidth = 1.7
+            c.stroke()
+            guard !text.isEmpty else { return }
+            let size: CGFloat = text.count > 1 ? 7.6 : 9.4
+            let font = NSFont(name: "HelveticaNeue-Medium", size: size) ?? NSFont.systemFont(ofSize: size, weight: .medium)
+            let s = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: hot ? vermiglio : ink])
+            let w = s.size().width
+            // linea di base a metà altezza delle maiuscole: le cifre stanno al centro del cerchio
+            s.draw(at: NSPoint(x: 9 - w / 2, y: 9 - font.capHeight / 2 + font.descender))
+        }
     }
 
-    /// Accessi: freccia che entra contro una battuta (⇥).
-    static func accessiIcon() -> NSImage {
-        return strokeIcon { p in
-            p.move(to: NSPoint(x: 2.5, y: 9)); p.line(to: NSPoint(x: 11.5, y: 9))
-            p.move(to: NSPoint(x: 8, y: 12.5)); p.line(to: NSPoint(x: 11.5, y: 9)); p.line(to: NSPoint(x: 8, y: 5.5))
-            p.move(to: NSPoint(x: 15, y: 14.5)); p.line(to: NSPoint(x: 15, y: 3.5))
+    enum StatoAccessi { case fuori, dentro, uscito }
+
+    /// Accessi: arco vuoto = non timbrato oggi; pieno ciano = entrata; pieno magenta = uscita.
+    /// Pallino vermiglio se manca una timbratura dei giorni passati.
+    static func accessiIcon(_ stato: StatoAccessi, dot: Bool) -> NSImage {
+        return barIcon(colored: stato != .fuori, dot: dot) { ink in
+            let arch = NSBezierPath()
+            arch.move(to: NSPoint(x: 3.5, y: 2.5))
+            arch.line(to: NSPoint(x: 3.5, y: 9.4))
+            arch.appendArc(withCenter: NSPoint(x: 9, y: 9.4), radius: 5.5, startAngle: 180, endAngle: 0, clockwise: true)
+            arch.line(to: NSPoint(x: 14.5, y: 2.5))
+            if stato != .fuori {
+                let dark = ink == .white
+                let fill: NSColor = stato == .dentro
+                    ? (dark ? NSColor(srgbRed: 0, green: 0.68, blue: 0.94, alpha: 1) : NSColor(srgbRed: 0, green: 0.59, blue: 0.84, alpha: 1))
+                    : (dark ? NSColor(srgbRed: 0.93, green: 0.0, blue: 0.55, alpha: 1) : NSColor(srgbRed: 0.84, green: 0.0, blue: 0.5, alpha: 1))
+                fill.setFill()
+                let solid = arch.copy() as! NSBezierPath
+                solid.close()
+                solid.fill()
+                fill.setStroke()
+            } else {
+                ink.setStroke()
+            }
+            arch.lineWidth = 1.7
+            arch.lineCapStyle = .butt
+            arch.stroke()
         }
     }
 
@@ -388,24 +464,15 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
 
     /// Il "+" del logo, sottile e con estremità dritte. Pallino in alto a destra se c'è qualcosa da leggere.
     static func icon(unread: Bool) -> NSImage {
-        let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
-            NSColor.black.setStroke()
-            NSColor.black.setFill()
-            let plus = NSBezierPath()
-            plus.lineWidth = 1.7
-            plus.lineCapStyle = .butt
+        return barIcon(colored: false, dot: unread) { ink in
+            ink.setStroke()
+            let plus = line()
             plus.move(to: NSPoint(x: 9, y: 2.5))
             plus.line(to: NSPoint(x: 9, y: 15.5))
             plus.move(to: NSPoint(x: 2.5, y: 9))
             plus.line(to: NSPoint(x: 15.5, y: 9))
             plus.stroke()
-            if unread {
-                NSBezierPath(ovalIn: NSRect(x: 12.8, y: 12.8, width: 4.6, height: 4.6)).fill()
-            }
-            return true
         }
-        img.isTemplate = true
-        return img
     }
 
     // MARK: - Trascinamento sull'icona

@@ -1023,6 +1023,16 @@ final class AppCore {
         return (e.map { DateText.hhmm(SharedDB.val($0, "ts")) }, u.map { DateText.hhmm(SharedDB.val($0, "ts")) })
     }
 
+    /// Ultima timbratura di oggi su questo Mac: "entrata", "uscita" o nil. Per l'arco nella barra.
+    func lastPunchToday() -> String? {
+        if isTitolare { return nil }
+        let today = DateText.iso.string(from: Date())
+        return SharedDB.shared.records("timbrature", deleted: false)
+            .filter { SharedDB.val($0, "persona") == myId && SharedDB.val($0, "giorno") == today }
+            .max { SharedDB.val($0, "ts") < SharedDB.val($1, "ts") }
+            .map { SharedDB.val($0, "kind") }
+    }
+
     // MARK: - Dati condivisi
 
     /// Le pratiche vanno solo ai Mac "Signorotto + Partners"; il "Da fare" a tutti.
