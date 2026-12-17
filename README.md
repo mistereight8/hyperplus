@@ -316,8 +316,8 @@ non per stipendi. **Dipendente o collaboratore esterno**: si indica in *Rinomina
 segna un accesso). Per gli esterni funziona tutto uguale; nel resoconto stanno in fondo e nel CSV in una sezione a parte,
 senza conteggio ore.
 
-Icona Accessi (arco) a sé nella barra: vuoto se oggi non si è timbrato, pieno ciano dopo l'entrata, pieno magenta dopo
-l'uscita, pallino vermiglio se manca una timbratura dei giorni passati. Dal menu: "Timbra entrata" / "Timbra uscita". Registra l'ora attuale (niente date da inserire, quindi niente timbrature anticipate o retroattive), con conferma perché non è modificabile.
+Icona Accessi (arco) a sé nella barra: un portale vuoto se oggi non si è timbrato, con la porta ciano dopo l'entrata e
+magenta dopo l'uscita, pallino vermiglio se manca una timbratura dei giorni passati. Dal menu: "Timbra entrata" / "Timbra uscita". Registra l'ora attuale (niente date da inserire, quindi niente timbrature anticipate o retroattive), con conferma perché non è modificabile.
 
 - **Chi timbra** vede gli orari di entrata e uscita del giorno corrente (menu dell'icona Accessi e *Le mie timbrature*);
   per gli altri giorni del mese solo se ha timbrato (✓ / —). Niente ore né totali.

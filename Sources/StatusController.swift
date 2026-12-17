@@ -234,31 +234,34 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
 
     enum StatoAccessi { case fuori, dentro, uscito }
 
-    /// Accessi: arco vuoto = non timbrato oggi; pieno ciano = entrata; pieno magenta = uscita.
-    /// Pallino vermiglio se manca una timbratura dei giorni passati.
+    /// Accessi: un portale. Vuoto = oggi non timbrato; con la porta ciano dentro = entrata; magenta = uscita.
+    /// La porta è staccata dal contorno (che resta nel colore della barra). Pallino vermiglio se manca
+    /// una timbratura dei giorni passati.
     static func accessiIcon(_ stato: StatoAccessi, dot: Bool) -> NSImage {
         return barIcon(colored: stato != .fuori, dot: dot) { ink in
-            let arch = NSBezierPath()
-            arch.move(to: NSPoint(x: 3.5, y: 2.5))
-            arch.line(to: NSPoint(x: 3.5, y: 9.4))
-            arch.appendArc(withCenter: NSPoint(x: 9, y: 9.4), radius: 5.5, startAngle: 180, endAngle: 0, clockwise: true)
-            arch.line(to: NSPoint(x: 14.5, y: 2.5))
+            func portale(_ r: CGFloat) -> NSBezierPath {
+                let p = NSBezierPath()
+                p.move(to: NSPoint(x: 9 - r, y: 2.5))
+                p.line(to: NSPoint(x: 9 - r, y: 9.4))
+                p.appendArc(withCenter: NSPoint(x: 9, y: 9.4), radius: r, startAngle: 180, endAngle: 0, clockwise: true)
+                p.line(to: NSPoint(x: 9 + r, y: 2.5))
+                return p
+            }
             if stato != .fuori {
                 // gli stessi ciano e magenta dell'icona di Print+
                 let fill: NSColor = stato == .dentro
                     ? NSColor(calibratedRed: 0, green: 160 / 255, blue: 227 / 255, alpha: 1)
                     : NSColor(calibratedRed: 229 / 255, green: 0, blue: 126 / 255, alpha: 1)
                 fill.setFill()
-                let solid = arch.copy() as! NSBezierPath
-                solid.close()
-                solid.fill()
-                fill.setStroke()
-            } else {
-                ink.setStroke()
+                let porta = portale(3)
+                porta.close()
+                porta.fill()
             }
-            arch.lineWidth = 1.7
-            arch.lineCapStyle = .butt
-            arch.stroke()
+            ink.setStroke()
+            let arco = portale(5.5)
+            arco.lineWidth = 1.7
+            arco.lineCapStyle = .butt
+            arco.stroke()
         }
     }
 
