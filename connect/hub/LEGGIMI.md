@@ -19,6 +19,10 @@ rete resta diretta. Protocollo versione `1` (`proto.go`, l'unico punto in cui si
 - **Mac**: il Mac mittente inoltra (`/v1/mac/forward`); ogni Mac tiene un long-poll verso `/v1/mac/inbox` e riceve i
   messaggi scritti dai telefoni, compresa la copia di ciò che ha scritto il proprio telefono, e le conferme di lettura per id.
 
+- **Allegati a richiesta**: tra Mac i file non passano mai dal Hub. Al Hub arrivano solo nome e dimensione; quando un
+  telefono tocca un allegato, il Hub lo chiede al Mac del mittente (evento `fileRequest`), il Mac carica quel solo file e
+  il NAS lo cancella dopo 24 ore. Un caricamento non richiesto viene rifiutato.
+
 ## API v1
 
 | Chi | Metodo e percorso | Scopo |

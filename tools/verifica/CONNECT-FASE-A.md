@@ -201,3 +201,9 @@ Codice in `connect/hub/` (Go, solo libreria standard, binario statico di circa 7
 - Da fare: i volumi Docker non sono nella copia di Hyper Backup (dati cifrati; i messaggi restano anche sui Mac);
   la chiave VAPID dello spike e il segreto GitHub `VAPID_PRIVATE`/`HP_PUSH_SUB` non servono più e vanno rimossi.
 - Router, DHCP, DNS dello studio, telecamere e QuickConnect: invariati.
+
+### 11.1 Regola sul carico del NAS (richiesta di Giulio, 21/12/2026)
+- Tra Mac messaggi e file restano diretti; se il destinatario è spento restano in coda sul Mac mittente (come oggi).
+- Al Hub: testo (pochi KB) e solo nome/dimensione degli allegati. Il file sale sul NAS solo se un telefono lo chiede,
+  solo quel file, e viene cancellato dopo 24 ore. Caricamenti non richiesti rifiutati (409).
+- Fase C: l'inoltro del Mac verso il Hub va in secondo piano con coda propria e non deve mai bloccare la consegna in LAN.

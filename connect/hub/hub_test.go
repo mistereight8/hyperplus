@@ -687,8 +687,24 @@ func TestEndToEnd(t *testing.T) {
 		"file": map[string]any{"name": "Tavola 1.pdf", "size": len(data), "sha256": hex.EncodeToString(dsum[:])}}); st != 200 {
 		t.Fatal("forward file")
 	}
-	if st, _ := phone.do("GET", "/v1/file?id="+fid, nil, nil); st != 409 {
-		t.Fatal("allegato non caricato servito")
+	if st, _ := macA.do("PUT", "/v1/mac/file?id="+fid, data, nil); st != 409 {
+		t.Fatal("caricato un allegato che nessuno ha chiesto")
+	}
+	_, a0 := macA.do("GET", "/v1/mac/inbox?after=0&wait=0", nil, nil)
+	baseA := int64(0)
+	for _, e := range a0["events"].([]any) {
+		baseA = int64(e.(map[string]any)["cursor"].(float64))
+	}
+	if st, out := phone.do("GET", "/v1/file?id="+fid, nil, nil); st != 202 || out["senderMac"] != true {
+		t.Fatalf("richiesta allegato: %d %v", st, out)
+	}
+	evs = inbox(t, macA, baseA)
+	if len(evs) != 1 || evs[0]["type"] != "fileRequest" || evs[0]["ids"].([]any)[0] != fid {
+		t.Fatalf("il Mac di Anna non riceve la richiesta del file: %v", evs)
+	}
+	phone.do("GET", "/v1/file?id="+fid, nil, nil) // seconda richiesta ravvicinata: nessun nuovo evento
+	if len(inbox(t, macA, baseA+1)) != 0 {
+		t.Fatal("richiesta del file ripetuta al Mac")
 	}
 	if st, _ := macG.do("PUT", "/v1/mac/file?id="+fid, data, nil); st != 403 {
 		t.Fatal("caricato l'allegato di un altro")
@@ -720,6 +736,7 @@ func TestEndToEnd(t *testing.T) {
 	}
 	fid2 := newUUID()
 	macA.post("/v1/mac/forward", map[string]any{"id": fid2, "conv": conv, "kind": "file", "file": map[string]any{"name": "a", "sha256": strings.Repeat("0", 64)}})
+	phone.do("GET", "/v1/file?id="+fid2, nil, nil)
 	if st, _ := macA.do("PUT", "/v1/mac/file?id="+fid2, data, nil); st != 400 {
 		t.Fatal("contenuto diverso dall'hash dichiarato accettato")
 	}
@@ -751,6 +768,16 @@ func TestEndToEnd(t *testing.T) {
 	if st, b := req(phone, "/v1/file?id="+fid); st != 200 || !bytes.Equal(b, data) {
 		t.Fatal("allegato perso al riavvio")
 	}
+	// Dopo 24 ore il NAS cancella l'allegato: torna disponibile solo a richiesta.
+	w.now = w.now.Add(25 * time.Hour)
+	w.hub.ExpireFiles()
+	if _, err := os.Stat(filePath(w.dir, fid)); !os.IsNotExist(err) {
+		t.Fatal("allegato ancora sul NAS dopo 24 ore")
+	}
+	if st, _ := req(phone, "/v1/file?id="+fid); st != 202 {
+		t.Fatal("allegato scaduto ancora servito")
+	}
+	w.now = w.now.Add(-25 * time.Hour)
 	if _, out := phone.post("/v1/send", map[string]any{"id": newUUID(), "conv": conv, "text": "dopo il riavvio"}); out["seq"].(float64) != 6 {
 		t.Fatalf("sequenza dopo il riavvio: %v", out)
 	}

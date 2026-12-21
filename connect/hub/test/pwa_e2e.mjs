@@ -71,6 +71,24 @@ try {
   check(sent.st === 200 && sent.js.seq === 2, "risposta dal telefono");
   const evA = await call(macA, "GET", "/v1/mac/inbox?after=0&wait=0");
   check(evA.js.events.some((e) => e.message && e.message.text === "Sì, arrivo"), "il Mac di Anna riceve la risposta");
+  // Allegato: resta sul Mac di Anna finché il telefono non lo chiede.
+  const fid = crypto.randomUUID();
+  const fileData = new TextEncoder().encode("contenuto della tavola");
+  const fsum = HP.hex(await crypto.subtle.digest("SHA-256", fileData));
+  await call(macA, "POST", "/v1/mac/forward", { id: fid, conv, fromName: "Anna", kind: "file", file: { name: "Tavola 1.pdf", size: fileData.length, sha256: fsum } });
+  const r1 = await HP.signedFetch(base, phone.id, phone.key, "GET", "/v1/file?id=" + fid);
+  const j1 = await r1.json();
+  check(r1.status === 202 && j1.senderMac === true && j1.from === "Anna", "allegato chiesto al Mac di Anna, non già sul NAS");
+  const evF = await call(macA, "GET", "/v1/mac/inbox?after=0&wait=0");
+  check(evF.js.events.some((e) => e.type === "fileRequest" && e.ids[0] === fid), "il Mac riceve la richiesta del file");
+  const up = await fetch(base + "/v1/mac/file?id=" + fid, { method: "PUT", body: fileData, headers: await (async () => {
+    const ts = String(Date.now()), nonce = HP.b64u(crypto.getRandomValues(new Uint8Array(16)));
+    const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, macA.key.privateKey, new TextEncoder().encode(["HP1", "PUT", "/v1/mac/file?id=" + fid, ts, nonce, fsum].join("\n")));
+    return { "X-HP-Device": macA.id, "X-HP-Time": ts, "X-HP-Nonce": nonce, "X-HP-Body": fsum, "X-HP-Sig": HP.b64u(sig) };
+  })() });
+  check(up.status === 200, "il Mac carica solo il file richiesto");
+  const r2 = await HP.signedFetch(base, phone.id, phone.key, "GET", "/v1/file?id=" + fid);
+  check(r2.status === 200 && new TextDecoder().decode(await r2.arrayBuffer()) === "contenuto della tavola" && r2.headers.get("x-hp-sha256") === fsum, "il telefono scarica l'allegato");
   const rd = await call(phone, "POST", "/v1/read", { conv, upTo: 2 });
   check(rd.st === 200, "letto fino a 2");
   const sub = await call(phone, "POST", "/v1/push/subscribe", { endpoint: "https://web.push.apple.com/prova", keys: { p256dh: caps.vapid, auth: HP.b64u(new Uint8Array(16)) } });

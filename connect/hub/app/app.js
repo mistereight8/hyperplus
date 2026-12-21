@@ -278,12 +278,24 @@
     if (scroll || atBottom) scrollTo(0, document.body.scrollHeight);
   }
 
+  // Gli allegati restano sul Mac di chi li manda: il Hub glielo chiede solo ora, e lo tiene al massimo 24 ore.
   async function download(m, a) {
     if (!S.online) { alert("Gli allegati si aprono solo in studio."); return; }
     const label = a.textContent;
-    a.textContent = "Scarico…";
     try {
-      const r = await api("GET", "/v1/file?id=" + encodeURIComponent(m.id));
+      const until = Date.now() + 2 * 60 * 1000;
+      let r;
+      for (;;) {
+        r = await api("GET", "/v1/file?id=" + encodeURIComponent(m.id));
+        if (r.status !== 202) break;
+        const st = await r.json();
+        const who = st.from || m.fromName || "mittente";
+        if (!st.senderMac) throw new Error("Disponibile quando il Mac di " + who + " è acceso.");
+        if (Date.now() > until) throw new Error("Il Mac di " + who + " non ha risposto: forse è spento o in stop. Riprova più tardi.");
+        a.textContent = "Lo chiedo al Mac di " + who + "…";
+        await new Promise((ok) => setTimeout(ok, 3000));
+      }
+      a.textContent = "Scarico…";
       const blob = await r.blob();
       const want = r.headers.get("X-HP-SHA256");
       if (want && HP.hex(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer())) !== want) throw new Error("File danneggiato");

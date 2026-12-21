@@ -30,6 +30,7 @@ type Config struct {
 	Now        func() time.Time
 	PushClient *http.Client  // sostituibile nei test
 	PollWait   time.Duration // attesa massima del long-poll dei Mac
+	FileTTL    time.Duration // per quanto il NAS tiene un allegato caricato a richiesta (24 h)
 }
 
 type Hub struct {
@@ -45,6 +46,10 @@ type Hub struct {
 
 	pushQ chan pushJob
 	wg    sync.WaitGroup
+
+	fmu     sync.Mutex
+	fileReq map[string]int64 // allegati chiesti dal telefono al Mac del mittente (id -> ms)
+	done    chan struct{}
 }
 
 type pushJob struct {
@@ -63,6 +68,9 @@ func New(cfg Config) (*Hub, error) {
 	if cfg.PollWait == 0 {
 		cfg.PollWait = 25 * time.Second
 	}
+	if cfg.FileTTL == 0 {
+		cfg.FileTTL = 24 * time.Hour
+	}
 	seal, err := NewSealer(cfg.DataKey)
 	if err != nil {
 		return nil, err
@@ -72,7 +80,23 @@ func New(cfg Config) (*Hub, error) {
 		return nil, err
 	}
 	h := &Hub{cfg: cfg, store: st, pair: newPairing(cfg.Now), nonces: map[string]int64{}, waits: map[string]chan struct{}{},
-		tagKey: hkdfExpand(hkdfExtract(nil, cfg.DataKey), []byte("hyperplus connect tag"), 32), pushQ: make(chan pushJob, 1000)}
+		tagKey: hkdfExpand(hkdfExtract(nil, cfg.DataKey), []byte("hyperplus connect tag"), 32), pushQ: make(chan pushJob, 1000),
+		fileReq: map[string]int64{}, done: make(chan struct{})}
+	h.ExpireFiles()
+	h.wg.Add(1)
+	go func() {
+		defer h.wg.Done()
+		t := time.NewTicker(time.Hour)
+		defer t.Stop()
+		for {
+			select {
+			case <-t.C:
+				h.ExpireFiles()
+			case <-h.done:
+				return
+			}
+		}
+	}()
 	if cfg.VAPID != nil {
 		h.push = &Pusher{V: cfg.VAPID, Client: cfg.PushClient, Now: cfg.Now}
 		h.wg.Add(1)
@@ -83,8 +107,70 @@ func New(cfg Config) (*Hub, error) {
 
 // Close attende l'invio delle notifiche in coda.
 func (h *Hub) Close() {
+	close(h.done)
 	close(h.pushQ)
 	h.wg.Wait()
+}
+
+// ---------- Allegati a richiesta ----------
+// Gli allegati restano sul Mac di chi li manda. Il NAS ne riceve uno solo quando un telefono lo chiede,
+// e lo cancella dopo FileTTL. Tra Mac i file non passano mai dal Hub.
+
+const fileReqWindow = 30 * time.Minute
+
+// requestFile chiede il file al Mac del mittente (al massimo una volta ogni 2 minuti per allegato).
+func (h *Hub) requestFile(m Message) bool {
+	now := h.cfg.Now().UnixMilli()
+	h.fmu.Lock()
+	last := h.fileReq[m.ID]
+	if now-last < int64(2*time.Minute/time.Millisecond) {
+		h.fmu.Unlock()
+		h.store.mu.Lock()
+		online := h.store.hasMacLocked(m.From)
+		h.store.mu.Unlock()
+		return online
+	}
+	h.fileReq[m.ID] = now
+	h.fmu.Unlock()
+	h.store.mu.Lock()
+	online := h.store.hasMacLocked(m.From)
+	if online {
+		h.store.enqueueLocked(m.From, Event{Type: "fileRequest", Conv: m.Conv, IDs: []string{m.ID}})
+		h.store.saveLocked()
+	}
+	h.store.mu.Unlock()
+	if online {
+		h.wake(m.From)
+	}
+	return online
+}
+
+func (h *Hub) fileRequested(id string) bool {
+	h.fmu.Lock()
+	defer h.fmu.Unlock()
+	t, ok := h.fileReq[id]
+	return ok && h.cfg.Now().UnixMilli()-t < int64(fileReqWindow/time.Millisecond)
+}
+
+// ExpireFiles cancella gli allegati caricati da più di FileTTL.
+func (h *Hub) ExpireFiles() {
+	limit := h.cfg.Now().Add(-h.cfg.FileTTL)
+	h.store.mu.Lock()
+	defer h.store.mu.Unlock()
+	for conv, msgs := range h.store.msgs {
+		for i := range msgs {
+			f := msgs[i].File
+			if f == nil || !f.Stored {
+				continue
+			}
+			p := filePath(h.store.dir, msgs[i].ID)
+			st, err := os.Stat(p)
+			if err != nil || st.ModTime().Before(limit) {
+				os.Remove(p)
+				h.store.msgs[conv][i].File.Stored = false
+			}
+		}
+	}
 }
 
 // ---------- HTTP ----------
@@ -535,6 +621,9 @@ func (h *Hub) macFile(w http.ResponseWriter, r *http.Request, d *Device, _ []byt
 	if m.From != d.Owner || m.Kind != KindFile || m.File == nil {
 		return httpErr{403, "allegato non tuo"}
 	}
+	if !h.fileRequested(id) {
+		return httpErr{409, "allegato non richiesto: il Mac lo carica solo quando un telefono lo chiede"}
+	}
 	size, sum, err := writeFile(h.store.dir, h.store.seal, id, r.Body, h.cfg.MaxFile)
 	if err != nil {
 		os.Remove(filePath(h.store.dir, id))
@@ -548,6 +637,9 @@ func (h *Hub) macFile(w http.ResponseWriter, r *http.Request, d *Device, _ []byt
 	h.store.msgs[conv][seq-1].File.Stored = true
 	h.store.msgs[conv][seq-1].File.Size = size
 	h.store.mu.Unlock()
+	h.fmu.Lock()
+	delete(h.fileReq, id)
+	h.fmu.Unlock()
 	ok(w, map[string]any{"size": size, "sha256": sum})
 	return nil
 }
@@ -830,7 +922,11 @@ func (h *Hub) file(w http.ResponseWriter, r *http.Request, d *Device, body []byt
 		return httpErr{404, "allegato non trovato"}
 	}
 	if !m.File.Stored {
-		return httpErr{409, "allegato non ancora caricato dal Mac del mittente"}
+		online := h.requestFile(m)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(202)
+		json.NewEncoder(w).Encode(map[string]any{"state": "requested", "senderMac": online, "from": m.FromName})
+		return nil
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''"+urlEscape(m.File.Name))
