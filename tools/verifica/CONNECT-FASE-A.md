@@ -182,8 +182,9 @@ Codice in `connect/hub/` (Go, solo libreria standard, binario statico di circa 7
   - nomi dei file del certificato RSA/ECC in `_archive/dzozu9` da confermare sul NAS.
 
 ### 10.1 Decisione del 21/12/2026: rete dello studio invariata
-- Nessun DNS interno, nessuna modifica a router e DHCP. Il nome `serverdos.synology.me` punterà all'indirizzo interno
-  192.168.0.201 (DDNS Synology con indirizzo manuale): in studio si risolve con i DNS di sempre, fuori non porta a nulla.
+- Nessun DNS interno, nessuna modifica a router e DHCP. **Fatto alle 16:27**: il nome `serverdos.synology.me` punta all'indirizzo interno
+  192.168.0.201 (DDNS Synology, opzione "LAN"); verificato con dns.google: anche `connect.serverdos.synology.me` → 192.168.0.201.
+  In studio si risolve con i DNS di sempre, fuori non porta a nulla. Telecamere, QuickConnect e DNS dello studio invariati.
 - Fuori dallo studio: notifiche e lettura del testo (il testo viaggia nella notifica, cifrato per il solo telefono,
   fino a 2.800 byte). Risposte e allegati solo in studio. Cambia la decisione del 18/12 "nella notifica solo il mittente".
 - Rispondere da fuori richiederebbe una porta sul router verso il solo Hub: rimandato, da valutare dopo l'uso.
