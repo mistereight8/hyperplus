@@ -879,3 +879,19 @@ func TestPushText(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadOrCreateVAPID(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "s", "vapid.txt")
+	v1, err := LoadOrCreateVAPID(p, "mailto:a@b.c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, _ := os.Stat(p)
+	if st.Mode().Perm() != 0o600 {
+		t.Fatalf("permessi %v", st.Mode().Perm())
+	}
+	v2, _ := LoadOrCreateVAPID(p, "mailto:a@b.c")
+	if v1.PublicKey() != v2.PublicKey() {
+		t.Fatal("chiave VAPID rigenerata al secondo avvio")
+	}
+}

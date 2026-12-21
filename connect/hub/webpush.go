@@ -7,6 +7,7 @@ import (
 	"crypto/ecdh"
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/rand"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -15,6 +16,9 @@ import (
 	"math/big"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -89,6 +93,27 @@ func LoadVAPID(b64 string, subject string) (*VAPID, error) {
 	k.D = new(big.Int).SetBytes(d)
 	k.X, k.Y = k.Curve.ScalarBaseMult(d)
 	return &VAPID{Key: k, Subject: subject}, nil
+}
+
+// LoadOrCreateVAPID legge la chiave dal file; se manca la crea (0600) al primo avvio, così non passa mai di mano.
+func LoadOrCreateVAPID(path, subject string) (*VAPID, error) {
+	b, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			return nil, err
+		}
+		k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			return nil, err
+		}
+		b = []byte(b64u(k.D.FillBytes(make([]byte, 32))) + "\n")
+		if err := os.WriteFile(path, b, 0o600); err != nil {
+			return nil, err
+		}
+	} else if err != nil {
+		return nil, err
+	}
+	return LoadVAPID(strings.TrimSpace(string(b)), subject)
 }
 
 func (v *VAPID) PublicKey() string { return b64u(pubRaw(&v.Key.PublicKey)) }

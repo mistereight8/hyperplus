@@ -1,4 +1,6 @@
-# Progetto per Container Manager su ServerDOS. Percorsi e nome dei file del certificato da confermare sul NAS (Fase B2).
+# Progetto "hyperplus-connect" per Container Manager su ServerDOS.
+# Il Hub ascolta in HTTP solo su 127.0.0.1:8080 del NAS; l'HTTPS con il certificato "Hyper+ Connect" lo fa il reverse proxy
+# di DSM (connect.serverdos.synology.me:443 → localhost:8080). Nessuna porta del router, nessuna modifica alla rete.
 services:
   hub:
     build: .
@@ -10,21 +12,19 @@ services:
     security_opt: ["no-new-privileges:true"]
     mem_limit: 256m
     ports:
-      - "8443:8443"
+      - "127.0.0.1:8080:8080"
     environment:
-      HUB_LISTEN: ":8443"
+      HUB_INSECURE_HTTP: "1"
+      HUB_LISTEN: ":8080"
       HUB_DATA: /data
       HUB_KEY_FILE: /secrets/data.key
       HUB_VAPID_FILE: /secrets/vapid-private.txt
       HUB_SHOW_SENDER: "1"
       HUB_PUSH_TEXT: "1"
-      HUB_APP_DIR: /app
-      # Prima la coppia RSA (Mac con Mojave), poi quella ECC.
-      HUB_TLS_CERTS: /certs/fullchain.pem:/certs/privkey.pem
     volumes:
-      - /volume1/docker/hyperplus-connect/data:/data
-      - /volume1/docker/hyperplus-connect/secrets:/secrets
-      - /volume1/docker/hyperplus-connect/app:/app:ro
-      # Il container gira come uid 65532: DSM tiene i certificati leggibili solo da root, quindi un'attività pianificata
-      # di DSM (root) li copia qui dopo ogni rinnovo, con proprietario 65532 (Fase B2).
-      - /volume1/docker/hyperplus-connect/certs:/certs:ro
+      - hub-data:/data
+      - hub-secrets:/secrets
+
+volumes:
+  hub-data:
+  hub-secrets:

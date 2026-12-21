@@ -39,17 +39,13 @@ func main() {
 	}
 	cfg := hub.Config{DataDir: env("HUB_DATA", "/data"), DataKey: key, AppDir: env("HUB_APP_DIR", ""),
 		ShowSender: env("HUB_SHOW_SENDER", "1") == "1", ShowText: env("HUB_PUSH_TEXT", "1") == "1"}
-	if vf := env("HUB_VAPID_FILE", "/secrets/vapid-private.txt"); vf != "" {
-		if b, err := os.ReadFile(vf); err == nil {
-			v, err := hub.LoadVAPID(strings.TrimSpace(string(b)), env("HUB_VAPID_SUBJECT", "mailto:info@signorottoandpartners.com"))
-			if err != nil {
-				log.Fatalf("VAPID: %v", err)
-			}
-			cfg.VAPID = v
-			log.Printf("notifiche attive, chiave pubblica VAPID %s", v.PublicKey())
-		} else {
-			log.Printf("nessuna chiave VAPID (%s): notifiche disattivate", vf)
+	if vf := env("HUB_VAPID_FILE", "/secrets/vapid-private.txt"); vf != "off" {
+		v, err := hub.LoadOrCreateVAPID(vf, env("HUB_VAPID_SUBJECT", "mailto:info@signorottoandpartners.com"))
+		if err != nil {
+			log.Fatalf("VAPID: %v", err)
 		}
+		cfg.VAPID = v
+		log.Printf("notifiche attive, chiave pubblica VAPID %s", v.PublicKey())
 	}
 	h, err := hub.New(cfg)
 	if err != nil {
@@ -64,7 +60,7 @@ func main() {
 	listen := env("HUB_LISTEN", ":8443")
 	srv := &http.Server{Addr: listen, Handler: h.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
 	if env("HUB_INSECURE_HTTP", "") == "1" {
-		log.Printf("ATTENZIONE: HTTP senza TLS, solo per prove su %s", listen)
+		log.Printf("HTTP senza TLS su %s: solo dietro il reverse proxy di DSM (porta pubblicata su 127.0.0.1) o per prove", listen)
 		log.Fatal(srv.ListenAndServe())
 	}
 	cs, err := newCertSet(env("HUB_TLS_CERTS", ""))
