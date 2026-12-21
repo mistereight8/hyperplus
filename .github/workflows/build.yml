@@ -58,6 +58,13 @@ jobs:
           chmod +x tools/hypertools-test.sh
           ./tools/hypertools-test.sh
 
+      - name: Connect - firma di macOS verificata dal Hub
+        run: |
+          xcrun swiftc -O -o /tmp/connect-sig tools/connect-sig.swift
+          /tmp/connect-sig > /tmp/sig.env
+          set -a; . /tmp/sig.env; set +a
+          cd connect/hub && go test -count=1 -run 'TestSwiftSignature' -v ./ | tee /dev/stderr | grep -q -- '--- PASS: TestSwiftSignature'
+
       - name: Verifica lo zip (scompatta e controlla la firma)
         run: |
           rm -rf /tmp/check && mkdir -p /tmp/check

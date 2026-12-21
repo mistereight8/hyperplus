@@ -2,6 +2,7 @@
 //
 //	hubd                 avvia il servizio
 //	hubd enroll-mac      stampa un codice (2 minuti) per associare un Mac
+//	hubd enroll-open [m] per m minuti (60) i Mac nuovi si associano da soli, senza codice
 //	hubd devices         elenca i dispositivi associati
 //	hubd revoke <id>     revoca un dispositivo
 package main
@@ -149,6 +150,12 @@ func adminCmd(addr string, args []string) int {
 	switch args[0] {
 	case "enroll-mac":
 		resp, err = http.Post("http://"+addr+"/admin/enroll-mac", "application/json", nil)
+	case "enroll-open":
+		min := "60"
+		if len(args) > 1 {
+			min = args[1]
+		}
+		resp, err = http.Post("http://"+addr+"/admin/enroll-open?minutes="+min, "application/json", nil)
 	case "devices":
 		resp, err = http.Get("http://" + addr + "/admin/devices")
 	case "revoke":
@@ -158,7 +165,7 @@ func adminCmd(addr string, args []string) int {
 		}
 		resp, err = http.Post("http://"+addr+"/admin/revoke?id="+args[1], "application/json", nil)
 	default:
-		fmt.Fprintln(os.Stderr, "comandi: enroll-mac, devices, revoke <id>")
+		fmt.Fprintln(os.Stderr, "comandi: enroll-mac, enroll-open [minuti], devices, revoke <id>")
 		return 2
 	}
 	if err != nil {

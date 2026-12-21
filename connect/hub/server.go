@@ -47,9 +47,10 @@ type Hub struct {
 	pushQ chan pushJob
 	wg    sync.WaitGroup
 
-	fmu     sync.Mutex
-	fileReq map[string]int64 // allegati chiesti dal telefono al Mac del mittente (id -> ms)
-	done    chan struct{}
+	fmu         sync.Mutex
+	fileReq     map[string]int64 // allegati chiesti dal telefono al Mac del mittente (id -> ms)
+	enrollUntil int64            // finestra di associazione automatica dei Mac aperta dall'amministratore (ms)
+	done        chan struct{}
 }
 
 type pushJob struct {
@@ -188,6 +189,7 @@ func (h *Hub) Handler() http.Handler {
 	m.HandleFunc("/v1/mac/file", h.authed("mac", h.macFile))
 	m.HandleFunc("/v1/mac/read", h.authed("mac", h.macRead))
 	m.HandleFunc("/v1/mac/inbox", h.authed("mac", h.macInbox))
+	m.HandleFunc("/v1/mac/phones", h.authed("mac", h.macPhones))
 	m.HandleFunc("/v1/push/subscribe", h.authed("phone", h.subscribe))
 	m.HandleFunc("/v1/send", h.authed("phone", h.phoneSend))
 	m.HandleFunc("/v1/read", h.authed("phone", h.phoneRead))
@@ -390,8 +392,12 @@ func (h *Hub) pairClaim(w http.ResponseWriter, r *http.Request) {
 		PersonName string `json:"personName"` // solo Mac
 	}
 	body, _ := io.ReadAll(io.LimitReader(r.Body, 8192))
-	if json.Unmarshal(body, &in) != nil || len(in.Code) != 6 {
+	if json.Unmarshal(body, &in) != nil || (len(in.Code) != 6 && !(in.Code == "" && in.Person != "")) {
 		fail(w, 400, "richiesta non valida")
+		return
+	}
+	if in.Code == "" {
+		h.enrollMacInWindow(w, in.Pub, clip(in.Name, 60), in.Person, clip(in.PersonName, 60))
 		return
 	}
 	pub, err := unb64u(in.Pub)
@@ -438,6 +444,67 @@ func (h *Hub) pairClaim(w http.ResponseWriter, r *http.Request) {
 		h.wake(req.Owner)
 	}
 	ok(w, map[string]any{"pairId": req.ID, "fingerprint": req.Fingerprint})
+}
+
+// enrollMacInWindow: durante la finestra aperta con "hubd enroll-open" un Mac si associa da solo, senza codice,
+// ma solo per una persona che non ha ancora un Mac associato (un Mac esistente non si sostituisce così).
+func (h *Hub) enrollMacInWindow(w http.ResponseWriter, pubS, name, person, personName string) {
+	h.fmu.Lock()
+	open := h.cfg.Now().UnixMilli() < h.enrollUntil
+	h.fmu.Unlock()
+	if !open {
+		fail(w, 403, "associazione automatica dei Mac chiusa")
+		return
+	}
+	if len(person) > 100 {
+		fail(w, 400, "id del Mac non valido")
+		return
+	}
+	pub, err := unb64u(pubS)
+	if err != nil {
+		fail(w, 400, "chiave non valida")
+		return
+	}
+	pk, err := ParsePublicKey(pub)
+	if err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	h.store.mu.Lock()
+	taken := h.store.hasMacLocked(person)
+	h.store.mu.Unlock()
+	if taken {
+		fail(w, 409, "questa persona ha già un Mac associato: serve un codice dal NAS")
+		return
+	}
+	req, _ := h.pair.start(person, "mac")
+	h.pair.mu.Lock()
+	r := h.pair.reqs[req.ID]
+	r.State, r.pub, r.DeviceName, r.Fingerprint, r.device, r.code = "claimed", pubRaw(pk), name, Fingerprint(pubRaw(pk)), randID(), ""
+	h.pair.mu.Unlock()
+	if _, err := h.finishPair(person, req.ID, true, personName); err != nil {
+		fail(w, 500, "errore interno")
+		return
+	}
+	ok(w, map[string]any{"pairId": req.ID, "fingerprint": Fingerprint(pubRaw(pk))})
+}
+
+func (h *Hub) macPhones(w http.ResponseWriter, r *http.Request, d *Device, body []byte) error {
+	h.store.mu.Lock()
+	defer h.store.mu.Unlock()
+	set := map[string]bool{}
+	for _, x := range h.store.st.Devices {
+		if x.Kind == "phone" {
+			set[x.Owner] = true
+		}
+	}
+	out := []string{}
+	for p := range set {
+		out = append(out, p)
+	}
+	sort.Strings(out)
+	ok(w, map[string]any{"persons": out, "maxFile": h.cfg.MaxFile})
+	return nil
 }
 
 func (h *Hub) pairStatus(w http.ResponseWriter, r *http.Request) {
@@ -922,6 +989,9 @@ func (h *Hub) file(w http.ResponseWriter, r *http.Request, d *Device, body []byt
 	if !found || m.File == nil {
 		return httpErr{404, "allegato non trovato"}
 	}
+	if !m.File.Stored && m.File.Size > h.cfg.MaxFile {
+		return httpErr{413, "file troppo grande per il telefono: aprilo dal Mac"}
+	}
 	if !m.File.Stored {
 		online := h.requestFile(m)
 		w.Header().Set("Content-Type", "application/json")
@@ -1254,6 +1324,21 @@ func (h *Hub) AdminHandler() http.Handler {
 		}
 		req, code := h.pair.start("", "mac")
 		ok(w, map[string]any{"code": code, "expires": req.Expires})
+	})
+	m.HandleFunc("/admin/enroll-open", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" {
+			fail(w, 405, "serve POST")
+			return
+		}
+		min, _ := strconv.Atoi(r.URL.Query().Get("minutes"))
+		if min <= 0 || min > 24*60 {
+			min = 60
+		}
+		until := h.cfg.Now().Add(time.Duration(min) * time.Minute)
+		h.fmu.Lock()
+		h.enrollUntil = until.UnixMilli()
+		h.fmu.Unlock()
+		ok(w, map[string]any{"open_until": until.Format(time.RFC3339)})
 	})
 	m.HandleFunc("/admin/devices", func(w http.ResponseWriter, r *http.Request) {
 		h.store.mu.Lock()

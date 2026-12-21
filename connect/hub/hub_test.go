@@ -1024,3 +1024,77 @@ func TestPhotoFromPhone(t *testing.T) {
 		t.Fatal("stato degli allegati in attesa perso al riavvio")
 	}
 }
+
+func TestEnrollWindowAndPhones(t *testing.T) {
+	w := newWorld(t)
+	defer w.stop()
+	k := mustKey(t)
+	claim := func(person string, key *ecdsa.PrivateKey) (int, map[string]any) {
+		return plainPost(t, w.srv, "/v1/pair/claim", map[string]any{"code": "", "pub": b64u(pubRaw(&key.PublicKey)), "name": "Mac", "person": person, "personName": "P " + person})
+	}
+	if st, _ := claim("mac-x", k); st != 403 {
+		t.Fatal("associazione senza codice a finestra chiusa")
+	}
+	resp, err := http.Post(w.adminSrv.URL+"/admin/enroll-open?minutes=30", "application/json", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	st, out := claim("mac-x", k)
+	if st != 200 {
+		t.Fatalf("finestra aperta: %d %v", st, out)
+	}
+	_, s := plainGet(t, w.srv, "/v1/pair/status?id="+out["pairId"].(string))
+	mac := w.client(s["device"].(string), k)
+	if st, _ := claim("mac-x", mustKey(t)); st != 409 {
+		t.Fatal("sostituito un Mac esistente senza codice")
+	}
+	_, ph := mac.do("GET", "/v1/mac/phones", nil, nil)
+	if len(ph["persons"].([]any)) != 0 {
+		t.Fatal("telefoni inesistenti")
+	}
+	_, start := mac.post("/v1/pair/start", map[string]any{})
+	pk := mustKey(t)
+	_, c := plainPost(t, w.srv, "/v1/pair/claim", map[string]any{"code": start["code"], "pub": b64u(pubRaw(&pk.PublicKey)), "name": "iPhone"})
+	mac.post("/v1/pair/decide", map[string]any{"pairId": c["pairId"], "accept": true})
+	_, ph = mac.do("GET", "/v1/mac/phones", nil, nil)
+	if p := ph["persons"].([]any); len(p) != 1 || p[0] != "mac-x" {
+		t.Fatalf("telefoni: %v", ph)
+	}
+	w.now = w.now.Add(31 * time.Minute)
+	if st, _ := claim("mac-y", mustKey(t)); st != 403 {
+		t.Fatal("finestra non scaduta")
+	}
+	w.now = w.now.Add(-31 * time.Minute)
+	// File troppo grande: il telefono lo sa subito, il Mac non viene disturbato.
+	conv, _ := ConvID("me", "mac-x", "", "")
+	fid := newUUID()
+	mac.post("/v1/mac/forward", map[string]any{"id": fid, "conv": conv, "kind": "file", "file": map[string]any{"name": "rilievo.zip", "size": 5 << 30}})
+	phone := w.client(s["device"].(string), k) // il Mac stesso legge come membro
+	if st, _ := phone.do("GET", "/v1/file?id="+fid, nil, nil); st != 413 {
+		t.Fatalf("file da 5 GB chiesto al Mac: %d", st)
+	}
+}
+
+// Firma prodotta da macOS (SecKey, come in Hyper+): la esegue la CI su macOS con tools/connect-sig.swift.
+func TestSwiftSignature(t *testing.T) {
+	pubS, msgS, sigS := os.Getenv("HP_SWIFT_PUB"), os.Getenv("HP_SWIFT_MSG"), os.Getenv("HP_SWIFT_SIG")
+	if pubS == "" {
+		t.Skip("solo in CI su macOS")
+	}
+	pub, msg, sig := mustB64(t, pubS), mustB64(t, msgS), mustB64(t, sigS)
+	pk, err := ParsePublicKey(pub)
+	if err != nil {
+		t.Fatalf("chiave di macOS non accettata: %v", err)
+	}
+	if len(sig) == 64 {
+		t.Fatal("atteso DER da SecKey")
+	}
+	if !VerifySig(pk, msg, sig) {
+		t.Fatal("firma di macOS non verificata dal Hub")
+	}
+	msg[0] ^= 1
+	if VerifySig(pk, msg, sig) {
+		t.Fatal("messaggio alterato accettato")
+	}
+}

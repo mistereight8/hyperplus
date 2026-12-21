@@ -1,0 +1,520 @@
+import Cocoa
+import Security
+import CommonCrypto
+
+/// Hyper+ Connect: collegamento facoltativo al Hub sul NAS, solo per i telefoni.
+/// Tra Mac non passa niente di qui: messaggi e file restano diretti. Se il Hub non risponde, Hyper+ lavora come sempre.
+/// Al Hub vanno solo i testi delle conversazioni in cui qualcuno ha un telefono collegato e, degli allegati, nome e
+/// dimensione; il file sale solo se un telefono lo chiede.
+final class Connect: NSObject, URLSessionDelegate {
+    static let shared = Connect()
+
+    // MARK: - Impostazioni
+
+    private let ud = UserDefaults.standard
+    private let kEnabled = "hp.connect.enabled", kDevice = "hp.connect.device", kCursor = "hp.connect.cursor", kURL = "hp.connect.url"
+    private static let keyTag = "it.signorottoandpartners.hyperplus.connect.key".data(using: .utf8)!
+
+    var enabled: Bool {
+        get { return ud.object(forKey: kEnabled) as? Bool ?? true }
+        set { ud.set(newValue, forKey: kEnabled); newValue ? start() : stop() }
+    }
+    var base: String { return ud.string(forKey: kURL) ?? "https://connect.serverdos.synology.me" }
+    private(set) var deviceId: String? {
+        get { return ud.string(forKey: kDevice) }
+        set { ud.set(newValue, forKey: kDevice) }
+    }
+    private var cursor: Int64 {
+        get { return (ud.object(forKey: kCursor) as? NSNumber)?.int64Value ?? 0 }
+        set { ud.set(NSNumber(value: newValue), forKey: kCursor) }
+    }
+
+    /// Stato leggibile per il menu.
+    private(set) var status = "spento"
+    /// Persone che hanno almeno un telefono collegato (dal Hub).
+    private(set) var phones = Set<String>()
+    private(set) var maxFile: Int64 = 200 << 20
+
+    var linked: Bool { return deviceId != nil }
+
+    // MARK: - Rete
+
+    private lazy var session: URLSession = {
+        let c = URLSessionConfiguration.ephemeral
+        c.timeoutIntervalForRequest = 45
+        c.timeoutIntervalForResource = 3600
+        c.httpMaximumConnectionsPerHost = 4
+        c.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: c, delegate: self, delegateQueue: nil)
+    }()
+    private let q = DispatchQueue(label: "hp.connect")
+    private var running = false
+    private var generation = 0
+    private var backoff: TimeInterval = 5
+    private var phonesTimer: Timer?
+
+    func start() {
+        guard enabled else { status = "spento"; return }
+        _ = key   // la chiave si crea qui, sul thread principale, prima di usarla dalla coda di rete
+        q.async {
+            guard !self.running else { return }
+            self.running = true
+            self.generation += 1
+            let g = self.generation
+            if self.deviceId == nil { self.enrollLoop(g) } else { self.inboxLoop(g) }
+        }
+        DispatchQueue.main.async {
+            self.phonesTimer?.invalidate()
+            self.phonesTimer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in self?.refreshPhones() }
+        }
+    }
+
+    func stop() {
+        q.async { self.running = false; self.generation += 1 }
+        DispatchQueue.main.async { self.phonesTimer?.invalidate(); self.phonesTimer = nil }
+        status = "spento"
+    }
+
+    // MARK: - Chiave del Mac (portachiavi, non esportabile)
+
+    private lazy var key: SecKey? = loadOrCreateKey()
+
+    private func loadOrCreateKey() -> SecKey? {
+        let query: [String: Any] = [kSecClass as String: kSecClassKey, kSecAttrApplicationTag as String: Connect.keyTag,
+                                    kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom, kSecReturnRef as String: true]
+        var ref: CFTypeRef?
+        if SecItemCopyMatching(query as CFDictionary, &ref) == errSecSuccess, let r = ref {
+            return (r as! SecKey)
+        }
+        let attrs: [String: Any] = [
+            kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits as String: 256,
+            kSecAttrLabel as String: "Hyper+ Connect",
+            kSecPrivateKeyAttrs as String: [kSecAttrIsPermanent as String: true, kSecAttrApplicationTag as String: Connect.keyTag,
+                                            kSecAttrIsExtractable as String: false],
+        ]
+        var err: Unmanaged<CFError>?
+        return SecKeyCreateRandomKey(attrs as CFDictionary, &err)
+    }
+
+    private var publicRaw: Data? {
+        guard let k = key, let pub = SecKeyCopyPublicKey(k) else { return nil }
+        return SecKeyCopyExternalRepresentation(pub, nil) as Data?
+    }
+
+    /// Impronta della chiave (le stesse 12 lettere che mostrano Hub e telefono).
+    static func fingerprint(_ raw: Data) -> String {
+        return b64u(sha256(raw).prefix(9))
+    }
+
+    // MARK: - Utilità
+
+    static func sha256(_ d: Data) -> Data {
+        var out = [UInt8](repeating: 0, count: Int(CC_SHA256_DIGEST_LENGTH))
+        d.withUnsafeBytes { p in _ = CC_SHA256(p.baseAddress, CC_LONG(d.count), &out) }
+        return Data(out)
+    }
+
+    static func sha256(file url: URL) -> Data? {
+        guard let h = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { h.closeFile() }
+        var ctx = CC_SHA256_CTX()
+        CC_SHA256_Init(&ctx)
+        while true {
+            let chunk = h.readData(ofLength: 1 << 20)
+            if chunk.isEmpty { break }
+            chunk.withUnsafeBytes { p in _ = CC_SHA256_Update(&ctx, p.baseAddress, CC_LONG(chunk.count)) }
+        }
+        var out = [UInt8](repeating: 0, count: Int(CC_SHA256_DIGEST_LENGTH))
+        CC_SHA256_Final(&out, &ctx)
+        return Data(out)
+    }
+
+    static func hex(_ d: Data) -> String { return d.map { String(format: "%02x", $0) }.joined() }
+
+    static func b64u(_ d: Data) -> String {
+        return d.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+    }
+
+    /// Codifica di un valore nella query, identica tra firma e richiesta.
+    static func qv(_ s: String) -> String {
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "-._~")
+        return s.addingPercentEncoding(withAllowedCharacters: allowed) ?? s
+    }
+
+    private func randomNonce() -> String {
+        var b = [UInt8](repeating: 0, count: 16)
+        _ = SecRandomCopyBytes(kSecRandomDefault, b.count, &b)
+        return Connect.b64u(Data(b))
+    }
+
+    /// Richiesta firmata. pathQuery è esattamente ciò che va dopo l'host (percorso e query già codificati).
+    private func request(_ method: String, _ pathQuery: String, bodyHash: String, contentType: String? = nil) -> URLRequest? {
+        guard let dev = deviceId, let k = key, let url = URL(string: base + pathQuery) else { return nil }
+        let ts = String(Int64(Date().timeIntervalSince1970 * 1000))
+        let nonce = randomNonce()
+        let canon = ["HP1", method, pathQuery, ts, nonce, bodyHash].joined(separator: "\n")
+        var err: Unmanaged<CFError>?
+        guard let sig = SecKeyCreateSignature(k, .ecdsaSignatureMessageX962SHA256, Data(canon.utf8) as CFData, &err) as Data? else { return nil }
+        var r = URLRequest(url: url)
+        r.httpMethod = method
+        r.setValue(dev, forHTTPHeaderField: "X-HP-Device")
+        r.setValue(ts, forHTTPHeaderField: "X-HP-Time")
+        r.setValue(nonce, forHTTPHeaderField: "X-HP-Nonce")
+        r.setValue(bodyHash, forHTTPHeaderField: "X-HP-Body")
+        r.setValue(Connect.b64u(sig), forHTTPHeaderField: "X-HP-Sig")
+        if let ct = contentType { r.setValue(ct, forHTTPHeaderField: "Content-Type") }
+        return r
+    }
+
+    /// Chiamata JSON firmata; il completamento arriva sulla coda di Connect.
+    private func call(_ method: String, _ pathQuery: String, _ body: [String: Any]? = nil, timeout: TimeInterval = 45,
+                      done: @escaping (Int, [String: Any]) -> Void) {
+        let data = body.flatMap { try? JSONSerialization.data(withJSONObject: $0) } ?? Data()
+        guard var r = request(method, pathQuery, bodyHash: Connect.hex(Connect.sha256(data)),
+                              contentType: body == nil ? nil : "application/json") else { q.async { done(0, [:]) }; return }
+        r.timeoutInterval = timeout
+        if body != nil { r.httpBody = data }
+        session.dataTask(with: r) { [weak self] d, resp, _ in
+            let st = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            let js = d.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+            self?.q.async {
+                if st == 401, let e = js["error"] as? String, e.contains("sconosciuto") || e.contains("revocato") {
+                    self?.forgetDevice("Il Hub non riconosce più questo Mac.")
+                }
+                done(st, js)
+            }
+        }.resume()
+    }
+
+    private func forgetDevice(_ why: String) {
+        deviceId = nil
+        cursor = 0
+        status = why
+        running = false
+        generation += 1
+    }
+
+    // MARK: - Associazione del Mac (automatica quando l'amministratore apre la finestra sul NAS)
+
+    private func enrollLoop(_ g: Int) {
+        guard running, g == generation, let pub = publicRaw else { if key == nil { status = "chiave non disponibile" }; return }
+        status = "in attesa di associazione"
+        let core = AppCore.shared
+        var r = URLRequest(url: URL(string: base + "/v1/pair/claim")!)
+        r.httpMethod = "POST"
+        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        r.httpBody = try? JSONSerialization.data(withJSONObject: ["code": pendingCode ?? "", "pub": Connect.b64u(pub),
+                                                                  "name": Host.current().localizedName ?? "Mac",
+                                                                  "person": core.myId, "personName": core.myName])
+        pendingCode = nil
+        session.dataTask(with: r) { [weak self] d, resp, _ in
+            guard let self = self else { return }
+            let st = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            let js = d.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+            self.q.async {
+                guard st == 200, let pid = js["pairId"] as? String,
+                      let u = URL(string: self.base + "/v1/pair/status?id=" + Connect.qv(pid)) else {
+                    if st == 409 { self.status = "serve un codice dal NAS (persona già associata)" }
+                    else if st == 0 { self.status = "Hub non raggiungibile" }
+                    self.q.asyncAfter(deadline: .now() + 600) { self.enrollLoop(g) }
+                    return
+                }
+                self.session.dataTask(with: u) { d2, _, _ in
+                    let s = d2.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+                    self.q.async {
+                        if s["state"] as? String == "done", let dev = s["device"] as? String {
+                            self.deviceId = dev
+                            self.cursor = 0
+                            self.status = "collegato"
+                            self.refreshPhones()
+                            self.inboxLoop(g)
+                        } else {
+                            self.q.asyncAfter(deadline: .now() + 600) { self.enrollLoop(g) }
+                        }
+                    }
+                }.resume()
+            }
+        }.resume()
+    }
+
+    /// Codice dal NAS (hubd enroll-mac) per un Mac che sostituisce quello di prima della stessa persona.
+    private var pendingCode: String?
+    func enroll(code: String) {
+        q.async {
+            self.pendingCode = code
+            self.running = true
+            self.generation += 1
+            self.enrollLoop(self.generation)
+        }
+    }
+
+    // MARK: - Coda in arrivo (long-poll)
+
+    private func inboxLoop(_ g: Int) {
+        guard running, g == generation, deviceId != nil else { return }
+        call("GET", "/v1/mac/inbox?after=\(cursor)&wait=25", timeout: 60) { [weak self] st, js in
+            guard let self = self, self.running, g == self.generation else { return }
+            if st == 200, let evs = js["events"] as? [[String: Any]] {
+                self.status = "collegato"
+                self.backoff = 5
+                if let last = evs.last, let c = (last["cursor"] as? NSNumber)?.int64Value { self.cursor = c }
+                if !evs.isEmpty { DispatchQueue.main.async { evs.forEach { self.handle($0) } } }
+                self.inboxLoop(g)
+            } else {
+                self.status = st == 0 ? "Hub non raggiungibile" : "errore del Hub (\(st))"
+                self.q.asyncAfter(deadline: .now() + self.backoff) { self.inboxLoop(g) }
+                self.backoff = min(self.backoff * 2, 120)
+            }
+        }
+    }
+
+    // MARK: - Eventi (sul thread principale)
+
+    private func handle(_ e: [String: Any]) {
+        switch e["type"] as? String {
+        case "pair":
+            if let p = e["pair"] as? [String: Any] { confirmPhone(p) }
+        case "message":
+            if let m = e["message"] as? [String: Any] { incoming(m) }
+        case "read":
+            if let conv = e["conv"] as? String, let ids = e["ids"] as? [String], let by = e["by"] as? String {
+                AppCore.shared.connectRead(conv: conv, ids: ids, by: by)
+            }
+        case "fileRequest":
+            (e["ids"] as? [String] ?? []).forEach { uploadRequested($0) }
+        default:
+            break
+        }
+    }
+
+    private func incoming(_ m: [String: Any]) {
+        guard let id = m["id"] as? String, let conv = m["conv"] as? String, let from = m["from"] as? String else { return }
+        let name = m["fromName"] as? String ?? ""
+        let date = Date(timeIntervalSince1970: ((m["date"] as? NSNumber)?.doubleValue ?? Date().timeIntervalSince1970 * 1000) / 1000)
+        let kind = m["kind"] as? String ?? "text"
+        if kind == "file", let f = m["file"] as? [String: Any], let fname = f["name"] as? String {
+            download(id: id, name: fname) { url in
+                guard let url = url else { return }
+                AppCore.shared.connectIncomingFile(id: id, conv: conv, from: from, fromName: name, date: date, url: url)
+            }
+            return
+        }
+        let text: String
+        switch kind {
+        case "ring": text = "📞 Chiamata dal telefono"
+        case "knock": text = "✊ Ha bussato dal telefono"
+        default: text = m["text"] as? String ?? ""
+        }
+        AppCore.shared.connectIncomingText(id: id, conv: conv, from: from, fromName: name, date: date, text: text)
+    }
+
+    // MARK: - Verso il Hub
+
+    /// Conversazione del Hub per una conversazione di Hyper+.
+    func hubConv(_ c: ConvRef) -> String {
+        let me = AppCore.shared.myId
+        switch c.kind {
+        case .all: return "all"
+        case .group: return "g:" + c.id
+        case .direct: return "d:" + [me, c.id].sorted().joined(separator: "|")
+        }
+    }
+
+    /// Ha senso mandare al Hub? Solo se nella conversazione qualcuno (anche io) ha un telefono collegato.
+    private func wanted(_ c: ConvRef) -> Bool {
+        guard enabled, linked, !phones.isEmpty else { return false }
+        let core = AppCore.shared
+        switch c.kind {
+        case .all: return true
+        case .group: return phones.contains(core.myId) || !phones.isDisjoint(with: core.store.groups[c.id]?.members ?? [])
+        case .direct: return phones.contains(core.myId) || phones.contains(c.id)
+        }
+    }
+
+    func forward(_ c: ConvRef, id: String, kind: String, text: String? = nil, fileName: String? = nil, fileSize: Int64? = nil, date: Date) {
+        guard wanted(c) else { return }
+        let core = AppCore.shared
+        var body: [String: Any] = ["id": id, "conv": hubConv(c), "fromName": core.myName, "kind": kind,
+                                   "date": Int64(date.timeIntervalSince1970 * 1000)]
+        if let t = text { body["text"] = t }
+        if let n = fileName { body["file"] = ["name": n, "size": fileSize ?? 0] }
+        if c.kind == .group, let g = core.store.groups[c.id] {
+            body["members"] = g.members
+            body["convName"] = g.name
+        }
+        q.async { self.send(body, attempt: 0) }
+    }
+
+    /// Invio in secondo piano con pochi tentativi: non blocca mai la consegna tra Mac.
+    private func send(_ body: [String: Any], attempt: Int) {
+        call("POST", "/v1/mac/forward", body) { [weak self] st, _ in
+            guard let self = self else { return }
+            if st == 0 || st >= 500, attempt < 5 {
+                self.q.asyncAfter(deadline: .now() + Double(30 * (attempt + 1))) { self.send(body, attempt: attempt + 1) }
+            }
+        }
+    }
+
+    /// Letti sul Mac: il telefono non li conta più come nuovi.
+    func macRead(_ ids: [String]) {
+        guard enabled, linked, phones.contains(AppCore.shared.myId), !ids.isEmpty else { return }
+        call("POST", "/v1/mac/read", ["ids": Array(ids.suffix(500))]) { _, _ in }
+    }
+
+    func refreshPhones() {
+        guard linked else { return }
+        call("GET", "/v1/mac/phones") { [weak self] st, js in
+            guard st == 200 else { return }
+            let p = Set(js["persons"] as? [String] ?? [])
+            let mf = (js["maxFile"] as? NSNumber)?.int64Value
+            DispatchQueue.main.async {
+                self?.phones = p
+                if let mf = mf { self?.maxFile = mf }
+            }
+        }
+    }
+
+    // MARK: - Allegati
+
+    /// Un telefono ha chiesto un allegato mandato da questo Mac: si carica quel solo file.
+    private func uploadRequested(_ id: String) {
+        guard let path = AppCore.shared.connectFilePath(id) else { return }
+        let url = URL(fileURLWithPath: path)
+        let size = ((try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? NSNumber)?.int64Value ?? 0
+        guard size <= maxFile else { return }
+        q.async {
+            guard let sum = Connect.sha256(file: url),
+                  let r = self.request("PUT", "/v1/mac/file?id=" + Connect.qv(id), bodyHash: Connect.hex(sum),
+                                       contentType: "application/octet-stream") else { return }
+            self.session.uploadTask(with: r, fromFile: url) { _, _, _ in }.resume()
+        }
+    }
+
+    /// Foto o allegato arrivato da un telefono: si scarica nella cartella dei ricevuti.
+    private func download(id: String, name: String, done: @escaping (URL?) -> Void) {
+        q.async {
+            guard let r = self.request("GET", "/v1/file?id=" + Connect.qv(id), bodyHash: Connect.hex(Connect.sha256(Data()))) else {
+                DispatchQueue.main.async { done(nil) }
+                return
+            }
+            self.session.downloadTask(with: r) { tmp, resp, _ in
+                let st = (resp as? HTTPURLResponse)?.statusCode ?? 0
+                guard st == 200, let tmp = tmp else { DispatchQueue.main.async { done(nil) }; return }
+                let safe = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+                let folder = URL(fileURLWithPath: AppCore.shared.store.settings.receiveFolder, isDirectory: true)
+                    .appendingPathComponent("Dal telefono", isDirectory: true)
+                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                let dest = PeerService.uniqueURL(folder.appendingPathComponent(safe.isEmpty ? "Foto" : safe))
+                do {
+                    try FileManager.default.moveItem(at: tmp, to: dest)
+                    DispatchQueue.main.async { done(dest) }
+                } catch {
+                    DispatchQueue.main.async { done(nil) }
+                }
+            }.resume()
+        }
+    }
+
+    // MARK: - Telefoni (interfaccia)
+
+    /// "Collega un telefono": codice di 6 cifre valido 2 minuti; la conferma arriva come evento "pair".
+    func startPhonePairing() {
+        guard linked else {
+            AppCore.shared.alert("Questo Mac non è ancora collegato al Hub di Connect.\n\nStato: " + status
+                                 + "\n\nIn studio il collegamento è automatico quando l'amministratore lo apre sul NAS.")
+            return
+        }
+        call("POST", "/v1/pair/start", [:]) { st, js in
+            DispatchQueue.main.async {
+                guard st == 200, let code = js["code"] as? String else {
+                    AppCore.shared.alert(st == 0 ? "Hub non raggiungibile: serve la rete dello studio." : "Il Hub non ha dato un codice (\(st)).")
+                    return
+                }
+                let spaced = String(code.prefix(3)) + " " + String(code.suffix(3))
+                let a = NSAlert()
+                a.messageText = "Collega un telefono"
+                a.informativeText = "Sul telefono, nel Wi-Fi dello studio, apri\nconnect.serverdos.synology.me\n\n"
+                    + "aggiungi Hyper+ alla schermata Home e inserisci il codice:\n\n" + spaced
+                    + "\n\nIl codice vale 2 minuti. Poi qui ti chiederò di confermare il telefono."
+                a.addButton(withTitle: "OK")
+                NSApp.activate(ignoringOtherApps: true)
+                a.runModal()
+            }
+        }
+    }
+
+    private func confirmPhone(_ p: [String: Any]) {
+        guard let pid = p["id"] as? String else { return }
+        let a = NSAlert()
+        a.messageText = "Collegare questo telefono?"
+        a.informativeText = "Dispositivo: " + (p["deviceName"] as? String ?? "telefono") + "\nImpronta: "
+            + (p["fingerprint"] as? String ?? "?") + "\n\nControlla che sul telefono compaia la stessa impronta. "
+            + "Se non hai appena chiesto un codice, rifiuta."
+        a.addButton(withTitle: "Collega")
+        a.addButton(withTitle: "Rifiuta")
+        NSApp.activate(ignoringOtherApps: true)
+        let ok = a.runModal() == .alertFirstButtonReturn
+        call("POST", "/v1/pair/decide", ["pairId": pid, "accept": ok]) { [weak self] st, _ in
+            if ok, st == 200 { self?.refreshPhones() }
+            if st != 200 { DispatchQueue.main.async { AppCore.shared.alert("Conferma non riuscita: la richiesta può essere scaduta (2 minuti).") } }
+        }
+    }
+
+    func showPhones() {
+        guard linked else { startPhonePairing(); return }
+        call("GET", "/v1/devices") { [weak self] st, js in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                let list = (js["devices"] as? [[String: Any]] ?? []).filter { $0["kind"] as? String == "phone" }
+                let a = NSAlert()
+                a.messageText = "Telefoni collegati"
+                if st != 200 {
+                    a.informativeText = "Hub non raggiungibile: serve la rete dello studio."
+                    a.addButton(withTitle: "OK")
+                    a.runModal()
+                    return
+                }
+                let fmt = DateFormatter()
+                fmt.dateStyle = .short
+                fmt.timeStyle = .short
+                fmt.locale = Locale(identifier: "it_IT")
+                a.informativeText = list.isEmpty ? "Nessun telefono collegato." : list.map {
+                    let seen = ($0["lastSeen"] as? NSNumber).map { fmt.string(from: Date(timeIntervalSince1970: $0.doubleValue / 1000)) } ?? "mai"
+                    return "• " + ($0["name"] as? String ?? "telefono") + " — impronta " + ($0["fingerprint"] as? String ?? "")
+                        + " — ultimo accesso " + seen + (($0["push"] as? Bool) == true ? "" : " — notifiche spente")
+                }.joined(separator: "\n")
+                let pop = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 300, height: 26))
+                list.forEach { pop.addItem(withTitle: ($0["name"] as? String ?? "telefono") + " · " + ($0["fingerprint"] as? String ?? "")) }
+                a.addButton(withTitle: "Chiudi")
+                if !list.isEmpty {
+                    a.accessoryView = pop
+                    a.addButton(withTitle: "Scollega il telefono scelto")
+                }
+                a.addButton(withTitle: "Collega un altro telefono…")
+                NSApp.activate(ignoringOtherApps: true)
+                let r = a.runModal()
+                if !list.isEmpty && r == .alertSecondButtonReturn, let dev = list[pop.indexOfSelectedItem]["id"] as? String {
+                    self.call("POST", "/v1/device/revoke", ["device": dev]) { st, _ in
+                        DispatchQueue.main.async {
+                            AppCore.shared.alert(st == 200 ? "Telefono scollegato." : "Non riuscito (\(st)).")
+                            self.refreshPhones()
+                        }
+                    }
+                } else if (list.isEmpty && r == .alertSecondButtonReturn) || r == .alertThirdButtonReturn {
+                    self.startPhonePairing()
+                }
+            }
+        }
+    }
+
+    // MARK: - TLS
+
+    /// Verifica standard del certificato (Let's Encrypt). Nessuna eccezione: se macOS non riconosce la catena,
+    /// Connect resta fermo e lo dice nello stato, Hyper+ tra Mac continua normalmente.
+    func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
+                    completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        completionHandler(.performDefaultHandling, nil)
+    }
+}

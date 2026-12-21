@@ -618,6 +618,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         menu.addItem(action("📡  Radar dello studio", #selector(showRadar), key: ""))
         menu.addItem(action("∑  Hyper+ Tools", #selector(showTools), key: ""))
         menu.addItem(finestreMenuItem())
+        menu.addItem(connectMenuItem())
         let feste = action("Temi delle ricorrenze" + (Ricorrenze.active.map { " (oggi: " + $0.nome + ")" } ?? ""), #selector(toggleFeste), key: "")
         feste.state = Ricorrenze.enabled ? .on : .off
         feste.toolTip = "Halloween, Natale, Capodanno, Pasqua e inizio delle stagioni: per quel giorno cambiano colore e saluto"
@@ -789,6 +790,52 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
     @objc private func toggleFeste() { Ricorrenze.enabled = !Ricorrenze.enabled }
 
     // MARK: Disposizione delle finestre
+
+    /// Hyper+ Connect: telefoni collegati tramite il Hub sul NAS (facoltativo).
+    private func connectMenuItem() -> NSMenuItem {
+        let c = Connect.shared
+        let root = NSMenuItem(title: "📱  Telefoni", action: nil, keyEquivalent: "")
+        let m = NSMenu()
+        m.autoenablesItems = false
+        let pair = action("Collega un telefono…", #selector(connectPair), key: "")
+        pair.isEnabled = c.enabled
+        m.addItem(pair)
+        let list = action("Telefoni collegati…", #selector(connectList), key: "")
+        list.isEnabled = c.enabled && c.linked
+        m.addItem(list)
+        m.addItem(.separator())
+        let st = NSMenuItem(title: "Stato: " + c.status, action: nil, keyEquivalent: "")
+        st.isEnabled = false
+        m.addItem(st)
+        if c.enabled && !c.linked {
+            m.addItem(action("Associa questo Mac con un codice del NAS…", #selector(connectCode), key: ""))
+        }
+        let on = action("Connect attivo", #selector(connectToggle), key: "")
+        on.state = c.enabled ? .on : .off
+        on.toolTip = "Se lo spegni, Hyper+ non parla con il NAS: tra Mac funziona tutto come prima"
+        m.addItem(on)
+        root.submenu = m
+        return root
+    }
+
+    @objc private func connectPair() { Connect.shared.startPhonePairing() }
+    @objc private func connectList() { Connect.shared.showPhones() }
+    @objc private func connectToggle() { Connect.shared.enabled.toggle() }
+    @objc private func connectCode() {
+        let a = NSAlert()
+        a.messageText = "Associa questo Mac al Hub"
+        a.informativeText = "Inserisci il codice di 6 cifre generato sul NAS (vale 2 minuti)."
+        let f = NSTextField(frame: NSRect(x: 0, y: 0, width: 160, height: 24))
+        f.placeholderString = "000000"
+        a.accessoryView = f
+        a.addButton(withTitle: "Associa")
+        a.addButton(withTitle: "Annulla")
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        let code = f.stringValue.filter { $0.isNumber }
+        guard code.count == 6 else { core.alert("Il codice ha 6 cifre."); return }
+        Connect.shared.enroll(code: code)
+    }
 
     private func finestreMenuItem() -> NSMenuItem {
         let f = Finestre.shared

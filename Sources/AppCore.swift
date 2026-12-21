@@ -572,6 +572,7 @@ final class AppCore {
             self.progressChanged()
         }
         StartGuard.run("rete") { net.start() }
+        StartGuard.run("connect") { Connect.shared.start() }   // telefoni: facoltativo, non blocca nulla
         StartGuard.run("pulizia trasferimenti") { net.cleanupParts() }
         timers.append(Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             self?.sendDueScheduled()
@@ -1430,6 +1431,7 @@ final class AppCore {
             if c.kind == .group { h.group = store.groups[c.id] }
             deliver(QueuedSend(id: UUID().uuidString, peerId: p, header: h, filePath: nil, convKey: c.key, itemId: msgId))
         }
+        Connect.shared.forward(c, id: msgId, kind: "text", text: t, date: now)   // solo se qualcuno ha un telefono collegato
         changed()
     }
 
@@ -1746,6 +1748,8 @@ final class AppCore {
             if c.kind == .group { h.group = store.groups[c.id] }
             deliver(QueuedSend(id: UUID().uuidString, peerId: p, header: h, filePath: url.path, convKey: c.key, itemId: msgId))
         }
+        // al Hub solo nome e dimensione: il file resta qui e sale solo se un telefono lo chiede
+        if !spoiler { Connect.shared.forward(c, id: msgId, kind: "file", fileName: url.lastPathComponent, fileSize: size, date: now) }
         changed()
     }
 
@@ -1863,7 +1867,11 @@ final class AppCore {
 
     func markRead(_ c: ConvRef) {
         sendReads(c)
-        if store.unread.remove(c.key) != nil { changed() }
+        if store.unread.remove(c.key) != nil {
+            // letto qui: il mio telefono non lo segna più come nuovo
+            Connect.shared.macRead((store.history[c.key] ?? []).filter { !$0.outgoing }.suffix(200).map { $0.id })
+            changed()
+        }
     }
 
     // MARK: - Ricezione
@@ -2469,5 +2477,137 @@ final class AppCore {
         a.informativeText = text
         NSApp.activate(ignoringOtherApps: true)
         a.runModal()
+    }
+}
+
+// MARK: - Hyper+ Connect (telefoni)
+
+extension AppCore {
+    /// Conversazione di Hyper+ per una conversazione del Hub ("m:" = dal proprio telefono al proprio Mac: nil).
+    func connectConv(_ hub: String) -> ConvRef? {
+        if hub == "all" { return .all }
+        if hub.hasPrefix("g:") { return ConvRef(kind: .group, id: String(hub.dropFirst(2))) }
+        if hub.hasPrefix("d:") {
+            let parts = hub.dropFirst(2).split(separator: "|").map(String.init)
+            guard parts.count == 2 else { return nil }
+            return ConvRef(kind: .direct, id: parts[0] == myId ? parts[1] : parts[0])
+        }
+        return nil
+    }
+
+    /// Testo scritto da un telefono.
+    func connectIncomingText(id: String, conv: String, from: String, fromName: String, date: Date, text: String) {
+        if conv.hasPrefix("m:") {
+            guard from == myId else { return }
+            notify(title: "📱 Dal tuo telefono", body: text, convKey: "", filePath: nil)
+            appendPhoneNote(text, date)
+            return
+        }
+        guard let c = connectConv(conv) else { return }
+        if from == myId {
+            // scritto dal mio telefono: qui compare come inviato e lo porto ai Mac in rete con lo stesso id
+            // (chi l'ha già ricevuto dal Hub lo riconosce e non lo mostra due volte)
+            if store.history[c.key]?.contains(where: { $0.id == id }) == true { return }
+            let rcpts = recipients(for: c)
+            var item = ChatItem(id: id, date: date, fromId: myId, fromName: myName, text: text,
+                                fileName: nil, filePath: nil, fileSize: nil, outgoing: true)
+            item.total = rcpts.count
+            append(item, to: c)
+            for p in rcpts {
+                var h = WireHeader(type: "text", fromId: myId, fromName: myName)
+                h.conv = c
+                h.msgId = id
+                h.text = text
+                h.date = date
+                if c.kind == .group { h.group = store.groups[c.id] }
+                deliver(QueuedSend(id: UUID().uuidString, peerId: p, header: h, filePath: nil, convKey: c.key, itemId: id))
+            }
+            changed()
+            return
+        }
+        var h = WireHeader(type: "text", fromId: from, fromName: fromName)
+        h.conv = c
+        h.msgId = id
+        h.text = text
+        h.date = date
+        handle(h)
+    }
+
+    /// Foto o file arrivato da un telefono e già scaricato nella cartella dei ricevuti.
+    func connectIncomingFile(id: String, conv: String, from: String, fromName: String, date: Date, url: URL) {
+        if conv.hasPrefix("m:") {
+            guard from == myId else { return }
+            notify(title: "📱 Dal tuo telefono", body: "📎 " + url.lastPathComponent, convKey: "", filePath: url.path)
+            return
+        }
+        guard let c = connectConv(conv) else { return }
+        let size = ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber)?.int64Value
+        if from == myId {
+            if store.history[c.key]?.contains(where: { $0.id == id }) == true { return }
+            let rcpts = recipients(for: c)
+            var item = ChatItem(id: id, date: date, fromId: myId, fromName: myName, text: nil,
+                                fileName: url.lastPathComponent, filePath: url.path, fileSize: size, outgoing: true)
+            item.total = rcpts.count
+            append(item, to: c)
+            for p in rcpts {   // la foto del mio telefono va ai colleghi da Mac a Mac, come ogni file
+                var h = WireHeader(type: "file", fromId: myId, fromName: myName)
+                h.conv = c
+                h.msgId = id
+                h.fileName = url.lastPathComponent
+                h.date = date
+                if c.kind == .group { h.group = store.groups[c.id] }
+                deliver(QueuedSend(id: UUID().uuidString, peerId: p, header: h, filePath: url.path, convKey: c.key, itemId: id))
+            }
+            changed()
+            return
+        }
+        var h = WireHeader(type: "file", fromId: from, fromName: fromName)
+        h.conv = c
+        h.msgId = id
+        h.fileName = url.lastPathComponent
+        h.fileSize = size
+        h.date = date
+        handleFile(h, url)
+    }
+
+    /// Lettura fatta su un telefono: conferme per id, come quelle tra Mac.
+    func connectRead(conv: String, ids: [String], by: String) {
+        guard let c = connectConv(conv) else { return }
+        if by == myId {
+            markRead(c)   // letto sul mio telefono: qui non è più nuovo
+            return
+        }
+        var h = WireHeader(type: "read", fromId: by, fromName: peerName(by))
+        h.conv = c
+        h.ids = ids
+        handle(h)
+    }
+
+    /// Percorso di un allegato mandato da questo Mac (per caricarlo quando un telefono lo chiede).
+    func connectFilePath(_ id: String) -> String? {
+        for (_, list) in store.history {
+            if let it = list.first(where: { $0.id == id && $0.outgoing }), let p = it.filePath,
+               FileManager.default.fileExists(atPath: p) { return p }
+        }
+        return nil
+    }
+
+    /// Appunti mandati dal telefono a "Il mio Mac": restano in un file di testo nella cartella dei ricevuti.
+    private func appendPhoneNote(_ text: String, _ date: Date) {
+        let folder = URL(fileURLWithPath: store.settings.receiveFolder, isDirectory: true)
+            .appendingPathComponent("Dal telefono", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let f = folder.appendingPathComponent("Appunti dal telefono.txt")
+        let fmt = DateFormatter()
+        fmt.locale = Locale(identifier: "it_IT")
+        fmt.dateFormat = "d MMM yyyy HH:mm"
+        let line = Data((fmt.string(from: date) + "  " + text + "\n").utf8)
+        if let h = try? FileHandle(forWritingTo: f) {
+            h.seekToEndOfFile()
+            h.write(line)
+            h.closeFile()
+        } else {
+            try? line.write(to: f)
+        }
     }
 }
