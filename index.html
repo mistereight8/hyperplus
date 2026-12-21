@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hyper+">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Hyper+ Connect · prova</title>
+<script src="config.js"></script>
+<style>
+  :root { color-scheme: light dark; --a: #d85a30; }
+  body { font: 16px/1.45 -apple-system, "Helvetica Neue", Helvetica, sans-serif; margin: 0; padding: env(safe-area-inset-top) 18px 40px; }
+  h1 { font-weight: 500; font-size: 22px; margin: 22px 0 4px; }
+  h1 b { color: var(--a); font-weight: 500; }
+  .sub { color: #888; margin: 0 0 18px; font-size: 14px; }
+  section { border-top: 1px solid rgba(128,128,128,.3); padding: 14px 0; }
+  h2 { font-size: 15px; font-weight: 500; margin: 0 0 8px; }
+  button { font: inherit; padding: 9px 14px; border-radius: 9px; border: 1px solid rgba(128,128,128,.5); background: none; color: inherit; margin: 0 6px 6px 0; }
+  button.p { background: var(--a); border-color: var(--a); color: #fff; }
+  .st { font-size: 14px; margin: 4px 0; } .ok { color: #2e9a52; } .no { color: var(--a); }
+  pre { font: 11px/1.35 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all; background: rgba(128,128,128,.12); padding: 8px; border-radius: 8px; max-height: 220px; overflow: auto; }
+</style>
+</head>
+<body>
+<h1>Hyper<b>+</b> Connect</h1>
+<p class="sub">Prova delle notifiche su iPhone. Nessun messaggio vero passa da qui.</p>
+
+<section>
+  <h2>1 · App sulla schermata Home</h2>
+  <div class="st" id="sa"></div>
+</section>
+
+<section>
+  <h2>2 · Notifiche</h2>
+  <button class="p" id="bsub">Attiva le notifiche</button>
+  <button id="bshare">Invia la sottoscrizione</button>
+  <div class="st" id="ss"></div>
+  <pre id="sub" hidden></pre>
+</section>
+
+<section>
+  <h2>3 · Numero sull'icona</h2>
+  <button id="bbadge">Metti 3</button><button id="bclear">Togli</button>
+  <div class="st" id="sb"></div>
+</section>
+
+<section>
+  <h2>4 · Chiave del dispositivo</h2>
+  <button id="bkey">Crea o rileggi la chiave</button>
+  <div class="st" id="sk"></div>
+</section>
+
+<section>
+  <h2>5 · Rete dello studio</h2>
+  <button id="blan">Prova</button>
+  <div class="st" id="sl"></div>
+</section>
+
+<section>
+  <h2>6 · Notifiche ricevute</h2>
+  <button id="blog">Aggiorna</button><button id="bwipe">Svuota</button>
+  <pre id="log">—</pre>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const cfg = window.HP_CONFIG || {};
+const say = (el, ok, t) => { el.className = "st " + (ok === null ? "" : ok ? "ok" : "no"); el.textContent = t; };
+const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+
+// IndexedDB minimale: una tabella chiave/valore condivisa con il service worker
+function db() {
+  return new Promise((ok, ko) => { const r = indexedDB.open("hpconnect", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("kv");
+    r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+}
+async function kv(key, val) {
+  const d = await db();
+  return new Promise((ok, ko) => { const tx = d.transaction("kv", val === undefined ? "readonly" : "readwrite");
+    const s = tx.objectStore("kv"); const r = val === undefined ? s.get(key) : s.put(val, key);
+    r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+}
+
+const standalone = window.navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+say($("sa"), standalone, standalone ? "Aperta come app: si può provare tutto." :
+  "Aperta in Safari: tocca Condividi › Aggiungi alla schermata Home, poi apri l'icona Hyper+.");
+
+let subscription = null;
+navigator.serviceWorker && navigator.serviceWorker.register("sw.js").then(async reg => {
+  subscription = await reg.pushManager.getSubscription();
+  if (subscription) { say($("ss"), true, "Notifiche attive su questo iPhone."); showSub(); }
+}).catch(e => say($("ss"), false, "Service worker non registrato: " + e));
+
+function showSub() { $("sub").hidden = false; $("sub").textContent = JSON.stringify(subscription); }
+
+$("bsub").onclick = async () => {
+  if (!standalone) return say($("ss"), false, "Prima aggiungi l'app alla schermata Home (punto 1).");
+  if (!cfg.vapid) return say($("ss"), false, "Manca la chiave VAPID in config.js.");
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") return say($("ss"), false, "Notifiche non consentite (" + perm + "). Si riattivano da Impostazioni › Notifiche › Hyper+.");
+    const reg = await navigator.serviceWorker.ready;
+    subscription = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(cfg.vapid) });
+    say($("ss"), true, "Notifiche attive. Ora invia la sottoscrizione."); showSub();
+  } catch (e) { say($("ss"), false, "Errore: " + e); }
+};
+$("bshare").onclick = async () => {
+  if (!subscription) return say($("ss"), false, "Prima attiva le notifiche.");
+  const text = JSON.stringify(subscription);
+  try { if (navigator.share) await navigator.share({ title: "Sottoscrizione Hyper+", text }); else { await navigator.clipboard.writeText(text); say($("ss"), true, "Copiata."); } }
+  catch (e) { try { await navigator.clipboard.writeText(text); say($("ss"), true, "Copiata negli appunti."); } catch (_) { say($("ss"), false, "Copiala a mano dal riquadro."); } }
+};
+
+$("bbadge").onclick = async () => {
+  if (!navigator.setAppBadge) return say($("sb"), false, "Numero sull'icona non disponibile qui.");
+  try { await navigator.setAppBadge(3); say($("sb"), true, "Fatto: torna alla Home e guarda l'icona."); } catch (e) { say($("sb"), false, "Errore: " + e); }
+};
+$("bclear").onclick = async () => { try { await navigator.clearAppBadge(); say($("sb"), true, "Tolto."); } catch (e) { say($("sb"), false, "Errore: " + e); } };
+
+// chiave ECDSA P-256 non esportabile, salvata in IndexedDB: deve sopravvivere a chiusura dell'app e riavvio dell'iPhone
+$("bkey").onclick = async () => {
+  try {
+    let pair = await kv("devkey"), nuova = false;
+    if (!pair) { pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]); await kv("devkey", pair); await kv("devkey.date", new Date().toISOString()); nuova = true; }
+    const raw = await crypto.subtle.exportKey("raw", pair.publicKey);
+    const fp = b64u(await crypto.subtle.digest("SHA-256", raw)).slice(0, 12);
+    const msg = new TextEncoder().encode("prova " + Date.now());
+    const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, pair.privateKey, msg);
+    const ok = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, pair.publicKey, sig, msg);
+    let exportable = true; try { await crypto.subtle.exportKey("pkcs8", pair.privateKey); } catch (_) { exportable = false; }
+    say($("sk"), ok && !exportable, (nuova ? "Chiave creata ora. " : "Chiave ritrovata (creata " + (await kv("devkey.date")) + "). ") +
+      "Impronta " + fp + ". Firma " + (ok ? "verificata" : "NON verificata") + ", privata " + (exportable ? "ESPORTABILE (non va bene)" : "non esportabile") + ".");
+  } catch (e) { say($("sk"), false, "Errore: " + e); }
+};
+
+$("blan").onclick = async () => {
+  if (!cfg.lan) return say($("sl"), null, "Indirizzo del NAS non ancora configurato (config.js).");
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), 2500); const t0 = performance.now();
+  try { const r = await fetch(cfg.lan, { cache: "no-store", signal: c.signal });
+    say($("sl"), r.ok, (r.ok ? "In studio: risponde in " : "Risposta " + r.status + " in ") + Math.round(performance.now() - t0) + " ms."); }
+  catch (e) { say($("sl"), false, "Fuori dallo studio o NAS non raggiungibile (" + (e.name === "AbortError" ? "nessuna risposta in 2,5 s" : e.message) + ")."); }
+  finally { clearTimeout(t); }
+};
+
+async function showLog() {
+  const l = (await kv("log")) || [];
+  $("log").textContent = l.length ? l.slice().reverse().map(x => new Date(x.rx).toLocaleString("it-IT") + "  da " + x.from +
+    "  ritardo " + (x.t ? ((x.rx - x.t) / 1000).toFixed(1) + " s" : "?") + "  n=" + x.n).join("\n") : "Nessuna notifica ricevuta.";
+}
+$("blog").onclick = showLog; $("bwipe").onclick = async () => { await kv("log", []); showLog(); };
+showLog();
+if (new URLSearchParams(location.search).get("msg")) { navigator.clearAppBadge && navigator.clearAppBadge(); }
+</script>
+</body>
+</html>
