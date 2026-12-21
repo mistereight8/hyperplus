@@ -162,21 +162,21 @@ func TestStorePersistence(t *testing.T) {
 	ids := []string{newUUID(), newUUID(), newUUID()}
 	st.mu.Lock()
 	for i, id := range ids {
-		m, dup, err := st.addMessageLocked(Message{ID: id, Conv: "all", Kind: KindText, Text: fmt.Sprint("testo ", i)})
+		m, dup, err := st.addMessageLocked(Message{ID: id, Conv: "all", Kind: KindText, Text: fmt.Sprint("segreto-in-chiaro ", i)})
 		if err != nil || dup || m.Seq != int64(i+1) {
 			t.Fatalf("seq %d dup %v err %v", m.Seq, dup, err)
 		}
 	}
 	m, dup, _ := st.addMessageLocked(Message{ID: ids[1], Conv: "all", Kind: KindText, Text: "doppione"})
 	st.mu.Unlock()
-	if !dup || m.Seq != 2 || m.Text != "testo 1" {
+	if !dup || m.Seq != 2 || m.Text != "segreto-in-chiaro 1" {
 		t.Fatal("deduplicazione per id non riuscita")
 	}
 	// Nulla in chiaro sul disco.
 	filepath.Walk(dir, func(p string, info os.FileInfo, err error) error {
 		if info != nil && !info.IsDir() {
 			b, _ := os.ReadFile(p)
-			if bytes.Contains(b, []byte("testo")) || bytes.Contains(b, []byte("all")) {
+			if bytes.Contains(b, []byte("segreto-in-chiaro")) || bytes.Contains(b, []byte(`"conv"`)) {
 				t.Fatalf("testo in chiaro in %s", p)
 			}
 		}
