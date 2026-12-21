@@ -110,7 +110,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         let w = current ?? HyperToolsWindow()
         current = w
         if let c = conv { w.originConv = c }
-        if !w.panel.isVisible { w.ensureOnScreen() }
+        if !w.panel.isVisible { w.ensureOnScreen(); w.refreshRecents() }
         w.panel.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         w.panel.makeFirstResponder(w.search)
@@ -196,6 +196,11 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         get { return defaults.stringArray(forKey: "hp.tools.favorites") ?? [] }
         set { defaults.set(newValue, forKey: "hp.tools.favorites") }
     }
+    /// Recenti come mostrati nell'elenco: fotografati all'apertura del pannello, così l'elenco non si riordina
+    /// sotto il mouse mentre si usano gli strumenti (si aggiornano alla prossima apertura).
+    private var shownRecents: [String]?
+    fileprivate func refreshRecents() { shownRecents = nil; reloadList() }
+
     private var recents: [String] {
         get { return defaults.stringArray(forKey: "hp.tools.recents") ?? [] }
         set { defaults.set(Array(newValue.prefix(recentLimit)), forKey: "hp.tools.recents") }
@@ -499,7 +504,8 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         } else {
             let fav = favorites.compactMap { HTCatalog.module($0) }
             if !fav.isEmpty { e.append(.header("PREFERITI")); e += fav.map { Entry.module($0) } }
-            let rec = recents.compactMap { HTCatalog.module($0) }.filter { m in !fav.contains { $0.id == m.id } }
+            if shownRecents == nil { shownRecents = recents }
+            let rec = (shownRecents ?? []).compactMap { HTCatalog.module($0) }.filter { m in !fav.contains { $0.id == m.id } }
             if !rec.isEmpty { e.append(.header("RECENTI")); e += rec.map { Entry.module($0) } }
             for cat in HTCatalog.categories {
                 e.append(.header(cat.uppercased()))
@@ -606,7 +612,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         }
         drawing.placeholder = m.id == "pixel" ? "Trascina qui un'immagine per leggerne pixel e risoluzione" : "Lo schema compare quando i dati bastano"
         applyTheme()
-        if record { reloadList() }
+        if record { list.reloadData(); selectInList() }   // evidenzia la scelta senza riordinare l'elenco
         layout()
         recompute()
     }
@@ -642,7 +648,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         case "clear":
             recents = []
             for m in HTCatalog.all { defaults.removeObject(forKey: "hp.tools.values." + m.id) }
-            reloadList()
+            refreshRecents()
             say("Recenti e valori ricordati cancellati")
         case "center": panel.center()
         case "historyOn": historyOn = !historyOn
