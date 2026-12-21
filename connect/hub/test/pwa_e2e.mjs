@@ -89,6 +89,17 @@ try {
   check(up.status === 200, "il Mac carica solo il file richiesto");
   const r2 = await HP.signedFetch(base, phone.id, phone.key, "GET", "/v1/file?id=" + fid);
   check(r2.status === 200 && new TextDecoder().decode(await r2.arrayBuffer()) === "contenuto della tavola" && r2.headers.get("x-hp-sha256") === fsum, "il telefono scarica l'allegato");
+  // Foto dal telefono al proprio Mac, con la stessa funzione della PWA.
+  const pid = crypto.randomUUID();
+  const photo = new Blob([crypto.getRandomValues(new Uint8Array(50000))], { type: "image/jpeg" });
+  const pu = await HP.signedUpload(base, phone.id, phone.key, "/v1/upload?conv=" + encodeURIComponent("m:mac-giulio") + "&id=" + pid + "&name=IMG_0001.JPG", photo);
+  check(pu.status === 200, "foto caricata dal telefono");
+  const evG = await call(macG, "GET", "/v1/mac/inbox?after=1&wait=0");
+  check(evG.js.events.some((e) => e.message && e.message.id === pid && e.message.file.name === "IMG_0001.JPG"), "il Mac di Giulio riceve la foto");
+  const g1 = await HP.signedFetch(base, macG.id, macG.key, "GET", "/v1/file?id=" + pid);
+  check(g1.status === 200 && (await g1.arrayBuffer()).byteLength === 50000, "il Mac scarica la foto");
+  const g2 = await HP.signedFetch(base, phone.id, phone.key, "GET", "/v1/file?id=" + pid);
+  check(g2.status === 202, "dopo la consegna la foto non è più sul NAS");
   const rd = await call(phone, "POST", "/v1/read", { conv, upTo: 2 });
   check(rd.st === 200, "letto fino a 2");
   const sub = await call(phone, "POST", "/v1/push/subscribe", { endpoint: "https://web.push.apple.com/prova", keys: { p256dh: caps.vapid, auth: HP.b64u(new Uint8Array(16)) } });

@@ -207,3 +207,5 @@ Codice in `connect/hub/` (Go, solo libreria standard, binario statico di circa 7
 - Al Hub: testo (pochi KB) e solo nome/dimensione degli allegati. Il file sale sul NAS solo se un telefono lo chiede,
   solo quel file, e viene cancellato dopo 24 ore. Caricamenti non richiesti rifiutati (409).
 - Fase C: l'inoltro del Mac verso il Hub va in secondo piano con coda propria e non deve mai bloccare la consegna in LAN.
+- Foto e video dal telefono (21/12/2026): `PUT /v1/upload`, solo in studio; conversazione "Il mio Mac" (`m:<persona>`).
+  Il file resta sul NAS solo finché tutti i Mac destinatari non l'hanno scaricato (poi cancellato subito), al massimo 24 ore.

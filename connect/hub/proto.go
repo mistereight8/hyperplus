@@ -11,7 +11,7 @@ const ProtoVersion = 1
 var Capabilities = map[string][]string{
 	"supported": {"text", "read", "file", "ring", "knock"},
 	"excluded":  {"edit", "delete", "react", "pin", "poll", "punch", "absreq", "db"},
-	"phone_out": {"text", "read"}, // ciò che un telefono può inviare
+	"phone_out": {"text", "read", "file"}, // ciò che un telefono può inviare (file: foto e video, solo in studio)
 }
 
 // Tipi di elemento ammessi in una conversazione.
@@ -34,7 +34,7 @@ func kindAllowed(k string) bool {
 type Message struct {
 	Seq      int64    `json:"seq"`            // assegnato dal Hub, monotono per conversazione (C5)
 	ID       string   `json:"id"`             // UUID del client: deduplicazione
-	Conv     string   `json:"conv"`           // "all", "g:<id>", "d:<a>|<b>"
+	Conv     string   `json:"conv"`           // "all", "g:<id>", "d:<a>|<b>", "m:<persona>" (dal telefono al proprio Mac)
 	From     string   `json:"from"`           // id della persona (id del suo Mac)
 	FromName string   `json:"fromName"`       // nome visualizzato
 	Kind     string   `json:"kind"`           // text, file, ring, knock

@@ -61,3 +61,5 @@ input#code { width: 100%; font: 600 34px/1 ui-monospace, Menlo, monospace; lette
   padding: 9px 14px; background: var(--bg); color: var(--fg); }
 #b-send { width: 40px; height: 40px; border-radius: 50%; padding: 0; margin: 0; font-size: 20px; }
 .offline-note { color: var(--mut); font-size: 13px; text-align: center; }
+.att { width: 40px; height: 40px; border-radius: 50%; padding: 0; margin: 0; font-size: 22px; background: var(--card); color: var(--acc); }
+#convs li.mine .av { background: var(--acc); color: #fff; }

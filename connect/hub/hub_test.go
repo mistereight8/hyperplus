@@ -926,3 +926,101 @@ func TestLoadOrCreateVAPID(t *testing.T) {
 		t.Fatal("chiave VAPID rigenerata al secondo avvio")
 	}
 }
+
+func TestPhotoFromPhone(t *testing.T) {
+	w := newWorld(t)
+	defer w.stop()
+	g := w.enrollMac("mac-giulio", "Giulio")
+	a := w.enrollMac("mac-anna", "Anna")
+	_, start := g.post("/v1/pair/start", map[string]any{})
+	k := mustKey(t)
+	_, claim := plainPost(t, w.srv, "/v1/pair/claim", map[string]any{"code": start["code"], "pub": b64u(pubRaw(&k.PublicKey)), "name": "x"})
+	g.post("/v1/pair/decide", map[string]any{"pairId": claim["pairId"], "accept": true})
+	_, ps := plainGet(t, w.srv, "/v1/pair/status?id="+claim["pairId"].(string))
+	phone := w.client(ps["device"].(string), k)
+	photo := randBytes(300_000)
+	upload := func(c *client, conv, id string, body []byte, mutate func(*http.Request)) int {
+		st, _ := c.do("PUT", "/v1/upload?conv="+urlEscape(conv)+"&id="+id+"&name=IMG_0001.HEIC", body, mutate)
+		return st
+	}
+	// Al proprio Mac
+	me, _ := ConvID("me", "mac-giulio", "", "")
+	id1 := newUUID()
+	if st := upload(phone, me, id1, photo, nil); st != 200 {
+		t.Fatalf("upload: %d", st)
+	}
+	evs := inbox(t, g, 1) // dopo l'evento di associazione
+	if len(evs) != 1 || evs[0]["message"].(map[string]any)["file"].(map[string]any)["name"] != "IMG_0001.HEIC" {
+		t.Fatalf("il Mac non riceve la foto: %v", evs)
+	}
+	if len(inbox(t, a, 0)) != 0 {
+		t.Fatal("la foto per il proprio Mac è arrivata ad Anna")
+	}
+	if st, _ := a.do("GET", "/v1/file?id="+id1, nil, nil); st != 404 {
+		t.Fatal("Anna può scaricare la foto privata di Giulio")
+	}
+	sum := sha256.Sum256(nil)
+	get := func(c *client, id string) (int, []byte) {
+		ts := strconv.FormatInt(w.now.UnixMilli(), 10)
+		nonce := b64u(randBytes(16))
+		uri := "/v1/file?id=" + id
+		sig, _ := signP1363(c.key, CanonicalRequest("GET", uri, ts, nonce, hex.EncodeToString(sum[:])))
+		r, _ := http.NewRequest("GET", w.srv.URL+uri, nil)
+		r.Header.Set("X-HP-Device", c.id)
+		r.Header.Set("X-HP-Time", ts)
+		r.Header.Set("X-HP-Nonce", nonce)
+		r.Header.Set("X-HP-Body", hex.EncodeToString(sum[:]))
+		r.Header.Set("X-HP-Sig", b64u(sig))
+		resp, err := w.srv.Client().Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, b
+	}
+	if st, b := get(g, id1); st != 200 || !bytes.Equal(b, photo) {
+		t.Fatalf("il Mac non scarica la foto: %d", st)
+	}
+	if _, err := os.Stat(filePath(w.dir, id1)); !os.IsNotExist(err) {
+		t.Fatal("la foto è rimasta sul NAS dopo la consegna al Mac")
+	}
+	// In una chat: resta finché entrambi i Mac non l'hanno presa.
+	conv, _ := ConvID("direct", "", "mac-giulio", "mac-anna")
+	id2 := newUUID()
+	if st := upload(phone, conv, id2, photo, nil); st != 200 {
+		t.Fatal("upload in chat")
+	}
+	get(a, id2)
+	if _, err := os.Stat(filePath(w.dir, id2)); err != nil {
+		t.Fatal("cancellata prima che il Mac di Giulio la scaricasse")
+	}
+	get(g, id2)
+	if _, err := os.Stat(filePath(w.dir, id2)); !os.IsNotExist(err) {
+		t.Fatal("non cancellata dopo la consegna a tutti i Mac")
+	}
+	// Corpo diverso dall'hash firmato.
+	if st := upload(phone, me, newUUID(), photo, func(r *http.Request) {
+		alt := randBytes(len(photo))
+		r.Body = io.NopCloser(bytes.NewReader(alt))
+		r.GetBody = nil
+	}); st != 401 && st != 400 {
+		t.Fatalf("corpo alterato accettato: %d", st)
+	}
+	// Conversazione altrui.
+	other, _ := ConvID("me", "mac-anna", "", "")
+	if st := upload(phone, other, newUUID(), photo, nil); st != 403 {
+		t.Fatal("foto mandata al Mac di un altro")
+	}
+	// Dopo la riapertura gli allegati in attesa restano tracciati.
+	id3 := newUUID()
+	upload(phone, conv, id3, photo, nil)
+	w.stop()
+	w.start()
+	g.srv, a.srv = w.srv, w.srv
+	get(g, id3)
+	get(a, id3)
+	if _, err := os.Stat(filePath(w.dir, id3)); !os.IsNotExist(err) {
+		t.Fatal("stato degli allegati in attesa perso al riavvio")
+	}
+}

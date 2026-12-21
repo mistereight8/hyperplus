@@ -62,6 +62,8 @@
 <main id="chat" hidden>
   <ol id="msgs"></ol>
   <form id="composer">
+    <button type="button" id="b-attach" class="att" aria-label="Foto e video">＋</button>
+    <input type="file" id="pick" accept="image/*,video/*" multiple hidden>
     <textarea id="text" rows="1" placeholder="Messaggio" enterkeyhint="send"></textarea>
     <button id="b-send" class="p" aria-label="Invia">↑</button>
   </form>

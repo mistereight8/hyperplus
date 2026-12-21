@@ -43,12 +43,13 @@ type Conv struct {
 }
 
 type state struct {
-	Persons map[string]*Person `json:"persons"`
-	Devices map[string]*Device `json:"devices"`
-	Convs   map[string]*Conv   `json:"convs"`
-	Seen    map[string]string  `json:"seen"`    // id messaggio -> "conv\x00seq" (deduplicazione)
-	MacNext map[string]int64   `json:"macNext"` // prossimo cursore per persona
-	MacQ    map[string][]Event `json:"macQ"`    // eventi non ancora confermati, per persona
+	Persons map[string]*Person  `json:"persons"`
+	Devices map[string]*Device  `json:"devices"`
+	Convs   map[string]*Conv    `json:"convs"`
+	Seen    map[string]string   `json:"seen"`    // id messaggio -> "conv\x00seq" (deduplicazione)
+	Pending map[string][]string `json:"pending"` // allegati dal telefono: persone il cui Mac non l'ha ancora scaricato
+	MacNext map[string]int64    `json:"macNext"` // prossimo cursore per persona
+	MacQ    map[string][]Event  `json:"macQ"`    // eventi non ancora confermati, per persona
 }
 
 // Store: stato in un file cifrato, messaggi in un registro cifrato per conversazione (solo aggiunte).
@@ -69,7 +70,7 @@ func OpenStore(dir string, seal *Sealer) (*Store, error) {
 	}
 	s := &Store{dir: dir, seal: seal, msgs: map[string][]Message{}}
 	s.st = state{Persons: map[string]*Person{}, Devices: map[string]*Device{}, Convs: map[string]*Conv{},
-		Seen: map[string]string{}, MacNext: map[string]int64{}, MacQ: map[string][]Event{}}
+		Seen: map[string]string{}, Pending: map[string][]string{}, MacNext: map[string]int64{}, MacQ: map[string][]Event{}}
 	raw, err := os.ReadFile(filepath.Join(dir, "state.enc"))
 	if err == nil {
 		plain, err := seal.Open(raw, "state")
@@ -81,6 +82,9 @@ func OpenStore(dir string, seal *Sealer) (*Store, error) {
 		}
 	} else if !os.IsNotExist(err) {
 		return nil, err
+	}
+	if s.st.Pending == nil {
+		s.st.Pending = map[string][]string{}
 	}
 	for id := range s.st.Convs {
 		if err := s.loadConv(id); err != nil {
@@ -170,6 +174,11 @@ func ConvID(kind, id string, a, b string) (string, error) {
 			return "", errors.New("gruppo senza id")
 		}
 		return "g:" + id, nil
+	case "me":
+		if id == "" {
+			return "", errors.New("persona mancante")
+		}
+		return "m:" + id, nil
 	case "direct":
 		if a == "" || b == "" || a == b {
 			return "", errors.New("conversazione diretta non valida")
@@ -186,7 +195,7 @@ func validConv(c string) bool {
 	if c == "all" {
 		return true
 	}
-	if len(c) > 2 && (c[:2] == "g:" || c[:2] == "d:") {
+	if len(c) > 2 && (c[:2] == "g:" || c[:2] == "d:" || c[:2] == "m:") {
 		return len(c) < 300
 	}
 	return false
@@ -194,6 +203,9 @@ func validConv(c string) bool {
 
 // membersLocked: chi fa parte della conversazione.
 func (s *Store) membersLocked(conv string) []string {
+	if len(conv) > 2 && conv[:2] == "m:" { // "Il mio Mac": solo la persona stessa
+		return []string{conv[2:]}
+	}
 	if conv == "all" {
 		out := make([]string, 0, len(s.st.Persons))
 		for id := range s.st.Persons {

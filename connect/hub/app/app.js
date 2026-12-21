@@ -120,6 +120,7 @@
 
   // ---------- Elenco conversazioni ----------
   function convTitle(c) {
+    if (c.conv.startsWith("m:")) return "Il mio Mac";
     if (c.name) return c.name;
     if (c.conv === "all") return "Tutti";
     if (c.conv.startsWith("d:")) {
@@ -137,6 +138,8 @@
     try {
       const out = await apiJSON("GET", "/v1/convs");
       S.me = out.me; S.persons = out.persons || {}; S.convs = out.convs || [];
+      // "Il mio Mac" c'è sempre: serve per mandare foto e appunti al proprio Mac.
+      if (!S.convs.some((c) => c.conv === "m:" + S.me)) S.convs.unshift({ conv: "m:" + S.me, tag: "", lastSeq: 0, read: 0, unread: 0, members: [S.me] });
       await HP.set("cache", { me: S.me, persons: S.persons, convs: S.convs });
       setOnline(true);
     } catch (e) {
@@ -160,15 +163,18 @@
   function renderList() {
     const ul = $("convs");
     ul.innerHTML = "";
-    const items = S.convs.slice().sort((a, b) => (b._preview.at || 0) - (a._preview.at || 0) || b.lastSeq - a.lastSeq);
+    const pin = (c) => (c.conv.startsWith("m:") ? 1 : 0);
+    const items = S.convs.slice().sort((a, b) => pin(b) - pin(a) || (b._preview.at || 0) - (a._preview.at || 0) || b.lastSeq - a.lastSeq);
     items.forEach((c) => {
       const li = document.createElement("li");
       const t = convTitle(c);
       li.innerHTML = '<div class="av"></div><div class="cv"><b></b><span></span></div>';
-      li.querySelector(".av").textContent = c.conv === "all" ? "＋" : initials(t);
+      li.querySelector(".av").textContent = c.conv === "all" ? "＋" : c.conv.startsWith("m:") ? "⌘" : initials(t);
+      if (c.conv.startsWith("m:")) li.className = "mine";
       li.querySelector("b").textContent = t;
       const p = c._preview;
-      li.querySelector("span").textContent = p.s ? (p.f && !c.conv.startsWith("d:") ? p.f + ": " : "") + HP.notifBody(p) : (c.lastSeq ? c.lastSeq + " messaggi" : "");
+      li.querySelector("span").textContent = p.s ? (p.f && !c.conv.startsWith("d:") ? p.f + ": " : "") + HP.notifBody(p)
+        : c.conv.startsWith("m:") ? "Foto, video e appunti verso il tuo Mac" : (c.lastSeq ? c.lastSeq + " messaggi" : "");
       if (c._unread) { const b = document.createElement("span"); b.className = "badge"; b.textContent = c._unread; li.appendChild(b); }
       li.onclick = () => openConv(c.conv);
       ul.appendChild(li);
@@ -321,6 +327,30 @@
       alert(err.message === "Failed to fetch" ? "Non inviato: per rispondere devi essere in studio." : err.message);
     }
   }
+  // Foto e video dal telefono: passano dal NAS solo finché i Mac non li scaricano.
+  async function attach() {
+    const files = Array.from($("pick").files || []);
+    $("pick").value = "";
+    if (!files.length || !S.open) return;
+    if (!S.online) { alert("Le foto si mandano solo in studio."); return; }
+    for (const f of files) {
+      const li = document.createElement("li"); li.className = "me pending";
+      li.textContent = "📎 " + f.name + " · " + fmtSize(f.size) + " · invio…";
+      $("msgs").appendChild(li); scrollTo(0, document.body.scrollHeight);
+      try {
+        const name = f.name || ("Foto " + new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-") + ".jpg");
+        const path = "/v1/upload?conv=" + encodeURIComponent(S.open) + "&id=" + crypto.randomUUID() + "&name=" + encodeURIComponent(name);
+        const r = await HP.signedUpload("", S.dev.id, S.key, path, f);
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Errore " + r.status);
+        li.remove();
+      } catch (e) {
+        li.textContent = "📎 " + f.name + " · non inviato";
+        alert(e.message === "Failed to fetch" ? "Non inviato: le foto si mandano solo in studio." : e.message);
+      }
+    }
+    await loadChat(true);
+  }
+
   function grow() { const t = $("text"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 140) + "px"; }
 
   // ---------- Impostazioni ----------
@@ -349,6 +379,8 @@
   $("b-unpair").onclick = () => { if (confirm("Scollegare questo telefono? Chiedi poi al Mac di revocarlo dall'elenco dei dispositivi.")) forget(); };
   $("back").onclick = home;
   $("composer").onsubmit = send;
+  $("b-attach").onclick = () => $("pick").click();
+  $("pick").onchange = attach;
   $("text").addEventListener("input", grow);
   $("text").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !isIOS && !isAndroid) send(e); });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.dev) refresh(); });

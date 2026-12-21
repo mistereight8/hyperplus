@@ -191,6 +191,7 @@ func (h *Hub) Handler() http.Handler {
 	m.HandleFunc("/v1/push/subscribe", h.authed("phone", h.subscribe))
 	m.HandleFunc("/v1/send", h.authed("phone", h.phoneSend))
 	m.HandleFunc("/v1/read", h.authed("phone", h.phoneRead))
+	m.HandleFunc("/v1/upload", h.authed("phone", h.phoneUpload))
 	m.HandleFunc("/v1/convs", h.authed("", h.convs))
 	m.HandleFunc("/v1/messages", h.authed("", h.messages))
 	m.HandleFunc("/v1/file", h.authed("", h.file))
@@ -283,7 +284,7 @@ func (h *Hub) authed(kind string, fn authedFn) http.HandlerFunc {
 			return
 		}
 		var body []byte
-		if r.URL.Path != "/v1/mac/file" {
+		if r.URL.Path != "/v1/mac/file" && r.URL.Path != "/v1/upload" {
 			body, err = io.ReadAll(io.LimitReader(r.Body, maxJSON+1))
 			if err != nil || len(body) > maxJSON {
 				fail(w, 413, "richiesta troppo grande")
@@ -936,7 +937,94 @@ func (h *Hub) file(w http.ResponseWriter, r *http.Request, d *Device, body []byt
 	}
 	if err := readFile(h.store.dir, h.store.seal, id, w); err != nil {
 		log.Printf("allegato %s: %v", id, err)
+		return nil
 	}
+	if d.Kind == "mac" {
+		h.macGotFile(id, d.Owner)
+	}
+	return nil
+}
+
+// macGotFile: un allegato arrivato dal telefono resta sul NAS solo finché tutti i Mac interessati non l'hanno scaricato.
+func (h *Hub) macGotFile(id, person string) {
+	h.store.mu.Lock()
+	defer h.store.mu.Unlock()
+	left, ok := h.store.st.Pending[id]
+	if !ok {
+		return
+	}
+	var rest []string
+	for _, p := range left {
+		if p != person {
+			rest = append(rest, p)
+		}
+	}
+	if len(rest) > 0 {
+		h.store.st.Pending[id] = rest
+		h.store.saveLocked()
+		return
+	}
+	delete(h.store.st.Pending, id)
+	os.Remove(filePath(h.store.dir, id))
+	if ref, ok := h.store.st.Seen[id]; ok {
+		c, s := splitRef(ref)
+		h.store.msgs[c][s-1].File.Stored = false
+	}
+	h.store.saveLocked()
+}
+
+// phoneUpload: foto o video dal telefono, solo in studio. Il corpo è il file; X-HP-Body ne dichiara lo sha256 firmato.
+func (h *Hub) phoneUpload(w http.ResponseWriter, r *http.Request, d *Device, _ []byte) error {
+	if r.Method != "PUT" {
+		return httpErr{405, "serve PUT"}
+	}
+	q := r.URL.Query()
+	id, conv, name := q.Get("id"), q.Get("conv"), clip(q.Get("name"), 255)
+	if !validUUID(id) || !validConv(conv) || name == "" {
+		return httpErr{400, "richiesta non valida"}
+	}
+	h.store.mu.Lock()
+	members := h.store.membersLocked(conv)
+	_, dup := h.store.st.Seen[id]
+	pname := ""
+	if p := h.store.st.Persons[d.Owner]; p != nil {
+		pname = p.Name
+	}
+	h.store.mu.Unlock()
+	if !isMember(members, d.Owner) {
+		return httpErr{403, "non fai parte di questa conversazione"}
+	}
+	if dup {
+		ok(w, map[string]any{"dup": true})
+		return nil
+	}
+	size, sum, err := writeFile(h.store.dir, h.store.seal, id, r.Body, h.cfg.MaxFile)
+	if err != nil {
+		os.Remove(filePath(h.store.dir, id))
+		return httpErr{413, err.Error()}
+	}
+	if sum != r.Header.Get("X-HP-Body") {
+		os.Remove(filePath(h.store.dir, id))
+		return httpErr{400, "contenuto non corrispondente all'hash firmato"}
+	}
+	h.store.mu.Lock()
+	var macs []string
+	for _, p := range members {
+		if h.store.hasMacLocked(p) {
+			macs = append(macs, p)
+		}
+	}
+	if len(macs) > 0 {
+		h.store.st.Pending[id] = macs
+	}
+	h.store.mu.Unlock()
+	m := Message{ID: id, Conv: conv, From: d.Owner, FromName: pname, Kind: KindFile, Date: h.cfg.Now().UnixMilli(), Via: "phone",
+		File: &FileRef{Name: name, Size: size, SHA256: sum, Stored: true}}
+	saved, err := h.deliver(m)
+	if err != nil {
+		return err
+	}
+	ok(w, map[string]any{"seq": saved.Seq, "size": size})
 	return nil
 }
 

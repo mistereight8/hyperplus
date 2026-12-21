@@ -67,6 +67,18 @@
     return fetch(base + path, { method, headers, body: body === undefined ? undefined : raw, cache: "no-store" });
   };
 
+  // Caricamento di un file (foto, video): corpo grezzo, hash firmato nell'intestazione.
+  HP.signedUpload = async (base, dev, key, path, blob) => {
+    const raw = new Uint8Array(await blob.arrayBuffer());
+    const bodyHash = HP.hex(await crypto.subtle.digest("SHA-256", raw));
+    const ts = String(Date.now());
+    const nonce = HP.b64u(crypto.getRandomValues(new Uint8Array(16)));
+    const canon = ["HP1", "PUT", path, ts, nonce, bodyHash].join("\n");
+    const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key.privateKey, new TextEncoder().encode(canon));
+    return fetch(base + path, { method: "PUT", body: raw, cache: "no-store", headers: { "Content-Type": "application/octet-stream",
+      "X-HP-Device": dev, "X-HP-Time": ts, "X-HP-Nonce": nonce, "X-HP-Body": bodyHash, "X-HP-Sig": HP.b64u(sig) } });
+  };
+
   // ---- Testi delle notifiche ----
   HP.notifTitle = (p) => p.f || "Hyper+";
   HP.notifBody = (p) => {
