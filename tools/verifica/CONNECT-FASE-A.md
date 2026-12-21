@@ -223,3 +223,5 @@ Codice in `connect/hub/` (Go, solo libreria standard, binario statico di circa 7
 - 21/12/2026 18:55: Hub aggiornato all'immagine 4 (associazione dei Mac con finestra, elenco telefoni, file troppo grandi).
   Verifica dal Mac di sala con il profilo "Solo studio" attivo: `/v1/caps` 200, chiave VAPID invariata,
   `/v1/mac/phones` senza firma 401, associazione senza codice a finestra chiusa 403.
+- Rete: le case sono collegate allo studio via cavo, con Deco TP-Link in modalità access point (stessa rete
+  192.168.0.x). Hyper+ tra Mac e Connect funzionano anche da casa; il profilo "Solo studio" comprende le case.
