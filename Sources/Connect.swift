@@ -53,8 +53,17 @@ final class Connect: NSObject, URLSessionDelegate {
     private var backoff: TimeInterval = 5
     private var phonesTimer: Timer?
 
+    /// Identità del Mac, letta sul thread principale (le impostazioni di Hyper+ non si leggono dalla coda di rete).
+    private var me = (id: "", name: "", host: "Mac")
+
+    private func captureIdentity() {
+        let core = AppCore.shared
+        me = (core.myId, core.myName, Host.current().localizedName ?? "Mac")
+    }
+
     func start() {
         guard enabled else { status = "spento"; return }
+        captureIdentity()
         _ = key   // la chiave si crea qui, sul thread principale, prima di usarla dalla coda di rete
         q.async {
             guard !self.running else { return }
@@ -201,13 +210,13 @@ final class Connect: NSObject, URLSessionDelegate {
     private func enrollLoop(_ g: Int) {
         guard running, g == generation, let pub = publicRaw else { if key == nil { status = "chiave non disponibile" }; return }
         status = "in attesa di associazione"
-        let core = AppCore.shared
+        let id = me
+        guard !id.id.isEmpty else { return }
         var r = URLRequest(url: URL(string: base + "/v1/pair/claim")!)
         r.httpMethod = "POST"
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         r.httpBody = try? JSONSerialization.data(withJSONObject: ["code": pendingCode ?? "", "pub": Connect.b64u(pub),
-                                                                  "name": Host.current().localizedName ?? "Mac",
-                                                                  "person": core.myId, "personName": core.myName])
+                                                                  "name": id.host, "person": id.id, "personName": id.name])
         pendingCode = nil
         session.dataTask(with: r) { [weak self] d, resp, _ in
             guard let self = self else { return }
@@ -242,6 +251,7 @@ final class Connect: NSObject, URLSessionDelegate {
     /// Codice dal NAS (hubd enroll-mac) per un Mac che sostituisce quello di prima della stessa persona.
     private var pendingCode: String?
     func enroll(code: String) {
+        captureIdentity()
         q.async {
             self.pendingCode = code
             self.running = true
@@ -394,6 +404,7 @@ final class Connect: NSObject, URLSessionDelegate {
 
     /// Foto o allegato arrivato da un telefono: si scarica nella cartella dei ricevuti.
     private func download(id: String, name: String, done: @escaping (URL?) -> Void) {
+        let receive = AppCore.shared.store.settings.receiveFolder
         q.async {
             guard let r = self.request("GET", "/v1/file?id=" + Connect.qv(id), bodyHash: Connect.hex(Connect.sha256(Data()))) else {
                 DispatchQueue.main.async { done(nil) }
@@ -403,7 +414,7 @@ final class Connect: NSObject, URLSessionDelegate {
                 let st = (resp as? HTTPURLResponse)?.statusCode ?? 0
                 guard st == 200, let tmp = tmp else { DispatchQueue.main.async { done(nil) }; return }
                 let safe = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
-                let folder = URL(fileURLWithPath: AppCore.shared.store.settings.receiveFolder, isDirectory: true)
+                let folder = URL(fileURLWithPath: receive, isDirectory: true)
                     .appendingPathComponent("Dal telefono", isDirectory: true)
                 try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 let dest = PeerService.uniqueURL(folder.appendingPathComponent(safe.isEmpty ? "Foto" : safe))
