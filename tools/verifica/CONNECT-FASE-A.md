@@ -218,3 +218,5 @@ Codice in `connect/hub/` (Go, solo libreria standard, binario statico di circa 7
 - Prova del client JS (`test/pwa_e2e.mjs`) contro il binario reale: 24 controlli superati, anche in CI.
 - Sul NAS: `https://connect.serverdos.synology.me/` mostra la schermata di associazione; chiave VAPID conservata tra le
   ricompilazioni (volumi). Associare un telefono richiede Hyper+ sul Mac con la funzione "Collega un telefono" (Fase C).
+- 21/12/2026 18:50: profilo di accesso DSM "Solo studio" (consenti 192.168.0.0/24, rifiuta il resto) applicato alla
+  sola regola del proxy inverso "Hyper+ Connect", su conferma esplicita di Giulio.

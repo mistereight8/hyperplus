@@ -4,7 +4,7 @@
 services:
   hub:
     build: .
-    image: hyperplus-connect:3
+    image: hyperplus-connect:4
     container_name: hyperplus-connect
     restart: unless-stopped
     read_only: true
