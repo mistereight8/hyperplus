@@ -1,0 +1,100 @@
+# Hyper+ Connect — Fase A: analisi dei sorgenti, test, spike push
+
+Base: `main` 8392b04 (2.1.118). Nessuna modifica all'app; `AdminKey.swift` e presenze non toccati.
+Riferimento: decisioni della revisione del capitolato del 18/12/2026.
+
+## 1. Come funziona oggi (dai sorgenti)
+
+| Aspetto | Stato | Dove |
+|---|---|---|
+| Scoperta | Bonjour `_hyperplus._tcp`, nome del servizio = id del Mac | `PeerService.swift` |
+| Trasporto | TCP, una connessione per invio: `[4 byte lunghezza][JSON WireHeader][file]`, conferma di 1 byte, ripresa dei file | `PeerService.swift` |
+| Sicurezza del trasporto | **nessuna**: niente TLS, niente autenticazione; `fromId` lo dichiara chi scrive | `PeerService.params()` |
+| Protocollo | ~40 tipi in `WireHeader.type` (hello, text, read, edit, delete, react, pin, ring, knock, poll…, punch, absreq, db…) | `Model.swift`, `AppCore.swift` |
+| Versione | solo `ver` = build del mittente, facoltativo; compatibilità ottenuta con campi opzionali e campi ignoti scartati | `WireHeader` |
+| Messaggi | `ChatItem.id` = UUID creato dal mittente (deduplicazione possibile); ordinamento per data del mittente; nessuna sequenza | `AppCore.swift` |
+| Conversazioni | `ConvRef` all / group / direct; gruppi = elenco di id di Mac | `Model.swift` |
+| Consegna | il mittente invia a ogni destinatario; se è spento, coda (`queue.json`) svuotata al suo `hello` | `AppCore.swift` |
+| Archivio | JSON in Application Support, uno per Mac (`history.json`, `queue.json`, `unread.json`…); nessun archivio centrale | `Model.swift` |
+| Crittografia disponibile su Mojave | Security.framework `SecKey` (già usato: ECIES P-256 per le presenze). CryptoKit **no** (richiede 10.15) | `Presenze.swift` |
+| Test | solo il motore di Hyper+ Tools (251 controlli in CI). Nessun test di rete, protocollo, coda, `AppCore` (2.473 righe), chat (2.564) | `Tests/HyperTools` |
+
+## 2. Criticità per Connect
+
+**C1 — La rete tra i Mac non è autenticata.** Chiunque nella LAN può mandare messaggi a nome di un collega. Connect non
+deve appoggiarsi a questo modello: il canale Mac ↔ Hub va fatto con TLS e con una chiave per ogni Mac associato.
+L'autenticazione tra Mac resta un problema a sé, fuori da Connect, ma va messo in agenda.
+
+**C2 — Chi inoltra al NAS i messaggi destinati al telefono.** Il telefono è un'estensione di una persona (di un Mac). Se
+inoltrasse il Mac del destinatario, servirebbe il suo Mac acceso: no. Proposta: inoltra il **Mac mittente**, come un
+destinatario in più, per le persone che hanno almeno un dispositivo associato (elenco pubblicato dal Hub o in `SharedDB`).
+
+**C3 — Dal telefono ai Mac.** Il Hub nel container non vede Bonjour senza rete "host". Proposta: ogni Mac con Connect
+attivo tiene **una connessione in uscita verso il Hub** (TLS), su cui riceve i messaggi scritti dai telefoni. Niente mDNS
+nel container, niente porte aperte sui Mac.
+
+**C4 — Copia al proprio Mac.** Quello che Giulio scrive dal telefono deve comparire anche nella chat del suo Mac,
+altrimenti le storie divergono: il Hub lo consegna anche al Mac proprietario (in coda se è spento).
+
+**C5 — Sequenze.** Tra Mac non esistono; il numero monotono per conversazione lo può dare solo il Hub, e solo per il
+flusso verso i telefoni. "Letto fino a N" vale per il telefono; verso i Mac il Hub lo traduce nelle conferme per id
+(`read` con `ids`) che i Mac già capiscono.
+
+**C6 — Perimetro della prima versione.** Dei ~40 tipi, al telefono servono: `text`, `read`, file (solo scaricamento in
+LAN), chiamata (`ring`/`knock`) come notifica. Modifiche, reazioni, votazioni, Pinboard, presenze: esclusi in modo
+esplicito (il Hub li scarta e lo dichiara nella tabella delle capacità), non persi in silenzio.
+
+**C7 — Versione del protocollo in un solo punto: oggi non c'è.** Va introdotta: `proto` nell'intestazione e una tabella
+delle capacità in un file solo Foundation, condiviso da app e Hub, con vettori JSON di compatibilità (anche intestazioni
+della 1.0.87) provati in CI.
+
+**C8 — Certificato.** Con chiave ECDSA Let's Encrypt firma con intermedi che portano a ISRG Root X2, che i Mac con
+Mojave potrebbero non conoscere; con chiave **RSA** si arriva a ISRG Root X1, presente da macOS 10.12.1. Da confermare
+sul Mac con Mojave nello spike TLS. DSM non fa DNS-01 per domini propri: client ACME (acme.sh o lego) nel container,
+con le API del provider DNS. Rinnovo automatico obbligatorio (durata dei certificati in calo).
+
+**C9 — DNS rebinding: meglio evitarlo del tutto.** Per DNS-01 serve solo il record TXT pubblico; il record A di
+`connect.lan.signorottoandpartners.com` può stare **solo nel DNS interno** (router o NAS). Fuori dallo studio il nome non
+si risolve: è esattamente il comportamento "solo in studio" voluto, e la protezione anti-rebinding del router non entra
+in gioco. Si toglie un dato privato (l'IP interno) dal DNS pubblico.
+
+**C10 — Codice di associazione.** Sei cifre in due minuti sono un milione di combinazioni: senza limite di tentativi in LAN
+si indovinano. Limite: 5 tentativi, poi il codice è annullato e va rigenerato sul Mac.
+
+**C11 — Contenuto della notifica.** Il mittente passa da Apple cifrato (RFC 8291: Apple non lo legge) ma compare sul
+blocco schermo, anche fuori dallo studio. Se non va bene, la notifica dice solo "Nuovo messaggio su Hyper+".
+
+**C12 — Internet.** Le push passano dal servizio di Apple: il NAS deve poter uscire in HTTPS verso Apple. Senza internet
+nello studio, niente notifiche.
+
+**C13 — Mojave/Catalina.** Lato Mac nessun ostacolo noto: `NWConnection` con TLS (10.14), `SecKey` per ECDSA P-256 (10.12),
+`URLSession`. Si continua a compilare con destinazione 10.14 come oggi.
+
+**C14 — Motore del Hub.** Per riusarlo su Windows e non dipendere da AppKit, due strade: Swift su Linux (riuso diretto
+delle strutture del protocollo) oppure Go (un solo eseguibile, immagini multi-architettura semplici). Va deciso prima
+della Fase B, dopo aver saputo il modello del NAS (Container Manager solo su modelli e DSM supportati).
+
+**C15 — Regressioni.** Connect tocca il flusso dei messaggi senza alcun test che lo protegga. Prima di toccare `AppCore`:
+estrarre codifica dell'intestazione e regole di inoltro in un file solo Foundation, con test in CI come per Hyper+ Tools.
+
+## 3. Test esistenti
+CI su GitHub (macOS 15, Xcode 26): compilazione x86_64 10.14 + arm64 11, firma con il certificato dello studio,
+`tools/hypertools-test.sh` 251 controlli superati (2.1.118). Nessuna copertura della rete.
+
+## 4. Spike push — pronto
+Kit in `connect/spike/` (vedi `LEGGIMI.md`): PWA di prova su GitHub Pages, invio Web Push con VAPID da GitHub Actions
+(Ubuntu, nessuna release). La cifratura coincide byte per byte con l'esempio dell'RFC 8291 §5; firma VAPID verificata;
+messaggio decifrato correttamente in prova di andata e ritorno. Undici prove sull'iPhone con criteri di go/no-go.
+Lo spike verifica il comportamento di iOS; la parte in LAN (TLS, DNS interno, scaricamento del contenuto) va provata
+dopo sul NAS.
+
+## 5. Dati che mancano
+1. Modello del Synology e versione di DSM.
+2. Provider DNS del dominio (API per ACME).
+3. Router: DNS interno configurabile? (per C9)
+4. Versione di iOS dell'iPhone di prova (serve 16.4 o successiva).
+
+## 6. Conclusione
+L'architettura decisa regge, con quattro correzioni: inoltro dal Mac mittente (C2), connessione in uscita dai Mac verso il
+Hub (C3), record A solo nel DNS interno (C9), certificato RSA (C8). Prima di qualsiasi sviluppo esteso: esito dello spike
+push e i dati del punto 5.

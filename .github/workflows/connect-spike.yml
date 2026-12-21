@@ -1,0 +1,54 @@
+name: Connect · spike push
+
+# Solo sul ramo connect-spike. Nessuna release, niente macOS.
+#  - modifiche a connect/spike/web/**  -> pubblica la PWA di prova sul ramo gh-pages
+#  - modifiche a connect/spike/send/** -> aspetta, poi manda le notifiche descritte in richiesta.json
+on:
+  push:
+    branches: [connect-spike]
+    paths: ["connect/spike/web/**", "connect/spike/send/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  pwa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - name: Pubblica la PWA su gh-pages
+        run: |
+          if git diff --quiet HEAD~1 HEAD -- connect/spike/web; then echo "PWA invariata"; exit 0; fi
+          cp -r connect/spike/web /tmp/web
+          cd /tmp/web
+          git init -q -b gh-pages
+          git config user.name "Hyper+ CI"; git config user.email "ci@users.noreply.github.com"
+          touch .nojekyll
+          git add -A && git commit -qm "PWA di prova Connect [skip ci]"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
+          echo "Pubblicata: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
+
+  invia:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - name: Notifiche di prova
+        env:
+          VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
+          HP_PUSH_SUB: ${{ secrets.HP_PUSH_SUB }}
+        run: |
+          if git diff --quiet HEAD~1 HEAD -- connect/spike/send; then echo "Nessuna richiesta di invio"; exit 0; fi
+          if [ -z "$VAPID_PRIVATE" ] || [ -z "$HP_PUSH_SUB" ]; then echo "::warning::Mancano i segreti VAPID_PRIVATE o HP_PUSH_SUB: nessun invio"; exit 0; fi
+          pip install -q cryptography
+          cd connect/spike
+          python3 -I webpush.py selftest
+          read -r MITT NUM WAIT N <<< "$(python3 -I -c 'import json;r=json.load(open("send/richiesta.json"));print(r["mittente"].replace(" ","_"),r.get("numero",1),r.get("attesa_secondi",60),r.get("invii",1))')"
+          echo "Attendo $WAIT secondi: blocca l'iPhone adesso."
+          sleep "$WAIT"
+          for i in $(seq 1 "$N"); do
+            python3 -I webpush.py send "$HP_PUSH_SUB" "${MITT//_/ }" "$((NUM + i - 1))" || exit 1
+            [ "$i" -lt "$N" ] && sleep 20
+          done
+          date -u +"Inviate alle %H:%M:%S UTC"
