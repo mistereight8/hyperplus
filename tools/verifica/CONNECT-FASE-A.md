@@ -220,3 +220,6 @@ Codice in `connect/hub/` (Go, solo libreria standard, binario statico di circa 7
   ricompilazioni (volumi). Associare un telefono richiede Hyper+ sul Mac con la funzione "Collega un telefono" (Fase C).
 - 21/12/2026 18:50: profilo di accesso DSM "Solo studio" (consenti 192.168.0.0/24, rifiuta il resto) applicato alla
   sola regola del proxy inverso "Hyper+ Connect", su conferma esplicita di Giulio.
+- 21/12/2026 18:55: Hub aggiornato all'immagine 4 (associazione dei Mac con finestra, elenco telefoni, file troppo grandi).
+  Verifica dal Mac di sala con il profilo "Solo studio" attivo: `/v1/caps` 200, chiave VAPID invariata,
+  `/v1/mac/phones` senza firma 401, associazione senza codice a finestra chiusa 403.
