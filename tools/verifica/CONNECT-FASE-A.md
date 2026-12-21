@@ -180,3 +180,10 @@ Codice in `connect/hub/` (Go, solo libreria standard, binario statico di circa 7
   - l'indice di deduplicazione cresce senza limite (trascurabile ai volumi dello studio);
   - le persone senza un Mac associato al Hub non ricevono i messaggi scritti dai telefoni: in Fase C ogni Mac va associato;
   - nomi dei file del certificato RSA/ECC in `_archive/dzozu9` da confermare sul NAS.
+
+### 10.1 Decisione del 21/12/2026: rete dello studio invariata
+- Nessun DNS interno, nessuna modifica a router e DHCP. Il nome `serverdos.synology.me` punterà all'indirizzo interno
+  192.168.0.201 (DDNS Synology con indirizzo manuale): in studio si risolve con i DNS di sempre, fuori non porta a nulla.
+- Fuori dallo studio: notifiche e lettura del testo (il testo viaggia nella notifica, cifrato per il solo telefono,
+  fino a 2.800 byte). Risposte e allegati solo in studio. Cambia la decisione del 18/12 "nella notifica solo il mittente".
+- Rispondere da fuori richiederebbe una porta sul router verso il solo Hub: rimandato, da valutare dopo l'uso.

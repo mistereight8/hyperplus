@@ -17,6 +17,7 @@ services:
       HUB_KEY_FILE: /secrets/data.key
       HUB_VAPID_FILE: /secrets/vapid-private.txt
       HUB_SHOW_SENDER: "1"
+      HUB_PUSH_TEXT: "1"
       HUB_APP_DIR: /app
       # Prima la coppia RSA (Mac con Mojave), poi quella ECC.
       HUB_TLS_CERTS: /certs/fullchain.pem:/certs/privkey.pem

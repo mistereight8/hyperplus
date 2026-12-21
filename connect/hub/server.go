@@ -24,6 +24,7 @@ type Config struct {
 	DataKey    []byte // 32 byte, da file montato a parte
 	VAPID      *VAPID // nil: notifiche disattivate
 	ShowSender bool   // nome del mittente sulla schermata bloccata (C11)
+	ShowText   bool   // testo nella notifica, cifrato per il solo telefono (lettura fuori dallo studio)
 	MaxFile    int64  // byte
 	AppDir     string // file della PWA serviti su "/", facoltativo
 	Now        func() time.Time
@@ -904,8 +905,33 @@ func (h *Hub) pushPayloadLocked(m Message, dev *Device) []byte {
 	if h.cfg.ShowSender {
 		p["f"] = m.FromName
 	}
+	if h.cfg.ShowText {
+		switch m.Kind {
+		case KindText:
+			p["t"] = clipBytes(m.Text, pushTextMax)
+		case KindFile:
+			if m.File != nil {
+				p["t"] = clipBytes(m.File.Name, 255)
+			}
+		}
+	}
 	b, _ := json.Marshal(p)
 	return b
+}
+
+// pushTextMax: il corpo cifrato deve stare sotto i 4 KB accettati dai servizi push.
+const pushTextMax = 2800
+
+// clipBytes taglia a n byte senza spezzare un carattere UTF-8 e segnala il taglio.
+func clipBytes(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	cut := n - len("…")
+	for cut > 0 && (s[cut]&0xC0) == 0x80 {
+		cut--
+	}
+	return s[:cut] + "…"
 }
 
 func (h *Hub) convTag(conv string) string {

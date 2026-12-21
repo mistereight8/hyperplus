@@ -14,8 +14,8 @@ rete resta diretta. Protocollo versione `1` (`proto.go`, l'unico punto in cui si
 - **Sequenze**: numero monotono per conversazione assegnato dal Hub; deduplicazione per UUID del client.
 - **Archivio cifrato**: stato e messaggi in AES-256-GCM; allegati cifrati a blocchi da 64 KiB. La chiave sta in un file
   montato a parte (`/secrets/data.key`), creato al primo avvio.
-- **Notifiche**: Web Push aes128gcm + VAPID. La notifica contiene solo mittente (disattivabile), conversazione opaca,
-  sequenza, tipo e numero sull'icona. Il testo si scarica solo in LAN.
+- **Notifiche**: Web Push aes128gcm + VAPID. La notifica contiene mittente e testo (fino a 2.800 byte; entrambi disattivabili con `HUB_SHOW_SENDER` e `HUB_PUSH_TEXT`), conversazione opaca,
+  sequenza, tipo e numero sull'icona. Il contenuto è cifrato per il solo telefono: Apple e Google non lo leggono. Risposte e allegati solo in LAN.
 - **Mac**: il Mac mittente inoltra (`/v1/mac/forward`); ogni Mac tiene un long-poll verso `/v1/mac/inbox` e riceve i
   messaggi scritti dai telefoni, compresa la copia di ciò che ha scritto il proprio telefono, e le conferme di lettura per id.
 

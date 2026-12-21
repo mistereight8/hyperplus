@@ -24,6 +24,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 func mustB64(t *testing.T, s string) []byte {
@@ -406,6 +407,7 @@ type world struct {
 	srv      *httptest.Server
 	adminSrv *httptest.Server
 	now      time.Time
+	showText bool
 }
 
 func newWorld(t *testing.T) *world {
@@ -427,7 +429,7 @@ func newWorld(t *testing.T) *world {
 }
 
 func (w *world) start() {
-	h, err := New(Config{DataDir: w.dir, DataKey: w.key, VAPID: w.vapid, ShowSender: true, PushClient: w.pushSrv.Client(),
+	h, err := New(Config{DataDir: w.dir, DataKey: w.key, VAPID: w.vapid, ShowSender: true, ShowText: w.showText, PushClient: w.pushSrv.Client(),
 		Now: func() time.Time { return w.now }, PollWait: 3 * time.Second, MaxFile: 1 << 20})
 	if err != nil {
 		w.t.Fatal(err)
@@ -834,5 +836,46 @@ func TestGroupMembership(t *testing.T) {
 	// "all": tutte le persone con un Mac associato.
 	if st, _ := l.post("/v1/mac/forward", map[string]any{"id": newUUID(), "conv": "all", "kind": "text", "text": "a tutti"}); st != 200 {
 		t.Fatal("all")
+	}
+}
+
+func TestPushText(t *testing.T) {
+	w := newWorld(t)
+	w.stop()
+	w.showText = true
+	w.start()
+	defer w.stop()
+	g := w.enrollMac("mac-giulio", "Giulio")
+	a := w.enrollMac("mac-anna", "Anna")
+	_, start := g.post("/v1/pair/start", map[string]any{})
+	k := mustKey(t)
+	_, claim := plainPost(t, w.srv, "/v1/pair/claim", map[string]any{"code": start["code"], "pub": b64u(pubRaw(&k.PublicKey)), "name": "x"})
+	g.post("/v1/pair/decide", map[string]any{"pairId": claim["pairId"], "accept": true})
+	_, ps := plainGet(t, w.srv, "/v1/pair/status?id="+claim["pairId"].(string))
+	phone := w.client(ps["device"].(string), k)
+	ua, _ := ecdh.P256().GenerateKey(rand.Reader)
+	auth := randBytes(16)
+	phone.post("/v1/push/subscribe", map[string]any{"endpoint": w.pushSrv.URL + "/p", "keys": map[string]string{"p256dh": b64u(ua.PublicKey().Bytes()), "auth": b64u(auth)}})
+	conv, _ := ConvID("direct", "", "mac-giulio", "mac-anna")
+	long := strings.Repeat("è", 3000) // 6000 byte: va tagliato
+	for i, text := range []string{"Ciao, la tavola è pronta", long} {
+		a.post("/v1/mac/forward", map[string]any{"id": newUUID(), "conv": conv, "fromName": "Anna", "kind": "text", "text": text})
+		waitFor(t, "notifica", func() bool { return w.box.count() == i+1 })
+		body := w.box.last()
+		if len(body) > 4096 {
+			t.Fatalf("notifica di %d byte, oltre il limite", len(body))
+		}
+		if bytes.Contains(body, []byte("tavola")) {
+			t.Fatal("testo in chiaro nel corpo cifrato")
+		}
+		var pl map[string]any
+		json.Unmarshal(decryptPush(t, body, ua, auth), &pl)
+		got := pl["t"].(string)
+		if i == 0 && got != text {
+			t.Fatalf("testo: %q", got)
+		}
+		if i == 1 && (len(got) > pushTextMax || !strings.HasSuffix(got, "…") || !utf8.ValidString(got)) {
+			t.Fatalf("taglio errato: %d byte", len(got))
+		}
 	}
 }
