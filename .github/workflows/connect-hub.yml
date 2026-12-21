@@ -31,11 +31,14 @@ jobs:
       - name: Prova di avvio dell'immagine
         run: |
           mkdir -p /tmp/hub/data /tmp/hub/secrets
+          sudo chown -R 65532:65532 /tmp/hub
           docker run -d --name hub -p 18443:8443 --read-only --cap-drop ALL \
             -e HUB_INSECURE_HTTP=1 -e HUB_LISTEN=:8443 -e HUB_DATA=/data -e HUB_KEY_FILE=/secrets/data.key \
             -v /tmp/hub/data:/data -v /tmp/hub/secrets:/secrets hyperplus-connect:ci
           sleep 2
-          curl -sf http://127.0.0.1:18443/v1/caps | tee /dev/stderr | grep -q '"proto":1'
-          docker exec hub /hubd enroll-mac | grep -q '"code"'
+          curl -sf http://127.0.0.1:18443/v1/caps | tee /dev/stderr | grep -q '"proto":1' || { docker logs hub; exit 1; }
+          docker exec hub /hubd enroll-mac | grep -q '"code"' || { docker logs hub; exit 1; }
           docker logs hub
+          sudo test -s /tmp/hub/secrets/data.key && echo "Chiave dei dati creata"
+          sudo ls -ln /tmp/hub/secrets
           docker image ls hyperplus-connect:ci --format 'Dimensione immagine: {{.Size}}'

@@ -24,4 +24,6 @@ services:
       - /volume1/docker/hyperplus-connect/data:/data
       - /volume1/docker/hyperplus-connect/secrets:/secrets
       - /volume1/docker/hyperplus-connect/app:/app:ro
-      - /usr/syno/etc/certificate/_archive/dzozu9:/certs:ro
+      # Il container gira come uid 65532: DSM tiene i certificati leggibili solo da root, quindi un'attività pianificata
+      # di DSM (root) li copia qui dopo ogni rinnovo, con proprietario 65532 (Fase B2).
+      - /volume1/docker/hyperplus-connect/certs:/certs:ro

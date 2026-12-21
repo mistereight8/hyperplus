@@ -10,5 +10,7 @@ FROM scratch
 # Certificati delle CA: servono per raggiungere i servizi push di Apple e Google.
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=build /hubd /hubd
+# Utente senza privilegi: le cartelle montate (dati, segreti, certificati) devono essere leggibili/scrivibili dall'uid 65532.
+USER 65532:65532
 EXPOSE 8443
 ENTRYPOINT ["/hubd"]
