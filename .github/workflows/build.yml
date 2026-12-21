@@ -58,6 +58,11 @@ jobs:
           chmod +x tools/hypertools-test.sh
           ./tools/hypertools-test.sh
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache: false
+
       - name: Connect - firma di macOS verificata dal Hub
         run: |
           xcrun swiftc -O -o /tmp/connect-sig tools/connect-sig.swift
