@@ -411,6 +411,7 @@ final class MieRichiesteWindowController: NSObject, NSTableViewDataSource, NSTab
         let W: CGFloat = 620, H: CGFloat = 400
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H), styleMask: [.titled, .closable, .resizable],
                          backing: .buffered, defer: false)
+        w.isReleasedWhenClosed = false   // la finestra resta viva dopo la chiusura: chi la tiene non punta a memoria liberata
         w.title = "Le mie richieste"
         w.center()
         window = w
@@ -502,6 +503,7 @@ final class RichiesteWindowController: NSObject, NSTableViewDataSource, NSTableV
         let W: CGFloat = 860, H: CGFloat = 460
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H), styleMask: [.titled, .closable, .resizable],
                          backing: .buffered, defer: false)
+        w.isReleasedWhenClosed = false   // la finestra resta viva dopo la chiusura: chi la tiene non punta a memoria liberata
         w.title = "Ferie, permessi e malattie"
         w.minSize = NSSize(width: 560, height: 260)
         w.center()
@@ -630,6 +632,7 @@ final class ChiusureWindowController: NSObject, NSTableViewDataSource, NSTableVi
         let W: CGFloat = 520, H: CGFloat = 360
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H), styleMask: [.titled, .closable, .resizable],
                          backing: .buffered, defer: false)
+        w.isReleasedWhenClosed = false   // la finestra resta viva dopo la chiusura: chi la tiene non punta a memoria liberata
         w.title = "Chiusure collettive"
         w.center()
         window = w

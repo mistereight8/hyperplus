@@ -1179,6 +1179,14 @@ final class AppCore {
     /// Mette la cartella dei file ricevuti nella barra laterale del Finder ("Preferiti"), una volta sola.
     /// Usa un'interfaccia di macOS ormai deprecata: se su una versione recente non funziona, non succede nulla.
     func addFolderToSidebar() {
+        // Disattivata dalla 2.1.152: l'interfaccia di sistema (LSSharedFileList, deprecata) fa chiudere Hyper+ su
+        // Mojave al primo avvio di ogni versione nuova (rapporti di crash del 21/12/2026). La cartella dei ricevuti
+        // si aggiunge alla barra del Finder trascinandola una volta a mano.
+        return
+    }
+
+    /// Vecchia versione, non più chiamata (tenuta per riferimento).
+    private func addFolderToSidebarLegacy() {
         guard store.settings.sidebarAdded != true else { return }
         // da Big Sur in poi questa interfaccia non è affidabile: meglio non toccarla
         if #available(macOS 11.0, *) { return }

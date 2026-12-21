@@ -25,6 +25,7 @@ final class GestureCard: NSObject {
         panel = NSPanel(contentRect: r, styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
         box = CardBox(frame: r)
         super.init()
+        panel.isReleasedWhenClosed = false
         panel.level = .statusBar
         panel.isFloatingPanel = true
         panel.hidesOnDeactivate = false

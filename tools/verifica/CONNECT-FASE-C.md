@@ -39,3 +39,12 @@ Ramo `connect-spike`, base `main` 8392b04 (2.1.118). `AdminKey.swift` e presenze
 ## Limiti noti della v1
 - I messaggi di un Mac non ancora aggiornato non arrivano ai telefoni: vanno aggiornati tutti i Mac.
 - Se il Hub resta irraggiungibile per più di ~8 minuti, i testi di quel periodo non arrivano ai telefoni (tra Mac sì).
+
+## Correzioni dopo i rapporti di crash del 21/12/2026 (2.1.151, Mojave 10.14.6)
+- `ResocontoWindowController.dataChanged` → `isVisible` su finestra già liberata (EXC_BAD_ACCESS) dopo l'inserimento di
+  una chiusura collettiva con il Resoconto chiuso in precedenza. Causa: finestre create in codice con
+  `isReleasedWhenClosed` predefinito a vero. Corretto in Resoconto, I miei accessi, Richieste, Le mie richieste,
+  Chiusure collettive e nelle schede dei gesti (`isReleasedWhenClosed = false`, come nelle altre finestre).
+- `AppCore.addFolderToSidebar` (LSSharedFileList, deprecata) fa chiudere l'app al primo avvio di ogni versione su
+  Mojave (StartGuard poi salta il passaggio: era la "chiusura dopo l'installazione"). Disattivata.
+- Connect: identità e cartella dei ricevuti lette sul thread principale.

@@ -32,6 +32,7 @@ final class PresenzeWindowController: NSObject, NSWindowDelegate, NSTableViewDat
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable],
                          backing: .buffered, defer: false)
+        w.isReleasedWhenClosed = false   // la finestra resta viva dopo la chiusura: chi la tiene non punta a memoria liberata
         w.title = "I miei accessi"
         w.minSize = NSSize(width: 380, height: 340)
         w.delegate = self
@@ -225,6 +226,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable],
                          backing: .buffered, defer: false)
+        w.isReleasedWhenClosed = false   // la finestra resta viva dopo la chiusura: chi la tiene non punta a memoria liberata
         w.title = "Resoconto accessi"
         w.minSize = NSSize(width: 1060, height: 360)
         w.delegate = self
