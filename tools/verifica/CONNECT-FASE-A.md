@@ -209,3 +209,12 @@ Codice in `connect/hub/` (Go, solo libreria standard, binario statico di circa 7
 - Fase C: l'inoltro del Mac verso il Hub va in secondo piano con coda propria e non deve mai bloccare la consegna in LAN.
 - Foto e video dal telefono (21/12/2026): `PUT /v1/upload`, solo in studio; conversazione "Il mio Mac" (`m:<persona>`).
   Il file resta sul NAS solo finché tutti i Mac destinatari non l'hanno scaricato (poi cancellato subito), al massimo 24 ore.
+
+## 12. Fase B — tappa 3: app del telefono installata (21/12/2026)
+- PWA in `connect/hub/app/` (HTML/JS senza dipendenze, CSP restrittiva), dentro l'immagine `hyperplus-connect:3`.
+  Funzioni: installazione sulla Home, associazione con codice e impronta, notifiche (una per conversazione, numero
+  sull'icona), elenco e chat con copia locale, lettura fuori studio dei testi arrivati con le notifiche, risposta,
+  allegati a richiesta, foto e video verso "Il mio Mac" o una chat, scollegamento.
+- Prova del client JS (`test/pwa_e2e.mjs`) contro il binario reale: 24 controlli superati, anche in CI.
+- Sul NAS: `https://connect.serverdos.synology.me/` mostra la schermata di associazione; chiave VAPID conservata tra le
+  ricompilazioni (volumi). Associare un telefono richiede Hyper+ sul Mac con la funzione "Collega un telefono" (Fase C).
