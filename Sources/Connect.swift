@@ -218,7 +218,7 @@ final class Connect: NSObject, URLSessionDelegate {
                       let u = URL(string: self.base + "/v1/pair/status?id=" + Connect.qv(pid)) else {
                     if st == 409 { self.status = "serve un codice dal NAS (persona già associata)" }
                     else if st == 0 { self.status = "Hub non raggiungibile" }
-                    self.q.asyncAfter(deadline: .now() + 600) { self.enrollLoop(g) }
+                    self.q.asyncAfter(deadline: .now() + 120) { self.enrollLoop(g) }
                     return
                 }
                 self.session.dataTask(with: u) { d2, _, _ in
@@ -231,7 +231,7 @@ final class Connect: NSObject, URLSessionDelegate {
                             self.refreshPhones()
                             self.inboxLoop(g)
                         } else {
-                            self.q.asyncAfter(deadline: .now() + 600) { self.enrollLoop(g) }
+                            self.q.asyncAfter(deadline: .now() + 120) { self.enrollLoop(g) }
                         }
                     }
                 }.resume()
