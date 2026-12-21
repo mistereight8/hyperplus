@@ -162,4 +162,5 @@ NAS "ServerDOS", 192.168.0.201: Synology DS218+, Celeron J3355 x86_64, 2 GB RAM 
 - Nome previsto per il Hub: `connect.serverdos.synology.me`, risolto a 192.168.0.201 dal DNS interno sul NAS.
 - Da verificare al primo test del Hub: catena RSA servita completa e accettata dai Mac Mojave (C8).
 - Porte: DSM non ha regole di inoltro. **QuickConnect ha l'inoltro automatico UPnP attivo** (elenco "cloudstation")
-  verso il router NETGEAR D6200: va disattivato e verificato sul router che non restino mappature.
+  verso il router NETGEAR D6200: **disattivato il 21/12/2026** (QuickConnect resta attivo tramite relay). Da verificare
+  sul router che non restino mappature UPnP verso 192.168.0.201 (porta 6690 Drive); se ci sono, rimuoverle o riavviare il router.
