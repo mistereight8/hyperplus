@@ -188,3 +188,16 @@ Codice in `connect/hub/` (Go, solo libreria standard, binario statico di circa 7
 - Fuori dallo studio: notifiche e lettura del testo (il testo viaggia nella notifica, cifrato per il solo telefono,
   fino a 2.800 byte). Risposte e allegati solo in studio. Cambia la decisione del 18/12 "nella notifica solo il mittente".
 - Rispondere da fuori richiederebbe una porta sul router verso il solo Hub: rimandato, da valutare dopo l'uso.
+
+## 11. Fase B — tappa 2: Hub installato su ServerDOS (21/12/2026)
+- Sorgenti in `/docker/hyperplus-connect/src` (commit 8e76e50, dimensioni verificate file per file); progetto
+  `hyperplus-connect` in Container Manager, immagine compilata sul NAS (nessun registro esterno), container in esecuzione.
+- Il container ascolta in HTTP solo su 127.0.0.1:8080 del NAS; utente 65532, file system in sola lettura, nessuna
+  capability, 256 MB massimo. Dati e segreti in volumi Docker (`hub-data`, `hub-secrets`); chiave dei dati e chiave VAPID
+  create sul NAS al primo avvio (VAPID pubblica `BNlpxC-…OG5Q2M`): nessun segreto è passato di mano.
+- Reverse proxy DSM "Hyper+ Connect": `https://connect.serverdos.synology.me:443` → `http://127.0.0.1:8080`, HSTS,
+  certificato Let's Encrypt `serverdos.synology.me` assegnato solo a questa voce (gli altri servizi invariati).
+- Verifica dal Mac di sala: `/v1/caps` risponde con certificato valido e contesto sicuro; richiesta non firmata → 401.
+- Da fare: i volumi Docker non sono nella copia di Hyper Backup (dati cifrati; i messaggi restano anche sui Mac);
+  la chiave VAPID dello spike e il segreto GitHub `VAPID_PRIVATE`/`HP_PUSH_SUB` non servono più e vanno rimossi.
+- Router, DHCP, DNS dello studio, telecamere e QuickConnect: invariati.
