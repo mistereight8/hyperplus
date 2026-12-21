@@ -110,7 +110,7 @@ push e i dati del punto 5.
 | — | Numero sull'icona ad app chiusa | corretto (10 dopo la decima) |
 | 8 | Dopo il riavvio, app mai aperta | arrivata |
 | 11 | Chiave ECDSA non esportabile | ritrovata dopo chiusura e dopo riavvio, stessa impronta; da ricontrollare dopo una settimana |
-| 10 | Tocco sulla notifica | da registrare |
+| 10 | Tocco sulla notifica | apre l'app |
 | 5 | Wi-Fi dello studio | arrivate 2 su 2: una in 1,0 s; una con 152 s di ritardo, consegnata insieme all'altra subito dopo il passaggio dal 5G al Wi-Fi all'arrivo in studio (nessuna persa). Da ripetere con l'iPhone già sul Wi-Fi da tempo |
 | 6, 7 | Risparmio energetico, Concentrazione | da fare (informative, non bloccanti) |
 
@@ -120,6 +120,18 @@ Totale: 19 notifiche su 19, nessuna persa; ritardo tipico 1 s, un caso di 2,5 mi
 Nell'app vera: una notifica per conversazione (stesso `tag`, si sostituisce invece di impilarsi) e, all'apertura,
 chiusura delle notifiche già lette (`getNotifications()` + `close()`) e azzeramento del numero sull'icona.
 
-**Esito: GO** per la consegna delle notifiche via PWA. Da completare: prova 10 (tocco), ripetizione sul Wi-Fi dello studio a iPhone bloccato da tempo, chiave dopo una settimana.
+**Esito: GO** per la consegna delle notifiche via PWA. Da completare: ripetizione sul Wi-Fi dello studio a iPhone bloccato da tempo, chiave dopo una settimana.
 
 **Nota di progetto:** le notifiche possono arrivare in ritardo durante i cambi di rete (Apple le trattiene e le consegna insieme): l'app non deve mai dipendere dall'ordine o dall'ora di arrivo delle notifiche; ordine e stato vengono dalla sincronizzazione a cursore all'apertura.
+
+## 8. Android (richiesto il 21/12/2026)
+Stessa PWA e stesso Hub: Web Push standard, il Hub consegna all'endpoint del servizio di Google invece che a quello di
+Apple (nessun codice diverso). Differenze da gestire: numero sull'icona spesso sostituito da un pallino (dipende dal
+launcher); ottimizzazione della batteria di alcuni produttori che può ritardare le notifiche (da provare per marca);
+"DNS privato" impostato su un provider specifico che scavalca il DNS interno dello studio (C9): va lasciato su
+Automatico, e la schermata di associazione lo dice. Spike Android: stessa pagina in Chrome, sottoscrizione nel segreto
+`HP_PUSH_SUB_ANDROID`.
+
+## 9. NAS
+Synology DS218+: Intel Celeron x86_64, Container Manager supportato ufficialmente (richiede DSM 7.2+), 2 GB di RAM di
+serie. Hub in **Go** (un eseguibile, poca memoria). Da sapere: versione di DSM, RAM installata e libera.
