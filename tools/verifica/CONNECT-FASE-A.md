@@ -111,13 +111,15 @@ push e i dati del punto 5.
 | 8 | Dopo il riavvio, app mai aperta | arrivata |
 | 11 | Chiave ECDSA non esportabile | ritrovata dopo chiusura e dopo riavvio, stessa impronta; da ricontrollare dopo una settimana |
 | 10 | Tocco sulla notifica | da registrare |
-| 5 | Wi-Fi dello studio | da fare |
+| 5 | Wi-Fi dello studio | arrivate 2 su 2: una in 1,0 s; una con 152 s di ritardo, consegnata insieme all'altra subito dopo il passaggio dal 5G al Wi-Fi all'arrivo in studio (nessuna persa). Da ripetere con l'iPhone già sul Wi-Fi da tempo |
 | 6, 7 | Risparmio energetico, Concentrazione | da fare (informative, non bloccanti) |
 
-Totale: 17 notifiche su 17, ritardo tipico 1,2 s.
+Totale: 19 notifiche su 19, nessuna persa; ritardo tipico 1 s, un caso di 2,5 minuti durante un cambio di rete.
 
 **Requisito nuovo emerso:** con 13 notifiche mai aperte iOS propone di disattivare temporaneamente le notifiche di Hyper+.
 Nell'app vera: una notifica per conversazione (stesso `tag`, si sostituisce invece di impilarsi) e, all'apertura,
 chiusura delle notifiche già lette (`getNotifications()` + `close()`) e azzeramento del numero sull'icona.
 
-**Esito provvisorio: GO** per la consegna delle notifiche via PWA, in attesa delle prove 10 e 5.
+**Esito: GO** per la consegna delle notifiche via PWA. Da completare: prova 10 (tocco), ripetizione sul Wi-Fi dello studio a iPhone bloccato da tempo, chiave dopo una settimana.
+
+**Nota di progetto:** le notifiche possono arrivare in ritardo durante i cambi di rete (Apple le trattiene e le consegna insieme): l'app non deve mai dipendere dall'ordine o dall'ora di arrivo delle notifiche; ordine e stato vengono dalla sincronizzazione a cursore all'apertura.
