@@ -132,6 +132,23 @@ launcher); ottimizzazione della batteria di alcuni produttori che può ritardare
 Automatico, e la schermata di associazione lo dice. Spike Android: stessa pagina in Chrome, sottoscrizione nel segreto
 `HP_PUSH_SUB_ANDROID`.
 
-## 9. NAS
-Synology DS218+: Intel Celeron x86_64, Container Manager supportato ufficialmente (richiede DSM 7.2+), 2 GB di RAM di
-serie. Hub in **Go** (un eseguibile, poca memoria). Da sapere: versione di DSM, RAM installata e libera.
+## 9. NAS (verificato il 21/12/2026, sola lettura salvo installazione Container Manager approvata)
+NAS "ServerDOS", 192.168.0.201: Synology DS218+, Celeron J3355 x86_64, 2 GB RAM (1,87 GB utili).
+
+- **DSM**: aggiornato da 7.1.1-42962 Update 9 a **7.2.2-72806 Update 11** (21/12/2026, da Giulio).
+- **Container Manager 24.0.2-1543**: installato e in esecuzione su Volume 1, rete bridge predefinita 172.17.0.0/16
+  (nessun conflitto con la LAN 192.168.0.x). RAM reale: 31% prima, 33% dopo (circa +40 MB a vuoto).
+- **Memoria**: circa 1 GB di cache recuperabile, swap 0. Margine sufficiente per un Hub in Go (50–150 MB).
+  Consigliato comunque l'ampliamento a 6 GB (banco da 4 GB), dati gli oltre 30 pacchetti attivi.
+- **Il NAS è il server DHCP della LAN** (pacchetto DhcpServer attivo): il DNS interno per
+  `connect.lan.signorottoandpartners.com` può stare sul NAS stesso (pacchetto DNS Server), senza toccare il router (C9).
+- **Rebinding DNS**: un nome pubblico che risolve a un IP privato (indirizzo QuickConnect "direct" → 192.168.0.201)
+  funziona dalla rete dello studio. Nessun filtro anti-rebinding da gestire.
+- **QuickConnect attivo** (ID ServerDOS), in contrasto con la decisione di disattivarlo. Va prima capito chi lo usa
+  (Photos, File, Drive da fuori). Non è necessario per Connect; spegnerlo è una scelta separata.
+- **Pacchetti fermati da DSM 7.2.2** (incompatibili): Plex Media Server, Node.js 12, PHP 7.0. Video Station rimossa.
+  Tutti gli altri servizi (DHCP, Directory Server, Hyper Backup, antivirus, SMB, Photos) sono attivi.
+- **DNS del dominio**: nameserver Aruba (dns.technorail.com, dns2.technorail.com, dns3.arubadns.net, dns4.arubadns.cz).
+  acme.sh ha i provider `dns_aruba` e Aruba Business: va verificato se il contratto dà accesso all'API. In alternativa,
+  un CNAME `_acme-challenge.connect.lan` inserito una sola volta che delega la verifica DNS-01 a un servizio dedicato.
+- Altri NAS in LAN (non usati per Connect): 192.168.0.202 DS215+ DSM 7.1.1; 192.168.0.203 "ServerSUPER" DS218 ARM DSM 7.2.2.
