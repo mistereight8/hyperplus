@@ -13,6 +13,8 @@ FROM scratch
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=build /hubd /hubd
 COPY --from=build --chown=65532:65532 /out/ /
+# App per il telefono (PWA), servita dal Hub su "/".
+COPY app/ /app/
 USER 65532:65532
 EXPOSE 8080
 ENTRYPOINT ["/hubd"]

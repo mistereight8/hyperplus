@@ -824,7 +824,7 @@ func TestGroupMembership(t *testing.T) {
 	a := w.enrollMac("mac-anna", "Anna")
 	l := w.enrollMac("mac-luca", "Luca")
 	conv, _ := ConvID("group", "progetto-jlr", "", "")
-	if st, _ := g.post("/v1/mac/forward", map[string]any{"id": newUUID(), "conv": conv, "members": []string{"mac-giulio", "mac-anna"}, "kind": "text", "text": "x"}); st != 200 {
+	if st, _ := g.post("/v1/mac/forward", map[string]any{"id": newUUID(), "conv": conv, "members": []string{"mac-giulio", "mac-anna"}, "convName": "Progetto JLR", "kind": "text", "text": "x"}); st != 200 {
 		t.Fatal("forward gruppo")
 	}
 	if st, _ := l.post("/v1/mac/forward", map[string]any{"id": newUUID(), "conv": conv, "kind": "text", "text": "x"}); st != 403 {
@@ -832,6 +832,10 @@ func TestGroupMembership(t *testing.T) {
 	}
 	if st, _ := a.post("/v1/mac/forward", map[string]any{"id": newUUID(), "conv": conv, "kind": "text", "text": "y"}); st != 200 {
 		t.Fatal("membro rifiutato")
+	}
+	_, cv := g.do("GET", "/v1/convs", nil, nil)
+	if c0 := cv["convs"].([]any)[0].(map[string]any); c0["name"] != "Progetto JLR" {
+		t.Fatalf("nome del gruppo: %v", c0)
 	}
 	// "all": tutte le persone con un Mac associato.
 	if st, _ := l.post("/v1/mac/forward", map[string]any{"id": newUUID(), "conv": "all", "kind": "text", "text": "a tutti"}); st != 200 {

@@ -21,6 +21,7 @@ services:
       HUB_VAPID_FILE: /secrets/vapid-private.txt
       HUB_SHOW_SENDER: "1"
       HUB_PUSH_TEXT: "1"
+      HUB_APP_DIR: /app
     volumes:
       - hub-data:/data
       - hub-secrets:/secrets

@@ -122,6 +122,9 @@ func secureHeaders(next http.Handler) http.Handler {
 		w.Header().Set("X-Frame-Options", "DENY")
 		if strings.HasPrefix(r.URL.Path, "/v1/") {
 			w.Header().Set("Cache-Control", "no-store")
+		} else {
+			w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; "+
+				"script-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 		}
 		next.ServeHTTP(w, r)
 	})
@@ -459,7 +462,8 @@ func (h *Hub) revoke(w http.ResponseWriter, r *http.Request, d *Device, body []b
 type forwardIn struct {
 	ID       string   `json:"id"`
 	Conv     string   `json:"conv"`
-	Members  []string `json:"members"` // per i gruppi: elenco aggiornato dei membri
+	Members  []string `json:"members"`  // per i gruppi: elenco aggiornato dei membri
+	ConvName string   `json:"convName"` // per i gruppi: nome visualizzato
 	FromName string   `json:"fromName"`
 	Kind     string   `json:"kind"`
 	Text     string   `json:"text"`
@@ -490,6 +494,9 @@ func (h *Hub) macForward(w http.ResponseWriter, r *http.Request, d *Device, body
 			h.store.st.Convs[in.Conv] = c
 		}
 		c.Members = uniq(in.Members)
+		if n := clip(in.ConvName, 80); n != "" {
+			c.Name = n
+		}
 	}
 	members := h.store.membersLocked(in.Conv)
 	h.store.mu.Unlock()
@@ -760,6 +767,7 @@ func (h *Hub) convs(w http.ResponseWriter, r *http.Request, d *Device, body []by
 		Read    int64    `json:"read"`
 		Unread  int      `json:"unread"`
 		Members []string `json:"members"`
+		Name    string   `json:"name,omitempty"`
 	}
 	var out []cv
 	dev := h.store.st.Devices[d.ID]
@@ -769,7 +777,7 @@ func (h *Hub) convs(w http.ResponseWriter, r *http.Request, d *Device, body []by
 			continue
 		}
 		read := dev.Read[id]
-		out = append(out, cv{id, h.convTag(id), c.LastSeq, read, h.store.unreadLocked(id, d.Owner, read), members})
+		out = append(out, cv{id, h.convTag(id), c.LastSeq, read, h.store.unreadLocked(id, d.Owner, read), members, c.Name})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Conv < out[j].Conv })
 	persons := map[string]string{}

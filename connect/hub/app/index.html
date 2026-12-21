@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hyper+">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+<title>Hyper+</title>
+</head>
+<body>
+<header id="bar">
+  <button id="back" class="icon" hidden aria-label="Indietro">‹</button>
+  <h1 id="title">Hyper<b>+</b></h1>
+  <span id="net" class="net" hidden>fuori studio</span>
+</header>
+
+<main id="setup" hidden>
+  <section id="s-install" hidden>
+    <h2>Aggiungi Hyper+ alla schermata Home</h2>
+    <p>Le notifiche funzionano solo dall'app installata.</p>
+    <ol>
+      <li>Tocca <b>Condividi</b> <span class="k">⬆︎</span> in Safari.</li>
+      <li>Scegli <b>Aggiungi alla schermata Home</b>.</li>
+      <li>Apri Hyper+ dall'icona.</li>
+    </ol>
+    <p class="note" id="s-install-android" hidden>Su Android: menu ⋮ → <b>Installa app</b>.</p>
+  </section>
+  <section id="s-pair" hidden>
+    <h2>Collega il telefono</h2>
+    <p>Sul Mac: menu di Hyper+ → <b>Collega un telefono</b>. Scrivi qui il codice di 6 cifre.</p>
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" placeholder="000000">
+    <button id="b-pair" class="p">Collega</button>
+    <p class="msg" id="pair-msg"></p>
+    <div id="pair-wait" hidden>
+      <p>Sul Mac conferma che compaia questa impronta:</p>
+      <p class="fp" id="fp"></p>
+      <p class="note">In attesa della conferma…</p>
+    </div>
+  </section>
+  <section id="s-notif" hidden>
+    <h2>Attiva le notifiche</h2>
+    <p>Ricevi i messaggi anche con il telefono bloccato e fuori dallo studio.</p>
+    <button id="b-notif" class="p">Attiva</button>
+    <button id="b-skip">Più tardi</button>
+    <p class="msg" id="notif-msg"></p>
+  </section>
+</main>
+
+<main id="list" hidden>
+  <ul id="convs"></ul>
+  <p class="empty" id="no-convs" hidden>Nessuna conversazione per ora.</p>
+  <footer class="foot"><button id="b-settings" class="link">Impostazioni</button></footer>
+</main>
+
+<main id="chat" hidden>
+  <ol id="msgs"></ol>
+  <form id="composer">
+    <textarea id="text" rows="1" placeholder="Messaggio" enterkeyhint="send"></textarea>
+    <button id="b-send" class="p" aria-label="Invia">↑</button>
+  </form>
+  <p class="offline-note" id="chat-off" hidden>Fuori dallo studio puoi leggere i messaggi arrivati con le notifiche. Per rispondere torna in studio.</p>
+</main>
+
+<main id="settings" hidden>
+  <section>
+    <h2>Questo telefono</h2>
+    <p>Impronta: <span class="fp-s" id="my-fp"></span></p>
+    <p>Notifiche: <span id="my-notif"></span></p>
+    <button id="b-notif2">Riattiva le notifiche</button>
+  </section>
+  <section>
+    <h2>Scollega</h2>
+    <p>Cancella la chiave e i messaggi da questo telefono. Per collegarlo di nuovo servirà un nuovo codice dal Mac.</p>
+    <button id="b-unpair" class="danger">Scollega il telefono</button>
+  </section>
+  <p class="note">Hyper+ Connect · protocollo <span id="proto"></span></p>
+</main>
+
+<script src="hp.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

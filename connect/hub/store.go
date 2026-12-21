@@ -38,6 +38,7 @@ type Device struct {
 type Conv struct {
 	ID      string   `json:"id"`
 	Members []string `json:"members,omitempty"` // vuoto per "all": tutte le persone
+	Name    string   `json:"name,omitempty"`    // nome del gruppo, dal Mac
 	LastSeq int64    `json:"lastSeq"`
 }
 

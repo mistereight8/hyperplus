@@ -1,0 +1,345 @@
+// Hyper+ Connect — app per iPhone e Android (PWA). Nessuna dipendenza, nessun dato fuori dal telefono e dal Hub.
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const S = { dev: null, key: null, me: "", persons: {}, convs: [], open: null, online: true, timer: null, busy: false };
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/.test(navigator.userAgent);
+  const standalone = () => navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+
+  // ---------- Viste ----------
+  function show(view, title, back) {
+    ["setup", "list", "chat", "settings"].forEach((v) => { $(v).hidden = v !== view; });
+    $("title").innerHTML = "";
+    if (title) $("title").textContent = title; else $("title").innerHTML = "Hyper<b>+</b>";
+    $("back").hidden = !back;
+  }
+  function setupStep(step) {
+    show("setup");
+    ["s-install", "s-pair", "s-notif"].forEach((s) => { $(s).hidden = s !== step; });
+  }
+  function setOnline(on) {
+    S.online = on;
+    $("net").hidden = on;
+    $("composer").hidden = !on;
+    $("chat-off").hidden = on;
+  }
+
+  // ---------- Chiamate al Hub ----------
+  async function api(method, path, body) {
+    const r = await HP.signedFetch("", S.dev.id, S.key, method, path, body);
+    if (r.status === 401) {
+      const e = await r.json().catch(() => ({}));
+      if (/sconosciuto|revocato/.test(e.error || "")) { await forget(); throw new Error("Questo telefono è stato scollegato dal Mac."); }
+      throw new Error(e.error || "Richiesta rifiutata");
+    }
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Errore " + r.status);
+    return r;
+  }
+  const apiJSON = async (m, p, b) => (await api(m, p, b)).json();
+
+  // ---------- Avvio ----------
+  async function start() {
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+    navigator.serviceWorker && navigator.serviceWorker.addEventListener("message", (e) => {
+      if (e.data && e.data.type === "push") refresh();
+      if (e.data && e.data.type === "open") openByTag(e.data.c);
+    });
+    if (isIOS && !standalone()) { setupStep("s-install"); return; }
+    if (isAndroid && !standalone()) $("s-install-android").hidden = false;
+    S.dev = await HP.get("dev");
+    if (!S.dev) { setupStep("s-pair"); return; }
+    S.key = await HP.deviceKey();
+    if ("Notification" in window && Notification.permission === "default" && !(await HP.get("notifSkip"))) { setupStep("s-notif"); return; }
+    await home();
+    const tag = new URLSearchParams(location.search).get("c");
+    if (tag) { history.replaceState(null, "", "./"); openByTag(tag); }
+  }
+
+  // ---------- Associazione ----------
+  function deviceName() {
+    if (/iPhone/.test(navigator.userAgent)) return "iPhone";
+    if (isIOS) return "iPad";
+    if (isAndroid) return "Android";
+    return "Browser";
+  }
+  async function pair() {
+    const code = $("code").value.replace(/\D/g, "");
+    if (code.length !== 6) { $("pair-msg").textContent = "Il codice ha 6 cifre."; return; }
+    $("b-pair").disabled = true; $("pair-msg").textContent = "";
+    try {
+      S.key = await HP.deviceKey();
+      const pub = await HP.publicRaw(S.key);
+      const r = await fetch("/v1/pair/claim", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, pub: HP.b64u(pub), name: deviceName() }) });
+      const out = await r.json();
+      if (!r.ok) throw new Error(out.error === "codice non valido o scaduto" ? "Codice errato o scaduto: chiedine uno nuovo al Mac." : out.error);
+      $("fp").textContent = out.fingerprint; $("pair-wait").hidden = false;
+      const until = Date.now() + 4 * 60 * 1000;
+      while (Date.now() < until) {
+        await new Promise((ok) => setTimeout(ok, 2000));
+        const s = await fetch("/v1/pair/status?id=" + encodeURIComponent(out.pairId), { cache: "no-store" });
+        if (s.status === 404) throw new Error("Richiesta scaduta: ricomincia dal Mac.");
+        const st = await s.json();
+        if (st.state === "refused") throw new Error("Il Mac ha rifiutato il collegamento.");
+        if (st.state === "done") {
+          S.dev = { id: st.device, owner: st.owner };
+          await HP.set("dev", S.dev);
+          setupStep("Notification" in window ? "s-notif" : null);
+          if (!("Notification" in window)) await home();
+          return;
+        }
+      }
+      throw new Error("Nessuna conferma dal Mac: riprova.");
+    } catch (e) {
+      $("pair-msg").textContent = e.message === "Failed to fetch" ? "Hub non raggiungibile: devi essere sul Wi-Fi dello studio." : e.message;
+      $("pair-wait").hidden = true;
+    } finally { $("b-pair").disabled = false; }
+  }
+
+  // ---------- Notifiche ----------
+  async function enableNotifications(msgEl) {
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") throw new Error("Notifiche non consentite: attivale in Impostazioni → Notifiche → Hyper+.");
+      const caps = await (await fetch("/v1/caps", { cache: "no-store" })).json();
+      if (!caps.vapid) throw new Error("Notifiche non attive sul Hub.");
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      const want = HP.b64u(HP.unb64u(caps.vapid));
+      if (sub && sub.options && sub.options.applicationServerKey && HP.b64u(sub.options.applicationServerKey) !== want) { await sub.unsubscribe(); sub = null; }
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: HP.unb64u(caps.vapid) });
+      await apiJSON("POST", "/v1/push/subscribe", sub.toJSON());
+      await HP.set("notif", "on");
+      return true;
+    } catch (e) {
+      if (msgEl) msgEl.textContent = e.message === "Failed to fetch" ? "Hub non raggiungibile: devi essere sul Wi-Fi dello studio." : e.message;
+      return false;
+    }
+  }
+
+  // ---------- Elenco conversazioni ----------
+  function convTitle(c) {
+    if (c.name) return c.name;
+    if (c.conv === "all") return "Tutti";
+    if (c.conv.startsWith("d:")) {
+      const [a, b] = c.conv.slice(2).split("|");
+      const other = a === S.me ? b : a;
+      return S.persons[other] || other;
+    }
+    return "Gruppo";
+  }
+  const initials = (t) => (t.match(/\p{L}/gu) || ["?"]).slice(0, 2).join("").toUpperCase();
+
+  async function refresh() {
+    if (S.busy) return;
+    S.busy = true;
+    try {
+      const out = await apiJSON("GET", "/v1/convs");
+      S.me = out.me; S.persons = out.persons || {}; S.convs = out.convs || [];
+      await HP.set("cache", { me: S.me, persons: S.persons, convs: S.convs });
+      setOnline(true);
+    } catch (e) {
+      const c = await HP.get("cache");
+      if (c) { S.me = c.me; S.persons = c.persons; S.convs = c.convs; }
+      setOnline(false);
+    } finally { S.busy = false; }
+    // Fuori studio: i testi arrivati con le notifiche contano come nuovi.
+    const inbox = await HP.range("inbox", ["", 0], ["\uffff", Infinity]);
+    const total = S.convs.reduce((n, c) => {
+      const extra = S.online ? 0 : inbox.filter((i) => i.c === c.tag && i.s > c.lastSeq).length;
+      c._unread = c.unread + extra;
+      c._preview = (inbox.filter((i) => i.c === c.tag).pop() || {});
+      return n + c._unread;
+    }, 0);
+    if (navigator.setAppBadge) { try { total ? navigator.setAppBadge(total) : navigator.clearAppBadge(); } catch (_) {} }
+    if (!$("list").hidden) renderList();
+    if (S.open && !$("chat").hidden) await loadChat(false);
+  }
+
+  function renderList() {
+    const ul = $("convs");
+    ul.innerHTML = "";
+    const items = S.convs.slice().sort((a, b) => (b._preview.at || 0) - (a._preview.at || 0) || b.lastSeq - a.lastSeq);
+    items.forEach((c) => {
+      const li = document.createElement("li");
+      const t = convTitle(c);
+      li.innerHTML = '<div class="av"></div><div class="cv"><b></b><span></span></div>';
+      li.querySelector(".av").textContent = c.conv === "all" ? "＋" : initials(t);
+      li.querySelector("b").textContent = t;
+      const p = c._preview;
+      li.querySelector("span").textContent = p.s ? (p.f && !c.conv.startsWith("d:") ? p.f + ": " : "") + HP.notifBody(p) : (c.lastSeq ? c.lastSeq + " messaggi" : "");
+      if (c._unread) { const b = document.createElement("span"); b.className = "badge"; b.textContent = c._unread; li.appendChild(b); }
+      li.onclick = () => openConv(c.conv);
+      ul.appendChild(li);
+    });
+    $("no-convs").hidden = items.length > 0;
+  }
+
+  async function home() {
+    S.open = null;
+    show("list");
+    renderList();
+    await refresh();
+    clearInterval(S.timer);
+    S.timer = setInterval(() => document.visibilityState === "visible" && refresh(), 15000);
+  }
+
+  // ---------- Conversazione ----------
+  function openByTag(tag) {
+    const c = S.convs.find((x) => x.tag === tag);
+    if (c) openConv(c.conv);
+  }
+
+  async function openConv(conv) {
+    S.open = conv;
+    const c = S.convs.find((x) => x.conv === conv) || { conv };
+    show("chat", convTitle(c), true);
+    $("msgs").innerHTML = "";
+    await loadChat(true);
+    clearInterval(S.timer);
+    S.timer = setInterval(() => document.visibilityState === "visible" && loadChat(false), 4000);
+  }
+
+  async function loadChat(scroll) {
+    const conv = S.open;
+    let cached = await HP.range("msgs", [conv, 0], [conv, Infinity]);
+    let last = cached.length ? cached[cached.length - 1].seq : 0;
+    if (S.online) {
+      try {
+        for (let i = 0; i < 20; i++) {
+          const out = await apiJSON("GET", "/v1/messages?conv=" + encodeURIComponent(conv) + "&after=" + last);
+          if (!out.messages.length) break;
+          await HP.putAll("msgs", out.messages);
+          cached = cached.concat(out.messages);
+          last = out.messages[out.messages.length - 1].seq;
+          if (last >= out.lastSeq) break;
+        }
+        setOnline(true);
+      } catch (e) { setOnline(false); }
+    }
+    const c = S.convs.find((x) => x.conv === conv) || {};
+    const pushed = c.tag ? (await HP.range("inbox", [c.tag, last + 1], [c.tag, Infinity])) : [];
+    renderMsgs(cached, pushed, scroll);
+    if (S.online && last > (c.read || 0)) {
+      apiJSON("POST", "/v1/read", { conv, upTo: last }).then(() => { c.read = last; c.unread = 0; }).catch(() => {});
+      closeNotifications(c.tag);
+    }
+  }
+
+  async function closeNotifications(tag) {
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      (await reg.getNotifications({ tag })).forEach((n) => n.close());
+    } catch (_) {}
+  }
+
+  const fmtTime = (ms) => new Date(ms).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+  const fmtDay = (ms) => new Date(ms).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
+  const fmtSize = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+
+  function renderMsgs(msgs, pushed, scroll) {
+    const ol = $("msgs");
+    const atBottom = ol.lastElementChild ? (innerHeight + scrollY >= document.body.scrollHeight - 80) : true;
+    ol.innerHTML = "";
+    let day = "";
+    const add = (m, cls) => {
+      const d = m.date ? fmtDay(m.date) : "";
+      if (d && d !== day) { day = d; const s = document.createElement("li"); s.className = "day"; s.textContent = d; ol.appendChild(s); }
+      const li = document.createElement("li");
+      li.className = cls;
+      ol.appendChild(li);
+      return li;
+    };
+    msgs.forEach((m) => {
+      const mine = m.from === S.me;
+      if (m.kind === "ring" || m.kind === "knock") {
+        add(m, "sys").textContent = (m.kind === "ring" ? "📞 " : "✊ ") + (mine ? "Hai chiamato" : (m.fromName || "") + (m.kind === "ring" ? " ha chiamato" : " ha bussato")) + " · " + fmtTime(m.date);
+        return;
+      }
+      const li = add(m, mine ? "me" : "");
+      const who = document.createElement("span"); who.className = "who"; who.textContent = m.fromName || S.persons[m.from] || "";
+      li.appendChild(who);
+      if (m.kind === "file" && m.file) {
+        const a = document.createElement("a");
+        a.href = "#"; a.textContent = "📎 " + m.file.name + " · " + fmtSize(m.file.size || 0);
+        a.onclick = (e) => { e.preventDefault(); download(m, a); };
+        li.appendChild(a);
+      } else li.appendChild(document.createTextNode(m.text || ""));
+      const tm = document.createElement("span"); tm.className = "tm"; tm.textContent = fmtTime(m.date);
+      li.appendChild(tm);
+    });
+    pushed.forEach((p) => {
+      const li = add({ date: p.at }, "push");
+      const who = document.createElement("span"); who.className = "who"; who.textContent = p.f; li.appendChild(who);
+      li.appendChild(document.createTextNode(HP.notifBody(p)));
+      const tm = document.createElement("span"); tm.className = "tm"; tm.textContent = "dalla notifica · " + fmtTime(p.at); li.appendChild(tm);
+    });
+    if (scroll || atBottom) scrollTo(0, document.body.scrollHeight);
+  }
+
+  async function download(m, a) {
+    if (!S.online) { alert("Gli allegati si aprono solo in studio."); return; }
+    const label = a.textContent;
+    a.textContent = "Scarico…";
+    try {
+      const r = await api("GET", "/v1/file?id=" + encodeURIComponent(m.id));
+      const blob = await r.blob();
+      const want = r.headers.get("X-HP-SHA256");
+      if (want && HP.hex(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer())) !== want) throw new Error("File danneggiato");
+      const url = URL.createObjectURL(blob);
+      const dl = document.createElement("a");
+      dl.href = url; dl.download = m.file.name; document.body.appendChild(dl); dl.click(); dl.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) { alert(e.message); } finally { a.textContent = label; }
+  }
+
+  async function send(e) {
+    e.preventDefault();
+    const text = $("text").value.trim();
+    if (!text || !S.open) return;
+    $("text").value = ""; grow();
+    const li = document.createElement("li"); li.className = "me pending"; li.textContent = text; $("msgs").appendChild(li);
+    scrollTo(0, document.body.scrollHeight);
+    try {
+      await apiJSON("POST", "/v1/send", { id: crypto.randomUUID(), conv: S.open, text, date: Date.now() });
+      await loadChat(true);
+    } catch (err) {
+      li.remove(); $("text").value = text; grow();
+      alert(err.message === "Failed to fetch" ? "Non inviato: per rispondere devi essere in studio." : err.message);
+    }
+  }
+  function grow() { const t = $("text"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 140) + "px"; }
+
+  // ---------- Impostazioni ----------
+  async function settings() {
+    show("settings", "Impostazioni", true);
+    $("my-fp").textContent = await HP.fingerprint(await HP.publicRaw(S.key));
+    $("my-notif").textContent = "Notification" in window ? (Notification.permission === "granted" ? "attive" : "non attive") : "non disponibili";
+    fetch("/v1/caps", { cache: "no-store" }).then((r) => r.json()).then((c) => { $("proto").textContent = c.proto; }).catch(() => { $("proto").textContent = "—"; });
+  }
+  async function forget() {
+    try { const reg = await navigator.serviceWorker.ready; const s = await reg.pushManager.getSubscription(); s && (await s.unsubscribe()); } catch (_) {}
+    await Promise.all(["dev", "key", "cache", "notif", "notifSkip"].map(HP.del));
+    await HP.clear("msgs"); await HP.clear("inbox");
+    if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {});
+    S.dev = null; S.key = null;
+    setupStep("s-pair");
+  }
+
+  // ---------- Eventi ----------
+  $("b-pair").onclick = pair;
+  $("code").addEventListener("input", () => { $("code").value = $("code").value.replace(/\D/g, "").slice(0, 6); if ($("code").value.length === 6) pair(); });
+  $("b-notif").onclick = async () => { if (await enableNotifications($("notif-msg"))) home(); };
+  $("b-skip").onclick = async () => { await HP.set("notifSkip", true); home(); };
+  $("b-notif2").onclick = async () => { await enableNotifications(null); settings(); };
+  $("b-settings").onclick = settings;
+  $("b-unpair").onclick = () => { if (confirm("Scollegare questo telefono? Chiedi poi al Mac di revocarlo dall'elenco dei dispositivi.")) forget(); };
+  $("back").onclick = home;
+  $("composer").onsubmit = send;
+  $("text").addEventListener("input", grow);
+  $("text").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !isIOS && !isAndroid) send(e); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.dev) refresh(); });
+
+  start();
+})();

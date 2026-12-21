@@ -26,6 +26,14 @@ jobs:
           go vet ./...
       - name: Test (con rilevatore di race)
         run: go test -count=1 -race -cover ./...
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: App del telefono contro il Hub reale
+        run: |
+          for f in app/*.js; do node --check "$f"; done
+          CGO_ENABLED=0 go build -o /tmp/hubd ./cmd/hubd
+          node test/pwa_e2e.mjs /tmp/hubd
       - name: Immagine container (solo compilazione)
         run: docker build -t hyperplus-connect:ci .
       - name: Prova di avvio dell'immagine
@@ -33,10 +41,11 @@ jobs:
           mkdir -p /tmp/hub/data /tmp/hub/secrets
           sudo chown -R 65532:65532 /tmp/hub
           docker run -d --name hub -p 18443:8443 --read-only --cap-drop ALL \
-            -e HUB_INSECURE_HTTP=1 -e HUB_LISTEN=:8443 -e HUB_DATA=/data -e HUB_KEY_FILE=/secrets/data.key \
+            -e HUB_INSECURE_HTTP=1 -e HUB_APP_DIR=/app -e HUB_LISTEN=:8443 -e HUB_DATA=/data -e HUB_KEY_FILE=/secrets/data.key \
             -v /tmp/hub/data:/data -v /tmp/hub/secrets:/secrets hyperplus-connect:ci
           sleep 2
           curl -sf http://127.0.0.1:18443/v1/caps | tee /dev/stderr | grep -q '"proto":1' || { docker logs hub; exit 1; }
+          curl -sf http://127.0.0.1:18443/ | grep -q 'Hyper' || { echo "app non servita"; exit 1; }
           docker exec hub /hubd enroll-mac | grep -q '"code"' || { docker logs hub; exit 1; }
           docker logs hub
           sudo test -s /tmp/hub/secrets/data.key && echo "Chiave dei dati creata"
