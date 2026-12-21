@@ -1,0 +1,1094 @@
+package hub
+
+import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Config del Hub. Nessun segreto ha un valore predefinito nel codice.
+type Config struct {
+	DataDir    string // archivio cifrato
+	DataKey    []byte // 32 byte, da file montato a parte
+	VAPID      *VAPID // nil: notifiche disattivate
+	ShowSender bool   // nome del mittente sulla schermata bloccata (C11)
+	MaxFile    int64  // byte
+	AppDir     string // file della PWA serviti su "/", facoltativo
+	Now        func() time.Time
+	PushClient *http.Client  // sostituibile nei test
+	PollWait   time.Duration // attesa massima del long-poll dei Mac
+}
+
+type Hub struct {
+	cfg    Config
+	store  *Store
+	pair   *pairing
+	push   *Pusher
+	tagKey []byte
+
+	nmu    sync.Mutex
+	nonces map[string]int64
+	waits  map[string]chan struct{}
+
+	pushQ chan pushJob
+	wg    sync.WaitGroup
+}
+
+type pushJob struct {
+	device  string
+	payload []byte
+	urgency string
+}
+
+func New(cfg Config) (*Hub, error) {
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
+	if cfg.MaxFile == 0 {
+		cfg.MaxFile = 200 << 20
+	}
+	if cfg.PollWait == 0 {
+		cfg.PollWait = 25 * time.Second
+	}
+	seal, err := NewSealer(cfg.DataKey)
+	if err != nil {
+		return nil, err
+	}
+	st, err := OpenStore(cfg.DataDir, seal)
+	if err != nil {
+		return nil, err
+	}
+	h := &Hub{cfg: cfg, store: st, pair: newPairing(cfg.Now), nonces: map[string]int64{}, waits: map[string]chan struct{}{},
+		tagKey: hkdfExpand(hkdfExtract(nil, cfg.DataKey), []byte("hyperplus connect tag"), 32), pushQ: make(chan pushJob, 1000)}
+	if cfg.VAPID != nil {
+		h.push = &Pusher{V: cfg.VAPID, Client: cfg.PushClient, Now: cfg.Now}
+		h.wg.Add(1)
+		go h.pushWorker()
+	}
+	return h, nil
+}
+
+// Close attende l'invio delle notifiche in coda.
+func (h *Hub) Close() {
+	close(h.pushQ)
+	h.wg.Wait()
+}
+
+// ---------- HTTP ----------
+
+func (h *Hub) Handler() http.Handler {
+	m := http.NewServeMux()
+	m.HandleFunc("/v1/caps", h.caps)
+	m.HandleFunc("/v1/pair/claim", h.pairClaim)
+	m.HandleFunc("/v1/pair/status", h.pairStatus)
+	m.HandleFunc("/v1/pair/start", h.authed("mac", h.pairStart))
+	m.HandleFunc("/v1/pair/decide", h.authed("mac", h.pairDecide))
+	m.HandleFunc("/v1/devices", h.authed("mac", h.devices))
+	m.HandleFunc("/v1/device/revoke", h.authed("mac", h.revoke))
+	m.HandleFunc("/v1/mac/forward", h.authed("mac", h.macForward))
+	m.HandleFunc("/v1/mac/file", h.authed("mac", h.macFile))
+	m.HandleFunc("/v1/mac/read", h.authed("mac", h.macRead))
+	m.HandleFunc("/v1/mac/inbox", h.authed("mac", h.macInbox))
+	m.HandleFunc("/v1/push/subscribe", h.authed("phone", h.subscribe))
+	m.HandleFunc("/v1/send", h.authed("phone", h.phoneSend))
+	m.HandleFunc("/v1/read", h.authed("phone", h.phoneRead))
+	m.HandleFunc("/v1/convs", h.authed("", h.convs))
+	m.HandleFunc("/v1/messages", h.authed("", h.messages))
+	m.HandleFunc("/v1/file", h.authed("", h.file))
+	if h.cfg.AppDir != "" {
+		m.Handle("/", noCacheSW(http.FileServer(http.Dir(h.cfg.AppDir))))
+	}
+	return secureHeaders(m)
+}
+
+func secureHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Strict-Transport-Security", "max-age=31536000")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("X-Frame-Options", "DENY")
+		if strings.HasPrefix(r.URL.Path, "/v1/") {
+			w.Header().Set("Cache-Control", "no-store")
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func noCacheSW(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "sw.js") {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+type httpErr struct {
+	code int
+	msg  string
+}
+
+func (e httpErr) Error() string { return e.msg }
+
+func fail(w http.ResponseWriter, code int, msg string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	json.NewEncoder(w).Encode(map[string]string{"error": msg})
+}
+
+func ok(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(v)
+}
+
+func readJSON(r *http.Request, body []byte, v any) error {
+	if err := json.Unmarshal(body, v); err != nil {
+		return httpErr{400, "JSON non valido"}
+	}
+	return nil
+}
+
+// ---------- Richieste firmate ----------
+//
+// Intestazioni: X-HP-Device, X-HP-Time (ms), X-HP-Nonce (base64url, 16 byte), X-HP-Body (sha256 esadecimale del corpo),
+// X-HP-Sig (base64url, r||s oppure DER). Testo firmato:
+//   "HP1\n" + metodo + "\n" + percorso?query + "\n" + time + "\n" + nonce + "\n" + body
+// Finestra di 60 s; ogni nonce vale una volta sola.
+
+const (
+	sigWindow  = 60 * time.Second
+	maxJSON    = 1 << 20
+	headerAuth = "HP1"
+)
+
+func CanonicalRequest(method, uri, ts, nonce, bodyHash string) []byte {
+	return []byte(headerAuth + "\n" + method + "\n" + uri + "\n" + ts + "\n" + nonce + "\n" + bodyHash)
+}
+
+type authedFn func(w http.ResponseWriter, r *http.Request, d *Device, body []byte) error
+
+// authed verifica la firma. kind "" = qualunque dispositivo attivo. Per /v1/mac/file il corpo non viene letto
+// qui: lo legge il gestore in streaming e ne controlla l'hash dichiarato.
+func (h *Hub) authed(kind string, fn authedFn) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		d, err := h.verify(r)
+		if err != nil {
+			fail(w, 401, err.Error())
+			return
+		}
+		if kind != "" && d.Kind != kind {
+			fail(w, 403, "operazione non consentita a questo dispositivo")
+			return
+		}
+		var body []byte
+		if r.URL.Path != "/v1/mac/file" {
+			body, err = io.ReadAll(io.LimitReader(r.Body, maxJSON+1))
+			if err != nil || len(body) > maxJSON {
+				fail(w, 413, "richiesta troppo grande")
+				return
+			}
+			sum := sha256.Sum256(body)
+			if !hmac.Equal([]byte(hex.EncodeToString(sum[:])), []byte(r.Header.Get("X-HP-Body"))) {
+				fail(w, 401, "corpo non corrispondente alla firma")
+				return
+			}
+		}
+		h.store.mu.Lock()
+		if dd := h.store.st.Devices[d.ID]; dd != nil {
+			dd.LastSeen = h.cfg.Now().UnixMilli()
+		}
+		h.store.mu.Unlock()
+		if err := fn(w, r, d, body); err != nil {
+			var he httpErr
+			if errors.As(err, &he) {
+				fail(w, he.code, he.msg)
+			} else {
+				log.Printf("errore interno su %s: %v", r.URL.Path, err)
+				fail(w, 500, "errore interno")
+			}
+		}
+	}
+}
+
+func (h *Hub) verify(r *http.Request) (*Device, error) {
+	id, ts, nonce := r.Header.Get("X-HP-Device"), r.Header.Get("X-HP-Time"), r.Header.Get("X-HP-Nonce")
+	bh, sigS := r.Header.Get("X-HP-Body"), r.Header.Get("X-HP-Sig")
+	if id == "" || ts == "" || nonce == "" || len(bh) != 64 || sigS == "" {
+		return nil, errors.New("firma mancante")
+	}
+	t, err := strconv.ParseInt(ts, 10, 64)
+	if err != nil {
+		return nil, errors.New("ora non valida")
+	}
+	now := h.cfg.Now()
+	if d := now.Sub(time.UnixMilli(t)); d > sigWindow || d < -sigWindow {
+		return nil, errors.New("ora fuori tolleranza: controlla l'orologio del dispositivo")
+	}
+	if nb, err := unb64u(nonce); err != nil || len(nb) < 12 || len(nb) > 32 {
+		return nil, errors.New("nonce non valido")
+	}
+	sig, err := unb64u(sigS)
+	if err != nil {
+		return nil, errors.New("firma non valida")
+	}
+	h.store.mu.Lock()
+	dv := h.store.st.Devices[id]
+	var d Device
+	if dv != nil {
+		d = *dv
+	}
+	h.store.mu.Unlock()
+	if dv == nil {
+		return nil, errors.New("dispositivo sconosciuto o revocato")
+	}
+	pk, err := ParsePublicKey(d.Pub)
+	if err != nil {
+		return nil, err
+	}
+	if !VerifySig(pk, CanonicalRequest(r.Method, r.URL.RequestURI(), ts, nonce, bh), sig) {
+		return nil, errors.New("firma non valida")
+	}
+	h.nmu.Lock()
+	defer h.nmu.Unlock()
+	exp := now.Add(2 * sigWindow).UnixMilli()
+	for n, e := range h.nonces {
+		if e < now.UnixMilli() {
+			delete(h.nonces, n)
+		}
+	}
+	key := id + "/" + nonce
+	if _, seen := h.nonces[key]; seen {
+		return nil, errors.New("richiesta ripetuta")
+	}
+	h.nonces[key] = exp
+	return &d, nil
+}
+
+// ---------- Pubblici ----------
+
+func (h *Hub) caps(w http.ResponseWriter, r *http.Request) {
+	out := map[string]any{"proto": ProtoVersion, "capabilities": Capabilities}
+	if h.cfg.VAPID != nil {
+		out["vapid"] = h.cfg.VAPID.PublicKey()
+	}
+	ok(w, out)
+}
+
+func (h *Hub) pairClaim(w http.ResponseWriter, r *http.Request) {
+	if r.Method != "POST" {
+		fail(w, 405, "serve POST")
+		return
+	}
+	var in struct {
+		Code       string `json:"code"`
+		Pub        string `json:"pub"`
+		Name       string `json:"name"`
+		Person     string `json:"person"`     // solo Mac: id del Mac in Hyper+
+		PersonName string `json:"personName"` // solo Mac
+	}
+	body, _ := io.ReadAll(io.LimitReader(r.Body, 8192))
+	if json.Unmarshal(body, &in) != nil || len(in.Code) != 6 {
+		fail(w, 400, "richiesta non valida")
+		return
+	}
+	pub, err := unb64u(in.Pub)
+	if err != nil {
+		fail(w, 400, "chiave non valida")
+		return
+	}
+	if _, err := ParsePublicKey(pub); err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	if pk, _ := ParsePublicKey(pub); pk != nil {
+		pub = pubRaw(pk)
+	}
+	req, err := h.pair.claim(in.Code, pub, clip(in.Name, 60))
+	if err != nil {
+		fail(w, 403, err.Error())
+		return
+	}
+	if req.Kind == "mac" {
+		// Codice emesso dall'amministratore sul NAS: vale già come conferma.
+		if in.Person == "" || len(in.Person) > 100 {
+			h.pair.decide(req.Owner, req.ID, false)
+			fail(w, 400, "manca l'id del Mac")
+			return
+		}
+		h.pair.mu.Lock()
+		h.pair.reqs[req.ID].Owner = in.Person
+		h.pair.mu.Unlock()
+		if _, err := h.finishPair(in.Person, req.ID, true, clip(in.PersonName, 60)); err != nil {
+			fail(w, 500, "errore interno")
+			return
+		}
+	} else {
+		h.store.mu.Lock()
+		cp := *req
+		h.store.enqueueLocked(req.Owner, Event{Type: "pair", Pair: &cp})
+		err := h.store.saveLocked()
+		h.store.mu.Unlock()
+		if err != nil {
+			fail(w, 500, "errore interno")
+			return
+		}
+		h.wake(req.Owner)
+	}
+	ok(w, map[string]any{"pairId": req.ID, "fingerprint": req.Fingerprint})
+}
+
+func (h *Hub) pairStatus(w http.ResponseWriter, r *http.Request) {
+	req := h.pair.get(r.URL.Query().Get("id"))
+	if req == nil {
+		fail(w, 404, "associazione non trovata o scaduta")
+		return
+	}
+	out := map[string]any{"state": req.State}
+	if req.State == "done" {
+		out["device"] = req.device
+		out["owner"] = req.Owner
+		h.pair.mu.Lock()
+		delete(h.pair.reqs, req.ID)
+		h.pair.mu.Unlock()
+	}
+	ok(w, out)
+}
+
+// finishPair crea il dispositivo quando l'associazione è confermata.
+func (h *Hub) finishPair(owner, id string, accept bool, personName string) (*PairReq, error) {
+	req, err := h.pair.decide(owner, id, accept)
+	if err != nil {
+		return nil, httpErr{404, err.Error()}
+	}
+	if !accept {
+		return req, nil
+	}
+	h.store.mu.Lock()
+	defer h.store.mu.Unlock()
+	if req.Kind == "mac" {
+		p := h.store.st.Persons[owner]
+		if p == nil {
+			p = &Person{ID: owner}
+			h.store.st.Persons[owner] = p
+		}
+		if personName != "" {
+			p.Name = personName
+		}
+		// Un Mac nuovo per la stessa persona sostituisce il precedente.
+		for did, d := range h.store.st.Devices {
+			if d.Owner == owner && d.Kind == "mac" {
+				delete(h.store.st.Devices, did)
+			}
+		}
+	}
+	h.store.st.Devices[req.device] = &Device{ID: req.device, Owner: owner, Name: req.DeviceName, Kind: req.Kind,
+		Pub: req.pub, Created: h.cfg.Now().UnixMilli()}
+	return req, h.store.saveLocked()
+}
+
+// ---------- Mac ----------
+
+func (h *Hub) pairStart(w http.ResponseWriter, r *http.Request, d *Device, body []byte) error {
+	req, code := h.pair.start(d.Owner, "phone")
+	ok(w, map[string]any{"pairId": req.ID, "code": code, "expires": req.Expires})
+	return nil
+}
+
+func (h *Hub) pairDecide(w http.ResponseWriter, r *http.Request, d *Device, body []byte) error {
+	var in struct {
+		PairID string `json:"pairId"`
+		Accept bool   `json:"accept"`
+	}
+	if err := readJSON(r, body, &in); err != nil {
+		return err
+	}
+	req, err := h.finishPair(d.Owner, in.PairID, in.Accept, "")
+	if err != nil {
+		return err
+	}
+	ok(w, map[string]any{"state": req.State, "device": req.device})
+	return nil
+}
+
+func (h *Hub) devices(w http.ResponseWriter, r *http.Request, d *Device, body []byte) error {
+	h.store.mu.Lock()
+	defer h.store.mu.Unlock()
+	var out []map[string]any
+	for _, x := range h.store.st.Devices {
+		if x.Owner == d.Owner {
+			out = append(out, map[string]any{"id": x.ID, "name": x.Name, "kind": x.Kind, "created": x.Created,
+				"lastSeen": x.LastSeen, "fingerprint": Fingerprint(x.Pub), "push": x.Sub != nil})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i]["created"].(int64) < out[j]["created"].(int64) })
+	ok(w, map[string]any{"devices": out})
+	return nil
+}
+
+func (h *Hub) revoke(w http.ResponseWriter, r *http.Request, d *Device, body []byte) error {
+	var in struct {
+		Device string `json:"device"`
+	}
+	if err := readJSON(r, body, &in); err != nil {
+		return err
+	}
+	h.store.mu.Lock()
+	defer h.store.mu.Unlock()
+	x := h.store.st.Devices[in.Device]
+	if x == nil || x.Owner != d.Owner || x.Kind != "phone" {
+		return httpErr{404, "dispositivo non trovato"}
+	}
+	delete(h.store.st.Devices, in.Device)
+	ok(w, map[string]any{"revoked": in.Device})
+	return h.store.saveLocked()
+}
+
+type forwardIn struct {
+	ID       string   `json:"id"`
+	Conv     string   `json:"conv"`
+	Members  []string `json:"members"` // per i gruppi: elenco aggiornato dei membri
+	FromName string   `json:"fromName"`
+	Kind     string   `json:"kind"`
+	Text     string   `json:"text"`
+	File     *FileRef `json:"file"`
+	Date     int64    `json:"date"`
+}
+
+// macForward: il Mac mittente inoltra al Hub ciò che ha inviato in LAN (C2).
+func (h *Hub) macForward(w http.ResponseWriter, r *http.Request, d *Device, body []byte) error {
+	var in forwardIn
+	if err := readJSON(r, body, &in); err != nil {
+		return err
+	}
+	if !validUUID(in.ID) || !validConv(in.Conv) {
+		return httpErr{400, "id o conversazione non validi"}
+	}
+	if !kindAllowed(in.Kind) {
+		return httpErr{422, "tipo non supportato in Connect v1: " + in.Kind}
+	}
+	if len(in.Text) > 64<<10 {
+		return httpErr{413, "testo troppo lungo"}
+	}
+	h.store.mu.Lock()
+	if in.Conv[:2] == "g:" && len(in.Members) > 0 {
+		c := h.store.st.Convs[in.Conv]
+		if c == nil {
+			c = &Conv{ID: in.Conv}
+			h.store.st.Convs[in.Conv] = c
+		}
+		c.Members = uniq(in.Members)
+	}
+	members := h.store.membersLocked(in.Conv)
+	h.store.mu.Unlock()
+	if !isMember(members, d.Owner) {
+		return httpErr{403, "il mittente non fa parte della conversazione"}
+	}
+	if in.File != nil {
+		in.File = &FileRef{Name: clip(in.File.Name, 255), Size: in.File.Size, SHA256: in.File.SHA256}
+	}
+	m := Message{ID: in.ID, Conv: in.Conv, From: d.Owner, FromName: clip(in.FromName, 60), Kind: in.Kind, Text: in.Text,
+		File: in.File, Date: in.Date, Via: "mac"}
+	saved, err := h.deliver(m)
+	if err != nil {
+		return err
+	}
+	ok(w, map[string]any{"seq": saved.Seq})
+	return nil
+}
+
+// macFile: il Mac carica il contenuto di un allegato già inoltrato (scaricabile poi solo in LAN dal telefono).
+func (h *Hub) macFile(w http.ResponseWriter, r *http.Request, d *Device, _ []byte) error {
+	if r.Method != "PUT" {
+		return httpErr{405, "serve PUT"}
+	}
+	id := r.URL.Query().Get("id")
+	h.store.mu.Lock()
+	ref, ok1 := h.store.st.Seen[id]
+	h.store.mu.Unlock()
+	if !ok1 {
+		return httpErr{404, "messaggio sconosciuto"}
+	}
+	conv, seq := splitRef(ref)
+	h.store.mu.Lock()
+	m := h.store.msgs[conv][seq-1]
+	h.store.mu.Unlock()
+	if m.From != d.Owner || m.Kind != KindFile || m.File == nil {
+		return httpErr{403, "allegato non tuo"}
+	}
+	size, sum, err := writeFile(h.store.dir, h.store.seal, id, r.Body, h.cfg.MaxFile)
+	if err != nil {
+		os.Remove(filePath(h.store.dir, id))
+		return httpErr{413, err.Error()}
+	}
+	if sum != r.Header.Get("X-HP-Body") || (m.File.SHA256 != "" && m.File.SHA256 != sum) {
+		os.Remove(filePath(h.store.dir, id))
+		return httpErr{400, "contenuto non corrispondente all'hash firmato"}
+	}
+	h.store.mu.Lock()
+	h.store.msgs[conv][seq-1].File.Stored = true
+	h.store.msgs[conv][seq-1].File.Size = size
+	h.store.mu.Unlock()
+	ok(w, map[string]any{"size": size, "sha256": sum})
+	return nil
+}
+
+// macRead: letto sul Mac → il telefono della stessa persona non lo segna più come nuovo.
+func (h *Hub) macRead(w http.ResponseWriter, r *http.Request, d *Device, body []byte) error {
+	var in struct {
+		IDs []string `json:"ids"`
+	}
+	if err := readJSON(r, body, &in); err != nil {
+		return err
+	}
+	h.store.mu.Lock()
+	upd := map[string]int64{}
+	for _, id := range in.IDs {
+		if ref, ok := h.store.st.Seen[id]; ok {
+			c, s := splitRef(ref)
+			if isMember(h.store.membersLocked(c), d.Owner) && int64(s) > upd[c] {
+				upd[c] = int64(s)
+			}
+		}
+	}
+	for _, x := range h.store.st.Devices {
+		if x.Owner == d.Owner && x.Kind == "phone" {
+			for c, s := range upd {
+				if x.Read == nil {
+					x.Read = map[string]int64{}
+				}
+				if s > x.Read[c] {
+					x.Read[c] = s
+				}
+			}
+		}
+	}
+	err := h.store.saveLocked()
+	h.store.mu.Unlock()
+	ok(w, map[string]any{"convs": len(upd)})
+	return err
+}
+
+// macInbox: long-poll. after = ultimo cursore ricevuto (conferma); restituisce gli eventi successivi.
+func (h *Hub) macInbox(w http.ResponseWriter, r *http.Request, d *Device, body []byte) error {
+	after, _ := strconv.ParseInt(r.URL.Query().Get("after"), 10, 64)
+	wait := h.cfg.PollWait
+	if v, err := strconv.Atoi(r.URL.Query().Get("wait")); err == nil && time.Duration(v)*time.Second < wait {
+		wait = time.Duration(v) * time.Second
+	}
+	deadline := time.NewTimer(wait)
+	defer deadline.Stop()
+	for {
+		h.store.mu.Lock()
+		h.store.ackLocked(d.Owner, after)
+		var evs []Event
+		for _, e := range h.store.st.MacQ[d.Owner] {
+			if e.Cursor > after {
+				evs = append(evs, e)
+			}
+		}
+		h.store.mu.Unlock()
+		if len(evs) > 0 {
+			ok(w, map[string]any{"events": evs})
+			return nil
+		}
+		ch := h.waiter(d.Owner)
+		select {
+		case <-ch:
+		case <-deadline.C:
+			ok(w, map[string]any{"events": []Event{}})
+			return nil
+		case <-r.Context().Done():
+			return nil
+		}
+	}
+}
+
+func (h *Hub) waiter(person string) chan struct{} {
+	h.nmu.Lock()
+	defer h.nmu.Unlock()
+	ch := h.waits[person]
+	if ch == nil {
+		ch = make(chan struct{})
+		h.waits[person] = ch
+	}
+	return ch
+}
+
+func (h *Hub) wake(person string) {
+	h.nmu.Lock()
+	defer h.nmu.Unlock()
+	if ch := h.waits[person]; ch != nil {
+		close(ch)
+		delete(h.waits, person)
+	}
+}
+
+// ---------- Telefono ----------
+
+func (h *Hub) subscribe(w http.ResponseWriter, r *http.Request, d *Device, body []byte) error {
+	var sub Subscription
+	if err := readJSON(r, body, &sub); err != nil {
+		return err
+	}
+	if !strings.HasPrefix(sub.Endpoint, "https://") || sub.Keys.P256dh == "" || sub.Keys.Auth == "" {
+		return httpErr{400, "iscrizione push non valida"}
+	}
+	h.store.mu.Lock()
+	defer h.store.mu.Unlock()
+	h.store.st.Devices[d.ID].Sub = &sub
+	ok(w, map[string]any{"ok": true})
+	return h.store.saveLocked()
+}
+
+func (h *Hub) phoneSend(w http.ResponseWriter, r *http.Request, d *Device, body []byte) error {
+	var in struct {
+		ID   string `json:"id"`
+		Conv string `json:"conv"`
+		Text string `json:"text"`
+		Date int64  `json:"date"`
+	}
+	if err := readJSON(r, body, &in); err != nil {
+		return err
+	}
+	if !validUUID(in.ID) || !validConv(in.Conv) || strings.TrimSpace(in.Text) == "" || len(in.Text) > 16<<10 {
+		return httpErr{400, "messaggio non valido"}
+	}
+	h.store.mu.Lock()
+	members := h.store.membersLocked(in.Conv)
+	name := ""
+	if p := h.store.st.Persons[d.Owner]; p != nil {
+		name = p.Name
+	}
+	h.store.mu.Unlock()
+	if !isMember(members, d.Owner) {
+		return httpErr{403, "non fai parte di questa conversazione"}
+	}
+	if in.Date == 0 {
+		in.Date = h.cfg.Now().UnixMilli()
+	}
+	m := Message{ID: in.ID, Conv: in.Conv, From: d.Owner, FromName: name, Kind: KindText, Text: in.Text, Date: in.Date, Via: "phone"}
+	saved, err := h.deliver(m)
+	if err != nil {
+		return err
+	}
+	ok(w, map[string]any{"seq": saved.Seq})
+	return nil
+}
+
+func (h *Hub) phoneRead(w http.ResponseWriter, r *http.Request, d *Device, body []byte) error {
+	var in struct {
+		Conv string `json:"conv"`
+		UpTo int64  `json:"upTo"`
+	}
+	if err := readJSON(r, body, &in); err != nil {
+		return err
+	}
+	h.store.mu.Lock()
+	members := h.store.membersLocked(in.Conv)
+	if !isMember(members, d.Owner) {
+		h.store.mu.Unlock()
+		return httpErr{403, "non fai parte di questa conversazione"}
+	}
+	c := h.store.st.Convs[in.Conv]
+	if c == nil || in.UpTo < 1 {
+		h.store.mu.Unlock()
+		ok(w, map[string]any{"read": 0})
+		return nil
+	}
+	if in.UpTo > c.LastSeq {
+		in.UpTo = c.LastSeq
+	}
+	prev := h.store.st.Devices[d.ID].Read[in.Conv]
+	// "Letto fino a N" vale per la persona: tutti i suoi telefoni.
+	for _, x := range h.store.st.Devices {
+		if x.Owner == d.Owner && x.Kind == "phone" {
+			if x.Read == nil {
+				x.Read = map[string]int64{}
+			}
+			if in.UpTo > x.Read[in.Conv] {
+				x.Read[in.Conv] = in.UpTo
+			}
+		}
+	}
+	// Ai Mac la conferma arriva per id, come la capiscono già (C5).
+	var ids []string
+	if in.UpTo > prev {
+		for _, m := range h.store.after(in.Conv, prev, int(in.UpTo-prev)) {
+			if m.From != d.Owner {
+				ids = append(ids, m.ID)
+			}
+		}
+	}
+	woken := []string{}
+	if len(ids) > 0 {
+		for _, p := range members {
+			if h.store.hasMacLocked(p) {
+				h.store.enqueueLocked(p, Event{Type: "read", Conv: in.Conv, IDs: ids, By: d.Owner})
+				woken = append(woken, p)
+			}
+		}
+	}
+	err := h.store.saveLocked()
+	h.store.mu.Unlock()
+	for _, p := range woken {
+		h.wake(p)
+	}
+	ok(w, map[string]any{"read": in.UpTo})
+	return err
+}
+
+func (h *Hub) convs(w http.ResponseWriter, r *http.Request, d *Device, body []byte) error {
+	h.store.mu.Lock()
+	defer h.store.mu.Unlock()
+	type cv struct {
+		Conv    string   `json:"conv"`
+		Tag     string   `json:"tag"`
+		LastSeq int64    `json:"lastSeq"`
+		Read    int64    `json:"read"`
+		Unread  int      `json:"unread"`
+		Members []string `json:"members"`
+	}
+	var out []cv
+	dev := h.store.st.Devices[d.ID]
+	for id, c := range h.store.st.Convs {
+		members := h.store.membersLocked(id)
+		if !isMember(members, d.Owner) {
+			continue
+		}
+		read := dev.Read[id]
+		out = append(out, cv{id, h.convTag(id), c.LastSeq, read, h.store.unreadLocked(id, d.Owner, read), members})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Conv < out[j].Conv })
+	persons := map[string]string{}
+	for id, p := range h.store.st.Persons {
+		persons[id] = p.Name
+	}
+	ok(w, map[string]any{"me": d.Owner, "convs": out, "persons": persons, "proto": ProtoVersion})
+	return nil
+}
+
+func (h *Hub) messages(w http.ResponseWriter, r *http.Request, d *Device, body []byte) error {
+	q := r.URL.Query()
+	conv := q.Get("conv")
+	after, _ := strconv.ParseInt(q.Get("after"), 10, 64)
+	limit, _ := strconv.Atoi(q.Get("limit"))
+	if limit <= 0 || limit > 200 {
+		limit = 200
+	}
+	h.store.mu.Lock()
+	defer h.store.mu.Unlock()
+	if !isMember(h.store.membersLocked(conv), d.Owner) {
+		return httpErr{403, "non fai parte di questa conversazione"}
+	}
+	msgs := h.store.after(conv, after, limit)
+	var last int64
+	if c := h.store.st.Convs[conv]; c != nil {
+		last = c.LastSeq
+	}
+	if msgs == nil {
+		msgs = []Message{}
+	}
+	ok(w, map[string]any{"messages": msgs, "lastSeq": last})
+	return nil
+}
+
+func (h *Hub) file(w http.ResponseWriter, r *http.Request, d *Device, body []byte) error {
+	id := r.URL.Query().Get("id")
+	h.store.mu.Lock()
+	ref, found := h.store.st.Seen[id]
+	var m Message
+	if found {
+		c, s := splitRef(ref)
+		m = h.store.msgs[c][s-1]
+		if !isMember(h.store.membersLocked(c), d.Owner) {
+			found = false
+		}
+	}
+	h.store.mu.Unlock()
+	if !found || m.File == nil {
+		return httpErr{404, "allegato non trovato"}
+	}
+	if !m.File.Stored {
+		return httpErr{409, "allegato non ancora caricato dal Mac del mittente"}
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''"+urlEscape(m.File.Name))
+	w.Header().Set("Content-Length", strconv.FormatInt(m.File.Size, 10))
+	if m.File.SHA256 != "" {
+		w.Header().Set("X-HP-SHA256", m.File.SHA256)
+	}
+	if err := readFile(h.store.dir, h.store.seal, id, w); err != nil {
+		log.Printf("allegato %s: %v", id, err)
+	}
+	return nil
+}
+
+// ---------- Consegna ----------
+
+// deliver salva il messaggio, mette in coda le copie per i Mac e le notifiche per i telefoni.
+func (h *Hub) deliver(m Message) (Message, error) {
+	h.store.mu.Lock()
+	saved, dup, err := h.store.addMessageLocked(m)
+	if err != nil || dup {
+		h.store.mu.Unlock()
+		return saved, err
+	}
+	members := h.store.membersLocked(saved.Conv)
+	var wake []string
+	if saved.Via == "phone" {
+		// Dai telefoni ai Mac (C3), compreso il Mac di chi ha scritto (C4).
+		for _, p := range members {
+			if h.store.hasMacLocked(p) {
+				mm := saved
+				h.store.enqueueLocked(p, Event{Type: "message", Message: &mm})
+				wake = append(wake, p)
+			}
+		}
+	}
+	var jobs []pushJob
+	if h.push != nil {
+		for _, p := range members {
+			if p == saved.From {
+				continue
+			}
+			for _, x := range h.store.st.Devices {
+				if x.Owner == p && x.Kind == "phone" && x.Sub != nil {
+					jobs = append(jobs, pushJob{x.ID, h.pushPayloadLocked(saved, x), urgencyFor(saved.Kind)})
+				}
+			}
+		}
+	}
+	err = h.store.saveLocked()
+	h.store.mu.Unlock()
+	for _, p := range wake {
+		h.wake(p)
+	}
+	for _, j := range jobs {
+		select {
+		case h.pushQ <- j:
+		default:
+			log.Printf("coda notifiche piena: notifica scartata")
+		}
+	}
+	return saved, err
+}
+
+func urgencyFor(kind string) string {
+	if kind == KindRing || kind == KindKnock {
+		return "high"
+	}
+	return "normal"
+}
+
+// Il contenuto della notifica: solo mittente (se ammesso), conversazione opaca, sequenza e numero sull'icona.
+func (h *Hub) pushPayloadLocked(m Message, dev *Device) []byte {
+	n := 0
+	for id := range h.store.st.Convs {
+		if isMember(h.store.membersLocked(id), dev.Owner) {
+			n += h.store.unreadLocked(id, dev.Owner, dev.Read[id])
+		}
+	}
+	p := map[string]any{"c": h.convTag(m.Conv), "s": m.Seq, "k": m.Kind, "n": n}
+	if h.cfg.ShowSender {
+		p["f"] = m.FromName
+	}
+	b, _ := json.Marshal(p)
+	return b
+}
+
+func (h *Hub) convTag(conv string) string {
+	mac := hmac.New(sha256.New, h.tagKey)
+	mac.Write([]byte(conv))
+	return b64u(mac.Sum(nil)[:12])
+}
+
+func (h *Hub) pushWorker() {
+	defer h.wg.Done()
+	for j := range h.pushQ {
+		h.store.mu.Lock()
+		dev := h.store.st.Devices[j.device]
+		var sub *Subscription
+		if dev != nil && dev.Sub != nil {
+			s := *dev.Sub
+			sub = &s
+		}
+		h.store.mu.Unlock()
+		if sub == nil {
+			continue
+		}
+		var err error
+		for attempt := 0; attempt < 3; attempt++ {
+			if err = h.push.Send(*sub, j.payload, j.urgency, 86400); err == nil || errors.Is(err, ErrGone) {
+				break
+			}
+			time.Sleep(time.Duration(attempt+1) * 2 * time.Second)
+		}
+		if errors.Is(err, ErrGone) {
+			h.store.mu.Lock()
+			if d := h.store.st.Devices[j.device]; d != nil {
+				d.Sub = nil
+				h.store.saveLocked()
+			}
+			h.store.mu.Unlock()
+		} else if err != nil {
+			log.Printf("notifica non consegnata a %s: %v", j.device, err)
+		}
+	}
+}
+
+// ---------- Utilità ----------
+
+func (s *Store) hasMacLocked(person string) bool {
+	for _, d := range s.st.Devices {
+		if d.Owner == person && d.Kind == "mac" {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Store) unreadLocked(conv, person string, read int64) int {
+	n := 0
+	for _, m := range s.after(conv, read, 0) {
+		if m.From != person {
+			n++
+		}
+	}
+	return n
+}
+
+func splitRef(ref string) (string, int) {
+	i := strings.IndexByte(ref, 0)
+	n, _ := strconv.Atoi(ref[i+1:])
+	return ref[:i], n
+}
+
+func validUUID(s string) bool {
+	if len(s) != 36 {
+		return false
+	}
+	for i, c := range s {
+		if i == 8 || i == 13 || i == 18 || i == 23 {
+			if c != '-' {
+				return false
+			}
+		} else if !strings.ContainsRune("0123456789abcdefABCDEF", c) {
+			return false
+		}
+	}
+	return true
+}
+
+func uniq(in []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, s := range in {
+		if s != "" && !seen[s] && len(s) <= 100 {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func clip(s string, n int) string {
+	r := []rune(strings.TrimSpace(s))
+	if len(r) > n {
+		r = r[:n]
+	}
+	return string(r)
+}
+
+func urlEscape(s string) string {
+	var b strings.Builder
+	for _, c := range []byte(s) {
+		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.IndexByte("-._~", c) >= 0 {
+			b.WriteByte(c)
+		} else {
+			b.WriteString("%" + strings.ToUpper(hex.EncodeToString([]byte{c})))
+		}
+	}
+	return b.String()
+}
+
+// ---------- Amministrazione (solo loopback dentro il container) ----------
+
+// AdminHandler: usato da "hubd enroll-mac" e "hubd devices" eseguiti nel container. Non va mai esposto.
+func (h *Hub) AdminHandler() http.Handler {
+	m := http.NewServeMux()
+	m.HandleFunc("/admin/enroll-mac", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" {
+			fail(w, 405, "serve POST")
+			return
+		}
+		req, code := h.pair.start("", "mac")
+		ok(w, map[string]any{"code": code, "expires": req.Expires})
+	})
+	m.HandleFunc("/admin/devices", func(w http.ResponseWriter, r *http.Request) {
+		h.store.mu.Lock()
+		defer h.store.mu.Unlock()
+		var out []map[string]any
+		for _, d := range h.store.st.Devices {
+			name := ""
+			if p := h.store.st.Persons[d.Owner]; p != nil {
+				name = p.Name
+			}
+			out = append(out, map[string]any{"id": d.ID, "owner": d.Owner, "person": name, "kind": d.Kind, "name": d.Name,
+				"fingerprint": Fingerprint(d.Pub), "lastSeen": d.LastSeen, "push": d.Sub != nil})
+		}
+		ok(w, map[string]any{"devices": out})
+	})
+	m.HandleFunc("/admin/revoke", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" {
+			fail(w, 405, "serve POST")
+			return
+		}
+		id := r.URL.Query().Get("id")
+		h.store.mu.Lock()
+		defer h.store.mu.Unlock()
+		if h.store.st.Devices[id] == nil {
+			fail(w, 404, "dispositivo non trovato")
+			return
+		}
+		delete(h.store.st.Devices, id)
+		h.store.saveLocked()
+		ok(w, map[string]any{"revoked": id})
+	})
+	return m
+}
+
+// DataKeyFromFile legge la chiave dei dati; se il file non esiste la crea (0600). Va montata separata dai dati.
+func DataKeyFromFile(path string) ([]byte, error) {
+	b, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		k := randBytes(32)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			return nil, err
+		}
+		if err := os.WriteFile(path, []byte(b64u(k)+"\n"), 0o600); err != nil {
+			return nil, err
+		}
+		return k, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	k, err := unb64u(strings.TrimSpace(string(b)))
+	if err != nil || len(k) != 32 {
+		return nil, errors.New("file della chiave dei dati non valido")
+	}
+	return k, nil
+}

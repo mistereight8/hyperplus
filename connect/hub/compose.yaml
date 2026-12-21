@@ -1,0 +1,27 @@
+# Progetto per Container Manager su ServerDOS. Percorsi e nome dei file del certificato da confermare sul NAS (Fase B2).
+services:
+  hub:
+    build: .
+    image: hyperplus-connect:1
+    container_name: hyperplus-connect
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    ports:
+      - "8443:8443"
+    environment:
+      HUB_LISTEN: ":8443"
+      HUB_DATA: /data
+      HUB_KEY_FILE: /secrets/data.key
+      HUB_VAPID_FILE: /secrets/vapid-private.txt
+      HUB_SHOW_SENDER: "1"
+      HUB_APP_DIR: /app
+      # Prima la coppia RSA (Mac con Mojave), poi quella ECC.
+      HUB_TLS_CERTS: /certs/fullchain.pem:/certs/privkey.pem
+    volumes:
+      - /volume1/docker/hyperplus-connect/data:/data
+      - /volume1/docker/hyperplus-connect/secrets:/secrets
+      - /volume1/docker/hyperplus-connect/app:/app:ro
+      - /usr/syno/etc/certificate/_archive/dzozu9:/certs:ro

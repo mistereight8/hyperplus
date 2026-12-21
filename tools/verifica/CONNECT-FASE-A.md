@@ -164,3 +164,19 @@ NAS "ServerDOS", 192.168.0.201: Synology DS218+, Celeron J3355 x86_64, 2 GB RAM 
 - Porte: DSM non ha regole di inoltro. **QuickConnect ha l'inoltro automatico UPnP attivo** (elenco "cloudstation")
   verso il router NETGEAR D6200: **disattivato il 21/12/2026** (QuickConnect resta attivo tramite relay). Da verificare
   sul router che non restino mappature UPnP verso 192.168.0.201 (porta 6690 Drive); se ci sono, rimuoverle o riavviare il router.
+
+## 10. Fase B — tappa 1: nucleo del Hub (21/12/2026)
+Codice in `connect/hub/` (Go, solo libreria standard, binario statico di circa 7 MB). Nessuna modifica all'app Mac.
+
+- Implementati: associazione con codice e conferma sul Mac (C10), richieste firmate con anti-replay, sequenze del Hub e
+  deduplicazione (C5), perimetro v1 e capacità (C6, C7), archivio e allegati cifrati, Web Push con VAPID, canale Mac
+  in uscita con long-poll (C3), copia al Mac del proprietario (C4), conferme di lettura per id, notifica senza testo,
+  nome del mittente disattivabile (C11), certificati RSA ed ECC con ricarica al rinnovo di DSM (C8).
+- Verifiche locali: `go vet`, test con rilevatore di race (copertura 83%), esempio RFC 8291 §5 riprodotto, prova del
+  binario con TLS: RSA servito di default, ECC solo ai client che lo chiedono.
+- Limiti noti, da chiudere nelle tappe successive:
+  - i nonce non sopravvivono al riavvio (una richiesta catturata potrebbe essere ripetuta nei 60 s successivi);
+  - chi è in LAN può annullare i codici di associazione attivi con cinque tentativi errati (scelta voluta);
+  - l'indice di deduplicazione cresce senza limite (trascurabile ai volumi dello studio);
+  - le persone senza un Mac associato al Hub non ricevono i messaggi scritti dai telefoni: in Fase C ogni Mac va associato;
+  - nomi dei file del certificato RSA/ECC in `_archive/dzozu9` da confermare sul NAS.
