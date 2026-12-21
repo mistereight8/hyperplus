@@ -98,3 +98,26 @@ dopo sul NAS.
 L'architettura decisa regge, con quattro correzioni: inoltro dal Mac mittente (C2), connessione in uscita dai Mac verso il
 Hub (C3), record A solo nel DNS interno (C9), certificato RSA (C8). Prima di qualsiasi sviluppo esteso: esito dello spike
 push e i dati del punto 5.
+
+## 7. Esito dello spike push (21/12/2026, iPhone di Giulio, rete 5G WindTre)
+
+| # | Prova | Esito |
+|---|---|---|
+| 1, 2 | App chiusa | arrivata |
+| 3 | iPhone bloccato | arrivata, ritardo 1,7 s; sul blocco schermo solo mittente e "Nuovo messaggio" |
+| 4 | Bloccato da 15 minuti | arrivata, ritardo 1,2 s |
+| 9 | 5 + 10 invii a 20 s | 15 su 15, ritardi 0,7–1,8 s |
+| — | Numero sull'icona ad app chiusa | corretto (10 dopo la decima) |
+| 8 | Dopo il riavvio, app mai aperta | arrivata |
+| 11 | Chiave ECDSA non esportabile | ritrovata dopo chiusura e dopo riavvio, stessa impronta; da ricontrollare dopo una settimana |
+| 10 | Tocco sulla notifica | da registrare |
+| 5 | Wi-Fi dello studio | da fare |
+| 6, 7 | Risparmio energetico, Concentrazione | da fare (informative, non bloccanti) |
+
+Totale: 17 notifiche su 17, ritardo tipico 1,2 s.
+
+**Requisito nuovo emerso:** con 13 notifiche mai aperte iOS propone di disattivare temporaneamente le notifiche di Hyper+.
+Nell'app vera: una notifica per conversazione (stesso `tag`, si sostituisce invece di impilarsi) e, all'apertura,
+chiusura delle notifiche già lette (`getNotifications()` + `close()`) e azzeramento del numero sull'icona.
+
+**Esito provvisorio: GO** per la consegna delle notifiche via PWA, in attesa delle prove 10 e 5.
