@@ -152,3 +152,14 @@ NAS "ServerDOS", 192.168.0.201: Synology DS218+, Celeron J3355 x86_64, 2 GB RAM 
   acme.sh ha i provider `dns_aruba` e Aruba Business: va verificato se il contratto dà accesso all'API. In alternativa,
   un CNAME `_acme-challenge.connect.lan` inserito una sola volta che delega la verifica DNS-01 a un servizio dedicato.
 - Altri NAS in LAN (non usati per Connect): 192.168.0.202 DS215+ DSM 7.1.1; 192.168.0.203 "ServerSUPER" DS218 ARM DSM 7.2.2.
+
+### 9.1 Certificato e nome (21/12/2026, approvato da Giulio)
+- Scelta: **DDNS Synology + Let's Encrypt gestito da DSM** (DNS-01 su synology.me, nessuna porta aperta, nessun
+  coinvolgimento di Aruba). Sostituisce `connect.lan.signorottoandpartners.com` delle decisioni del 18/12.
+- DDNS `serverdos.synology.me` attivo (stato normale). Certificato "Hyper+ Connect": CN serverdos.synology.me,
+  SAN `*.serverdos.synology.me`, chiavi RSA ed ECC, intermedio Let's Encrypt YR2, scadenza 21/03/2027, rinnovo automatico,
+  non predefinito e non assegnato a servizi DSM.
+- Nome previsto per il Hub: `connect.serverdos.synology.me`, risolto a 192.168.0.201 dal DNS interno sul NAS.
+- Da verificare al primo test del Hub: catena RSA servita completa e accettata dai Mac Mojave (C8).
+- Porte: DSM non ha regole di inoltro. **QuickConnect ha l'inoltro automatico UPnP attivo** (elenco "cloudstation")
+  verso il router NETGEAR D6200: va disattivato e verificato sul router che non restino mappature.
