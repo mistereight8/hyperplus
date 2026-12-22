@@ -13,6 +13,7 @@
     $("title").innerHTML = "";
     if (title) $("title").textContent = title; else $("title").innerHTML = "Hyper<b>+</b>";
     $("back").hidden = !back;
+    $("b-ring").hidden = true;
   }
   function setupStep(step) {
     show("setup");
@@ -227,6 +228,7 @@
     S.open = conv;
     const c = S.convs.find((x) => x.conv === conv) || { conv };
     show("chat", convTitle(c), true);
+    $("b-ring").hidden = conv.startsWith("m:");
     $("msgs").innerHTML = "";
     await loadChat(true);
     clearInterval(S.timer);
@@ -353,12 +355,24 @@
       alert(err.message === "Failed to fetch" ? "Non inviato: per rispondere devi essere in studio." : err.message);
     }
   }
-  // Foto e video dal telefono: passano dal NAS solo finché i Mac non li scaricano.
+  // Chiamata: sul Mac di chi è cercato parte l'avviso a voce ("Giulio ti sta cercando"); chi ha il telefono riceve la notifica.
+  async function ring() {
+    if (!S.open || S.open.startsWith("m:")) return;
+    const c = S.convs.find((x) => x.conv === S.open) || { conv: S.open };
+    if (!confirm("Chiamare " + convTitle(c) + "?\nSul suo Mac parte l'avviso a voce, sul telefono la notifica.")) return;
+    if (!S.online) { alert("Si chiama solo dallo studio."); return; }
+    try {
+      await apiJSON("POST", "/v1/send", { id: crypto.randomUUID(), conv: S.open, kind: "ring", date: Date.now() });
+      await loadChat(true);
+    } catch (e) { alert(e.message === "Failed to fetch" ? "Chiamata non partita: devi essere in studio." : e.message); }
+  }
+
+  // Foto, video e file dal telefono: passano dal NAS solo finché i Mac non li scaricano.
   async function attach() {
     const files = Array.from($("pick").files || []);
     $("pick").value = "";
     if (!files.length || !S.open) return;
-    if (!S.online) { alert("Le foto si mandano solo in studio."); return; }
+    if (!S.online) { alert("Foto e file si mandano solo in studio."); return; }
     for (const f of files) {
       const li = document.createElement("li"); li.className = "me pending";
       li.textContent = "📎 " + f.name + " · " + fmtSize(f.size) + " · invio…";
@@ -371,7 +385,7 @@
         li.remove();
       } catch (e) {
         li.textContent = "📎 " + f.name + " · non inviato";
-        alert(e.message === "Failed to fetch" ? "Non inviato: le foto si mandano solo in studio." : e.message);
+        alert(e.message === "Failed to fetch" ? "Non inviato: foto e file si mandano solo in studio." : e.message);
       }
     }
     await loadChat(true);
@@ -407,6 +421,7 @@
   $("back").onclick = home;
   $("composer").onsubmit = send;
   $("b-attach").onclick = () => $("pick").click();
+  $("b-ring").onclick = ring;
   $("pick").onchange = attach;
   $("text").addEventListener("input", grow);
   $("text").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !isIOS && !isAndroid) send(e); });

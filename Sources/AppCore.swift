@@ -139,13 +139,16 @@ final class AppCore {
         if let l = lastRingSent, Date().timeIntervalSince(l) < 5 { return }   // niente raffiche
         lastRingSent = Date()
         let rcpts = recipients(for: c).filter { net.isOnline($0) }
+        let phone = Connect.shared.phoneReachable(c)   // chi non è al Mac lo sente sul telefono
         var item = ChatItem(id: UUID().uuidString, date: Date(), fromId: myId, fromName: myName,
-                            text: rcpts.isEmpty ? "🔔  Chiamata: nessuno in rete" : "🔔  Chiamata",
+                            text: rcpts.isEmpty ? (phone ? "🔔  Chiamata: nessuno al Mac, avviso sul telefono" : "🔔  Chiamata: nessuno in rete")
+                                                : "🔔  Chiamata" + (phone ? " (anche sul telefono)" : ""),
                             fileName: nil, filePath: nil, fileSize: nil, outgoing: true)
         item.total = rcpts.count
         item.delivered = 0   // si conta solo l'invio riuscito (punto 52)
         append(item, to: c)
         let itemId = item.id
+        Connect.shared.forward(c, id: itemId, kind: "ring", date: item.date)
         for p in rcpts {
             var h = WireHeader(type: "ring", fromId: myId, fromName: myName)
             h.conv = c
@@ -177,6 +180,7 @@ final class AppCore {
             item.delivered = 0
             append(item, to: c)
             let itemId = item.id
+            Connect.shared.forward(c, id: itemId, kind: "ring", date: item.date)
             if online {
                 var h = WireHeader(type: "ring", fromId: myId, fromName: myName)
                 h.conv = c
@@ -2504,6 +2508,25 @@ extension AppCore {
     }
 
     /// Testo scritto da un telefono.
+    /// Chiamata fatta da un telefono: sul Mac di chi è cercato parte l'annuncio a voce, come tra Mac.
+    func connectIncomingRing(id: String, conv: String, from: String, fromName: String, date: Date) {
+        guard !conv.hasPrefix("m:"), let c = connectConv(conv) else { return }
+        if store.history[c.key]?.contains(where: { $0.id == id }) == true { return }
+        if from == myId {   // ho chiamato io dal telefono: qui resta traccia
+            var item = ChatItem(id: id, date: date, fromId: myId, fromName: myName, text: "🔔  Chiamata (dal telefono)",
+                                fileName: nil, filePath: nil, fileSize: nil, outgoing: true)
+            item.total = 0
+            append(item, to: c)
+            changed()
+            return
+        }
+        guard Date().timeIntervalSince(date) < 120 else { return }   // una chiamata vecchia non si annuncia più
+        var h = WireHeader(type: "ring", fromId: from, fromName: fromName.isEmpty ? peerName(from) : fromName)
+        h.conv = c
+        if c.kind == .group { h.group = store.groups[c.id] }
+        receiveRing(h)
+    }
+
     func connectIncomingText(id: String, conv: String, from: String, fromName: String, date: Date, text: String) {
         if conv.hasPrefix("m:") {
             guard from == myId else { return }

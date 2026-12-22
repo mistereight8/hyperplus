@@ -350,6 +350,12 @@ final class Connect: NSObject, URLSessionDelegate {
             }
             return
         }
+        if kind == "ring" {
+            DispatchQueue.main.async {
+                AppCore.shared.connectIncomingRing(id: id, conv: conv, from: from, fromName: name, date: date)
+            }
+            return
+        }
         let text: String
         switch kind {
         case "ring": text = "📞 Chiamata dal telefono"
@@ -379,6 +385,17 @@ final class Connect: NSObject, URLSessionDelegate {
         case .all: return true
         case .group: return phones.contains(core.myId) || !phones.isDisjoint(with: core.store.groups[c.id]?.members ?? [])
         case .direct: return phones.contains(core.myId) || phones.contains(c.id)
+        }
+    }
+
+    /// Qualcun altro della conversazione ha un telefono collegato (una chiamata gli arriva anche lì)?
+    func phoneReachable(_ c: ConvRef) -> Bool {
+        guard enabled, linked else { return false }
+        let core = AppCore.shared
+        switch c.kind {
+        case .all: return !phones.subtracting([core.myId]).isEmpty
+        case .group: return !phones.intersection(core.store.groups[c.id]?.members ?? []).subtracting([core.myId]).isEmpty
+        case .direct: return phones.contains(c.id)
         }
     }
 

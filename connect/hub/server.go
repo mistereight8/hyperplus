@@ -824,14 +824,28 @@ func (h *Hub) phoneSend(w http.ResponseWriter, r *http.Request, d *Device, body 
 	var in struct {
 		ID   string `json:"id"`
 		Conv string `json:"conv"`
+		Kind string `json:"kind"`
 		Text string `json:"text"`
 		Date int64  `json:"date"`
 	}
 	if err := readJSON(r, body, &in); err != nil {
 		return err
 	}
-	if !validUUID(in.ID) || !validConv(in.Conv) || strings.TrimSpace(in.Text) == "" || len(in.Text) > 16<<10 {
+	if in.Kind == "" {
+		in.Kind = KindText
+	}
+	// Dal telefono: testo, chiamata ("ti sta cercando") e bussata. I file passano da /v1/upload.
+	if in.Kind != KindText && in.Kind != KindRing && in.Kind != KindKnock {
+		return httpErr{422, "tipo non supportato dal telefono: " + in.Kind}
+	}
+	if in.Kind != KindText {
+		in.Text = ""
+	}
+	if !validUUID(in.ID) || !validConv(in.Conv) || (in.Kind == KindText && strings.TrimSpace(in.Text) == "") || len(in.Text) > 16<<10 {
 		return httpErr{400, "messaggio non valido"}
+	}
+	if in.Kind != KindText && strings.HasPrefix(in.Conv, "m:") {
+		return httpErr{400, "non puoi chiamare il tuo Mac"}
 	}
 	h.store.mu.Lock()
 	members := h.store.membersLocked(in.Conv)
@@ -860,7 +874,7 @@ func (h *Hub) phoneSend(w http.ResponseWriter, r *http.Request, d *Device, body 
 	if in.Date == 0 {
 		in.Date = h.cfg.Now().UnixMilli()
 	}
-	m := Message{ID: in.ID, Conv: in.Conv, From: d.Owner, FromName: name, Kind: KindText, Text: in.Text, Date: in.Date, Via: "phone"}
+	m := Message{ID: in.ID, Conv: in.Conv, From: d.Owner, FromName: name, Kind: in.Kind, Text: in.Text, Date: in.Date, Via: "phone"}
 	saved, err := h.deliver(m)
 	if err != nil {
 		return err

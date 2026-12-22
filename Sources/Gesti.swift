@@ -175,6 +175,7 @@ struct TokenStore: Codable {
     var given: [String: Int] = [:]      // settimana ("2026-W51") -> gettoni regalati
     var received: [TokenGift] = []
     var stats: [String: [String: Int]] = [:]   // persona -> mese ("2026-12") -> gettoni ricevuti (comunicati dai loro Mac)
+    var crowned: String? = nil          // ultimo mese di cui si è già annunciato il re ("2026-11")
 }
 
 final class Gesti {
@@ -190,6 +191,10 @@ final class Gesti {
 
     private init() {
         if case .letto(let t) = Archivio.load(url, as: TokenStore.self) { tokens = t }
+        // Re del mese: si annuncia qualche minuto dopo l'avvio (il tempo di ricevere i conteggi dei colleghi) e poi
+        // si ricontrolla ogni ora, così il primo giorno del mese arriva anche a chi non spegne mai il Mac.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 180) { [weak self] in self?.announceKingIfNeeded() }
+        Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in self?.announceKingIfNeeded() }
     }
 
     private func save() {
@@ -336,9 +341,73 @@ final class Gesti {
 
     var leftThisWeek: Int { return max(0, Gesti.perWeek - (tokens.given[Gesti.weekKey()] ?? 0)) }
 
-    var receivedThisMonth: Int {
-        let m = Gesti.monthKey()
-        return tokens.received.filter { Gesti.monthKey($0.date) == m }.count
+    var receivedThisMonth: Int { return received(in: Gesti.monthKey()) }
+
+    func received(in month: String) -> Int {
+        return tokens.received.filter { Gesti.monthKey($0.date) == month }.count
+    }
+
+    // MARK: Re del mese
+
+    static func previousMonthKey(_ d: Date = Date()) -> String {
+        return monthKey(Calendar.current.date(byAdding: .month, value: -1, to: d) ?? d)
+    }
+
+    /// "novembre" da "2026-11"
+    static func monthName(_ key: String) -> String {
+        let p = key.split(separator: "-")
+        guard p.count == 2, let y = Int(p[0]), let m = Int(p[1]),
+              let d = Calendar.current.date(from: DateComponents(year: y, month: m, day: 1)) else { return key }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "it_IT")
+        f.dateFormat = "LLLL"
+        return f.string(from: d)
+    }
+
+    /// Gettoni ricevuti da una persona in un mese: i miei li conto io, quelli dei colleghi li comunicano i loro Mac.
+    func count(_ id: String, month: String) -> Int {
+        return id == core.myId ? received(in: month) : (tokens.stats[id]?[month] ?? 0)
+    }
+
+    /// Chi ha ricevuto più gettoni nel mese (tutti, se a pari merito). Nessuno se il massimo è zero.
+    /// Il conteggio riparte ogni mese da zero: vale solo il mese indicato.
+    func kings(month: String = Gesti.previousMonthKey()) -> [String] {
+        var ids = Set(tokens.stats.keys)
+        ids.insert(core.myId)
+        let counts = ids.map { ($0, count($0, month: month)) }
+        guard let top = counts.map({ $0.1 }).max(), top > 0 else { return [] }
+        return counts.filter { $0.1 == top }.map { $0.0 }.sorted()
+    }
+
+    func isKing(_ id: String) -> Bool { return kings().contains(id) }
+
+    /// "👑 Re di novembre: Gizem (12)" — testo per il menu; vuoto se nessuno ha ricevuto gettoni.
+    var kingLine: String {
+        let m = Gesti.previousMonthKey()
+        let k = kings(month: m)
+        guard !k.isEmpty else { return "" }
+        let names = k.map { $0 == core.myId ? "tu" : core.firstName(core.peerName($0)) }
+        return "👑  Re di " + Gesti.monthName(m) + ": " + AppCore.listText(names) + " (\(count(k[0], month: m)))"
+    }
+
+    /// Il primo giorno utile del mese annuncia una volta sola chi è stato il re del mese prima.
+    func announceKingIfNeeded() {
+        let m = Gesti.previousMonthKey()
+        guard tokens.crowned != m else { return }
+        tokens.crowned = m
+        save()
+        let k = kings(month: m)
+        guard !k.isEmpty else { return }
+        let n = count(k[0], month: m)
+        let me = k.contains(core.myId)
+        let others = k.filter { $0 != core.myId }.map { core.firstName(core.peerName($0)) }
+        let who = me ? (others.isEmpty ? "Sei tu" : "Sei tu, insieme a " + AppCore.listText(others))
+                     : AppCore.listText(others)
+        let card = GestureCard(image: nil, title: "👑  Re di " + Gesti.monthName(m) + ": " + who,
+                               subtitle: "\(n) gettoni ricevuti. Da oggi il conteggio riparte da zero.", seconds: 12)
+        card.onClick = { [weak self, weak card] in card?.close(); self?.showRanking() }
+        card.show()
+        if core.soundsOn { NSSound(named: me ? "Glass" : "Purr")?.play() }
     }
 
     func giveToken(_ peer: String) {
@@ -390,10 +459,13 @@ final class Gesti {
 
     /// Ognuno comunica agli altri quanti gettoni ha ricevuto nel mese (per la classifica).
     func sendStat(to peer: String) {
-        var h = header("tokstat")
-        h.text = Gesti.monthKey()
-        h.color = receivedThisMonth
-        core.net.send(to: peer, header: h, fileURL: nil, label: "") { _ in }
+        // il mese in corso e quello prima: chi era spento a fine mese riceve comunque il conteggio finale per il re
+        for m in [Gesti.monthKey(), Gesti.previousMonthKey()] {
+            var h = header("tokstat")
+            h.text = m
+            h.color = received(in: m)
+            core.net.send(to: peer, header: h, fileURL: nil, label: "") { _ in }
+        }
     }
 
     private func broadcastStat() {
@@ -401,7 +473,7 @@ final class Gesti {
     }
 
     private func receiveStat(_ h: WireHeader) {
-        guard let m = h.text, let n = h.color else { return }
+        guard let m = h.text, let n = h.color, m.count == 7, n >= 0, n <= 10_000 else { return }
         tokens.stats[h.fromId, default: [:]][m] = n
         save()
     }
@@ -422,7 +494,9 @@ final class Gesti {
             (i == 0 && x.count > 0 ? "🏆 " : "     ") + x.name + "   " + String(repeating: "🪙", count: min(x.count, 15)) + (x.count > 15 ? " +\(x.count - 15)" : "") + "  \(x.count)"
         }
         let recent = tokens.received.suffix(5).reversed().map { "· " + $0.name + ($0.reason.map { ": " + $0 } ?? "") }
-        core.alert("Gettoni ricevuti questo mese\n\n" + lines.joined(separator: "\n")
+        let king = kingLine
+        core.alert((king.isEmpty ? "" : king + "\n\n") + "Gettoni ricevuti a " + Gesti.monthName(Gesti.monthKey())
+                   + " (si riparte da zero ogni mese; chi ne riceve di più diventa il re del mese)\n\n" + lines.joined(separator: "\n")
                    + (recent.isEmpty ? "" : "\n\nUltimi ricevuti da te:\n" + recent.joined(separator: "\n"))
                    + "\n\nTe ne restano \(leftThisWeek) da regalare questa settimana.")
     }

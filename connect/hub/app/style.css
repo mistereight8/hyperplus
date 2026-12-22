@@ -17,6 +17,7 @@ header { position: sticky; top: 0; z-index: 2; display: flex; align-items: cente
 h1 { flex: 1; margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 h1 b { color: var(--acc); }
 h2 { font-size: 20px; font-weight: 600; margin: 0 0 8px; }
+.ring { margin-left: auto; background: var(--card); color: var(--acc); font-size: 14px; font-weight: 600; padding: 6px 12px; border-radius: 16px; }
 .icon { background: none; border: 0; color: var(--acc); font-size: 34px; line-height: 1; padding: 0 6px 4px 0; }
 .net { font-size: 12px; color: var(--mut); border: 1px solid var(--line); border-radius: 10px; padding: 2px 8px; }
 main { padding: 12px 16px calc(var(--safe-b) + 16px); }

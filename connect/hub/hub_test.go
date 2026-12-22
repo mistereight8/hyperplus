@@ -628,6 +628,22 @@ func TestEndToEnd(t *testing.T) {
 	}
 	evs = inbox(t, macG, cursorG)
 	cursorG = int64(evs[len(evs)-1]["cursor"].(float64))
+	// Chiamata dal telefono: arriva al Mac di Luca come "ring", senza testo; al proprio Mac non si chiama.
+	ringID := newUUID()
+	if st, _ := phone.post("/v1/send", map[string]any{"id": ringID, "conv": withLuca, "kind": "ring", "text": "ignorato"}); st != 200 {
+		t.Fatal("chiamata dal telefono rifiutata")
+	}
+	if evL := inbox(t, macL, 0); len(evL) != 2 || evL[1]["message"].(map[string]any)["kind"] != "ring" || evL[1]["message"].(map[string]any)["text"] != nil {
+		t.Fatalf("chiamata non arrivata al Mac di Luca: %v", evL)
+	}
+	evs = inbox(t, macG, cursorG)
+	cursorG = int64(evs[len(evs)-1]["cursor"].(float64))
+	if st, _ := phone.post("/v1/send", map[string]any{"id": newUUID(), "conv": "m:mac-giulio", "kind": "ring"}); st != 400 {
+		t.Fatal("chiamata al proprio Mac accettata")
+	}
+	if st, _ := phone.post("/v1/send", map[string]any{"id": newUUID(), "conv": withLuca, "kind": "react"}); st != 422 {
+		t.Fatal("tipo non previsto accettato dal telefono")
+	}
 	// Destinatario inesistente o conversazione scritta male.
 	for _, bad := range []string{"d:mac-giulio|mac-nessuno", "d:mac-luca|mac-giulio"} {
 		if st, _ := phone.post("/v1/send", map[string]any{"id": newUUID(), "conv": bad, "text": "x"}); st != 400 {

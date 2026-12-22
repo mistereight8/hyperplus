@@ -635,6 +635,8 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         }
         menu.addItem(action("🪙  Gettoni: \(Gesti.shared.leftThisWeek) da regalare · \(Gesti.shared.receivedThisMonth) ricevuti nel mese",
                             #selector(showTokens), key: ""))
+        let king = Gesti.shared.kingLine
+        if !king.isEmpty { menu.addItem(action(king, #selector(showTokens), key: "")) }
 
         if !core.transfers.isEmpty {
             menu.addItem(.separator())
@@ -650,7 +652,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
             menu.addItem(disabled("   nessuno al momento"))
         }
         for p in online {
-            let i = NSMenuItem(title: "●  " + p.name, action: #selector(openDirect(_:)), keyEquivalent: "")
+            let i = NSMenuItem(title: "●  " + p.name + (Gesti.shared.isKing(p.id) ? "  👑" : ""), action: #selector(openDirect(_:)), keyEquivalent: "")
             i.target = self
             i.representedObject = p.id
             menu.addItem(i)
