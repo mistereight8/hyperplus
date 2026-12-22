@@ -359,5 +359,20 @@ for m in HTCatalogC.modules + HTCatalogD.modules + HTCatalogE.modules {
     check(out.error == nil || !out.missing.isEmpty || !(out.error ?? "").isEmpty, m.id + ": a campi vuoti non va in crash")
 }
 
+// MARK: Alzata e pedata (2a + p): 2 · 17 + 29 = 63; 2 · 16,5 + 30 = 63; pedata < 30 cm segnalata nelle scale comuni
+do {
+    let o1 = run("blondel", ["a": 0.17])
+    near(o1.computed["p"], 0.29, "2a+p: alzata 17 → pedata 29")
+    check(o1.results.last?.value == "pedata sotto il minimo", "2a+p: pedata 29 cm sotto i 30 delle scale comuni")
+    let o2 = run("blondel", ["p": 0.30])
+    near(o2.computed["a"], 0.165, "2a+p: pedata 30 → alzata 16,5")
+    check(o2.results.last?.value == "rispetta i limiti", "2a+p: 16,5 / 30 rispetta i limiti")
+    let o3 = run("blondel", ["a": 0.19, "p": 0.25], ["tipo": HTCatalogE.blondelTipi[1]])
+    check(o3.results.last?.value == "rispetta i limiti", "2a+p: scala interna 19 / 25 (2a+p = 63, pedata ≥ 25)")
+    check(o3.table?.chosen == 8 && o3.table?.applyKey == "a", "2a+p: riga 19 cm scelta in tabella")
+    let o4 = run("blondel", ["a": 0.40])
+    check(o4.error != nil, "2a+p: alzata 40 cm → pedata negativa, errore")
+}
+
 print(failed == 0 ? "✓ \(total) controlli superati" : "✗ \(failed) controlli falliti su \(total)")
 exit(failed == 0 ? 0 : 1)

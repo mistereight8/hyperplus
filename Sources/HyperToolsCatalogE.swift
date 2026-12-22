@@ -5,11 +5,92 @@ import Foundation
 // I valori di manualistica (ergonomia, illuminazione delle abitazioni) sono dichiarati come indicativi.
 
 enum HTCatalogE {
-    static let modules: [HTModule] = [requisiti, parcella, luce, parapetti, livellazione, ergonomia, piastrelle,
+    static let modules: [HTModule] = [blondel, requisiti, parcella, luce, parapetti, livellazione, ergonomia, piastrelle,
                                       fotovoltaico, pioggia, ricambi]
 
     static func eur(_ v: Double) -> String { return HTCatalogD.eur(v) }
     static func m2(_ v: Double) -> String { return HTFormat.m2(v) }
+
+    // MARK: Alzata e pedata (2a + p; DM 236/1989 punto 8.1.10)
+
+    static let blondelTipi = ["Scala comune o di uso pubblico (pedata ≥ 30 cm)", "Scala interna all'unità (pedata ≥ 25 cm)"]
+    static let blondelLim = "Limiti (modificabili)"
+    static let blondel = HTModule(
+        id: "blondel", title: "Alzata e pedata (2a + p)", category: "Architettura",
+        summary: "Dall'alzata la pedata o dalla pedata l'alzata con la regola 2a + p; verifica di una coppia e combinazioni pronte.",
+        synonyms: ["2a+p", "2a + p", "blondel", "alzata", "pedata", "gradino", "gradini", "rapporto alzata pedata", "passo", "62 64", "scala"],
+        fields: [
+            HTField("a", "Alzata", .length, unit: "cm", help: "Scrivi l'alzata, la pedata o entrambe", section: "Gradino"),
+            HTField("p", "Pedata", .length, unit: "cm", section: "Gradino"),
+            HTField("tipo", "Scala", .choice(blondelTipi), section: "Gradino"),
+            HTField("B", "2a + p di riferimento", .length, unit: "cm", initial: "63", section: blondelLim),
+            HTField("bMin", "2a + p minimo", .length, unit: "cm", initial: "62", section: blondelLim),
+            HTField("bMax", "2a + p massimo", .length, unit: "cm", initial: "64", section: blondelLim),
+            HTField("pMin", "Pedata minima", .length, unit: "cm", help: "Vuota: 30 cm per le scale comuni, 25 cm per quelle interne", section: blondelLim),
+            HTField("aMax", "Alzata massima", .length, unit: "cm", help: "Facoltativa: regolamento edilizio", section: blondelLim)],
+        solve: { inp in
+            var o = HTOutput()
+            let B = inp.v("B") ?? 0.63
+            guard B > 0 else { o.error = "il 2a + p di riferimento deve essere maggiore di zero"; return o }
+            var a = inp.v("a"), p = inp.v("p")
+            if a == nil && p == nil { o.missing = ["l'alzata, la pedata o entrambe"]; return o }
+            if let x = a, p == nil { p = B - 2 * x; o.computed["p"] = p }
+            else if let y = p, a == nil { a = (B - y) / 2; o.computed["a"] = a }
+            guard let A = a, let P = p, A > 0, P > 0 else { o.error = "con questi valori l'alzata o la pedata risultano nulle o negative"; return o }
+            let interna = inp.c("tipo") == blondelTipi[1]
+            let pMin = inp.v("pMin") ?? (interna ? 0.25 : 0.30)
+            let bMin = inp.v("bMin"), bMax = inp.v("bMax"), aMax = inp.v("aMax")
+            func issues(_ a: Double, _ p: Double) -> [String] {
+                var r: [String] = []
+                if let x = bMin, !HTTol.ge(2 * a + p, x) { r.append("2a + p sotto il minimo") }
+                if let x = bMax, !HTTol.le(2 * a + p, x) { r.append("2a + p oltre il massimo") }
+                if !HTTol.ge(p, pMin) { r.append("pedata sotto il minimo") }
+                if let x = aMax, !HTTol.le(a, x) { r.append("alzata oltre il massimo") }
+                return r
+            }
+            let iss = issues(A, P)
+            let ang: Double = atan2(A, P)
+            let incl: String = HTFormat.deg(ang) + " (" + HTFormat.pct(ang) + ")"
+            o.results = [HTRow(label: "Alzata", value: HTFormat.cm(A), highlight: o.computed["a"] != nil),
+                         HTRow(label: "Pedata", value: HTFormat.cm(P), highlight: o.computed["p"] != nil),
+                         HTRow(label: "2a + p", value: HTFormat.cm(2 * A + P), highlight: true),
+                         HTRow(label: "Inclinazione", value: incl),
+                         HTRow(label: "Esito", value: iss.isEmpty ? "rispetta i limiti" : iss.joined(separator: ", "), highlight: true)]
+            if inp.v("a") != nil && inp.v("p") != nil {
+                let conP: String = "pedata " + HTFormat.cm(B - 2 * A) + " per questa alzata"
+                let conA: String = "alzata " + HTFormat.cm((B - P) / 2) + " per questa pedata"
+                o.details.append(HTRow(label: "Con 2a + p = " + HTFormat.cm(B), value: conP + ", " + conA))
+            }
+            // combinazioni pronte: alzate da 15 a 19 cm ogni 0,5 cm, pedata dalla regola
+            let alzate = (0...8).map { 0.15 + Double($0) * 0.005 }
+            o.table = HTTable(title: "Combinazioni con 2a + p = " + HTFormat.cm(B), headers: ["Alzata", "Pedata", "2a + p", "Inclinazione", "Esito"],
+                              rows: alzate.map { x -> [String] in
+                                  let y: Double = B - 2 * x
+                                  let r: [String] = y > 0 ? issues(x, y) : ["pedata nulla"]
+                                  let inc: String = y > 0 ? HTFormat.deg(atan2(x, y)) : "—"
+                                  let esito: String = r.isEmpty ? "ammessa" : r.joined(separator: ", ")
+                                  return [HTFormat.cm(x), HTFormat.cm(y), HTFormat.cm(2 * x + y), inc, esito] },
+                              ok: alzate.map { x in B - 2 * x > 0 && issues(x, B - 2 * x).isEmpty },
+                              chosen: alzate.firstIndex { abs($0 - A) < 1e-9 })
+            o.table?.applyKey = "a"
+            o.table?.applyValues = alzate.map { HTFormat.num($0 * 100, 1) }
+            var d = HTDrawing()
+            d.caption = "Tre gradini in proporzione"
+            var pts = [HTPt(0, 0)]
+            for i in 0..<3 { pts.append(HTPt(Double(i) * P, Double(i + 1) * A)); pts.append(HTPt(Double(i + 1) * P, Double(i + 1) * A)) }
+            d.poly(pts, closed: false, .strong)
+            d.line(HTPt(0, A), HTPt(2 * P, 3 * A), .dashed)
+            d.dim(HTPt(0, 0), HTPt(0, A), 14, HTFormat.num(A * 100, 1), hi: o.computed["a"] != nil)
+            d.dim(HTPt(0, A), HTPt(P, A), 12, HTFormat.num(P * 100, 1), hi: o.computed["p"] != nil)
+            d.label(HTPt(2 * P, A * 0.6), "2a + p = " + HTFormat.num((2 * A + P) * 100, 1), hi: true, small: true)
+            o.drawings = [d]
+            o.formulas = ["2a + p = passo di riferimento (regola di Blondel)", "pedata = (2a + p) − 2 · alzata", "alzata = ((2a + p) − pedata) / 2", "inclinazione = atan(alzata / pedata)"]
+            o.assumptions = ["DM 236/1989, punto 8.1.10 (richiamato per gli edifici pubblici dall'art. 7 del DPR 503/1996): nelle scale comuni o di uso pubblico pedata di almeno 30 cm e 2a + p tra 62 e 64 cm; il punto 4.1.10 dà i criteri generali (andamento regolare e omogeneo)",
+                             "stesso punto 8.1.10: nelle scale che non sono parte comune né di uso pubblico larghezza minima 0,80 m e stesso rapporto tra alzata e pedata, con pedata di almeno 25 cm; in Veneto per gli edifici aperti al pubblico vale anche la DGR 1428/2011",
+                             "regolamenti edilizi e norme per i luoghi di lavoro possono fissare valori diversi: i limiti si cambiano nei campi",
+                             "per dividere un dislivello in alzate uguali usa lo strumento Scale"]
+            return o
+        })
 
     // MARK: Requisiti degli alloggi (DM 5/7/1975; art. 24 c. 5-bis DPR 380/2001)
 

@@ -9,7 +9,8 @@
 
   // ---------- Viste ----------
   function show(view, title, back) {
-    ["setup", "list", "chat", "settings", "people"].forEach((v) => { $(v).hidden = v !== view; });
+    ["setup", "list", "chat", "settings", "people", "tools"].forEach((v) => { $(v).hidden = v !== view; });
+    S.view = view;
     $("title").innerHTML = "";
     if (title) $("title").textContent = title; else $("title").innerHTML = "Hyper<b>+</b>";
     $("back").hidden = !back;
@@ -393,6 +394,19 @@
 
   function grow() { const t = $("text"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 140) + "px"; }
 
+  // ---------- Strumenti (Hyper+ Tools): tutto sul telefono, anche senza rete e senza collegamento ----------
+  function tools() {
+    S.open = null;
+    clearInterval(S.timer);
+    show("tools", "Strumenti", true);
+    window.HTUI.mount($("tools"), (t) => { $("title").textContent = t; });
+  }
+  function back() {
+    if (S.view === "tools" && window.HTUI && window.HTUI.back()) return;
+    if (!S.dev) { setupStep(isIOS && !standalone() ? "s-install" : "s-pair"); return; }
+    home();
+  }
+
   // ---------- Impostazioni ----------
   async function settings() {
     show("settings", "Impostazioni", true);
@@ -418,7 +432,9 @@
   $("b-settings").onclick = settings;
   $("b-new").onclick = people;
   $("b-unpair").onclick = () => { if (confirm("Scollegare questo telefono? Chiedi poi al Mac di revocarlo dall'elenco dei dispositivi.")) forget(); };
-  $("back").onclick = home;
+  $("back").onclick = back;
+  $("b-tools").onclick = tools;
+  document.querySelectorAll(".b-tools-free").forEach((b) => { b.onclick = tools; });
   $("composer").onsubmit = send;
   $("b-attach").onclick = () => $("pick").click();
   $("b-ring").onclick = ring;

@@ -58,6 +58,15 @@ jobs:
           chmod +x tools/hypertools-test.sh
           ./tools/hypertools-test.sh
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Hyper+ Tools - stessi risultati sul Mac e sul telefono
+        run: |
+          chmod +x tools/hypertools-golden.sh
+          ./tools/hypertools-golden.sh
+
       - uses: actions/setup-go@v5
         with:
           go-version: "1.22"

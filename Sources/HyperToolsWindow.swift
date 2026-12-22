@@ -1045,61 +1045,11 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         guard !refreshing else { return }
         refreshing = true
         defer { refreshing = false }
-        var inp = HTInputs()
-        parseErrors = [:]
-        for f in module.fields where visible(f) {
-            let raw = texts[f.key] ?? ""
-            switch f.kind {
-            case .choice: inp.choices[f.key] = raw
-            case .toggle: inp.flags[f.key] = raw == "1"
-            case .length:
-                switch HTNum.length(raw, factor: HTField.lengthFactor(units[f.key] ?? f.unit)) {
-                case .value(let v): inp.values[f.key] = v
-                case .invalid(let m): parseErrors[f.key] = m
-                case .empty: break
-                }
-            case .slope:
-                switch HTNum.slope(raw, percentDefault: (units[f.key] ?? f.unit) == "%") {
-                case .value(let v): inp.values[f.key] = v
-                case .invalid(let m): parseErrors[f.key] = m
-                case .empty: break
-                }
-            case .count:
-                switch HTNum.parse(raw) {
-                case .value(let v):
-                    if v < 0 || v != v.rounded() { parseErrors[f.key] = "serve un numero intero" } else { inp.values[f.key] = v }
-                case .invalid(let m): parseErrors[f.key] = m
-                case .empty: break
-                }
-            case .number:
-                switch HTNum.parse(raw) {
-                case .value(let v): inp.values[f.key] = v
-                case .invalid(let m): parseErrors[f.key] = m
-                case .empty: break
-                }
-            case .lines, .files: inp.texts[f.key] = raw
-            case .date:
-                switch HTDates.parse(raw) {
-                case .value(let v): inp.values[f.key] = v
-                case .invalid(let m): parseErrors[f.key] = m
-                case .empty: break
-                }
-            }
-        }
-        // nei campi collegati contano solo i dati attivi (bloccati + ultimi modificati)
-        if !module.linked.isEmpty {
-            let filled = module.linked.filter { inp.values[$0] != nil }
-            if filled.count > module.dof {
-                let lockedKeys = filled.filter { locks.contains($0) }
-                // dal più recente; i campi mai modificati in questa sessione contano come i più vecchi
-                let recent = order.reversed().filter { filled.contains($0) && !locks.contains($0) }
-                    + filled.filter { !order.contains($0) && !locks.contains($0) }
-                let active = lockedKeys.count >= module.dof ? lockedKeys : lockedKeys + Array(recent.prefix(module.dof - lockedKeys.count))
-                for k in filled where !active.contains(k) { inp.values.removeValue(forKey: k) }
-            }
-        }
+        // stessa lettura dei campi del test di equivalenza con l'app del telefono (HTInputs.build)
+        let (inp, errors) = HTInputs.build(module, texts: texts, units: units, locks: locks, order: order)
+        parseErrors = Dictionary(errors, uniquingKeysWith: { a, _ in a })
         output = module.solve(inp)
-        for (k, m) in parseErrors { output.warnings.insert((module.field(k)?.label ?? k) + ": " + m, at: 0) }
+        for (k, m) in errors.reversed() { output.warnings.insert((module.field(k)?.label ?? k) + ": " + m, at: 0) }
         for r in rows { styleRow(r); updatePlaceholder(r) }
         drawing.drawings = output.error == nil ? output.drawings : []
         renderResults()
@@ -1195,6 +1145,11 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
               let t = output.table, let key = t.applyKey, i < t.applyValues.count else { return false }
         texts[key] = t.applyValues[i]
         rows.first { $0.field.key == key }?.text?.stringValue = t.applyValues[i]
+        // il valore della riga è scritto nell'unità del campo (alzata in cm, per esempio)
+        if let f = module.field(key), f.kind == .length || f.kind == .slope {
+            units[key] = f.unit
+            rows.first { $0.field.key == key }?.unit?.selectItem(withTitle: f.unit)
+        }
         recompute()
         return true
     }

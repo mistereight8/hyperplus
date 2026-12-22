@@ -31,7 +31,8 @@ jobs:
           node-version: "20"
       - name: App del telefono contro il Hub reale
         run: |
-          for f in app/*.js; do node --check "$f"; done
+          for f in app/*.js app/tools/*.js; do node --check "$f"; done
+          node test/tools_smoke.mjs
           CGO_ENABLED=0 go build -o /tmp/hubd ./cmd/hubd
           node test/pwa_e2e.mjs /tmp/hubd
       - name: Immagine container (solo compilazione)

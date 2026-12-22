@@ -58,6 +58,63 @@ struct HTInputs {
     func f(_ k: String) -> Bool { return flags[k] ?? false }
 }
 
+extension HTInputs {
+    /// Testi dei campi → ingressi del modulo, come li legge la finestra (e l'app del telefono, che fa lo stesso in JavaScript):
+    /// solo i campi visibili; nei campi collegati contano i bloccati e gli ultimi modificati, fino ai gradi di libertà.
+    /// Gli errori di lettura tornano nell'ordine dei campi.
+    static func build(_ module: HTModule, texts: [String: String], units: [String: String], locks: Set<String>, order: [String]) -> (HTInputs, [(String, String)]) {
+        var inp = HTInputs()
+        var errors: [(String, String)] = []
+        func take(_ k: String, _ r: HTParsed) {
+            switch r {
+            case .value(let v): inp.values[k] = v
+            case .invalid(let m): errors.append((k, m))
+            case .empty: break
+            }
+        }
+        for f in module.fields {
+            if let w = f.visibleWhen, !w.values.contains(texts[w.key] ?? "") { continue }
+            let raw = texts[f.key] ?? ""
+            switch f.kind {
+            case .choice: inp.choices[f.key] = raw
+            case .toggle: inp.flags[f.key] = raw == "1"
+            case .length: take(f.key, HTNum.length(raw, factor: HTField.lengthFactor(units[f.key] ?? f.unit)))
+            case .slope: take(f.key, HTNum.slope(raw, percentDefault: (units[f.key] ?? f.unit) == "%"))
+            case .count:
+                switch HTNum.parse(raw) {
+                case .value(let v):
+                    if v < 0 || v != v.rounded() { errors.append((f.key, "serve un numero intero")) } else { inp.values[f.key] = v }
+                case .invalid(let m): errors.append((f.key, m))
+                case .empty: break
+                }
+            case .number: take(f.key, HTNum.parse(raw))
+            case .lines, .files: inp.texts[f.key] = raw
+            case .date: take(f.key, HTDates.parse(raw))
+            }
+        }
+        if !module.linked.isEmpty {
+            let filled = module.linked.filter { inp.values[$0] != nil }
+            if filled.count > module.dof {
+                let lockedKeys = filled.filter { locks.contains($0) }
+                // dal più recente; i campi mai modificati in questa sessione contano come i più vecchi
+                let recent = order.reversed().filter { filled.contains($0) && !locks.contains($0) }
+                    + filled.filter { !order.contains($0) && !locks.contains($0) }
+                let active = lockedKeys.count >= module.dof ? lockedKeys : lockedKeys + Array(recent.prefix(module.dof - lockedKeys.count))
+                for k in filled where !active.contains(k) { inp.values.removeValue(forKey: k) }
+            }
+        }
+        return (inp, errors)
+    }
+
+    /// Calcolo completo: ingressi, modulo, errori di lettura in cima agli avvisi (nell'ordine dei campi).
+    static func run(_ module: HTModule, texts: [String: String], units: [String: String], locks: Set<String>, order: [String]) -> HTOutput {
+        let (inp, errors) = build(module, texts: texts, units: units, locks: locks, order: order)
+        var output = module.solve(inp)
+        for (k, m) in errors.reversed() { output.warnings.insert((module.field(k)?.label ?? k) + ": " + m, at: 0) }
+        return output
+    }
+}
+
 struct HTRow { var label: String; var value: String; var highlight: Bool = false }
 struct HTTable {
     var title: String; var headers: [String]; var rows: [[String]]; var ok: [Bool]; var chosen: Int?
