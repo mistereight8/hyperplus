@@ -1,36 +1,34 @@
-// HYPER+ TOOLS sul telefono · icone dell'elenco (come Sources/HyperToolsIcons.swift): piastrella colorata per categoria
+// HYPER+ TOOLS sul telefono · icone dell'elenco (come Sources/HyperToolsIcons.swift): stile di Hyper+
 // e pittogramma a tratto sottile su griglia 12 × 12, in SVG.
 (function (root) {
   "use strict";
   const HT = root.HT;
-  const TINT = { "Architettura": "#993c1d", "Urbanistica ed edilizia": "#185fa5", "Energia e impianti": "#ba7517",
-    "Geometria e materiali": "#1d9e75", "Economia": "#639922", "Grafica e stampa": "#7f77dd" };
-  HT.tint = (cat) => TINT[cat] || "#378add";
+  // stile di Hyper+: tratto in inchiostro, parti piene in vermiglio, riquadro a filo (colori dal tema, via classi CSS)
   const f2 = (v) => (Math.round(v * 100) / 100).toString();
 
   HT.iconSVG = function (m, size = 34) {
-    const col = HT.tint(m.category);
     const out = [];
-    const sw = 1.15;
-    const st = (extra) => ' fill="none" stroke="' + col + '" stroke-width="' + sw + '" stroke-linecap="round" stroke-linejoin="round"' + (extra || "");
+    const sw = 0.95;
+    const st = (extra) => ' class="gi" fill="none" stroke-width="' + sw + '" stroke-linecap="round" stroke-linejoin="round"' + (extra || "");
+    const fl = ' class="ga"';
     const P = (p) => f2(p[0]) + " " + f2(p[1]);
     const line = (pts, o = {}) => {
-      out.push('<path d="M' + pts.map(P).join(" L") + (o.close ? " Z" : "") + '"' + st(o.dashed ? ' stroke-dasharray="1.6 1.6"' : "") + "/>");
+      out.push('<path d="M' + pts.map(P).join(" L") + (o.close ? " Z" : "") + '"' + (o.dashed ? ' class="gd" fill="none" stroke-width="' + sw + '" stroke-linecap="round" stroke-dasharray="1.6 1.6"' : st()) + "/>");
     };
-    const fillPoly = (pts) => out.push('<path d="M' + pts.map(P).join(" L") + ' Z" fill="' + col + '"/>');
+    const fillPoly = (pts) => out.push('<path d="M' + pts.map(P).join(" L") + ' Z"' + fl + "/>");
     const rect = (x, y, w, h, o = {}) => {
       const r = o.radius ? ' rx="' + o.radius + '"' : "";
-      out.push('<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '"' + r + (o.fill ? ' fill="' + col + '"' : st()) + "/>");
+      out.push('<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '"' + r + (o.fill ? fl : st()) + "/>");
     };
-    const circle = (x, y, r, o = {}) => out.push('<circle cx="' + x + '" cy="' + y + '" r="' + r + '"' + (o.fill ? ' fill="' + col + '"' : st()) + "/>");
+    const circle = (x, y, r, o = {}) => out.push('<circle cx="' + x + '" cy="' + y + '" r="' + r + '"' + (o.fill ? fl : st()) + "/>");
     const curve = (from, segs, o = {}) => {
       let d = "M" + P(from);
       for (const s of segs) d += " C" + P(s[1]) + " " + P(s[2]) + " " + P(s[0]);
       if (o.close) d += " Z";
-      out.push('<path d="' + d + '"' + (o.fill ? ' fill="' + col + '"' : st()) + "/>");
+      out.push('<path d="' + d + '"' + (o.fill ? fl : st()) + "/>");
     };
     const text = (s, size) => out.push('<text x="6" y="6" text-anchor="middle" dominant-baseline="central" font-size="' + size +
-      '" font-weight="600" fill="' + col + '" font-family="-apple-system, Helvetica, sans-serif">' + s + "</text>");
+      '" font-weight="600" class="gt" font-family="-apple-system, Helvetica, sans-serif">' + s + "</text>");
     const arrowHead = (tip, dx, dy) => line([[tip[0] - 2.4 * dx + 2.4 * dy, tip[1] - 2.4 * dy - 2.4 * dx], tip, [tip[0] - 2.4 * dx - 2.4 * dy, tip[1] - 2.4 * dy + 2.4 * dx]]);
     const document = () => { line([[2, 0.5], [8, 0.5], [10.5, 3], [10.5, 11.5], [2, 11.5]], { close: true }); line([[8, 0.5], [8, 3], [10.5, 3]]); };
     const window = () => { rect(1.5, 0.5, 9, 11); line([[6, 0.5], [6, 11.5]]); line([[1.5, 6], [10.5, 6]]); };
@@ -153,7 +151,7 @@
     }
     // piastrella: 20 unità, pittogramma nel riquadro interno (margine 20 %)
     return '<svg class="ti" width="' + size + '" height="' + size + '" viewBox="0 0 20 20" aria-hidden="true">' +
-      '<rect x="0.5" y="0.5" width="19" height="19" rx="5.2" fill="' + col + '" fill-opacity=".13"/>' +
+      '<rect x="0.5" y="0.5" width="19" height="19" rx="4.8" class="gr"/>' +
       '<g transform="translate(4 4) scale(1)">' + out.join("") + "</g></svg>";
   };
 })(typeof self !== "undefined" ? self : globalThis);

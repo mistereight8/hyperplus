@@ -1,7 +1,7 @@
 // Service worker di Hyper+ Connect: notifiche, numero sull'icona, copia dei testi arrivati, app disponibile senza rete.
 importScripts("hp.js");
 
-const SHELL = "hp-shell-6";
+const SHELL = "hp-shell-7";
 const FILES = ["./", "index.html", "app.js", "hp.js", "style.css", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png",
   "tools/ht-core.js", "tools/ht-cat-a.js", "tools/ht-cat-b.js", "tools/ht-cat-c.js", "tools/ht-cat-d.js", "tools/ht-cat-e.js",
   "tools/ht-files.js", "tools/ht-icons.js", "tools/ht-render.js", "tools/ht-ui.js"];

@@ -1,32 +1,24 @@
 import Cocoa
 
-// HYPER+ TOOLS · icone dell'elenco: piccola piastrella colorata per categoria con un pittogramma a tratto sottile,
-// disegnato in codice (niente SF Symbols: devono funzionare anche su Mojave).
+// HYPER+ TOOLS · icone dell'elenco nello stile di Hyper+: pittogramma a tratto da disegno tecnico in inchiostro,
+// parti piene in vermiglio (come il "+" del logo), riquadro a filo sottile. Disegnate in codice (niente SF Symbols:
+// devono funzionare anche su Mojave); seguono tema, epoche e cianografia.
 
 enum HTIcons {
-    static func tint(_ category: String) -> NSColor {
-        let c = Style.personColors
-        switch category {
-        case "Architettura": return c[7].color
-        case "Urbanistica ed edilizia": return c[6].color
-        case "Energia e impianti": return c[3].color
-        case "Geometria e materiali": return c[1].color
-        case "Economia": return c[5].color
-        case "Grafica e stampa": return c[2].color
-        default: return c[0].color
-        }
-    }
-
     static func image(_ m: HTModule, selected: Bool, size: CGFloat = 20) -> NSImage {
-        let base = tint(m.category)
         let id = m.id
         return NSImage(size: NSSize(width: size, height: size), flipped: true) { r in
-            let col = Style.blueprint ? NSColor.white : base
-            let tile = NSBezierPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), xRadius: size * 0.26, yRadius: size * 0.26)
-            col.withAlphaComponent(selected ? 0.24 : 0.13).setFill()
-            tile.fill()
+            let ink = selected ? Style.ink : Style.muted
+            let tile = NSBezierPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), xRadius: size * 0.24, yRadius: size * 0.24)
+            if selected {
+                Style.accent.withAlphaComponent(0.10).setFill()
+                tile.fill()
+            }
+            tile.lineWidth = selected ? 1 : 0.75
+            (selected ? Style.accent.withAlphaComponent(0.55) : Style.rule).setStroke()
+            tile.stroke()
             let inset = size * 0.2
-            Glyph(box: r.insetBy(dx: inset, dy: inset), color: col).draw(id)
+            Glyph(box: r.insetBy(dx: inset, dy: inset), color: ink, accent: Style.accent).draw(id)
             return true
         }
     }
@@ -36,6 +28,7 @@ enum HTIcons {
 private struct Glyph {
     let box: NSRect
     let color: NSColor
+    let accent: NSColor
     var k: CGFloat { return box.width / 12 }
 
     func P(_ x: CGFloat, _ y: CGFloat) -> NSPoint { return NSPoint(x: box.minX + x * k, y: box.minY + y * k) }
@@ -45,7 +38,7 @@ private struct Glyph {
         p.lineCapStyle = .round
         p.lineJoinStyle = .round
         if dashed { p.setLineDash([1.6 * k, 1.6 * k], count: 2, phase: 0) }
-        color.setStroke()
+        (dashed ? accent : color).setStroke()   // linee di costruzione in vermiglio
         p.stroke()
     }
     func line(_ pts: [(CGFloat, CGFloat)], close: Bool = false, dashed: Bool = false) {
@@ -62,23 +55,23 @@ private struct Glyph {
         p.move(to: P(f.0, f.1))
         for q in pts.dropFirst() { p.line(to: P(q.0, q.1)) }
         p.close()
-        color.setFill(); p.fill()
+        accent.setFill(); p.fill()
     }
     func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, fill: Bool = false, radius: CGFloat = 0) {
         let r = NSRect(x: box.minX + x * k, y: box.minY + y * k, width: w * k, height: h * k)
         let p = radius > 0 ? NSBezierPath(roundedRect: r, xRadius: radius * k, yRadius: radius * k) : NSBezierPath(rect: r)
-        if fill { color.setFill(); p.fill() } else { stroke(p) }
+        if fill { accent.setFill(); p.fill() } else { stroke(p) }
     }
     func circle(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, fill: Bool = false) {
         let p = NSBezierPath(ovalIn: NSRect(x: box.minX + (x - r) * k, y: box.minY + (y - r) * k, width: 2 * r * k, height: 2 * r * k))
-        if fill { color.setFill(); p.fill() } else { stroke(p) }
+        if fill { accent.setFill(); p.fill() } else { stroke(p) }
     }
     func curve(_ from: (CGFloat, CGFloat), _ segs: [((CGFloat, CGFloat), (CGFloat, CGFloat), (CGFloat, CGFloat))], close: Bool = false, fill: Bool = false) {
         let p = NSBezierPath()
         p.move(to: P(from.0, from.1))
         for s in segs { p.curve(to: P(s.0.0, s.0.1), controlPoint1: P(s.1.0, s.1.1), controlPoint2: P(s.2.0, s.2.1)) }
         if close { p.close() }
-        if fill { color.setFill(); p.fill() } else { stroke(p) }
+        if fill { accent.setFill(); p.fill() } else { stroke(p) }
     }
     func text(_ s: String, size: CGFloat) {
         let a = NSAttributedString(string: s, attributes: [.font: NSFont.systemFont(ofSize: size * k, weight: .semibold), .foregroundColor: color])

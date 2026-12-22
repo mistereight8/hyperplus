@@ -156,3 +156,9 @@ input#code { width: 100%; font: 600 34px/1 ui-monospace, Menlo, monospace; lette
 .toprow .newmsg { padding: 10px 8px; font-size: 15px; }
 .perme { list-style: none; margin: 0; padding: 0; }
 .perme li { padding: 12px 2px; border-bottom: .5px solid var(--line); }
+/* icone degli strumenti: stile di Hyper+ */
+.ti .gi { stroke: var(--fg); }
+.ti .ga { fill: var(--acc); }
+.ti .gd { stroke: var(--acc); }
+.ti .gt { fill: var(--fg); }
+.ti .gr { fill: none; stroke: var(--line); stroke-width: .75; }
