@@ -7,6 +7,6 @@ mkdir -p build
 node tools/hypertools-golden.mjs cases build/golden-cases.json
 xcrun swiftc -O -swift-version 5 \
   Sources/HyperToolsMath.swift Sources/HyperToolsCatalog.swift Sources/HyperToolsCatalogB.swift Sources/HyperToolsCatalogC.swift Sources/HyperToolsCatalogD.swift Sources/HyperToolsCatalogE.swift Sources/Calcoli.swift \
-  Tests/HyperTools/golden.swift -o build/hypertools-golden
+  Tests/HyperTools/Golden/main.swift -o build/hypertools-golden
 build/hypertools-golden build/golden-cases.json build/golden-swift.json
 node tools/hypertools-golden.mjs check build/golden-cases.json build/golden-swift.json
