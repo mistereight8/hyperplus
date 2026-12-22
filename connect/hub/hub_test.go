@@ -1141,3 +1141,91 @@ func findConv(cv map[string]any, conv string) map[string]any {
 	}
 	return map[string]any{"unread": -1.0}
 }
+
+// Aggiornamenti (modifica, elimina, reazione, fissa, "Ricevuto"), risposte e citazioni, in entrambe le direzioni.
+func TestUpdatesAndQuotes(t *testing.T) {
+	w := newWorld(t)
+	defer w.stop()
+	g := w.enrollMac("mac-giulio", "Giulio")
+	a := w.enrollMac("mac-anna", "Anna")
+	_, start := g.post("/v1/pair/start", map[string]any{})
+	k := mustKey(t)
+	_, claim := plainPost(t, w.srv, "/v1/pair/claim", map[string]any{"code": start["code"], "pub": b64u(pubRaw(&k.PublicKey)), "name": "x"})
+	g.post("/v1/pair/decide", map[string]any{"pairId": claim["pairId"], "accept": true})
+	_, ps := plainGet(t, w.srv, "/v1/pair/status?id="+claim["pairId"].(string))
+	phone := w.client(ps["device"].(string), k)
+	conv, _ := ConvID("direct", "", "mac-giulio", "mac-anna")
+
+	// Anna scrive dal Mac, con citazione di una frase
+	m1, m2 := newUUID(), newUUID()
+	if st, out := a.post("/v1/mac/forward", map[string]any{"id": m1, "conv": conv, "fromName": "Anna", "kind": "text", "text": "Tavola A1 pronta"}); st != 200 {
+		t.Fatalf("forward: %v", out)
+	}
+	if st, out := a.post("/v1/mac/forward", map[string]any{"id": m2, "conv": conv, "fromName": "Anna", "kind": "text", "text": "sì", "quote": "pronta", "quoteOf": m1}); st != 200 {
+		t.Fatalf("forward con citazione: %v", out)
+	}
+	upd := func(c *client, path, op, ref, text string, on bool) int {
+		st, _ := c.post(path, map[string]any{"id": newUUID(), "conv": conv, "fromName": "x", "kind": "update", "op": op, "ref": ref, "text": text, "on": on})
+		return st
+	}
+	// Anna modifica il suo messaggio dal Mac: ammesso; Giulio dal telefono no
+	if st := upd(a, "/v1/mac/forward", "edit", m1, "Tavola A1 e A2 pronte", false); st != 200 {
+		t.Fatalf("modifica dell'autore: %d", st)
+	}
+	if st := upd(phone, "/v1/send", "edit", m1, "hackerato", false); st != 403 {
+		t.Fatalf("modifica di un altro accettata: %d", st)
+	}
+	if st := upd(phone, "/v1/send", "delete", m1, "", false); st != 403 {
+		t.Fatalf("eliminazione di un altro accettata: %d", st)
+	}
+	// reazione e "Ricevuto" dal telefono di Giulio: ammessi; reazione inventata no
+	if st := upd(phone, "/v1/send", "react", m1, "👍", true); st != 200 {
+		t.Fatalf("reazione: %d", st)
+	}
+	if st := upd(phone, "/v1/send", "react", m1, "<script>", true); st != 422 {
+		t.Fatalf("reazione non ammessa accettata: %d", st)
+	}
+	if st := upd(a, "/v1/mac/forward", "askack", m1, "", true); st != 200 {
+		t.Fatalf("richiesta di Ricevuto: %d", st)
+	}
+	if st := upd(phone, "/v1/send", "ack", m1, "", true); st != 200 {
+		t.Fatalf("Ricevuto: %d", st)
+	}
+	if st := upd(a, "/v1/mac/forward", "ack", m1, "", true); st != 400 {
+		t.Fatalf("l'autore conferma da sé: %d", st)
+	}
+	if st := upd(phone, "/v1/send", "pin", newUUID(), "", true); st != 404 {
+		t.Fatalf("aggiornamento di un messaggio inesistente: %d", st)
+	}
+	other, _ := ConvID("all", "", "", "")
+	if st, _ := phone.post("/v1/send", map[string]any{"id": newUUID(), "conv": other, "kind": "update", "op": "pin", "ref": m1, "on": true}); st != 400 {
+		t.Fatalf("aggiornamento da un'altra conversazione: %d", st)
+	}
+	// gli aggiornamenti non contano come non letti
+	_, cs := phone.do("GET", "/v1/convs", nil, nil)
+	cv := findConv(cs, conv)
+	if cv == nil || cv["unread"].(float64) != 2 {
+		t.Fatalf("non letti con gli aggiornamenti: %v", cv)
+	}
+	// il telefono riceve citazione e aggiornamenti nella cronologia
+	_, ms := phone.do("GET", "/v1/messages?conv="+urlEscape(conv)+"&after=0", nil, nil)
+	list := ms["messages"].([]any)
+	if len(list) != 6 || list[1].(map[string]any)["quoteOf"] != m1 || list[2].(map[string]any)["op"] != "edit" {
+		t.Fatalf("cronologia: %v", list)
+	}
+	// il Mac di Giulio riceve gli aggiornamenti fatti dal suo telefono
+	evs := inbox(t, g, 1)
+	var ops []string
+	for _, e := range evs {
+		if m, ok := e["message"].(map[string]any); ok && m["kind"] == "update" {
+			ops = append(ops, m["op"].(string))
+		}
+	}
+	if strings.Join(ops, ",") != "react,ack" {
+		t.Fatalf("aggiornamenti verso il Mac: %v", ops)
+	}
+	// risposta con citazione dal telefono
+	if st, out := phone.post("/v1/send", map[string]any{"id": newUUID(), "conv": conv, "text": "ok", "quote": "Tavola A1", "quoteOf": m1}); st != 200 {
+		t.Fatalf("citazione dal telefono: %v", out)
+	}
+}

@@ -223,7 +223,17 @@ final class Gesti {
 
     func knock(_ peer: String) {
         guard core.net.isOnline(peer) else {
-            core.alert(core.peerName(peer) + " non è in rete: la bussata arriva solo a chi ha il Mac acceso.")
+            // Mac spento o lontano: se ha il telefono collegato, la bussata arriva lì
+            let c = ConvRef(kind: .direct, id: peer)
+            if Connect.shared.phoneReachable(c) {
+                if let l = lastKnockSent[peer], Date().timeIntervalSince(l) < 10 { return }
+                lastKnockSent[peer] = Date()
+                Connect.shared.forward(c, id: UUID().uuidString, kind: "knock", date: Date())
+                GestureCard(image: faceImage(peer, name: core.peerName(peer)), title: "Toc toc",
+                            subtitle: "Hai bussato sul telefono di " + core.firstName(core.peerName(peer)), seconds: 2.5).show()
+                return
+            }
+            core.alert(core.peerName(peer) + " non è in rete: la bussata arriva solo a chi ha il Mac acceso o il telefono collegato.")
             return
         }
         if let l = lastKnockSent[peer], Date().timeIntervalSince(l) < 10 { return }

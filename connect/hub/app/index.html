@@ -19,6 +19,7 @@
   <button id="back" class="icon" hidden aria-label="Indietro">‹</button>
   <h1 id="title">Hyper<b>+</b></h1>
   <span id="net" class="net" hidden>fuori studio</span>
+  <button id="b-knock" class="ring" hidden aria-label="Bussa">✊</button>
   <button id="b-ring" class="ring" hidden aria-label="Chiama">🔔 Chiama</button>
 </header>
 
@@ -57,7 +58,7 @@
 </main>
 
 <main id="list" hidden>
-  <div class="toprow"><button id="b-new" class="newmsg">✎  Nuovo messaggio</button><button id="b-tools" class="newmsg">📐  Strumenti</button></div>
+  <div class="toprow"><button id="b-new" class="newmsg">✎  Nuovo</button><button id="b-perme" class="newmsg">🎯  Per me</button><button id="b-tools" class="newmsg">📐  Strumenti</button></div>
   <ul id="convs"></ul>
   <p class="empty" id="no-convs" hidden>Nessuna conversazione per ora.</p>
   <footer class="foot"><button id="b-settings" class="link">Impostazioni</button></footer>
@@ -71,16 +72,26 @@
 
 <main id="chat" hidden>
   <ol id="msgs"></ol>
+  <div id="quote-bar" class="quote-bar" hidden><span id="quote-text"></span><button type="button" id="quote-x" aria-label="Annulla la risposta">✕</button></div>
+  <div id="rec" class="rec" hidden>● Registro <span id="rec-t">0:00</span> · rilascia per mandare</div>
   <form id="composer">
     <button type="button" id="b-attach" class="att" aria-label="Foto, video e file">＋</button>
     <input type="file" id="pick" multiple hidden>
     <textarea id="text" rows="1" placeholder="Messaggio" enterkeyhint="send"></textarea>
+    <button type="button" id="b-mic" class="att mic" aria-label="Tieni premuto per una nota vocale">🎙</button>
     <button id="b-send" class="p" aria-label="Invia">↑</button>
   </form>
+  <div id="sheet" class="sheet" hidden></div>
   <p class="offline-note" id="chat-off" hidden>Fuori dallo studio puoi leggere i messaggi arrivati con le notifiche. Per rispondere torna in studio.</p>
 </main>
 
 <main id="tools" hidden></main>
+
+<main id="perme" hidden>
+  <ul id="perme-list" class="perme"></ul>
+  <p class="empty" id="perme-empty" hidden>Niente che aspetti te. 👌</p>
+  <p class="note" id="perme-off" hidden>Fuori dallo studio si vede solo quello già arrivato su questo telefono.</p>
+</main>
 
 <main id="settings" hidden>
   <section>

@@ -1448,7 +1448,7 @@ final class AppCore {
             if c.kind == .group { h.group = store.groups[c.id] }
             deliver(QueuedSend(id: UUID().uuidString, peerId: p, header: h, filePath: nil, convKey: c.key, itemId: msgId))
         }
-        Connect.shared.forward(c, id: msgId, kind: "text", text: t, date: now)   // solo se qualcuno ha un telefono collegato
+        Connect.shared.forward(c, id: msgId, kind: "text", text: t, date: now, replyTo: replyTo, quote: quote, quoteOf: quoteOf)   // solo se qualcuno ha un telefono collegato
         changed()
     }
 
@@ -1661,6 +1661,9 @@ final class AppCore {
 
     /// Applica l'operazione qui e la manda agli altri della conversazione. Chi non ha ancora ricevuto
     /// il messaggio originale (ancora in coda) riceve direttamente la versione aggiornata.
+    /// Vero mentre si applica un'operazione arrivata dal mio telefono: il Hub ce l'ha già, non si rimanda.
+    private var applyingFromPhone = false
+
     private func sendMessageOp(_ type: String, _ itemId: String, in c: ConvRef, _ fill: (inout WireHeader) -> Void) {
         guard let item = store.history[c.key]?.first(where: { $0.id == itemId }) else { return }
         if !["pin", "react", "task", "ack"].contains(type) && !(item.outgoing && item.fromId == myId) { return }   // modifica/elimina solo l'autore
@@ -1689,7 +1692,56 @@ final class AppCore {
         for p in recipients(for: c) where !pendingOriginal.contains(p) {
             deliver(QueuedSend(id: UUID().uuidString, peerId: p, header: h, filePath: nil, convKey: c.key, itemId: ""))
         }
+        // ai telefoni: le stesse operazioni (l'unione diventa modifica del primo ed eliminazione degli altri)
+        if !applyingFromPhone {
+            switch type {
+            case "edit", "react": Connect.shared.forwardUpdate(c, op: type, ref: itemId, text: h.text, on: h.pin ?? false)
+            case "delete": Connect.shared.forwardUpdate(c, op: "delete", ref: itemId)
+            case "pin", "askack", "ack": Connect.shared.forwardUpdate(c, op: type, ref: itemId, on: h.pin ?? false)
+            case "merge":
+                Connect.shared.forwardUpdate(c, op: "edit", ref: itemId, text: h.text)
+                for g in h.ids ?? [] { Connect.shared.forwardUpdate(c, op: "delete", ref: g) }
+            default: break
+            }
+        }
         changed()
+    }
+
+    /// Operazione fatta su un telefono (dal Hub). Dal mio telefono: la applico come se l'avessi fatta qui, così arriva
+    /// anche ai Mac in rete; da un collega: come un'operazione arrivata dal suo Mac.
+    func connectIncomingUpdate(conv: String, from: String, fromName: String, op: String, ref: String, text: String?, on: Bool) {
+        guard ["edit", "delete", "react", "pin", "ack"].contains(op), let c = connectConv(conv) else { return }
+        if from == myId {
+            applyingFromPhone = true
+            defer { applyingFromPhone = false }
+            switch op {
+            case "edit": if let t = text { editMessage(ref, in: c, text: t) }
+            case "delete": deleteMessage(ref, in: c)
+            case "react":
+                guard let e = text, AppCore.reactionEmoji.contains(e),
+                      let item = store.history[c.key]?.first(where: { $0.id == ref }) else { return }
+                if (item.reactions?[e]?.contains(myId) ?? false) != on { sendMessageOp("react", ref, in: c) { h in h.text = e; h.pin = on } }
+            case "pin": setPinned(ref, in: c, on)
+            case "ack": sendAck(ref, in: c)
+            default: break
+            }
+            return
+        }
+        var h = WireHeader(type: op, fromId: from, fromName: fromName.isEmpty ? peerName(from) : fromName)
+        h.conv = c
+        h.msgId = ref
+        h.text = text
+        h.pin = on
+        if c.kind == .group { h.group = store.groups[c.id] }
+        handle(h)
+    }
+
+    /// Bussata dal telefono di un collega: come quella dal suo Mac.
+    func connectIncomingKnock(conv: String, from: String, fromName: String, date: Date) {
+        guard Date().timeIntervalSince(date) < 120 else { return }
+        var h = WireHeader(type: "knock", fromId: from, fromName: fromName.isEmpty ? peerName(from) : fromName)
+        h.conv = ConvRef(kind: .direct, id: from)
+        handle(h)
     }
 
     private func applyMessageOp(_ h: WireHeader) {
@@ -1834,7 +1886,8 @@ final class AppCore {
             deliver(QueuedSend(id: UUID().uuidString, peerId: p, header: h, filePath: url.path, convKey: c.key, itemId: msgId))
         }
         // al Hub solo nome e dimensione: il file resta qui e sale solo se un telefono lo chiede
-        if !spoiler { Connect.shared.forward(c, id: msgId, kind: "file", fileName: url.lastPathComponent, fileSize: size, date: now) }
+        if !spoiler { Connect.shared.forward(c, id: msgId, kind: "file", fileName: url.lastPathComponent, fileSize: size, date: now,
+                                             replyTo: replyTo, quote: quote, quoteOf: quoteOf) }
         changed()
     }
 
@@ -2604,7 +2657,8 @@ extension AppCore {
         receiveRing(h)
     }
 
-    func connectIncomingText(id: String, conv: String, from: String, fromName: String, date: Date, text: String) {
+    func connectIncomingText(id: String, conv: String, from: String, fromName: String, date: Date, text: String,
+                             quote: String? = nil, quoteOf: String? = nil) {
         if conv.hasPrefix("m:") {
             guard from == myId else { return }
             notify(title: "📱 Dal tuo telefono", body: text, convKey: "", filePath: nil)
@@ -2620,6 +2674,8 @@ extension AppCore {
             var item = ChatItem(id: id, date: date, fromId: myId, fromName: myName, text: text,
                                 fileName: nil, filePath: nil, fileSize: nil, outgoing: true)
             item.total = rcpts.count
+            item.quote = quote
+            item.quoteOf = quote == nil ? nil : quoteOf
             append(item, to: c)
             for p in rcpts {
                 var h = WireHeader(type: "text", fromId: myId, fromName: myName)
@@ -2627,6 +2683,8 @@ extension AppCore {
                 h.msgId = id
                 h.text = text
                 h.date = date
+                h.quote = item.quote
+                h.quoteOf = item.quoteOf
                 if c.kind == .group { h.group = store.groups[c.id] }
                 deliver(QueuedSend(id: UUID().uuidString, peerId: p, header: h, filePath: nil, convKey: c.key, itemId: id))
             }
@@ -2638,6 +2696,8 @@ extension AppCore {
         h.msgId = id
         h.text = text
         h.date = date
+        h.quote = quote
+        h.quoteOf = quote == nil ? nil : quoteOf
         handle(h)
     }
 

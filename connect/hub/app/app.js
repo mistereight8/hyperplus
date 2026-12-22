@@ -9,12 +9,13 @@
 
   // ---------- Viste ----------
   function show(view, title, back) {
-    ["setup", "list", "chat", "settings", "people", "tools"].forEach((v) => { $(v).hidden = v !== view; });
+    ["setup", "list", "chat", "settings", "people", "tools", "perme"].forEach((v) => { $(v).hidden = v !== view; });
     S.view = view;
     $("title").innerHTML = "";
     if (title) $("title").textContent = title; else $("title").innerHTML = "Hyper<b>+</b>";
     $("back").hidden = !back;
     $("b-ring").hidden = true;
+    $("b-knock").hidden = true;
   }
   function setupStep(step) {
     show("setup");
@@ -230,6 +231,8 @@
     const c = S.convs.find((x) => x.conv === conv) || { conv };
     show("chat", convTitle(c), true);
     $("b-ring").hidden = conv.startsWith("m:");
+    $("b-knock").hidden = !conv.startsWith("d:");
+    clearQuote();
     $("msgs").innerHTML = "";
     await loadChat(true);
     clearInterval(S.timer);
@@ -273,6 +276,32 @@
   const fmtDay = (ms) => new Date(ms).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
   const fmtSize = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
 
+  // Aggiornamenti (modifica, eliminazione, reazioni, fissati, "Ricevuto"): si applicano nell'ordine delle sequenze.
+  function applyUpdates(msgs) {
+    const byId = new Map(), list = [];
+    for (const m of msgs) {
+      if (m.kind !== "update") { const c = Object.assign({}, m, { reactions: {}, ackBy: [] }); byId.set(m.id, c); list.push(c); continue; }
+      const t = byId.get(m.ref);
+      if (!t) continue;
+      switch (m.op) {
+        case "edit": if (m.from === t.from && !t.deleted) { t.text = m.text; t.edited = true; } break;
+        case "delete": if (m.from === t.from) { t.deleted = true; t.text = ""; t.file = null; } break;
+        case "react": {
+          const r = (t.reactions[m.text] || []).filter((x) => x !== m.from);
+          if (m.on) r.push(m.from);
+          if (r.length) t.reactions[m.text] = r; else delete t.reactions[m.text];
+          break;
+        }
+        case "pin": t.pinned = !!m.on; break;
+        case "askack": if (m.from === t.from) t.askAck = !!m.on; break;
+        case "ack": if (m.from !== t.from && !t.ackBy.includes(m.from)) t.ackBy.push(m.from); break;
+      }
+    }
+    return list;
+  }
+  const REACT = ["👍", "✅", "👀", "❤️", "😂", "🙏", "🔥", "🎉"];
+  const emojiShow = (e) => (e === "nutria" ? "🦫" : e);
+
   function renderMsgs(msgs, pushed, scroll) {
     const ol = $("msgs");
     const atBottom = ol.lastElementChild ? (innerHeight + scrollY >= document.body.scrollHeight - 80) : true;
@@ -286,21 +315,62 @@
       ol.appendChild(li);
       return li;
     };
-    msgs.forEach((m) => {
+    const list = applyUpdates(msgs);
+    S.view_msgs = new Map(list.map((m) => [m.id, m]));
+    const conv = S.convs.find((x) => x.conv === S.open) || {};
+    const others = (conv.members || []).filter((x) => x !== S.me);
+    list.forEach((m) => {
       const mine = m.from === S.me;
       if (m.kind === "ring" || m.kind === "knock") {
-        add(m, "sys").textContent = (m.kind === "ring" ? "📞 " : "✊ ") + (mine ? "Hai chiamato" : (m.fromName || "") + (m.kind === "ring" ? " ha chiamato" : " ha bussato")) + " · " + fmtTime(m.date);
+        add(m, "sys").textContent = (m.kind === "ring" ? "📞 " : "✊ ") + (mine ? (m.kind === "ring" ? "Hai chiamato" : "Hai bussato") : (m.fromName || "") + (m.kind === "ring" ? " ha chiamato" : " ha bussato")) + " · " + fmtTime(m.date);
         return;
       }
-      const li = add(m, mine ? "me" : "");
-      const who = document.createElement("span"); who.className = "who"; who.textContent = m.fromName || S.persons[m.from] || "";
+      const li = add(m, (mine ? "me" : "") + (m.deleted ? " del" : ""));
+      li.dataset.id = m.id;
+      const who = document.createElement("span"); who.className = "who"; who.textContent = (m.pinned ? "📌 " : "") + (m.fromName || S.persons[m.from] || "");
       li.appendChild(who);
-      if (m.kind === "file" && m.file) {
-        const a = document.createElement("a");
-        a.href = "#"; a.textContent = "📎 " + m.file.name + " · " + fmtSize(m.file.size || 0);
-        a.onclick = (e) => { e.preventDefault(); download(m, a); };
-        li.appendChild(a);
-      } else li.appendChild(document.createTextNode(m.text || ""));
+      if (m.deleted) { li.appendChild(document.createTextNode("Messaggio eliminato")); }
+      else {
+        if (m.quote) {
+          const q = document.createElement("span"); q.className = "q"; q.textContent = "“" + m.quote + "”";
+          q.onclick = (e) => { e.stopPropagation(); const t = ol.querySelector('li[data-id="' + m.quoteOf + '"]'); if (t) t.scrollIntoView({ block: "center", behavior: "smooth" }); };
+          li.appendChild(q);
+        }
+        if (m.kind === "file" && m.file) {
+          const a = document.createElement("a");
+          const voice = /^Nota vocale/.test(m.file.name);
+          a.href = "#"; a.textContent = (voice ? "🎙 " : "📎 ") + m.file.name + " · " + fmtSize(m.file.size || 0);
+          a.onclick = (e) => { e.preventDefault(); e.stopPropagation(); download(m, a); };
+          li.appendChild(a);
+        } else li.appendChild(document.createTextNode(m.text || ""));
+        if (m.edited) { const ed = document.createElement("span"); ed.className = "ed"; ed.textContent = " (modificato)"; li.appendChild(ed); }
+        const rk = Object.keys(m.reactions);
+        if (rk.length) {
+          const row = document.createElement("span"); row.className = "rx";
+          rk.forEach((e) => {
+            const b = document.createElement("button"); b.type = "button";
+            const minev = m.reactions[e].includes(S.me);
+            b.className = minev ? "on" : ""; b.textContent = emojiShow(e) + " " + m.reactions[e].length;
+            b.onclick = (ev) => { ev.stopPropagation(); update(m, "react", e, !minev); };
+            row.appendChild(b);
+          });
+          li.appendChild(row);
+        }
+        if (m.askAck) {
+          const ak = document.createElement("span"); ak.className = "ack";
+          if (mine) {
+            const n = m.ackBy.length, tot = others.length || n;
+            ak.textContent = n >= tot && tot > 0 ? "✓ Ricevuto da tutti" : "Ricevuto " + n + "/" + tot;
+          } else if (m.ackBy.includes(S.me)) ak.textContent = "✓ Ricevuto";
+          else {
+            const b = document.createElement("button"); b.type = "button"; b.className = "ackb"; b.textContent = "✓ Ricevuto";
+            b.onclick = (ev) => { ev.stopPropagation(); update(m, "ack", "", true); };
+            ak.appendChild(b);
+          }
+          li.appendChild(ak);
+        }
+        li.onclick = () => sheet(m);
+      }
       const tm = document.createElement("span"); tm.className = "tm"; tm.textContent = fmtTime(m.date);
       li.appendChild(tm);
     });
@@ -312,6 +382,52 @@
     });
     if (scroll || atBottom) scrollTo(0, document.body.scrollHeight);
   }
+
+  // ---------- Azioni su un messaggio ----------
+  async function update(m, op, text, on) {
+    if (!S.online) { alert("Si può fare solo in studio."); return; }
+    try {
+      await apiJSON("POST", "/v1/send", { id: crypto.randomUUID(), conv: S.open, kind: "update", op, ref: m.id, text: text || "", on: !!on, date: Date.now() });
+      await loadChat(false);
+    } catch (e) { alert(e.message === "Failed to fetch" ? "Non riuscito: devi essere in studio." : e.message); }
+  }
+
+  function closeSheet() { const s = $("sheet"); s.hidden = true; s.innerHTML = ""; }
+  function sheet(m) {
+    const mine = m.from === S.me;
+    const s = $("sheet");
+    s.innerHTML = "";
+    const box = document.createElement("div"); box.className = "box";
+    const row = document.createElement("div"); row.className = "rxrow";
+    REACT.forEach((e) => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = e;
+      const on = (m.reactions[e] || []).includes(S.me);
+      if (on) b.className = "on";
+      b.onclick = () => { closeSheet(); update(m, "react", e, !on); };
+      row.appendChild(b);
+    });
+    box.appendChild(row);
+    const act = (label, fn, cls) => { const b = document.createElement("button"); b.type = "button"; b.textContent = label; if (cls) b.className = cls; b.onclick = () => { closeSheet(); fn(); }; box.appendChild(b); };
+    act("↩︎  Rispondi", () => startQuote(m));
+    if (m.askAck && !mine && !m.ackBy.includes(S.me)) act("✓  Ricevuto", () => update(m, "ack", "", true));
+    if (mine && m.kind === "text") act(m.askAck ? "Non chiedere più «Ricevuto»" : "Chiedi conferma «Ricevuto»", () => update(m, "askack", "", !m.askAck));
+    act(m.pinned ? "Togli dai fissati" : "📌  Fissa in alto", () => update(m, "pin", "", !m.pinned));
+    if (m.text) act("Copia", () => navigator.clipboard && navigator.clipboard.writeText(m.text).catch(() => {}));
+    if (mine && m.kind === "text") act("✎  Modifica", () => { const t = prompt("Modifica il messaggio", m.text || ""); if (t && t.trim() && t.trim() !== m.text) update(m, "edit", t.trim(), false); });
+    if (mine) act("Elimina per tutti", () => { if (confirm("Eliminare il messaggio per tutti?")) update(m, "delete", "", false); }, "danger");
+    act("Annulla", () => {}, "link");
+    s.appendChild(box);
+    s.hidden = false;
+    s.onclick = (e) => { if (e.target === s) closeSheet(); };
+  }
+
+  function startQuote(m) {
+    S.quote = { id: m.id, text: (m.text || (m.file ? m.file.name : "")).slice(0, 160) };
+    $("quote-text").textContent = "“" + S.quote.text + "”";
+    $("quote-bar").hidden = false;
+    $("text").focus();
+  }
+  function clearQuote() { S.quote = null; $("quote-bar").hidden = true; }
 
   // Gli allegati restano sul Mac di chi li manda: il Hub glielo chiede solo ora, e lo tiene al massimo 24 ore.
   async function download(m, a) {
@@ -348,10 +464,15 @@
     $("text").value = ""; grow();
     const li = document.createElement("li"); li.className = "me pending"; li.textContent = text; $("msgs").appendChild(li);
     scrollTo(0, document.body.scrollHeight);
+    const q = S.quote;
+    clearQuote();
     try {
-      await apiJSON("POST", "/v1/send", { id: crypto.randomUUID(), conv: S.open, text, date: Date.now() });
+      const body = { id: crypto.randomUUID(), conv: S.open, text, date: Date.now() };
+      if (q) { body.quote = q.text; body.quoteOf = q.id; }
+      await apiJSON("POST", "/v1/send", body);
       await loadChat(true);
     } catch (err) {
+      if (q) startQuote({ id: q.id, text: q.text });
       li.remove(); $("text").value = text; grow();
       alert(err.message === "Failed to fetch" ? "Non inviato: per rispondere devi essere in studio." : err.message);
     }
@@ -366,6 +487,74 @@
       await apiJSON("POST", "/v1/send", { id: crypto.randomUUID(), conv: S.open, kind: "ring", date: Date.now() });
       await loadChat(true);
     } catch (e) { alert(e.message === "Failed to fetch" ? "Chiamata non partita: devi essere in studio." : e.message); }
+  }
+
+  // Bussata: sulla scrivania del collega compare l'avviso con il doppio colpo (o la notifica sul suo telefono).
+  async function knock() {
+    if (!S.open || !S.open.startsWith("d:")) return;
+    if (!S.online) { alert("Si bussa solo dallo studio."); return; }
+    try {
+      await apiJSON("POST", "/v1/send", { id: crypto.randomUUID(), conv: S.open, kind: "knock", date: Date.now() });
+      await loadChat(true);
+    } catch (e) { alert(e.message === "Failed to fetch" ? "Non riuscito: devi essere in studio." : e.message); }
+  }
+
+  // Note vocali: tieni premuto il microfono, rilascia per mandare (al massimo 2 minuti). Viaggiano come un allegato.
+  const VOICE = { rec: null, chunks: [], start: 0, timer: null, stream: null, cancel: false };
+  function voiceType() {
+    if (!window.MediaRecorder) return null;
+    for (const t of ["audio/mp4", "audio/aac", "audio/webm;codecs=opus", "audio/webm"]) if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) return t;
+    return "";
+  }
+  async function voiceStart(e) {
+    e.preventDefault();
+    if (!S.open) return;
+    if (!S.online) { alert("Le note vocali si mandano solo in studio."); return; }
+    const type = voiceType();
+    if (type === null || !navigator.mediaDevices) { alert("Questo telefono non registra audio dal browser."); return; }
+    try {
+      VOICE.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (_) { alert("Microfono non consentito: attivalo nelle impostazioni del telefono per Hyper+."); return; }
+    VOICE.chunks = []; VOICE.cancel = false;
+    VOICE.rec = new MediaRecorder(VOICE.stream, type ? { mimeType: type } : undefined);
+    VOICE.rec.ondataavailable = (ev) => { if (ev.data && ev.data.size) VOICE.chunks.push(ev.data); };
+    VOICE.rec.onstop = voiceSend;
+    VOICE.rec.start();
+    VOICE.start = Date.now();
+    $("rec").hidden = false;
+    $("b-mic").classList.add("on");
+    const tick = () => { const s = Math.floor((Date.now() - VOICE.start) / 1000); $("rec-t").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); if (s >= 120) voiceStop(); };
+    tick(); VOICE.timer = setInterval(tick, 250);
+  }
+  function voiceStop(cancel) {
+    if (!VOICE.rec || VOICE.rec.state === "inactive") return;
+    VOICE.cancel = !!cancel;
+    clearInterval(VOICE.timer);
+    VOICE.rec.stop();
+    VOICE.stream.getTracks().forEach((t) => t.stop());
+    $("rec").hidden = true;
+    $("b-mic").classList.remove("on");
+  }
+  async function voiceSend() {
+    const dur = Date.now() - VOICE.start;
+    if (VOICE.cancel || dur < 800 || !VOICE.chunks.length) return;
+    const type = VOICE.rec.mimeType || "audio/mp4";
+    const ext = /webm/.test(type) ? "webm" : "m4a";
+    const blob = new Blob(VOICE.chunks, { type });
+    const d = new Date(), p2 = (n) => String(n).padStart(2, "0");
+    const name = "Nota vocale " + d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + " " + p2(d.getHours()) + "-" + p2(d.getMinutes()) + "-" + p2(d.getSeconds()) + "." + ext;
+    const li = document.createElement("li"); li.className = "me pending"; li.textContent = "🎙 " + name + " · invio…";
+    $("msgs").appendChild(li); scrollTo(0, document.body.scrollHeight);
+    try {
+      const path = "/v1/upload?conv=" + encodeURIComponent(S.open) + "&id=" + crypto.randomUUID() + "&name=" + encodeURIComponent(name);
+      const r = await HP.signedUpload("", S.dev.id, S.key, path, blob);
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Errore " + r.status);
+      li.remove();
+      await loadChat(true);
+    } catch (e) {
+      li.textContent = "🎙 " + name + " · non inviata";
+      alert(e.message === "Failed to fetch" ? "Non inviata: devi essere in studio." : e.message);
+    }
   }
 
   // Foto, video e file dal telefono: passano dal NAS solo finché i Mac non li scaricano.
@@ -393,6 +582,49 @@
   }
 
   function grow() { const t = $("text"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 140) + "px"; }
+
+  // ---------- Per me: "Ricevuto" da dare, menzioni, chiamate e bussate degli ultimi giorni ----------
+  async function perMe() {
+    S.open = null;
+    clearInterval(S.timer);
+    show("perme", "Per me", true);
+    const ul = $("perme-list");
+    ul.innerHTML = '<li class="note">Cerco…</li>';
+    const first = (S.persons[S.me] || "").split(/\s+/)[0].toLowerCase();
+    const since = Date.now() - 7 * 86400000;
+    const rows = [];
+    for (const c of S.convs) {
+      if (c.conv.startsWith("m:")) continue;
+      let msgs = await HP.range("msgs", [c.conv, Math.max(0, c.lastSeq - 120)], [c.conv, Infinity]).catch(() => []);
+      if (S.online) {
+        try {
+          const last = msgs.length ? msgs[msgs.length - 1].seq : Math.max(0, c.lastSeq - 120);
+          const out = await apiJSON("GET", "/v1/messages?conv=" + encodeURIComponent(c.conv) + "&after=" + last);
+          if (out.messages.length) { await HP.putAll("msgs", out.messages); msgs = msgs.concat(out.messages); }
+        } catch (_) {}
+      }
+      for (const m of applyUpdates(msgs)) {
+        if (m.from === S.me || m.deleted || (m.date || 0) < since) continue;
+        let what = "";
+        if (m.askAck && !m.ackBy.includes(S.me)) what = "aspetta il tuo «Ricevuto»";
+        else if (m.kind === "text" && first && (m.text || "").toLowerCase().includes("@" + first)) what = "ti ha menzionato";
+        else if ((m.kind === "ring" || m.kind === "knock") && Date.now() - m.date < 86400000) what = m.kind === "ring" ? "ti ha chiamato" : "ti ha bussato";
+        if (what) rows.push({ c, m, what });
+      }
+    }
+    rows.sort((a, b) => b.m.date - a.m.date);
+    ul.innerHTML = "";
+    rows.slice(0, 60).forEach(({ c, m, what }) => {
+      const li = document.createElement("li");
+      li.innerHTML = '<div class="cv"><b></b><span></span></div>';
+      li.querySelector("b").textContent = (m.fromName || S.persons[m.from] || "") + " " + what;
+      li.querySelector("span").textContent = convTitle(c) + " · " + fmtTime(m.date) + (m.text ? " · " + m.text : "");
+      li.onclick = () => openConv(c.conv);
+      ul.appendChild(li);
+    });
+    $("perme-empty").hidden = rows.length > 0;
+    $("perme-off").hidden = S.online;
+  }
 
   // ---------- Strumenti (Hyper+ Tools): tutto sul telefono, anche senza rete e senza collegamento ----------
   function tools() {
@@ -434,10 +666,18 @@
   $("b-unpair").onclick = () => { if (confirm("Scollegare questo telefono? Chiedi poi al Mac di revocarlo dall'elenco dei dispositivi.")) forget(); };
   $("back").onclick = back;
   $("b-tools").onclick = tools;
+  $("b-perme").onclick = perMe;
   document.querySelectorAll(".b-tools-free").forEach((b) => { b.onclick = tools; });
   $("composer").onsubmit = send;
   $("b-attach").onclick = () => $("pick").click();
   $("b-ring").onclick = ring;
+  $("b-knock").onclick = knock;
+  $("quote-x").onclick = clearQuote;
+  $("b-mic").addEventListener("pointerdown", voiceStart);
+  $("b-mic").addEventListener("pointerup", () => voiceStop(false));
+  $("b-mic").addEventListener("pointercancel", () => voiceStop(true));
+  $("b-mic").addEventListener("pointerleave", () => voiceStop(false));
+  $("b-mic").addEventListener("contextmenu", (e) => e.preventDefault());
   $("pick").onchange = attach;
   $("text").addEventListener("input", grow);
   $("text").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !isIOS && !isAndroid) send(e); });

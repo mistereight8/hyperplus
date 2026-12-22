@@ -130,3 +130,29 @@ input#code { width: 100%; font: 600 34px/1 ui-monospace, Menlo, monospace; lette
 .ht-more ul { padding-left: 18px; }
 .ht-more code { font: 13px ui-monospace, Menlo, monospace; color: var(--fg); }
 .ht-btns { display: flex; flex-wrap: wrap; align-items: center; }
+/* ---------- Azioni sui messaggi, citazioni, note vocali ---------- */
+#msgs li.del { font-style: italic; opacity: .6; }
+#msgs li .q { display: block; font-size: 13px; opacity: .75; border-left: 2px solid currentColor; padding-left: 8px; margin: 2px 0 4px; }
+#msgs li .ed { font-size: 12px; opacity: .6; }
+#msgs li .rx { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+#msgs li .rx button { margin: 0; padding: 2px 8px; font-size: 13px; border-radius: 12px; background: var(--bg); color: var(--fg); border: 1px solid var(--line); }
+#msgs li .rx button.on { border-color: var(--acc); }
+#msgs li .ack { display: block; font-size: 12px; font-weight: 600; margin-top: 4px; opacity: .85; }
+#msgs li .ackb { margin: 2px 0 0; padding: 4px 10px; font-size: 13px; border-radius: 12px; background: var(--acc); color: #fff; }
+.sheet { position: fixed; inset: 0; z-index: 5; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; }
+.sheet .box { width: 100%; background: var(--bg); border-radius: 16px 16px 0 0; padding: 12px 16px calc(var(--safe-b) + 12px); display: flex; flex-direction: column; }
+.sheet .box > button { margin: 4px 0; text-align: left; background: var(--card); }
+.sheet .box > button.danger { color: #ff3b30; border: 0; }
+.sheet .box > button.link { text-align: center; background: none; color: var(--acc); }
+.sheet .rxrow { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.sheet .rxrow button { margin: 0; padding: 6px; font-size: 24px; background: none; border-radius: 10px; }
+.sheet .rxrow button.on { background: var(--card); }
+.quote-bar { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--mut); border-left: 2px solid var(--acc); padding: 4px 8px; margin: 4px 0; }
+.quote-bar span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.quote-bar button { margin: 0; padding: 4px 8px; background: none; color: var(--mut); }
+.rec { color: #ff3b30; font-size: 14px; font-weight: 600; text-align: center; padding: 4px; }
+.mic { touch-action: none; user-select: none; -webkit-user-select: none; }
+.mic.on { background: #ff3b30; color: #fff; }
+.toprow .newmsg { padding: 10px 8px; font-size: 15px; }
+.perme { list-style: none; margin: 0; padding: 0; }
+.perme li { padding: 12px 2px; border-bottom: .5px solid var(--line); }

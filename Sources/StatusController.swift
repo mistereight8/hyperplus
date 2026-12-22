@@ -612,11 +612,15 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
 
         let unread = core.store.unread.count
         menu.addItem(action(unread > 0 ? "Apri chat (\(unread) da leggere)" : "Apri chat", #selector(openChat), key: "o"))
+        let forMe = PerMe.count
+        menu.addItem(action(forMe > 0 ? "🎯  Per me (\(forMe))" : "🎯  Per me", #selector(showPerMe), key: ""))
         menu.addItem(action("Invia file…", #selector(sendFilePanel), key: ""))
         if core.isSP { menu.addItem(action("Pratiche", #selector(openPratiche), key: "")) }
         menu.addItem(action("Da fare", #selector(openTodo), key: ""))
         menu.addItem(action("📡  Radar dello studio", #selector(showRadar), key: ""))
-        menu.addItem(action("∑  Hyper+ Tools", #selector(showTools), key: ""))
+        let tools = action("Hyper+ Tools", #selector(showTools), key: "")
+        tools.image = GlyphButton.image(.tools)
+        menu.addItem(tools)
         menu.addItem(finestreMenuItem())
         menu.addItem(connectMenuItem())
         let feste = action("Temi delle ricorrenze" + (Ricorrenze.active.map { " (oggi: " + $0.nome + ")" } ?? ""), #selector(toggleFeste), key: "")
@@ -889,6 +893,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
     @objc private func finestrePermesso() { Finestre.shared.openPrivacy() }
     @objc private func toggleFinestreScorciatoie() { Finestre.shared.scorciatoie = !Finestre.shared.scorciatoie }
     @objc private func toggleFinestreTrascina() { Finestre.shared.trascina = !Finestre.shared.trascina }
+    @objc private func showPerMe() { PerMeWindow.shared.show() }
     @objc private func showTools() { HyperToolsWindow.show(fromConv: ChatWindowController.shared.visibleConvKey) }
     @objc private func showHandoff() { HandoffWindow.show() }
 

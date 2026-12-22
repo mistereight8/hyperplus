@@ -23,6 +23,14 @@ final class GlyphButton: NSView {
 
     deinit { tick?.invalidate() }
 
+    /// Per i menu: tratto pieno, senza effetti di passaggio.
+    private var solid = false
+    static func image(_ k: Kind, size: CGFloat = 16) -> NSImage {
+        let v = GlyphButton(k, frame: NSRect(x: 0, y: 0, width: size, height: size))
+        v.solid = true
+        return NSImage(size: v.bounds.size, flipped: false) { _ in v.draw(v.bounds); return true }
+    }
+
     // L'orologio segna l'ora vera: si ridisegna a ogni minuto solo mentre è in una finestra.
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -63,7 +71,7 @@ final class GlyphButton: NSView {
             let yy = y + lift
             return NSPoint(x: ox + x * k, y: flipped ? oy + yy * k : oy + side - yy * k)
         }
-        let ink = hover ? Style.ink : Style.muted
+        let ink = hover || solid ? Style.ink : Style.muted
         let lw = max(1, 1.25 * k)
         func stroke(_ p: NSBezierPath, _ c: NSColor, width: CGFloat? = nil) {
             p.lineWidth = width ?? lw

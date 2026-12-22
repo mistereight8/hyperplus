@@ -623,7 +623,16 @@ type forwardIn struct {
 	Text     string   `json:"text"`
 	File     *FileRef `json:"file"`
 	Date     int64    `json:"date"`
+	ReplyTo  string   `json:"replyTo"`
+	Quote    string   `json:"quote"`
+	QuoteOf  string   `json:"quoteOf"`
+	Op       string   `json:"op"`
+	Ref      string   `json:"ref"`
+	On       bool     `json:"on"`
 }
+
+// optRef: id facoltativo (vuoto o UUID valido).
+func optRef(s string) bool { return s == "" || validUUID(s) }
 
 // macForward: il Mac mittente inoltra al Hub ciò che ha inviato in LAN (C2).
 func (h *Hub) macForward(w http.ResponseWriter, r *http.Request, d *Device, body []byte) error {
@@ -660,8 +669,12 @@ func (h *Hub) macForward(w http.ResponseWriter, r *http.Request, d *Device, body
 	if in.File != nil {
 		in.File = &FileRef{Name: clip(in.File.Name, 255), Size: in.File.Size, SHA256: in.File.SHA256}
 	}
+	if !optRef(in.ReplyTo) || !optRef(in.QuoteOf) {
+		return httpErr{400, "riferimento non valido"}
+	}
 	m := Message{ID: in.ID, Conv: in.Conv, From: d.Owner, FromName: clip(in.FromName, 60), Kind: in.Kind, Text: in.Text,
-		File: in.File, Date: in.Date, Via: "mac"}
+		File: in.File, Date: in.Date, Via: "mac", ReplyTo: in.ReplyTo, Quote: clip(in.Quote, 300), QuoteOf: in.QuoteOf,
+		Op: in.Op, Ref: in.Ref, On: in.On}
 	saved, err := h.deliver(m)
 	if err != nil {
 		return err
@@ -822,11 +835,16 @@ func (h *Hub) subscribe(w http.ResponseWriter, r *http.Request, d *Device, body 
 
 func (h *Hub) phoneSend(w http.ResponseWriter, r *http.Request, d *Device, body []byte) error {
 	var in struct {
-		ID   string `json:"id"`
-		Conv string `json:"conv"`
-		Kind string `json:"kind"`
-		Text string `json:"text"`
-		Date int64  `json:"date"`
+		ID      string `json:"id"`
+		Conv    string `json:"conv"`
+		Kind    string `json:"kind"`
+		Text    string `json:"text"`
+		Date    int64  `json:"date"`
+		Quote   string `json:"quote"`
+		QuoteOf string `json:"quoteOf"`
+		Op      string `json:"op"`
+		Ref     string `json:"ref"`
+		On      bool   `json:"on"`
 	}
 	if err := readJSON(r, body, &in); err != nil {
 		return err
@@ -834,15 +852,25 @@ func (h *Hub) phoneSend(w http.ResponseWriter, r *http.Request, d *Device, body 
 	if in.Kind == "" {
 		in.Kind = KindText
 	}
-	// Dal telefono: testo, chiamata ("ti sta cercando") e bussata. I file passano da /v1/upload.
-	if in.Kind != KindText && in.Kind != KindRing && in.Kind != KindKnock {
+	// Dal telefono: testo, chiamata ("ti sta cercando"), bussata e aggiornamenti (modifica, elimina, reazione,
+	// fissa, "Ricevuto"). I file passano da /v1/upload.
+	if in.Kind != KindText && in.Kind != KindRing && in.Kind != KindKnock && in.Kind != KindUpdate {
 		return httpErr{422, "tipo non supportato dal telefono: " + in.Kind}
 	}
-	if in.Kind != KindText {
+	if in.Kind == KindRing || in.Kind == KindKnock {
 		in.Text = ""
 	}
-	if !validUUID(in.ID) || !validConv(in.Conv) || (in.Kind == KindText && strings.TrimSpace(in.Text) == "") || len(in.Text) > 16<<10 {
+	if in.Kind != KindText {
+		in.Quote, in.QuoteOf = "", ""
+	}
+	if in.Kind != KindUpdate {
+		in.Op, in.Ref, in.On = "", "", false
+	}
+	if !validUUID(in.ID) || !validConv(in.Conv) || (in.Kind == KindText && strings.TrimSpace(in.Text) == "") || len(in.Text) > 16<<10 || !optRef(in.QuoteOf) {
 		return httpErr{400, "messaggio non valido"}
+	}
+	if in.Kind == KindUpdate && strings.HasPrefix(in.Conv, "m:") {
+		return httpErr{400, "aggiornamento non valido"}
 	}
 	if in.Kind != KindText && strings.HasPrefix(in.Conv, "m:") {
 		return httpErr{400, "non puoi chiamare il tuo Mac"}
@@ -874,7 +902,8 @@ func (h *Hub) phoneSend(w http.ResponseWriter, r *http.Request, d *Device, body 
 	if in.Date == 0 {
 		in.Date = h.cfg.Now().UnixMilli()
 	}
-	m := Message{ID: in.ID, Conv: in.Conv, From: d.Owner, FromName: name, Kind: in.Kind, Text: in.Text, Date: in.Date, Via: "phone"}
+	m := Message{ID: in.ID, Conv: in.Conv, From: d.Owner, FromName: name, Kind: in.Kind, Text: in.Text, Date: in.Date, Via: "phone",
+		Quote: clip(in.Quote, 300), QuoteOf: in.QuoteOf, Op: in.Op, Ref: in.Ref, On: in.On}
 	saved, err := h.deliver(m)
 	if err != nil {
 		return err
@@ -1135,6 +1164,16 @@ func (h *Hub) phoneUpload(w http.ResponseWriter, r *http.Request, d *Device, _ [
 // deliver salva il messaggio, mette in coda le copie per i Mac e le notifiche per i telefoni.
 func (h *Hub) deliver(m Message) (Message, error) {
 	h.store.mu.Lock()
+	if m.Kind == KindUpdate {
+		if m.Op != "edit" && m.Op != "react" {
+			m.Text = ""
+		}
+		m.File = nil
+		if err := h.store.checkUpdateLocked(m); err != nil {
+			h.store.mu.Unlock()
+			return Message{}, err
+		}
+	}
 	saved, dup, err := h.store.addMessageLocked(m)
 	if err != nil || dup {
 		h.store.mu.Unlock()
@@ -1153,7 +1192,7 @@ func (h *Hub) deliver(m Message) (Message, error) {
 		}
 	}
 	var jobs []pushJob
-	if h.push != nil {
+	if h.push != nil && saved.Kind != KindUpdate { // gli aggiornamenti non suonano
 		for _, p := range members {
 			if p == saved.From {
 				continue
@@ -1282,11 +1321,44 @@ func (s *Store) hasMacLocked(person string) bool {
 func (s *Store) unreadLocked(conv, person string, read int64) int {
 	n := 0
 	for _, m := range s.after(conv, read, 0) {
-		if m.From != person {
+		if m.From != person && m.Kind != KindUpdate {
 			n++
 		}
 	}
 	return n
+}
+
+// checkUpdateLocked: un aggiornamento vale solo su un messaggio della stessa conversazione e, per modifica,
+// eliminazione e richiesta di "Ricevuto", solo se viene dal suo autore.
+func (s *Store) checkUpdateLocked(m Message) error {
+	if !opAllowed(m.Op) || !validUUID(m.Ref) {
+		return httpErr{400, "aggiornamento non valido"}
+	}
+	ref, ok := s.st.Seen[m.Ref]
+	if !ok {
+		return httpErr{404, "messaggio da aggiornare sconosciuto"}
+	}
+	conv, seq := splitRef(ref)
+	if conv != m.Conv || seq < 1 || seq > len(s.msgs[conv]) {
+		return httpErr{400, "il messaggio è in un'altra conversazione"}
+	}
+	t := s.msgs[conv][seq-1]
+	if t.Kind == KindUpdate {
+		return httpErr{400, "non si aggiorna un aggiornamento"}
+	}
+	if opAuthorOnly(m.Op) && t.From != m.From {
+		return httpErr{403, "solo l'autore può farlo"}
+	}
+	if m.Op == "ack" && t.From == m.From {
+		return httpErr{400, "l'autore non conferma il proprio messaggio"}
+	}
+	if m.Op == "react" && !reactionEmoji[m.Text] {
+		return httpErr{422, "reazione non ammessa"}
+	}
+	if m.Op == "edit" && strings.TrimSpace(m.Text) == "" {
+		return httpErr{400, "testo vuoto"}
+	}
+	return nil
 }
 
 func splitRef(ref string) (string, int) {

@@ -356,13 +356,24 @@ final class Connect: NSObject, URLSessionDelegate {
             }
             return
         }
+        if kind == "update" {
+            guard let op = m["op"] as? String, let ref = m["ref"] as? String else { return }
+            AppCore.shared.connectIncomingUpdate(conv: conv, from: from, fromName: name, op: op, ref: ref,
+                                                 text: m["text"] as? String, on: m["on"] as? Bool ?? false)
+            return
+        }
+        if kind == "knock", from != AppCore.shared.myId {
+            AppCore.shared.connectIncomingKnock(conv: conv, from: from, fromName: name, date: date)
+            return
+        }
         let text: String
         switch kind {
         case "ring": text = "📞 Chiamata dal telefono"
         case "knock": text = "✊ Ha bussato dal telefono"
         default: text = m["text"] as? String ?? ""
         }
-        AppCore.shared.connectIncomingText(id: id, conv: conv, from: from, fromName: name, date: date, text: text)
+        AppCore.shared.connectIncomingText(id: id, conv: conv, from: from, fromName: name, date: date, text: text,
+                                           quote: m["quote"] as? String, quoteOf: m["quoteOf"] as? String)
     }
 
     // MARK: - Verso il Hub
@@ -399,14 +410,30 @@ final class Connect: NSObject, URLSessionDelegate {
         }
     }
 
-    func forward(_ c: ConvRef, id: String, kind: String, text: String? = nil, fileName: String? = nil, fileSize: Int64? = nil, date: Date) {
+    func forward(_ c: ConvRef, id: String, kind: String, text: String? = nil, fileName: String? = nil, fileSize: Int64? = nil, date: Date,
+                 replyTo: String? = nil, quote: String? = nil, quoteOf: String? = nil) {
         guard wanted(c) else { return }
         let core = AppCore.shared
         var body: [String: Any] = ["id": id, "conv": hubConv(c), "fromName": core.myName, "kind": kind,
                                    "date": Int64(date.timeIntervalSince1970 * 1000)]
         if let t = text { body["text"] = t }
         if let n = fileName { body["file"] = ["name": n, "size": fileSize ?? 0] }
+        if let r = replyTo { body["replyTo"] = r }
+        if let q = quote, let qo = quoteOf { body["quote"] = String(q.prefix(300)); body["quoteOf"] = qo }
         if c.kind == .group, let g = core.store.groups[c.id] {
+            body["members"] = g.members
+            body["convName"] = g.name
+        }
+        q.async { self.send(body, attempt: 0) }
+    }
+
+    /// Modifica, eliminazione, reazione, fissato, "Ricevuto" su un messaggio: arriva anche ai telefoni.
+    func forwardUpdate(_ c: ConvRef, op: String, ref: String, text: String? = nil, on: Bool = false) {
+        guard wanted(c) else { return }
+        var body: [String: Any] = ["id": UUID().uuidString, "conv": hubConv(c), "fromName": AppCore.shared.myName, "kind": "update",
+                                   "op": op, "ref": ref, "on": on, "date": Int64(Date().timeIntervalSince1970 * 1000)]
+        if let t = text { body["text"] = t }
+        if c.kind == .group, let g = AppCore.shared.store.groups[c.id] {
             body["members"] = g.members
             body["convName"] = g.name
         }
