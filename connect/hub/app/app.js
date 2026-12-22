@@ -9,7 +9,7 @@
 
   // ---------- Viste ----------
   function show(view, title, back) {
-    ["setup", "list", "chat", "settings"].forEach((v) => { $(v).hidden = v !== view; });
+    ["setup", "list", "chat", "settings", "people"].forEach((v) => { $(v).hidden = v !== view; });
     $("title").innerHTML = "";
     if (title) $("title").textContent = title; else $("title").innerHTML = "Hyper<b>+</b>";
     $("back").hidden = !back;
@@ -169,7 +169,7 @@
       const li = document.createElement("li");
       const t = convTitle(c);
       li.innerHTML = '<div class="av"></div><div class="cv"><b></b><span></span></div>';
-      li.querySelector(".av").textContent = c.conv === "all" ? "＋" : c.conv.startsWith("m:") ? "⌘" : initials(t);
+      li.querySelector(".av").textContent = c.conv.startsWith("m:") ? "⌘" : initials(t);
       if (c.conv.startsWith("m:")) li.className = "mine";
       li.querySelector("b").textContent = t;
       const p = c._preview;
@@ -180,6 +180,32 @@
       ul.appendChild(li);
     });
     $("no-convs").hidden = items.length > 0;
+  }
+
+  // ---------- Nuovo messaggio: chat a due con una persona dello studio ----------
+  function directConv(other) { return "d:" + [S.me, other].sort().join("|"); }
+
+  function people() {
+    S.open = null;
+    clearInterval(S.timer);
+    show("people", "Nuovo messaggio", true);
+    const ul = $("people-list");
+    ul.innerHTML = "";
+    const ids = Object.keys(S.persons).filter((id) => id !== S.me)
+      .sort((a, b) => (S.persons[a] || "").localeCompare(S.persons[b] || "", "it"));
+    ids.forEach((id) => {
+      const li = document.createElement("li");
+      li.innerHTML = '<div class="av"></div><div class="cv"><b></b></div>';
+      li.querySelector(".av").textContent = initials(S.persons[id] || "?");
+      li.querySelector("b").textContent = S.persons[id] || id;
+      li.onclick = () => {
+        const conv = directConv(id);
+        if (!S.convs.some((c) => c.conv === conv)) S.convs.push({ conv, tag: "", lastSeq: 0, read: 0, unread: 0, members: [S.me, id].sort(), _unread: 0, _preview: {} });
+        openConv(conv);
+      };
+      ul.appendChild(li);
+    });
+    $("no-people").hidden = ids.length > 0;
   }
 
   async function home() {
@@ -376,6 +402,7 @@
   $("b-skip").onclick = async () => { await HP.set("notifSkip", true); home(); };
   $("b-notif2").onclick = async () => { await enableNotifications(null); settings(); };
   $("b-settings").onclick = settings;
+  $("b-new").onclick = people;
   $("b-unpair").onclick = () => { if (confirm("Scollegare questo telefono? Chiedi poi al Mac di revocarlo dall'elenco dei dispositivi.")) forget(); };
   $("back").onclick = home;
   $("composer").onsubmit = send;

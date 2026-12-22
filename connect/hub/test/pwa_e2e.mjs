@@ -64,7 +64,9 @@ try {
   const id1 = crypto.randomUUID();
   await call(macA, "POST", "/v1/mac/forward", { id: id1, conv, fromName: "Anna", kind: "text", text: "Ciao Giulio 👋 è pronta la tavola?" });
   const cv = await call(phone, "GET", "/v1/convs");
-  check(cv.st === 200 && cv.js.convs[0].unread === 1 && cv.js.persons["mac-anna"] === "Anna", "elenco conversazioni firmato dalla PWA");
+  const mine = cv.js.convs.find((c) => c.conv === conv) || {};
+  check(cv.st === 200 && mine.unread === 1 && cv.js.persons["mac-anna"] === "Anna", "elenco conversazioni firmato dalla PWA");
+  check(cv.js.convs.some((c) => c.conv === "all"), "\"Tutti\" presente anche senza messaggi");
   const ms = await call(phone, "GET", "/v1/messages?conv=" + encodeURIComponent(conv) + "&after=0");
   check(ms.js.messages[0].text === "Ciao Giulio 👋 è pronta la tavola?", "testo con emoji e accenti intatto");
   const sent = await call(phone, "POST", "/v1/send", { id: crypto.randomUUID(), conv, text: "Sì, arrivo", date: Date.now() });

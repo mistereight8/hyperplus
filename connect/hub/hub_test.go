@@ -570,8 +570,9 @@ func TestEndToEnd(t *testing.T) {
 	// --- Il telefono sincronizza ---
 	_, cv := phone.do("GET", "/v1/convs", nil, nil)
 	cs := cv["convs"].([]any)
-	if len(cs) != 1 || cs[0].(map[string]any)["unread"].(float64) != 1 || cs[0].(map[string]any)["tag"] != pl["c"] {
-		t.Fatalf("convs: %v", cv)
+	if len(cs) != 2 || cs[0].(map[string]any)["conv"] != "all" || cs[0].(map[string]any)["lastSeq"].(float64) != 0 ||
+		cs[1].(map[string]any)["unread"].(float64) != 1 || cs[1].(map[string]any)["tag"] != pl["c"] {
+		t.Fatalf("convs (con \"Tutti\" sempre presente): %v", cv)
 	}
 	if cv["persons"].(map[string]any)["mac-anna"] != "Anna" {
 		t.Fatal("nomi delle persone mancanti")
@@ -617,6 +618,22 @@ func TestEndToEnd(t *testing.T) {
 	if st, _ := phone.post("/v1/send", map[string]any{"id": newUUID(), "conv": other, "text": "x"}); st != 403 {
 		t.Fatal("inviato in una conversazione altrui")
 	}
+	// Chat nuova iniziata dal telefono con Luca: arriva al suo Mac.
+	withLuca, _ := ConvID("direct", "", "mac-giulio", "mac-luca")
+	if st, _ := phone.post("/v1/send", map[string]any{"id": newUUID(), "conv": withLuca, "text": "Ciao Luca"}); st != 200 {
+		t.Fatal("chat nuova dal telefono rifiutata")
+	}
+	if evL := inbox(t, macL, 0); len(evL) != 1 || evL[0]["message"].(map[string]any)["text"] != "Ciao Luca" {
+		t.Fatalf("Luca non ha ricevuto la chat nuova: %v", evL)
+	}
+	evs = inbox(t, macG, cursorG)
+	cursorG = int64(evs[len(evs)-1]["cursor"].(float64))
+	// Destinatario inesistente o conversazione scritta male.
+	for _, bad := range []string{"d:mac-giulio|mac-nessuno", "d:mac-luca|mac-giulio"} {
+		if st, _ := phone.post("/v1/send", map[string]any{"id": newUUID(), "conv": bad, "text": "x"}); st != 400 {
+			t.Fatalf("%s accettata", bad)
+		}
+	}
 
 	// --- Letto fino a 1: conferma per id ai Mac ---
 	_, a1 := macA.do("GET", "/v1/mac/inbox?after=0&wait=0", nil, nil)
@@ -629,7 +646,7 @@ func TestEndToEnd(t *testing.T) {
 		t.Fatalf("conferma di lettura: %v", evs)
 	}
 	_, cv = phone.do("GET", "/v1/convs", nil, nil)
-	if cv["convs"].([]any)[0].(map[string]any)["unread"].(float64) != 0 {
+	if findConv(cv, conv)["unread"].(float64) != 0 {
 		t.Fatal("ancora non letto")
 	}
 
@@ -743,12 +760,12 @@ func TestEndToEnd(t *testing.T) {
 
 	// --- Letto sul Mac di Giulio: il telefono non lo conta più ---
 	_, cv = phone.do("GET", "/v1/convs", nil, nil)
-	if cv["convs"].([]any)[0].(map[string]any)["unread"].(float64) != 2 {
+	if findConv(cv, conv)["unread"].(float64) != 2 {
 		t.Fatalf("non letti prima: %v", cv)
 	}
 	macG.post("/v1/mac/read", map[string]any{"ids": []string{fid2}})
 	_, cv = phone.do("GET", "/v1/convs", nil, nil)
-	if cv["convs"].([]any)[0].(map[string]any)["unread"].(float64) != 0 {
+	if findConv(cv, conv)["unread"].(float64) != 0 {
 		t.Fatalf("non letti dopo la lettura sul Mac: %v", cv)
 	}
 
@@ -762,7 +779,7 @@ func TestEndToEnd(t *testing.T) {
 	w.start()
 	macG.srv, macA.srv, phone.srv = w.srv, w.srv, w.srv
 	_, cv = phone.do("GET", "/v1/convs", nil, nil)
-	if c0 := cv["convs"].([]any)[0].(map[string]any); c0["lastSeq"].(float64) != 5 || c0["unread"].(float64) != 1 {
+	if c0 := findConv(cv, conv); c0["lastSeq"].(float64) != 5 || c0["unread"].(float64) != 1 {
 		t.Fatalf("dopo il riavvio: %v", cv)
 	}
 	if st, b := req(phone, "/v1/file?id="+fid); st != 200 || !bytes.Equal(b, data) {
@@ -861,7 +878,7 @@ func TestGroupMembership(t *testing.T) {
 		t.Fatal("membro rifiutato")
 	}
 	_, cv := g.do("GET", "/v1/convs", nil, nil)
-	if c0 := cv["convs"].([]any)[0].(map[string]any); c0["name"] != "Progetto JLR" {
+	if c0 := findConv(cv, conv); c0["name"] != "Progetto JLR" {
 		t.Fatalf("nome del gruppo: %v", c0)
 	}
 	// "all": tutte le persone con un Mac associato.
@@ -1097,4 +1114,14 @@ func TestSwiftSignature(t *testing.T) {
 	if VerifySig(pk, msg, sig) {
 		t.Fatal("messaggio alterato accettato")
 	}
+}
+
+// findConv: la voce di una conversazione nella risposta di /v1/convs (vuota se manca).
+func findConv(cv map[string]any, conv string) map[string]any {
+	for _, c := range cv["convs"].([]any) {
+		if m := c.(map[string]any); m["conv"] == conv {
+			return m
+		}
+	}
+	return map[string]any{"unread": -1.0}
 }

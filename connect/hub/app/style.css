@@ -33,8 +33,8 @@ input#code { width: 100%; font: 600 34px/1 ui-monospace, Menlo, monospace; lette
   padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); margin: 8px 0; }
 .fp, .fp-s { font: 600 22px ui-monospace, Menlo, monospace; letter-spacing: 1px; color: var(--acc); }
 .fp-s { font-size: 15px; }
-#convs { list-style: none; margin: 0; padding: 0; }
-#convs li { display: flex; align-items: center; gap: 12px; padding: 12px 2px; border-bottom: .5px solid var(--line); }
+#convs, #people-list { list-style: none; margin: 0; padding: 0; }
+#convs li, #people-list li { display: flex; align-items: center; gap: 12px; padding: 12px 2px; border-bottom: .5px solid var(--line); }
 .av { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--card); display: grid; place-items: center;
   font-weight: 600; color: var(--acc); font-size: 17px; }
 .cv { flex: 1; min-width: 0; }
@@ -43,6 +43,7 @@ input#code { width: 100%; font: 600 34px/1 ui-monospace, Menlo, monospace; lette
 .badge { flex: none; min-width: 22px; height: 22px; border-radius: 11px; background: var(--acc); color: #fff; font-size: 13px;
   font-weight: 600; display: grid; place-items: center; padding: 0 6px; }
 .foot { text-align: center; margin-top: 16px; }
+.newmsg { width: 100%; margin: 4px 0 10px; background: var(--card); color: var(--acc); font-weight: 600; }
 #chat { display: flex; flex-direction: column; min-height: calc(100vh - 60px); padding-bottom: 0; }
 #msgs { list-style: none; margin: 0; padding: 0 0 12px; flex: 1; display: flex; flex-direction: column; gap: 4px; }
 #msgs li { max-width: 80%; padding: 8px 12px; border-radius: 18px; background: var(--their); align-self: flex-start;

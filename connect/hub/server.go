@@ -843,6 +843,20 @@ func (h *Hub) phoneSend(w http.ResponseWriter, r *http.Request, d *Device, body 
 	if !isMember(members, d.Owner) {
 		return httpErr{403, "non fai parte di questa conversazione"}
 	}
+	if strings.HasPrefix(in.Conv, "d:") {
+		// chat a due iniziata dal telefono: l'altra persona deve esistere (ha un Mac collegato)
+		h.store.mu.Lock()
+		known := true
+		for _, p := range members {
+			if h.store.st.Persons[p] == nil {
+				known = false
+			}
+		}
+		h.store.mu.Unlock()
+		if !known || len(members) != 2 || members[0] >= members[1] {
+			return httpErr{400, "destinatario sconosciuto"}
+		}
+	}
 	if in.Date == 0 {
 		in.Date = h.cfg.Now().UnixMilli()
 	}
@@ -938,6 +952,10 @@ func (h *Hub) convs(w http.ResponseWriter, r *http.Request, d *Device, body []by
 		}
 		read := dev.Read[id]
 		out = append(out, cv{id, h.convTag(id), c.LastSeq, read, h.store.unreadLocked(id, d.Owner, read), members, c.Name})
+	}
+	// "Tutti" c'è sempre, anche prima del primo messaggio: dal telefono si può scrivere a tutto lo studio.
+	if h.store.st.Convs["all"] == nil {
+		out = append(out, cv{"all", h.convTag("all"), 0, 0, 0, h.store.membersLocked("all"), ""})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Conv < out[j].Conv })
 	persons := map[string]string{}
