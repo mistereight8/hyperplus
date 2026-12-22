@@ -5,7 +5,7 @@ import Cocoa
 // seguono tema, epoche e cianografia. Generate da tools/hp-icons.py insieme a quelle dell'app del telefono (hp-icons.js).
 
 enum HPIcon: String, CaseIterable {
-    case chat, perme, send, pratiche, todo, radar, windows, phone, star, handoff, coin, crown, bell, mic, megaphone, scales, person, group, knock, five, update, folder, compose, plusi, tools, transfer
+    case chat, perme, send, pratiche, todo, radar, windows, phone, star, handoff, coin, crown, bell, mic, megaphone, scales, person, group, knock, five, update, folder, compose, plusi, tools, plan, transfer
 
     /// Disegna l'icona nel riquadro dato (anche in viste capovolte).
     func draw(in r: NSRect, flipped: Bool, ink: NSColor, accent: NSColor = Style.accent) {
@@ -183,6 +183,13 @@ enum HPIcon: String, CaseIterable {
             stroke(poly([(12.5, 17.0), (12.5, 15.9)], close: false), ink, 0.8, dashed: false)
             stroke(poly([(15.6, 3.2), (15.6, 8.2)], close: false), acc, 1.25, dashed: false)
             stroke(poly([(13.1, 5.7), (18.1, 5.7)], close: false), acc, 1.25, dashed: false)
+        case .plan:
+            rect(2.5, 3.5, 15.0, 13.0, 0.0, fill: false, ink, 1.0)
+            stroke(poly([(10.0, 3.5), (10.0, 8.5)], close: false), ink, 0.85, dashed: false)
+            stroke(poly([(2.5, 10.0), (6.5, 10.0)], close: false), ink, 0.85, dashed: false)
+            arc(2.5, 10.0, 4.0, 0.0, 90.0, ink, 0.85)
+            circle(14.0, 12.5, 1.3, fill: true, acc, 1.0)
+            circle(6.5, 6.5, 1.3, fill: true, acc, 1.0)
         case .transfer:
             stroke(poly([(4.0, 7.0), (16.0, 7.0)], close: false), ink, 1.0, dashed: false)
             stroke(poly([(13.0, 4.0), (16.0, 7.0), (13.0, 10.0)], close: false), ink, 1.0, dashed: false)

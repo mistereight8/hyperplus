@@ -48,7 +48,7 @@ final class AppCore {
     /// Numero di build di questa copia di Hyper+
     static let build: Int = Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
     /// Funzioni annunciate agli altri Mac nel saluto: chi non le dichiara non riceve quei messaggi.
-    static let caps = ["voce"]
+    static let caps = ["voce", "onda"]
     func peerCan(_ id: String, _ cap: String) -> Bool { return store.peers[id]?.caps?.contains(cap) ?? false }
     static let versionText: String = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
     /// Conversazione visibile in primo piano (per non segnare come "non letto")
@@ -1449,6 +1449,7 @@ final class AppCore {
             deliver(QueuedSend(id: UUID().uuidString, peerId: p, header: h, filePath: nil, convKey: c.key, itemId: msgId))
         }
         Connect.shared.forward(c, id: msgId, kind: "text", text: t, date: now, replyTo: replyTo, quote: quote, quoteOf: quoteOf)   // solo se qualcuno ha un telefono collegato
+        if c.kind == .all { Onda.shared.messageToAll(from: myId, sentAt: now) }
         changed()
     }
 
@@ -2048,6 +2049,7 @@ final class AppCore {
         touchPeer(h)
         if h.type == "typing" { Typing.shared.receive(h); return }
         if h.type == "announce" { Interfono.shared.receiveAnnounce(h); return }   // annuncio registrato: niente storico
+        if h.type == "waveloop" { Onda.shared.receiveLoop(h); return }            // inaugurazione
         if h.type == "bcur" || h.type == "bpres" { Pinboard.shared.receive(h); return }   // cursori: niente salvataggio   // niente salvataggio né ridisegno completo
         switch h.type {
         case "hello":
@@ -2077,6 +2079,7 @@ final class AppCore {
                 item.rocket = true
                 NotificationCenter.default.post(name: .rocketArrived, object: nil, userInfo: ["conv": c.key])
             }
+            if c.kind == .all { Onda.shared.messageToAll(from: h.fromId, sentAt: h.date ?? Date()) }
             receivedItem(item, in: c, body: (h.rocket == true ? "🚀 " : "") + (h.replyTo != nil || h.quote != nil ? "↪ " : "") + AppCore.hidingSpoilers(h.text ?? ""), filePath: nil)
             flushPendingOps(item.id)
         case "read":

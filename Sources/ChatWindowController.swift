@@ -1478,6 +1478,12 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             Ricorrenze.greetIfNeeded(on: content)
             return
         }
+        // modalità segreta: inaugurazione, l'onda a ciclo continuo su tutti i Mac
+        if cmd == "/inaugurazione" || cmd == "/inaugurazione stop" {
+            input.stringValue = ""
+            Onda.shared.broadcastLoop(cmd == "/inaugurazione")
+            return
+        }
         // modalità segreta: annuncio con l'altoparlante del supermercato
         if cmd == "/annuncio" || cmd.hasPrefix("/annuncio ") {
             input.stringValue = ""

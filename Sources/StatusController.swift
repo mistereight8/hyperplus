@@ -675,6 +675,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
 
         menu.addItem(.separator())
         menu.addItem(action("Nuovo gruppo…", #selector(newGroup), key: "").hp(.group))
+        menu.addItem(action("Pianta dello studio…", #selector(showPianta), key: "").hp(.plan))
         menu.addItem(action("Rinomina questo computer…", #selector(rename), key: ""))
         menu.addItem(action("Reset di questo Mac…", #selector(resetMac), key: ""))
         if !StartGuard.skipped.isEmpty {
@@ -896,6 +897,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
     @objc private func toggleFinestreScorciatoie() { Finestre.shared.scorciatoie = !Finestre.shared.scorciatoie }
     @objc private func toggleFinestreTrascina() { Finestre.shared.trascina = !Finestre.shared.trascina }
     @objc private func showPerMe() { PerMeWindow.shared.show() }
+    @objc private func showPianta() { PiantaWindow.shared.show() }
     @objc private func showTools() { HyperToolsWindow.show(fromConv: ChatWindowController.shared.visibleConvKey) }
     @objc private func showHandoff() { HandoffWindow.show() }
 

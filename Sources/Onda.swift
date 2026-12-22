@@ -1,0 +1,539 @@
+import Cocoa
+import IOKit.pwr_mgt
+
+// L'onda dello studio.
+//
+// Pianta: ognuno trascina i computer dello studio nella loro posizione (si condivide tra i Mac come le pratiche).
+// In chat: un messaggio a "Tutti" non arriva su tutti gli schermi nello stesso istante, parte dalla scrivania di chi
+// scrive e si allarga per lo studio: chi è vicino lo vede prima, sullo schermo entra un'onda vermiglia dal lato da
+// cui arriva. Inaugurazione (/inaugurazione, modalità segreta): tutti i Mac a schermo intero con il logo dello studio;
+// un fronte d'onda attraversa la pianta a ciclo continuo e accende gli schermi uno dopo l'altro, nell'ordine in cui
+// stanno nella stanza. Esc (o un clic) chiude su quel Mac; "/inaugurazione stop" chiude su tutti.
+
+enum Pianta {
+    static let col = "pianta"
+
+    /// Posizione nella pianta (0…1, origine in alto a sinistra), se qualcuno l'ha messa.
+    static func position(_ id: String) -> CGPoint? {
+        guard let r = SharedDB.shared.recs["pianta-" + id], SharedDB.val(r, "_del") != "1",
+              let x = Double(SharedDB.val(r, "x")), let y = Double(SharedDB.val(r, "y")) else { return nil }
+        return CGPoint(x: min(1, max(0, x)), y: min(1, max(0, y)))
+    }
+
+    static func set(_ id: String, name: String, _ p: CGPoint?) {
+        if let p = p {
+            SharedDB.shared.set("pianta-" + id, col: col, ["_del": "0", "_team": "tutti", "nome": name,
+                                                           "x": String(format: "%.4f", Double(p.x)), "y": String(format: "%.4f", Double(p.y))])
+        } else {
+            SharedDB.shared.set("pianta-" + id, col: col, ["_del": "1"])
+        }
+    }
+
+    /// Posizione da usare per l'onda: quella della pianta, oppure una di ripiego in fila per nome (così l'inaugurazione
+    /// funziona anche prima di disegnare la pianta).
+    static func place(_ id: String) -> CGPoint {
+        if let p = position(id) { return p }
+        let core = AppCore.shared
+        let ids = ([core.myId] + core.store.peers.keys.filter { $0 != core.myId }).sorted { core.peerName($0) < core.peerName($1) }
+        let i = ids.firstIndex(of: id) ?? 0
+        return CGPoint(x: (Double(i) + 0.5) / Double(max(1, ids.count)), y: 0.5)
+    }
+}
+
+final class Onda: NSObject {
+    static let shared = Onda()
+    private let core = AppCore.shared
+
+    /// Onda per i messaggi a "Tutti" (si spegne dal menu).
+    static var enabled: Bool {
+        get { return UserDefaults.standard.object(forKey: "hp.onda") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "hp.onda") }
+    }
+
+    // MARK: - In chat
+
+    private var lastWave = Date.distantPast
+
+    /// Messaggio a "Tutti": l'onda arriva su questo schermo con il ritardo della distanza da chi l'ha scritto.
+    func messageToAll(from sender: String, sentAt: Date) {
+        guard Onda.enabled, Date().timeIntervalSince(sentAt) < 20, Date().timeIntervalSince(lastWave) > 4 else { return }
+        lastWave = Date()
+        let me = Pianta.place(core.myId), src = Pianta.place(sender)
+        let dx = me.x - src.x, dy = me.y - src.y
+        let dist = Double(sqrt(dx * dx + dy * dy))
+        // circa 1,2 secondi per attraversare tutta la pianta in diagonale
+        let at = sentAt.addingTimeInterval(sender == core.myId ? 0 : 0.12 + dist * 0.85)
+        let dir = dist < 0.02 ? CGVector(dx: 0, dy: 0) : CGVector(dx: dx / CGFloat(dist), dy: dy / CGFloat(dist))
+        let delay = max(0, at.timeIntervalSinceNow)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            WaveOverlay.play(direction: dir, fromHere: sender == self.core.myId)
+        }
+    }
+
+    // MARK: - Inaugurazione
+
+    static let period = 7.0
+    private var loopWindows: [LoopWindow] = []
+    private var assertion: IOPMAssertionID = 0
+
+    var looping: Bool { return !loopWindows.isEmpty }
+
+    /// Parte (o si ferma) su tutti i Mac in rete, allo stesso istante.
+    func broadcastLoop(_ on: Bool) {
+        let t0 = Date().addingTimeInterval(on ? 1.5 : 0)
+        var h = WireHeader(type: "waveloop", fromId: core.myId, fromName: core.myName)
+        h.text = on ? "start" : "stop"
+        h.date = t0
+        for p in core.net.onlineIds where core.peerCan(p, "onda") { core.net.send(to: p, header: h, fileURL: nil, label: "") { _ in } }
+        if on { startLoop(t0) } else { stopLoop() }
+    }
+
+    func receiveLoop(_ h: WireHeader) {
+        if h.text == "start" { startLoop(h.date ?? Date()) } else { stopLoop() }
+    }
+
+    func startLoop(_ t0: Date) {
+        stopLoop()
+        let me = Pianta.place(core.myId)
+        for s in NSScreen.screens {
+            let w = LoopWindow(screen: s, t0: t0, place: me)
+            w.onClose = { [weak self] in self?.stopLoop() }
+            loopWindows.append(w)
+            w.makeKeyAndOrderFront(nil)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        NSCursor.hide()
+        // schermi sempre accesi finché dura
+        _ = IOPMAssertionCreateWithName(kIOPMAssertionTypeNoDisplaySleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
+                                        "Hyper+: inaugurazione" as CFString, &assertion)
+    }
+
+    func stopLoop() {
+        guard !loopWindows.isEmpty else { return }
+        let ws = loopWindows
+        loopWindows = []
+        ws.forEach { $0.stop(); $0.orderOut(nil) }
+        NSCursor.unhide()
+        if assertion != 0 { IOPMAssertionRelease(assertion); assertion = 0 }
+    }
+}
+
+// MARK: - Onda sullo schermo (messaggi a "Tutti")
+
+/// Finestra trasparente sopra a tutto, che non prende i clic: una fascia vermiglia attraversa lo schermo
+/// nella direzione da cui arriva il messaggio (o si allarga dal centro, per chi l'ha scritto).
+final class WaveOverlay: NSWindow {
+    private static var current: [WaveOverlay] = []
+    private let view: WaveView
+
+    static func play(direction: CGVector, fromHere: Bool) {
+        guard let s = NSScreen.main else { return }
+        let w = WaveOverlay(screen: s, direction: direction, ring: fromHere || (direction.dx == 0 && direction.dy == 0))
+        current.append(w)
+        w.orderFrontRegardless()
+        w.view.start { [weak w] in
+            guard let w = w else { return }
+            w.orderOut(nil)
+            WaveOverlay.current.removeAll { $0 === w }
+        }
+    }
+
+    private init(screen: NSScreen, direction: CGVector, ring: Bool) {
+        view = WaveView(frame: NSRect(origin: .zero, size: screen.frame.size), direction: direction, ring: ring)
+        super.init(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        isReleasedWhenClosed = false
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        ignoresMouseEvents = true
+        level = .statusBar
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        contentView = view
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) non usato") }
+}
+
+private final class WaveView: NSView {
+    private let dir: CGVector     // direzione di arrivo nella pianta (x a destra, y in basso)
+    private let ring: Bool
+    private var t: Double = 0
+    private var timer: Timer?
+    private var started = Date()
+    private var done: (() -> Void)?
+    static let duration = 1.25
+
+    init(frame: NSRect, direction: CGVector, ring: Bool) {
+        dir = direction
+        self.ring = ring
+        super.init(frame: frame)
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) non usato") }
+
+    func start(_ done: @escaping () -> Void) {
+        self.done = done
+        started = Date()
+        let tm = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.tick() }
+        RunLoop.main.add(tm, forMode: .common)
+        timer = tm
+    }
+
+    private func tick() {
+        t = Date().timeIntervalSince(started) / WaveView.duration
+        if t >= 1 { timer?.invalidate(); timer = nil; done?(); return }
+        needsDisplay = true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let b = bounds
+        let fade = CGFloat(sin(Double.pi * min(1, max(0, t))))   // entra e si spegne
+        let acc = Style.accent
+        guard let g = NSGradient(colors: [acc.withAlphaComponent(0), acc.withAlphaComponent(0.32 * fade), acc.withAlphaComponent(0)]) else { return }
+        if ring {
+            // dalla mia scrivania: un anello che si allarga dal centro dello schermo
+            let maxR = hypot(b.width, b.height) / 2
+            let r = CGFloat(t) * maxR * 1.1
+            let band: CGFloat = 140
+            let path = NSBezierPath(ovalIn: NSRect(x: b.midX - r, y: b.midY - r, width: 2 * r, height: 2 * r))
+            path.append(NSBezierPath(ovalIn: NSRect(x: b.midX - max(0, r - band), y: b.midY - max(0, r - band), width: 2 * max(0, r - band), height: 2 * max(0, r - band))).reversed)
+            g.draw(in: path, relativeCenterPosition: .zero)
+            acc.withAlphaComponent(0.45 * fade).setStroke()
+            let edge = NSBezierPath(ovalIn: NSRect(x: b.midX - r, y: b.midY - r, width: 2 * r, height: 2 * r))
+            edge.lineWidth = 1.5
+            edge.stroke()
+            return
+        }
+        // fascia che attraversa lo schermo: entra dal lato da cui arriva il messaggio
+        // (la pianta ha y verso il basso, lo schermo verso l'alto)
+        let ux = dir.dx, uy = -dir.dy
+        let angle = atan2(uy, ux) * 180 / .pi
+        let diag = hypot(b.width, b.height)
+        let pos = (CGFloat(t) * 1.4 - 0.2) * diag - diag / 2   // centro della fascia lungo la direzione
+        let band = diag * 0.22
+        NSGraphicsContext.saveGraphicsState()
+        let tr = NSAffineTransform()
+        tr.translateX(by: b.midX, yBy: b.midY)
+        tr.rotate(byDegrees: angle)
+        tr.concat()
+        g.draw(in: NSRect(x: pos - band / 2, y: -diag, width: band, height: 2 * diag), angle: 0)
+        acc.withAlphaComponent(0.5 * fade).setFill()
+        NSBezierPath.fill(NSRect(x: pos + band * 0.12, y: -diag, width: 1.5, height: 2 * diag))
+        NSGraphicsContext.restoreGraphicsState()
+    }
+}
+
+// MARK: - Inaugurazione: schermo intero con il logo e il fronte d'onda
+
+private final class LoopWindow: NSWindow {
+    var onClose: (() -> Void)?
+    private let loopView: LoopView
+
+    init(screen: NSScreen, t0: Date, place: CGPoint) {
+        loopView = LoopView(frame: NSRect(origin: .zero, size: screen.frame.size), t0: t0, place: place)
+        super.init(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        isReleasedWhenClosed = false
+        backgroundColor = .black
+        level = .screenSaver
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        contentView = loopView
+        loopView.start()
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) non usato") }
+
+    override var canBecomeKey: Bool { return true }
+    override func keyDown(with event: NSEvent) { if event.keyCode == 53 { onClose?() } }   // Esc
+    override func mouseDown(with event: NSEvent) { onClose?() }
+    func stop() { loopView.stop() }
+}
+
+private final class LoopView: NSView {
+    private let t0: Date
+    private let place: CGPoint
+    private var timer: Timer?
+    private let logo: NSImage?
+
+    init(frame: NSRect, t0: Date, place: CGPoint) {
+        self.t0 = t0
+        self.place = place
+        logo = Style.currentLogo()
+        super.init(frame: frame)
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) non usato") }
+
+    func start() {
+        let tm = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.needsDisplay = true }
+        RunLoop.main.add(tm, forMode: .common)
+        timer = tm
+    }
+    func stop() { timer?.invalidate(); timer = nil }
+
+    /// Logo monocromatico ricolorato (bianco su nero, vermiglio quando passa l'onda).
+    private func tinted(_ img: NSImage, _ c: NSColor) -> NSImage {
+        let out = NSImage(size: img.size)
+        out.lockFocus()
+        img.draw(in: NSRect(origin: .zero, size: img.size))
+        c.set()
+        NSRect(origin: .zero, size: img.size).fill(using: .sourceAtop)
+        out.unlockFocus()
+        return out
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let b = bounds
+        NSColor.black.setFill()
+        NSBezierPath.fill(b)
+        let acc = NSColor(srgbRed: 0.847, green: 0.353, blue: 0.188, alpha: 1)
+        let el = Date().timeIntervalSince(t0)
+        guard el >= 0 else { drawLogo(b, glow: 0, acc: acc); return }
+        let cycle = Int(el / Onda.period)
+        let ph = (el.truncatingRemainder(dividingBy: Onda.period)) / Onda.period   // 0…1
+        var glow: CGFloat = 0
+        if cycle % 2 == 0 {
+            // giro pari: un fronte attraversa la stanza da sinistra a destra (−0,2 → 1,2 della pianta)
+            let front = -0.2 + ph * 1.4
+            let w = 0.18   // larghezza della pianta che corrisponde a uno schermo
+            let u = (front - (Double(place.x) - w / 2)) / w          // 0…1 mentre il fronte passa su questo schermo
+            if u > -0.6 && u < 1.6 {
+                let x = CGFloat(u) * b.width
+                drawBand(at: x, in: b, acc: acc, vertical: true)
+                glow = CGFloat(max(0, 1 - abs(u - 0.5) * 1.6))
+            }
+        } else {
+            // giro dispari: un anello parte dal centro della stanza e si allarga
+            let dx = Double(place.x) - 0.5, dy = Double(place.y) - 0.5
+            let d = sqrt(dx * dx + dy * dy)
+            let r = ph * 0.95
+            let u = (r - (d - 0.09)) / 0.18
+            if u > -0.6 && u < 1.6 {
+                let ang = atan2(dy, dx)
+                // il fronte entra dal lato opposto al centro della stanza
+                let along = CGFloat(u) * (b.width + b.height) / 2
+                drawRingFront(progress: along, angle: CGFloat(ang), in: b, acc: acc)
+                glow = CGFloat(max(0, 1 - abs(u - 0.5) * 1.6))
+            }
+        }
+        drawLogo(b, glow: glow, acc: acc)
+    }
+
+    private func drawBand(at x: CGFloat, in b: NSRect, acc: NSColor, vertical: Bool) {
+        let band = b.width * 0.5
+        if let g = NSGradient(colors: [acc.withAlphaComponent(0), acc.withAlphaComponent(0.55), acc.withAlphaComponent(0)]) {
+            g.draw(in: NSRect(x: x - band / 2, y: b.minY, width: band, height: b.height), angle: 0)
+        }
+        acc.setFill()
+        NSBezierPath.fill(NSRect(x: x + band * 0.1, y: b.minY, width: 2, height: b.height))
+    }
+
+    private func drawRingFront(progress: CGFloat, angle: CGFloat, in b: NSRect, acc: NSColor) {
+        // arco molto grande che entra dal lato da cui arriva l'onda
+        let big = (b.width + b.height) * 1.5
+        let ux = cos(angle), uy = -sin(angle)                     // verso schermo (y in alto)
+        let cx = b.midX - ux * (big + b.width / 2 - progress), cy = b.midY - uy * (big + b.height / 2 - progress)
+        let band: CGFloat = b.width * 0.35
+        let outer = NSBezierPath(ovalIn: NSRect(x: cx - big, y: cy - big, width: 2 * big, height: 2 * big))
+        outer.append(NSBezierPath(ovalIn: NSRect(x: cx - (big - band), y: cy - (big - band), width: 2 * (big - band), height: 2 * (big - band))).reversed)
+        if let g = NSGradient(colors: [acc.withAlphaComponent(0), acc.withAlphaComponent(0.5), acc.withAlphaComponent(0)]) {
+            NSGraphicsContext.saveGraphicsState()
+            outer.addClip()
+            let a = atan2(uy, ux) * 180 / .pi
+            let tr = NSAffineTransform()
+            tr.translateX(by: b.midX, yBy: b.midY)
+            tr.rotate(byDegrees: a)
+            tr.concat()
+            let diag = hypot(b.width, b.height)
+            g.draw(in: NSRect(x: progress - diag / 2 - band, y: -diag, width: band, height: 2 * diag), angle: 0)
+            NSGraphicsContext.restoreGraphicsState()
+        }
+        acc.withAlphaComponent(0.9).setStroke()
+        let edge = NSBezierPath(ovalIn: NSRect(x: cx - big, y: cy - big, width: 2 * big, height: 2 * big))
+        edge.lineWidth = 2
+        edge.stroke()
+    }
+
+    private func drawLogo(_ b: NSRect, glow: CGFloat, acc: NSColor) {
+        let white = NSColor(white: 1, alpha: 0.88)
+        let col = glow > 0 ? (white.blended(withFraction: glow, of: acc) ?? white) : white
+        if let l = logo, l.size.width > 0 {
+            let maxW = b.width * 0.42, maxH = b.height * 0.22
+            let k = min(maxW / l.size.width, maxH / l.size.height)
+            let sz = NSSize(width: l.size.width * k, height: l.size.height * k)
+            tinted(l, col).draw(in: NSRect(x: b.midX - sz.width / 2, y: b.midY - sz.height / 2, width: sz.width, height: sz.height))
+        } else {
+            let t = NSAttributedString(string: "Hyper+", attributes: [.font: NSFont.systemFont(ofSize: b.height * 0.12, weight: .semibold), .foregroundColor: col])
+            let sz = t.size()
+            t.draw(at: NSPoint(x: b.midX - sz.width / 2, y: b.midY - sz.height / 2))
+        }
+    }
+}
+
+// MARK: - Pianta dello studio (editor)
+
+final class PiantaWindow: NSObject, NSWindowDelegate {
+    static let shared = PiantaWindow()
+    private var panel: NSPanel?
+    private var plan: PlanView?
+
+    func show() {
+        if panel == nil { build() }
+        plan?.reload()
+        NSApp.activate(ignoringOtherApps: true)
+        panel?.makeKeyAndOrderFront(nil)
+    }
+
+    private func build() {
+        let r = NSRect(x: 0, y: 0, width: 720, height: 540)
+        let p = NSPanel(contentRect: r, styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+        p.title = "Pianta dello studio"
+        p.isReleasedWhenClosed = false
+        p.hidesOnDeactivate = false
+        p.minSize = NSSize(width: 520, height: 420)
+        p.delegate = self
+        let v = NSView(frame: r)
+        let note = NSTextField(wrappingLabelWithString: "Trascina i computer nella loro posizione: la pianta è la stessa su tutti i Mac. Serve all'onda dei messaggi a «Tutti» e all'inaugurazione. Riporta un nome nella striscia in basso per toglierlo.")
+        note.font = Style.font(11)
+        note.textColor = Style.muted
+        note.frame = NSRect(x: 18, y: r.height - 46, width: r.width - 36, height: 34)
+        note.autoresizingMask = [.width, .minYMargin]
+        v.addSubview(note)
+        let pv = PlanView(frame: NSRect(x: 18, y: 52, width: r.width - 36, height: r.height - 110))
+        pv.autoresizingMask = [.width, .height]
+        v.addSubview(pv)
+        plan = pv
+        let test = NSButton(title: "Prova l'onda", target: self, action: #selector(testWave))
+        test.bezelStyle = .rounded
+        test.frame = NSRect(x: r.width - 150, y: 12, width: 132, height: 30)
+        test.autoresizingMask = [.minXMargin, .maxYMargin]
+        v.addSubview(test)
+        let toggle = NSButton(checkboxWithTitle: "Onda per i messaggi a «Tutti»", target: self, action: #selector(toggleWave(_:)))
+        toggle.state = Onda.enabled ? .on : .off
+        toggle.frame = NSRect(x: 18, y: 16, width: 280, height: 22)
+        toggle.autoresizingMask = [.maxYMargin]
+        v.addSubview(toggle)
+        p.contentView = v
+        p.center()
+        panel = p
+    }
+
+    @objc private func testWave() { plan?.preview() }
+    @objc private func toggleWave(_ s: NSButton) { Onda.enabled = s.state == .on }
+    func windowDidBecomeKey(_ notification: Notification) { plan?.reload() }
+}
+
+private final class PlanView: NSView {
+    private struct Dot { let id: String; let name: String; var pos: CGPoint? }
+    private var dots: [Dot] = []
+    private var dragging: Int?
+    private var dragPoint: NSPoint = .zero
+    private var waveStart: Date?
+    private var timer: Timer?
+    override var isFlipped: Bool { return true }
+
+    private var trayH: CGFloat { return 44 }
+    private var planRect: NSRect { return NSRect(x: 0, y: 0, width: bounds.width, height: bounds.height - trayH - 8) }
+    private var trayRect: NSRect { return NSRect(x: 0, y: bounds.height - trayH, width: bounds.width, height: trayH) }
+
+    func reload() {
+        let core = AppCore.shared
+        var list = [Dot(id: core.myId, name: core.myName, pos: Pianta.position(core.myId))]
+        for p in core.store.peers.values where p.id != core.myId {
+            list.append(Dot(id: p.id, name: p.name, pos: Pianta.position(p.id)))
+        }
+        dots = list.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        needsDisplay = true
+    }
+
+    private func point(_ d: Dot, _ i: Int) -> NSPoint {
+        if let p = d.pos { return NSPoint(x: planRect.minX + p.x * planRect.width, y: planRect.minY + p.y * planRect.height) }
+        let unplaced = dots.enumerated().filter { $0.element.pos == nil }.map { $0.offset }
+        let k = unplaced.firstIndex(of: i) ?? 0
+        return NSPoint(x: trayRect.minX + 30 + CGFloat(k) * 92, y: trayRect.midY - 6)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let pr = planRect
+        // carta millimetrata da disegno: fine ogni 5 %, più marcata ogni 25 %
+        Style.paper.setFill()
+        NSBezierPath.fill(pr)
+        for i in 0...20 {
+            let f = CGFloat(i) / 20
+            let strong = i % 5 == 0
+            (strong ? Style.rule : Style.rule.withAlphaComponent(0.35)).setStroke()
+            let v = NSBezierPath(); v.move(to: NSPoint(x: pr.minX + f * pr.width, y: pr.minY)); v.line(to: NSPoint(x: pr.minX + f * pr.width, y: pr.maxY))
+            v.lineWidth = strong ? 0.8 : 0.4; v.stroke()
+            let h = NSBezierPath(); h.move(to: NSPoint(x: pr.minX, y: pr.minY + f * pr.height)); h.line(to: NSPoint(x: pr.maxX, y: pr.minY + f * pr.height))
+            h.lineWidth = strong ? 0.8 : 0.4; h.stroke()
+        }
+        Style.ink.setStroke()
+        let frame = NSBezierPath(rect: pr.insetBy(dx: 0.5, dy: 0.5)); frame.lineWidth = 1.2; frame.stroke()
+        // striscia dei computer non ancora messi
+        Style.rule.withAlphaComponent(0.25).setFill()
+        NSBezierPath(roundedRect: trayRect, xRadius: 8, yRadius: 8).fill()
+        if !dots.contains(where: { $0.pos == nil }) {
+            Style.label("Tutti i computer sono nella pianta", size: 11, color: Style.muted, spacing: 0.3)
+                .draw(at: NSPoint(x: trayRect.minX + 14, y: trayRect.midY - 7))
+        }
+        // anteprima dell'onda dalla mia scrivania
+        if let ws = waveStart, let me = dots.firstIndex(where: { $0.id == AppCore.shared.myId }) {
+            let t = CGFloat(Date().timeIntervalSince(ws) / 1.4)
+            let c = point(dots[me], me)
+            let r = t * hypot(pr.width, pr.height)
+            Style.accent.withAlphaComponent(0.6 * (1 - t)).setStroke()
+            let ring = NSBezierPath(ovalIn: NSRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
+            ring.lineWidth = 2
+            NSGraphicsContext.saveGraphicsState(); NSBezierPath(rect: pr).addClip(); ring.stroke(); NSGraphicsContext.restoreGraphicsState()
+        }
+        for (i, d) in dots.enumerated() {
+            let p = dragging == i ? dragPoint : point(d, i)
+            let mine = d.id == AppCore.shared.myId
+            let r: CGFloat = 13
+            let circle = NSBezierPath(ovalIn: NSRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
+            (mine ? Style.accent : Style.paper).setFill(); circle.fill()
+            (mine ? Style.accent : Style.ink).setStroke(); circle.lineWidth = 1.2; circle.stroke()
+            let ini = Style.label(Style.initials(d.name), size: 10, color: mine ? .white : Style.ink, spacing: 0, medium: true)
+            ini.draw(at: NSPoint(x: p.x - ini.size().width / 2, y: p.y - ini.size().height / 2))
+            let n = Style.label(d.name, size: 10, color: Style.muted, spacing: 0.2)
+            n.draw(at: NSPoint(x: p.x - min(n.size().width, 88) / 2, y: p.y + r + 2))
+        }
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let p = convert(event.locationInWindow, from: nil)
+        for (i, d) in dots.enumerated().reversed() {
+            let c = point(d, i)
+            if hypot(c.x - p.x, c.y - p.y) < 16 { dragging = i; dragPoint = p; needsDisplay = true; return }
+        }
+    }
+    override func mouseDragged(with event: NSEvent) {
+        guard dragging != nil else { return }
+        dragPoint = convert(event.locationInWindow, from: nil)
+        needsDisplay = true
+    }
+    override func mouseUp(with event: NSEvent) {
+        guard let i = dragging else { return }
+        dragging = nil
+        let p = convert(event.locationInWindow, from: nil)
+        let pr = planRect
+        if pr.contains(p) {
+            let np = CGPoint(x: (p.x - pr.minX) / pr.width, y: (p.y - pr.minY) / pr.height)
+            dots[i].pos = np
+            Pianta.set(dots[i].id, name: dots[i].name, np)
+        } else if trayRect.contains(p) {
+            dots[i].pos = nil
+            Pianta.set(dots[i].id, name: dots[i].name, nil)
+        }
+        needsDisplay = true
+    }
+
+    func preview() {
+        waveStart = Date()
+        timer?.invalidate()
+        let tm = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] t in
+            guard let self = self, let ws = self.waveStart else { t.invalidate(); return }
+            if Date().timeIntervalSince(ws) > 1.4 { self.waveStart = nil; t.invalidate() }
+            self.needsDisplay = true
+        }
+        RunLoop.main.add(tm, forMode: .common)
+        timer = tm
+    }
+}
