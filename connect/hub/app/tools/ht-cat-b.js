@@ -120,7 +120,8 @@
       const neg = s.startsWith("-"); if (neg) s = s.slice(1);
       let [i, f = ""] = s.split(".");
       f = (f + "0".repeat(scale)).slice(0, scale);
-      i = i.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+      // come NumberFormatter it_IT di macOS (CLDR: raggruppamento minimo di 2 cifre): 1872,00 ma 12.345,00
+      if (i.length >= 5) i = i.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
       return (neg && !/^[0.]*$/.test(i + f) ? "-" : "") + i + (scale > 0 ? "," + f : "") + " €";
     },
     split(total, shares, den) {
