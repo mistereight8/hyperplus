@@ -146,6 +146,9 @@ struct HTDim { var a: HTPt; var b: HTPt; var offset: Double; var text: String; v
 struct HTLabel { var at: HTPt; var text: String; var highlight: Bool; var small: Bool }
 struct HTArc { var center: HTPt; var radiusPt: Double; var from: Double; var to: Double; var text: String; var highlight: Bool }
 
+/// Campione di una palette: colore sRGB 0…1 (nil = "altri colori"), quota di superficie 0…1, scritta.
+struct HTChip { var rgb: [Double]?; var share: Double; var text: String }
+
 struct HTDrawing {
     var caption: String = ""
     var polys: [HTPoly] = []
@@ -153,6 +156,7 @@ struct HTDrawing {
     var labels: [HTLabel] = []
     var arcs: [HTArc] = []
     var swatch: [Double]? = nil      // campione di colore (r, g, b 0…1) disegnato al posto della geometria
+    var palette: [HTChip] = []       // palette con le quote di superficie, disegnata al posto della geometria
 
     mutating func line(_ a: HTPt, _ b: HTPt, _ s: HTStroke = .thin) { polys.append(HTPoly(pts: [a, b], closed: false, stroke: s, fill: false)) }
     mutating func poly(_ p: [HTPt], closed: Bool = true, _ s: HTStroke = .strong, fill: Bool = false) {

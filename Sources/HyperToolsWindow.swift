@@ -157,6 +157,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
     private let onTop = NSButton(checkboxWithTitle: "In primo piano", target: nil, action: nil)
     private let compactPicker = NSPopUpButton(frame: .zero, pullsDown: false)
     private let titleLabel = NSTextField(labelWithString: "")
+    private let titleIcon = NSImageView()
     private let summaryLabel = NSTextField(wrappingLabelWithString: "")
     private let star = HTIconButton(.star, label: "Preferito")
     private let resetButton = NSButton(title: "Azzera", target: nil, action: nil)
@@ -301,6 +302,8 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
 
         titleLabel.isSelectable = false
         c.addSubview(titleLabel)
+        titleIcon.imageScaling = .scaleNone
+        c.addSubview(titleIcon)
         summaryLabel.isSelectable = false
         summaryLabel.maximumNumberOfLines = 2
         c.addSubview(summaryLabel)
@@ -431,8 +434,9 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
 
         let mx = sideW + 22
         let mw = W - mx - 18
-        titleLabel.frame = NSRect(x: mx, y: H - headerH - 38, width: mw - 140, height: 26)
-        star.frame = NSRect(x: mx + min(titleLabel.attributedStringValue.size().width + 8, mw - 160), y: H - headerH - 32, width: 18, height: 18)
+        titleIcon.frame = NSRect(x: mx, y: H - headerH - 37, width: 28, height: 28)
+        titleLabel.frame = NSRect(x: mx + 38, y: H - headerH - 38, width: mw - 178, height: 26)
+        star.frame = NSRect(x: mx + 38 + min(titleLabel.attributedStringValue.size().width + 8, mw - 198), y: H - headerH - 32, width: 18, height: 18)
         resetButton.frame = NSRect(x: W - 18 - 70, y: H - headerH - 34, width: 70, height: 22)
         summaryLabel.frame = NSRect(x: mx, y: H - headerH - 74, width: mw, height: 34)
 
@@ -479,6 +483,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
             return s
         }()
         titleLabel.attributedStringValue = Style.label(module.title, size: 20, color: Style.ink, spacing: -0.2, medium: true)
+        titleIcon.image = HTIcons.image(module, selected: true, size: 28)
         summaryLabel.attributedStringValue = Style.label(module.summary, size: 12, color: Style.muted, spacing: 0.1)
         status.textColor = Style.muted
         for r in rows { styleRow(r) }
@@ -516,7 +521,11 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         list.reloadData()
         selectInList()
         compactPicker.removeAllItems()
-        for m in HTCatalog.all { compactPicker.addItem(withTitle: m.title); compactPicker.lastItem?.representedObject = m.id }
+        for m in HTCatalog.all {
+            compactPicker.addItem(withTitle: m.title)
+            compactPicker.lastItem?.representedObject = m.id
+            compactPicker.lastItem?.image = HTIcons.image(m, selected: false, size: 16)
+        }
         compactPicker.selectItem(withTitle: module.title)
     }
 
@@ -550,10 +559,14 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
             t.frame = NSRect(x: 18, y: 4, width: 180, height: 14)
         case .module(let m):
             let sel = m.id == module.id
+            let icon = NSImageView(frame: NSRect(x: 14, y: 4, width: 20, height: 20))
+            icon.image = HTIcons.image(m, selected: sel)
+            icon.imageScaling = .scaleNone
+            v.addSubview(icon)
             let s = NSMutableAttributedString(attributedString: Style.label(m.title, size: 13, color: sel ? Style.accent : Style.ink, spacing: 0, medium: sel))
             if favorites.contains(m.id) { s.append(Style.label("  ★", size: 9, color: Style.accent, spacing: 0)) }
             t.attributedStringValue = s
-            t.frame = NSRect(x: 18, y: 5, width: 180, height: 18)
+            t.frame = NSRect(x: 42, y: 5, width: 158, height: 18)
             v.setAccessibilityLabel(m.title)
         }
         v.addSubview(t)
@@ -607,10 +620,17 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         buildForm()
         if m.id == "pixel" {
             drawing.onDropImage = { [weak self] u in self?.dropImage(u) }
+        } else if m.id == "palette" {
+            drawing.onDropImage = { [weak self] u in
+                guard let s = self else { return }
+                s.texts["files"] = u.path
+                s.buildForm(); s.layout(); s.recompute()
+            }
         } else {
             drawing.onDropImage = nil
         }
-        drawing.placeholder = m.id == "pixel" ? "Trascina qui un'immagine per leggerne pixel e risoluzione" : "Lo schema compare quando i dati bastano"
+        drawing.placeholder = m.id == "pixel" ? "Trascina qui un'immagine per leggerne pixel e risoluzione"
+            : (m.id == "palette" ? "Trascina qui un'immagine per vederne i colori principali" : "Lo schema compare quando i dati bastano")
         applyTheme()
         if record { list.reloadData(); selectInList() }   // evidenzia la scelta senza riordinare l'elenco
         layout()

@@ -6,7 +6,7 @@ import ImageIO
 // un file nuovo, su temporaneo, e solo dove l'utente sceglie. Le password non si salvano.
 
 enum HTFileTools {
-    static let modules: [HTModule] = [pdf, immagini]
+    static let modules: [HTModule] = [pdf, immagini, palette]
 
     static func urls(_ inp: HTInputs, _ key: String = "files") -> [URL] {
         return inp.t(key).components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }
@@ -299,5 +299,189 @@ enum HTFileTools {
             if err == nil { ok += 1 } else { errors.append(u.lastPathComponent) }
         }
         done("Salvate \(ok) copie in «" + dir.lastPathComponent + "»" + (errors.isEmpty ? "" : "; non riuscite: " + errors.joined(separator: ", ")))
+    }
+
+    // MARK: Palette
+
+    static let palette = HTModule(
+        id: "palette", title: "Palette di un'immagine", category: "Grafica e stampa",
+        summary: "I colori principali di un'immagine con la percentuale di superficie che occupano: HEX, RGB e campioni.",
+        synonyms: ["palette", "colori principali", "colori dominanti", "percentuale", "estrai colori", "campionario", "moodboard",
+                   "foto", "render", "immagine", "tavolozza", "cartella colori"],
+        fields: [
+            HTField("files", "Immagine (trascinala qui)", .files, section: "Immagine"),
+            HTField("n", "Quanti colori", .count, initial: "5", section: "Opzioni", presets: ["3", "5", "8"]),
+            HTField("bg", "Ignora lo sfondo bianco", .toggle, help: "Esclude i bianchi quasi puri (fondi di loghi, scontorni, tavole).", section: "Opzioni")],
+        action: HTAction(title: "Copia la palette", perform: { inp, done in
+            guard let u = urls(inp).first, let r = HTPalette.extract(u, ignoreWhite: inp.f("bg")) else { done("Nessuna immagine leggibile"); return }
+            let n = min(12, max(1, inp.i("n") ?? 5))
+            let txt = r.colors.prefix(n).map { HTColors.hexText($0.rgb) + "\t" + HTFormat.num($0.share * 100, 1) + " %" }.joined(separator: "\n")
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(txt, forType: .string)
+            done("Palette copiata (\(min(n, r.colors.count)) colori)")
+        }),
+        solve: { inp in
+            var o = HTOutput()
+            let list = urls(inp)
+            guard let u = list.first else { o.missing = ["un'immagine (trascinala nel riquadro)"]; return o }
+            let n = inp.i("n") ?? 5
+            guard n >= 1, n <= 12 else { o.error = "i colori vanno da 1 a 12"; return o }
+            guard let r = HTPalette.extract(u, ignoreWhite: inp.f("bg")) else { o.error = u.lastPathComponent + ": non è un'immagine leggibile"; return o }
+            guard !r.colors.isEmpty else { o.error = "nessun pixel utile: l'immagine è trasparente" + (inp.f("bg") ? " o tutta bianca" : ""); return o }
+            if list.count > 1 { o.warnings.append("si analizza solo la prima immagine dell'elenco") }
+            let top = Array(r.colors.prefix(n))
+            let rest = max(0, 1 - top.reduce(0) { $0 + $1.share })
+            var rows: [[String]] = []
+            for (i, c) in top.enumerated() {
+                let hex = HTColors.hexText(c.rgb)
+                o.results.append(HTRow(label: "\(i + 1)°", value: hex + "   " + HTFormat.num(c.share * 100, 1) + " %", highlight: i == 0))
+                rows.append(["\(i + 1)", hex, "\(Int(c.rgb.r.rounded())), \(Int(c.rgb.g.rounded())), \(Int(c.rgb.b.rounded()))", HTFormat.num(c.share * 100, 1) + " %"])
+            }
+            if rest >= 0.0005 {
+                o.results.append(HTRow(label: "Altri colori", value: HTFormat.num(rest * 100, 1) + " %"))
+                rows.append(["", "altri", "", HTFormat.num(rest * 100, 1) + " %"])
+            }
+            o.table = HTTable(title: "Palette", headers: ["#", "HEX", "RGB", "Superficie"], rows: rows, ok: rows.map { _ in true }, chosen: nil)
+            if r.colors.count < n { o.warnings.append("l'immagine ha solo \(r.colors.count) colori distinguibili") }
+            if rest > 0.3 { o.warnings.append("immagine molto varia: i primi \(top.count) colori coprono il " + HTFormat.num((1 - rest) * 100, 0) + " % della superficie") }
+            if r.excluded > 0.0005 { o.details.append(HTRow(label: "Escluso (trasparente" + (inp.f("bg") ? " o bianco" : "") + ")", value: HTFormat.num(r.excluded * 100, 1) + " % dell'immagine")) }
+            o.details.append(HTRow(label: "Immagine", value: HTFormat.int(r.px.0) + " × " + HTFormat.int(r.px.1) + " px"))
+            var d = HTDrawing()
+            d.caption = "Palette (sRGB) · superficie"
+            d.palette = top.map { HTChip(rgb: [$0.rgb.r / 255, $0.rgb.g / 255, $0.rgb.b / 255], share: $0.share, text: HTColors.hexText($0.rgb)) }
+            if rest >= 0.005 { d.palette.append(HTChip(rgb: nil, share: rest, text: "altri")) }
+            o.drawings = [d]
+            o.assumptions = ["analisi su una copia ridotta (lato 256 px) convertita in sRGB: l'originale non si tocca",
+                             "percentuali di superficie occupata, non di importanza visiva",
+                             "colori molto simili riuniti in uno solo (differenza ΔE < 8)", "zone trasparenti escluse"]
+            o.warnings.append("HEX e RGB sono sRGB: nessuna corrispondenza RAL, NCS o Pantone garantita")
+            return o
+        })
+}
+
+/// Colori principali di un'immagine: istogramma su una copia ridotta in sRGB, raggruppamento k-means in CIELAB,
+/// fusione dei gruppi quasi uguali. Risultato in cache per file, data di modifica e opzione.
+enum HTPalette {
+    struct Color { var rgb: HTColors.RGB; var share: Double }
+    struct Result { var colors: [Color]; var excluded: Double; var px: (Int, Int) }
+
+    private static var cache: (key: String, result: Result)?
+
+    static func extract(_ u: URL, ignoreWhite: Bool) -> Result? {
+        let mtime = ((try? FileManager.default.attributesOfItem(atPath: u.path))?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+        let key = u.path + "|" + String(mtime) + "|" + (ignoreWhite ? "1" : "0")
+        if let c = cache, c.key == key { return c.result }
+        guard let r = compute(u, ignoreWhite: ignoreWhite) else { return nil }
+        cache = (key, r)
+        return r
+    }
+
+    private static func lab(_ r: Double, _ g: Double, _ b: Double) -> (Double, Double, Double) {
+        func lin(_ c: Double) -> Double { let v = c / 255; return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        let R = lin(r), G = lin(g), B = lin(b)
+        let X = (0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047
+        let Y = 0.2126 * R + 0.7152 * G + 0.0722 * B
+        let Z = (0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883
+        func f(_ t: Double) -> Double { return t > 0.008856 ? pow(t, 1.0 / 3) : 7.787 * t + 16.0 / 116 }
+        let fx = f(X), fy = f(Y), fz = f(Z)
+        return (116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz))
+    }
+
+    private static func compute(_ u: URL, ignoreWhite: Bool) -> Result? {
+        guard let src = CGImageSourceCreateWithURL(u as CFURL, nil), let info = HTImageInfo.read(u) else { return nil }
+        let opts: [String: Any] = [kCGImageSourceCreateThumbnailFromImageAlways as String: true,
+                                   kCGImageSourceCreateThumbnailWithTransform as String: true,
+                                   kCGImageSourceThumbnailMaxPixelSize as String: 256]
+        guard let img = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary),
+              let cs = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        let w = img.width, h = img.height
+        guard w > 0, h > 0, let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: cs,
+                                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.clear(CGRect(x: 0, y: 0, width: w, height: h))
+        ctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
+        guard let raw = ctx.data else { return nil }
+        let p = raw.bindMemory(to: UInt8.self, capacity: w * h * 4)
+
+        // istogramma a 5 bit per canale, con la media vera dei pixel di ogni cella
+        let bins = 32768
+        var cnt = [Double](repeating: 0, count: bins), sr = cnt, sg = cnt, sb = cnt
+        var used = 0.0, skipped = 0.0
+        for i in 0..<(w * h) {
+            let a = Double(p[i * 4 + 3])
+            if a < 128 { skipped += 1; continue }
+            let r = min(255, Double(p[i * 4]) * 255 / a), g = min(255, Double(p[i * 4 + 1]) * 255 / a), b = min(255, Double(p[i * 4 + 2]) * 255 / a)
+            if ignoreWhite && r >= 242 && g >= 242 && b >= 242 { skipped += 1; continue }
+            let k = (Int(r) >> 3) << 10 | (Int(g) >> 3) << 5 | (Int(b) >> 3)
+            cnt[k] += 1; sr[k] += r; sg[k] += g; sb[k] += b
+            used += 1
+        }
+        let all = used + skipped
+        guard used > 0 else { return Result(colors: [], excluded: all > 0 ? skipped / all : 0, px: info.px) }
+
+        struct Pt { var rgb: (Double, Double, Double); var lab: (Double, Double, Double); var w: Double }
+        var pts: [Pt] = []
+        for k in 0..<bins where cnt[k] > 0 {
+            let c = (sr[k] / cnt[k], sg[k] / cnt[k], sb[k] / cnt[k])
+            pts.append(Pt(rgb: c, lab: lab(c.0, c.1, c.2), w: cnt[k]))
+        }
+        func d2(_ a: (Double, Double, Double), _ b: (Double, Double, Double)) -> Double {
+            let x = a.0 - b.0, y = a.1 - b.1, z = a.2 - b.2
+            return x * x + y * y + z * z
+        }
+
+        // centri iniziali: la cella più pesante, poi quelle lontane dai centri già scelti pesate per diffusione (deterministico)
+        let k = min(pts.count, 16)
+        var centers: [(Double, Double, Double)] = [pts.max { $0.w < $1.w }!.lab]
+        var near = pts.map { d2($0.lab, centers[0]) }
+        while centers.count < k {
+            var best = -1.0, bi = 0
+            for (i, q) in pts.enumerated() { let s = near[i] * q.w; if s > best { best = s; bi = i } }
+            if best <= 0 { break }
+            centers.append(pts[bi].lab)
+            for i in pts.indices { near[i] = min(near[i], d2(pts[i].lab, pts[bi].lab)) }
+        }
+        var assign = [Int](repeating: 0, count: pts.count)
+        for _ in 0..<24 {
+            var changed = false
+            for (i, q) in pts.enumerated() {
+                var bj = 0, bd = Double.greatestFiniteMagnitude
+                for (j, c) in centers.enumerated() { let dd = d2(q.lab, c); if dd < bd { bd = dd; bj = j } }
+                if assign[i] != bj { assign[i] = bj; changed = true }
+            }
+            var acc = [(Double, Double, Double, Double)](repeating: (0, 0, 0, 0), count: centers.count)
+            for (i, q) in pts.enumerated() {
+                let j = assign[i]
+                acc[j].0 += q.lab.0 * q.w; acc[j].1 += q.lab.1 * q.w; acc[j].2 += q.lab.2 * q.w; acc[j].3 += q.w
+            }
+            for j in centers.indices where acc[j].3 > 0 { centers[j] = (acc[j].0 / acc[j].3, acc[j].1 / acc[j].3, acc[j].2 / acc[j].3) }
+            if !changed { break }
+        }
+
+        // gruppi: colore = media dei pixel in sRGB, peso = numero di pixel
+        struct G { var lab: (Double, Double, Double); var r: Double; var g: Double; var b: Double; var w: Double }
+        var groups = [G](repeating: G(lab: (0, 0, 0), r: 0, g: 0, b: 0, w: 0), count: centers.count)
+        for (i, q) in pts.enumerated() {
+            let j = assign[i]
+            groups[j].r += q.rgb.0 * q.w; groups[j].g += q.rgb.1 * q.w; groups[j].b += q.rgb.2 * q.w; groups[j].w += q.w
+        }
+        groups = groups.filter { $0.w > 0 }.map { (g: G) -> G in var x = g; x.r /= x.w; x.g /= x.w; x.b /= x.w; x.lab = lab(x.r, x.g, x.b); return x }
+
+        // fusione dei gruppi quasi uguali (ΔE76 < 8)
+        var merged = true
+        while merged && groups.count > 1 {
+            merged = false
+            var bi = 0, bj = 0, bd = Double.greatestFiniteMagnitude
+            for i in groups.indices { for j in (i + 1)..<groups.count { let dd = d2(groups[i].lab, groups[j].lab); if dd < bd { bd = dd; bi = i; bj = j } } }
+            if bd < 64 {
+                let a = groups[bi], b = groups[bj], W = a.w + b.w
+                var m = G(lab: (0, 0, 0), r: (a.r * a.w + b.r * b.w) / W, g: (a.g * a.w + b.g * b.w) / W, b: (a.b * a.w + b.b * b.w) / W, w: W)
+                m.lab = lab(m.r, m.g, m.b)
+                groups[bi] = m
+                groups.remove(at: bj)
+                merged = true
+            }
+        }
+        let colors = groups.sorted { $0.w > $1.w }.map { Color(rgb: HTColors.RGB(r: $0.r, g: $0.g, b: $0.b), share: $0.w / used) }
+        return Result(colors: colors, excluded: all > 0 ? skipped / all : 0, px: info.px)
     }
 }

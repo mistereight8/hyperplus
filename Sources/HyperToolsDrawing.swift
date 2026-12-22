@@ -28,11 +28,55 @@ enum HTRender {
         }
     }
 
+    /// Palette: striscia proporzionale alla superficie e, sotto, un campione per colore con HEX e percentuale.
+    static func palette(_ chips: [HTChip], in rect: NSRect) {
+        func fill(_ c: HTChip) -> NSColor {
+            guard let v = c.rgb, v.count == 3 else { return faint.withAlphaComponent(0.35) }
+            return NSColor(srgbRed: CGFloat(v[0]), green: CGFloat(v[1]), blue: CGFloat(v[2]), alpha: 1)
+        }
+        let area = NSRect(x: rect.minX + 20, y: rect.minY + 14, width: max(10, rect.width - 40), height: max(10, rect.height - 38))
+        let stripH = min(44, area.height * 0.32)
+        let strip = NSRect(x: area.minX, y: area.maxY - stripH, width: area.width, height: stripH)
+        let total = max(1e-9, chips.reduce(0) { $0 + $1.share })
+        var x = strip.minX
+        for c in chips {
+            let wd = strip.width * CGFloat(c.share / total)
+            fill(c).setFill()
+            NSBezierPath.fill(NSRect(x: x, y: strip.minY, width: wd, height: strip.height))
+            x += wd
+        }
+        rule.setStroke(); NSBezierPath(rect: strip).stroke()
+
+        let named = chips.filter { $0.rgb != nil }
+        guard !named.isEmpty else { return }
+        let gap: CGFloat = 10
+        let below = strip.minY - area.minY - 14
+        let cw = (area.width - gap * CGFloat(named.count - 1)) / CGFloat(named.count)
+        let showHex = cw >= 58
+        let side = max(8, min(cw, below - (showHex ? 30 : 16)))
+        for (i, c) in named.enumerated() {
+            let cx = area.minX + CGFloat(i) * (cw + gap)
+            let sq = NSRect(x: cx + (cw - side) / 2, y: strip.minY - 14 - side, width: side, height: side)
+            let path = NSBezierPath(roundedRect: sq, xRadius: 4, yRadius: 4)
+            fill(c).setFill(); path.fill()
+            rule.setStroke(); path.stroke()
+            var y = sq.minY - 14
+            if showHex {
+                let t = Style.label(c.text, size: 10, color: ink, spacing: 0, medium: i == 0)
+                t.draw(at: NSPoint(x: sq.midX - t.size().width / 2, y: y))
+                y -= 13
+            }
+            let pct = Style.label(HTFormat.num(c.share * 100, 1) + " %", size: 9.5, color: i == 0 ? accent : muted, spacing: 0, medium: i == 0)
+            pct.draw(at: NSPoint(x: sq.midX - pct.size().width / 2, y: y))
+        }
+    }
+
     static func draw(_ d: HTDrawing, in rect: NSRect) {
         if !d.caption.isEmpty {
             Style.label(d.caption.uppercased(), size: 9, color: muted, spacing: 0.9)
                 .draw(at: NSPoint(x: rect.minX + 2, y: rect.maxY - 13))
         }
+        if !d.palette.isEmpty { palette(d.palette, in: rect); return }
         if let c = d.swatch, c.count == 3 {
             let sw = NSRect(x: rect.minX + 20, y: rect.minY + 20, width: rect.width - 40, height: rect.height - 46)
             NSColor(srgbRed: CGFloat(c[0]), green: CGFloat(c[1]), blue: CGFloat(c[2]), alpha: 1).setFill()
