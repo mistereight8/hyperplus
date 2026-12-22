@@ -74,9 +74,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     private let sideDoc = FlippedView(frame: .zero)
     private var sideScroll: NSScrollView!
 
-    private var callButton: TextButton?
+    private var callButton: IconTextButton?
     private var talkButton: HoldTextButton?
-    private var addButton: TextButton?
+    private var addButton: IconTextButton?
     private let search = NSSearchField()
     private var query = ""
     private let titleLabel = NSTextField(labelWithString: "")
@@ -277,12 +277,12 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         search.autoresizingMask = [.minXMargin, .maxYMargin]
         c.addSubview(search)
 
-        let folder = TextButton("Cartella ricevuti  ↗", size: 11, frame: NSRect(x: W - 150, y: 62, width: 130, height: 18))
+        let folder = IconTextButton(.folder, "Cartella ricevuti", size: 11, frame: NSRect(x: W - 150, y: 62, width: 130, height: 18))
         folder.autoresizingMask = [.minXMargin, .maxYMargin]
         folder.onClick = { [weak self] in self?.openReceived() }
         c.addSubview(folder)
 
-        let call = TextButton("🔔  Chiama", size: 11, frame: NSRect(x: W - 250, y: 62, width: 80, height: 18))
+        let call = IconTextButton(.bell, "Chiama", size: 11, frame: NSRect(x: W - 252, y: 62, width: 84, height: 18))
         call.autoresizingMask = [.minXMargin, .maxYMargin]
         call.onClick = { [weak self] in
             guard let self = self else { return }
@@ -292,7 +292,8 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         callButton = call
 
         // interfono: tieni premuto e la voce esce dal Mac del collega (o dei colleghi del gruppo)
-        let talk = HoldTextButton("🎙  Interfono", active: "🎙  Parla…", size: 11, frame: NSRect(x: W - 322, y: 38, width: 92, height: 18))
+        let talk = HoldTextButton("Interfono", active: "Parla…", size: 11, frame: NSRect(x: W - 322, y: 38, width: 96, height: 18))
+        talk.icon = .mic
         talk.autoresizingMask = [.minXMargin, .maxYMargin]
         talk.toolTip = "Tieni premuto e parla: ti sente dal suo Mac"
         talk.setAccessibilityLabel("Interfono, tieni premuto per parlare")
@@ -305,7 +306,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         c.addSubview(talk)
         talkButton = talk
 
-        let dec = TextButton("⚖︎  Decisioni", size: 11, frame: NSRect(x: W - 450, y: 62, width: 95, height: 18))
+        let dec = IconTextButton(.scales, "Decisioni", size: 11, frame: NSRect(x: W - 452, y: 62, width: 97, height: 18))
         dec.autoresizingMask = [.minXMargin, .maxYMargin]
         dec.toolTip = "Registro delle decisioni di questa conversazione"
         dec.onClick = { [weak self] in
@@ -314,7 +315,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         }
         c.addSubview(dec)
 
-        let addP = TextButton("+  Persona", size: 11, frame: NSRect(x: W - 345, y: 62, width: 85, height: 18))
+        let addP = IconTextButton(.person, "Persona", size: 11, frame: NSRect(x: W - 347, y: 62, width: 87, height: 18))
         addP.autoresizingMask = [.minXMargin, .maxYMargin]
         addP.onClick = { [weak self] in self?.addPeople() }
         c.addSubview(addP)
@@ -679,8 +680,11 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             add(m, "Esci dal gruppo", #selector(leaveGroup(_:)), c.id)
         case .direct:
             add(m, "Bussa alla scrivania", #selector(knockPeer(_:)), c.id)
-            add(m, "Batti il cinque  ✋", #selector(fivePeer(_:)), c.id)
-            add(m, "Regala un gettone  🪙…  (\(Gesti.shared.leftThisWeek) questa settimana)", #selector(tokenPeer(_:)), c.id)
+            m.items.last?.image = HPIcon.knock.image()
+            add(m, "Batti il cinque", #selector(fivePeer(_:)), c.id)
+            m.items.last?.image = HPIcon.five.image()
+            add(m, "Regala un gettone…  (\(Gesti.shared.leftThisWeek) questa settimana)", #selector(tokenPeer(_:)), c.id)
+            m.items.last?.image = HPIcon.coin.image()
             m.addItem(.separator())
             add(m, "Dimentica questo computer", #selector(forgetPeer(_:)), c.id)
         case .all:

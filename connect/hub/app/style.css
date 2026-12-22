@@ -162,3 +162,15 @@ input#code { width: 100%; font: 600 34px/1 ui-monospace, Menlo, monospace; lette
 .ti .gd { stroke: var(--acc); }
 .ti .gt { fill: var(--fg); }
 .ti .gr { fill: none; stroke: var(--line); stroke-width: .75; }
+/* icone di Hyper+ (hp-icons.js) */
+.hpi { flex: none; vertical-align: -3px; }
+.hpi .hi { stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.hpi .ha { stroke: var(--acc); stroke-linecap: round; stroke-linejoin: round; }
+.hpi .fl { fill: var(--acc); stroke: none; }
+[data-icon] { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.ring[data-icon] { color: var(--fg); }
+.ring[data-icon] .hpi .hi { stroke: var(--fg); }
+.att[data-icon] { color: var(--fg); }
+#msgs li.me .hpi .ha, #msgs li.me .hpi .fl { stroke: #fff; fill: #fff; }
+#msgs li.me .hpi .fl { stroke: none; }
+.newmsg[data-icon] { color: var(--fg); }

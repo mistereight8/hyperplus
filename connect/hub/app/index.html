@@ -19,8 +19,8 @@
   <button id="back" class="icon" hidden aria-label="Indietro">‹</button>
   <h1 id="title">Hyper<b>+</b></h1>
   <span id="net" class="net" hidden>fuori studio</span>
-  <button id="b-knock" class="ring" hidden aria-label="Bussa">✊</button>
-  <button id="b-ring" class="ring" hidden aria-label="Chiama">🔔 Chiama</button>
+  <button id="b-knock" class="ring" hidden aria-label="Bussa" data-icon="knock"></button>
+  <button id="b-ring" class="ring" hidden aria-label="Chiama" data-icon="bell" data-size="18">Chiama</button>
 </header>
 
 <main id="setup" hidden>
@@ -32,7 +32,7 @@
       <li>Scegli <b>Aggiungi alla schermata Home</b>.</li>
       <li>Apri Hyper+ dall'icona.</li>
     </ol>
-    <button class="link b-tools-free">📐 Intanto usa gli strumenti di Hyper+</button>
+    <button class="link b-tools-free" data-icon="tools">Intanto usa gli strumenti di Hyper+</button>
     <p class="note" id="s-install-android" hidden>Su Android: menu ⋮ → <b>Installa app</b>.</p>
   </section>
   <section id="s-pair" hidden>
@@ -41,7 +41,7 @@
     <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" placeholder="000000">
     <button id="b-pair" class="p">Collega</button>
     <p class="msg" id="pair-msg"></p>
-    <button class="link b-tools-free">📐 Usa gli strumenti di Hyper+ (anche senza collegare)</button>
+    <button class="link b-tools-free" data-icon="tools">Usa gli strumenti di Hyper+ (anche senza collegare)</button>
     <div id="pair-wait" hidden>
       <p>Sul Mac conferma che compaia questa impronta:</p>
       <p class="fp" id="fp"></p>
@@ -58,7 +58,7 @@
 </main>
 
 <main id="list" hidden>
-  <div class="toprow"><button id="b-new" class="newmsg">✎  Nuovo</button><button id="b-perme" class="newmsg">🎯  Per me</button><button id="b-tools" class="newmsg">📐  Strumenti</button></div>
+  <div class="toprow"><button id="b-new" class="newmsg" data-icon="compose">Nuovo</button><button id="b-perme" class="newmsg" data-icon="perme">Per me</button><button id="b-tools" class="newmsg" data-icon="tools">Strumenti</button></div>
   <ul id="convs"></ul>
   <p class="empty" id="no-convs" hidden>Nessuna conversazione per ora.</p>
   <footer class="foot"><button id="b-settings" class="link">Impostazioni</button></footer>
@@ -75,10 +75,10 @@
   <div id="quote-bar" class="quote-bar" hidden><span id="quote-text"></span><button type="button" id="quote-x" aria-label="Annulla la risposta">✕</button></div>
   <div id="rec" class="rec" hidden>● Registro <span id="rec-t">0:00</span> · rilascia per mandare</div>
   <form id="composer">
-    <button type="button" id="b-attach" class="att" aria-label="Foto, video e file">＋</button>
+    <button type="button" id="b-attach" class="att" aria-label="Foto, video e file" data-icon="plusi" data-size="22"></button>
     <input type="file" id="pick" multiple hidden>
     <textarea id="text" rows="1" placeholder="Messaggio" enterkeyhint="send"></textarea>
-    <button type="button" id="b-mic" class="att mic" aria-label="Tieni premuto per una nota vocale">🎙</button>
+    <button type="button" id="b-mic" class="att mic" aria-label="Tieni premuto per una nota vocale" data-icon="mic" data-size="22"></button>
     <button id="b-send" class="p" aria-label="Invia">↑</button>
   </form>
   <div id="sheet" class="sheet" hidden></div>
@@ -118,6 +118,7 @@
 <script src="tools/ht-icons.js"></script>
 <script src="tools/ht-render.js"></script>
 <script src="tools/ht-ui.js"></script>
+<script src="hp-icons.js"></script>
 <script src="hp.js"></script>
 <script src="app.js"></script>
 </body>

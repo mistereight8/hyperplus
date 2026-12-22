@@ -1,0 +1,45 @@
+// Icone di Hyper+ per l'app del telefono: stessa specifica di Sources/HPIcons.swift (generate da tools/hp-icons.py).
+// Tratto in inchiostro, dettaglio in vermiglio; colori dal tema tramite classi CSS (la CSP non ammette stili in linea).
+(function (root) {
+  "use strict";
+  const SPEC = {{SPEC}};
+  const f = (v) => (Math.round(v * 100) / 100).toString();
+  const sw = (w) => f(1.05 * (w || 1));
+  function svg(name, size) {
+    const ops = SPEC[name] || [];
+    const out = [];
+    const cls = (acc) => (acc ? "ha" : "hi");
+    for (const o of ops) {
+      if (o[0] === "L") {
+        const [, pts, close, acc, dash, w] = o;
+        out.push('<path d="M' + pts.map((p) => f(p[0]) + " " + f(p[1])).join(" L") + (close ? " Z" : "") + '" class="' + cls(acc) + '" fill="none" stroke-width="' + sw(w) + '"' + (dash ? ' stroke-dasharray="1.6 1.6"' : "") + "/>");
+      } else if (o[0] === "C") {
+        const [, cx, cy, r, fill, acc, w] = o;
+        out.push('<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" class="' + cls(acc) + (fill ? " fl" : "") + '"' + (fill ? "" : ' fill="none" stroke-width="' + sw(w) + '"') + "/>");
+      } else if (o[0] === "A") {
+        const [, cx, cy, r, a0, a1, acc, w] = o;
+        const n = Math.max(6, Math.floor(Math.abs(a1 - a0) / 8)), pts = [];
+        for (let i = 0; i <= n; i++) { const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180; pts.push(f(cx + r * Math.cos(a)) + " " + f(cy + r * Math.sin(a))); }
+        out.push('<path d="M' + pts.join(" L") + '" class="' + cls(acc) + '" fill="none" stroke-width="' + sw(w) + '"/>');
+      } else if (o[0] === "R") {
+        const [, x, y, w, h, r, fill, acc, lw] = o;
+        out.push('<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + r + '" class="' + cls(acc) + (fill ? " fl" : "") + '"' + (fill ? "" : ' fill="none" stroke-width="' + sw(lw) + '"') + "/>");
+      } else if (o[0] === "Q") {
+        const [, p0, segs, close, acc] = o;
+        let d = "M" + f(p0[0]) + " " + f(p0[1]);
+        for (const s of segs) d += " C" + f(s[1][0]) + " " + f(s[1][1]) + " " + f(s[2][0]) + " " + f(s[2][1]) + " " + f(s[0][0]) + " " + f(s[0][1]);
+        out.push('<path d="' + d + (close ? " Z" : "") + '" class="' + cls(acc) + '" fill="none" stroke-width="' + sw(1) + '"/>');
+      }
+    }
+    return '<svg class="hpi" width="' + size + '" height="' + size + '" viewBox="0 0 20 20" aria-hidden="true">' + out.join("") + "</svg>";
+  }
+  root.HPI = { svg, names: Object.keys(SPEC) };
+  // pulsanti con data-icon: l'icona va davanti al testo
+  if (typeof document !== "undefined") {
+    const apply = () => document.querySelectorAll("[data-icon]").forEach((el) => {
+      if (el.querySelector(".hpi")) return;
+      el.insertAdjacentHTML("afterbegin", svg(el.dataset.icon, +(el.dataset.size || 20)));
+    });
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", apply); else apply();
+  }
+})(typeof self !== "undefined" ? self : globalThis);

@@ -232,7 +232,7 @@ final class Interfono: NSObject, NSSpeechSynthesizerDelegate {
         h.msgId = UUID().uuidString
         h.date = Date().addingTimeInterval(1.2)
         for p in to { core.net.send(to: p, header: h, fileURL: nil, label: "") { _ in } }
-        GestureCard(image: nil, title: "📢 Annuncio partito", subtitle: "Lo sentono \(to.count) Mac dello studio", seconds: 3).show()
+        GestureCard(image: HPIcon.megaphone.image(size: 44), title: "Annuncio partito", subtitle: "Lo sentono \(to.count) Mac dello studio", seconds: 3).show()
     }
 
     private var synth: NSSpeechSynthesizer?
@@ -420,7 +420,7 @@ final class Interfono: NSObject, NSSpeechSynthesizerDelegate {
         let name = h.fromName.isEmpty ? core.peerName(h.fromId) : h.fromName
         let img = core.avatar(h.fromId) ?? Style.badgeImage(Style.initials(name), size: 60)
         let sub = h.text.map { "“" + $0 + "”" } ?? (played ? "parla a tutto lo studio" : "ha fatto un annuncio")
-        let card = GestureCard(image: img, title: "📢 " + name, subtitle: sub, button: played ? nil : "Ascolta", seconds: played ? 8 : 20)
+        let card = GestureCard(image: img, title: name + " · annuncio", subtitle: sub, button: played ? nil : "Ascolta", seconds: played ? 8 : 20)
         let from = h.fromId
         card.onButton = { [weak self] in self?.replay(from) }
         card.show()
@@ -504,12 +504,12 @@ final class Interfono: NSObject, NSSpeechSynthesizerDelegate {
                 announcePlayer.play()
             }
             st.started = true
-            let card = GestureCard(image: img, title: "📢 " + st.name, subtitle: "parla a tutto lo studio", seconds: Interfono.maxLive + 5)
+            let card = GestureCard(image: img, title: st.name + " · annuncio", subtitle: "parla a tutto lo studio", seconds: Interfono.maxLive + 5)
             card.show()
             st.card = card
         } else {
             if st.play, let e = ensureEngine(), e.isRunning { dryPlayer.stop() }
-            let card = GestureCard(image: img, title: "🎙 " + st.name, subtitle: st.play ? "ti parla all'interfono" : "ti ha parlato mentre eri in chiamata",
+            let card = GestureCard(image: img, title: st.name + " · interfono", subtitle: st.play ? "ti parla all'interfono" : "ti ha parlato mentre eri in chiamata",
                                    seconds: Interfono.maxLive + 5)
             card.show()
             st.card = card
@@ -529,7 +529,7 @@ final class Interfono: NSObject, NSSpeechSynthesizerDelegate {
             }
         } else if !st.play, st.clip.count > 1600 {
             let img = core.avatar(st.from) ?? Style.badgeImage(Style.initials(st.name), size: 60)
-            let card = GestureCard(image: img, title: "🎙 " + st.name, subtitle: "ti ha parlato all'interfono", button: "Ascolta", seconds: 30)
+            let card = GestureCard(image: img, title: st.name + " · interfono", subtitle: "ti ha parlato", button: "Ascolta", seconds: 30)
             let from = st.from
             card.onButton = { [weak self] in self?.replayDry(from) }
             card.show()
@@ -555,6 +555,7 @@ final class HoldTextButton: NSView {
     var onUp: (() -> Void)?
     var level: Float = 0 { didSet { needsDisplay = true } }
     private(set) var held = false { didSet { needsDisplay = true } }
+    var icon: HPIcon? { didSet { needsDisplay = true } }
 
     init(_ text: String, active: String, size: CGFloat = 11, frame: NSRect) {
         self.text = text
@@ -567,13 +568,20 @@ final class HoldTextButton: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) non usato") }
 
     override func draw(_ dirtyRect: NSRect) {
+        var x: CGFloat = 0
+        if let i = icon {
+            let side = size + 4
+            i.draw(in: NSRect(x: 0, y: (bounds.height - side) / 2, width: side, height: side), flipped: isFlipped,
+                   ink: held ? Style.accent : Style.muted)
+            x = side + 5
+        }
         let s = Style.label(held ? activeText : text, size: size, color: held ? Style.accent : Style.ink, spacing: 0.3, medium: held)
         let sz = s.size()
-        s.draw(at: NSPoint(x: 0, y: (bounds.height - sz.height) / 2))
+        s.draw(at: NSPoint(x: x, y: (bounds.height - sz.height) / 2))
         if held {
-            let w = min(bounds.width - sz.width - 6, 30) * CGFloat(min(1, level * 3))
+            let w = min(bounds.width - x - sz.width - 6, 30) * CGFloat(min(1, level * 3))
             Style.accent.setFill()
-            NSBezierPath.fill(NSRect(x: sz.width + 4, y: bounds.midY - 1, width: max(1, w), height: 2))
+            NSBezierPath.fill(NSRect(x: x + sz.width + 4, y: bounds.midY - 1, width: max(1, w), height: 2))
         }
     }
 
@@ -610,9 +618,12 @@ final class AnnouncePanel: NSObject, NSWindowDelegate {
         p.delegate = self
         let v = NSView(frame: r)
 
-        let title = NSTextField(labelWithString: "📢  Annuncio a tutto lo studio")
+        let megaphone = NSImageView(frame: NSRect(x: 20, y: 229, width: 20, height: 20))
+        megaphone.image = HPIcon.megaphone.image(size: 20)
+        v.addSubview(megaphone)
+        let title = NSTextField(labelWithString: "Annuncio a tutto lo studio")
         title.font = Style.font(15, medium: true)
-        title.frame = NSRect(x: 20, y: 228, width: 340, height: 22)
+        title.frame = NSRect(x: 46, y: 228, width: 314, height: 22)
         v.addSubview(title)
 
         let m = NSTextField(wrappingLabelWithString: "")
@@ -622,7 +633,8 @@ final class AnnouncePanel: NSObject, NSWindowDelegate {
         v.addSubview(m)
         mic = m
 
-        let hold = HoldTextButton("●  Tieni premuto e parla", active: "●  Ti sentono…", size: 15, frame: NSRect(x: 20, y: 150, width: 340, height: 30))
+        let hold = HoldTextButton("Tieni premuto e parla", active: "Ti sentono…", size: 15, frame: NSRect(x: 20, y: 150, width: 340, height: 30))
+        hold.icon = .mic
         hold.onDown = { [weak hold] in
             Interfono.shared.onLevel = { l in hold?.level = l }
             Interfono.shared.begin(.announce, to: Array(AppCore.shared.net.onlineIds))
@@ -630,7 +642,7 @@ final class AnnouncePanel: NSObject, NSWindowDelegate {
         hold.onUp = { Interfono.shared.end() }
         v.addSubview(hold)
 
-        let brioche = NSButton(title: "🥐  Ci sono le brioche!", target: self, action: #selector(preset(_:)))
+        let brioche = NSButton(title: "Ci sono le brioche!", target: self, action: #selector(preset(_:)))
         brioche.bezelStyle = .rounded
         brioche.frame = NSRect(x: 14, y: 108, width: 200, height: 30)
         v.addSubview(brioche)

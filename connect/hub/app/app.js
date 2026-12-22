@@ -177,7 +177,7 @@
       li.querySelector("b").textContent = t;
       const p = c._preview;
       li.querySelector("span").textContent = p.s ? (p.f && !c.conv.startsWith("d:") ? p.f + ": " : "") + HP.notifBody(p)
-        : c.conv.startsWith("m:") ? "Foto, video e appunti verso il tuo Mac" : (c.lastSeq ? c.lastSeq + " messaggi" : "");
+        : c.conv.startsWith("m:") ? "Foto, video e appunti verso il tuo Mac" : "";
       if (c._unread) { const b = document.createElement("span"); b.className = "badge"; b.textContent = c._unread; li.appendChild(b); }
       li.onclick = () => openConv(c.conv);
       ul.appendChild(li);
@@ -322,12 +322,14 @@
     list.forEach((m) => {
       const mine = m.from === S.me;
       if (m.kind === "ring" || m.kind === "knock") {
-        add(m, "sys").textContent = (m.kind === "ring" ? "📞 " : "✊ ") + (mine ? (m.kind === "ring" ? "Hai chiamato" : "Hai bussato") : (m.fromName || "") + (m.kind === "ring" ? " ha chiamato" : " ha bussato")) + " · " + fmtTime(m.date);
+        const sys = add(m, "sys");
+        sys.innerHTML = HPI.svg(m.kind === "ring" ? "bell" : "knock", 15);
+        sys.append(" " + (mine ? (m.kind === "ring" ? "Hai chiamato" : "Hai bussato") : (m.fromName || "") + (m.kind === "ring" ? " ha chiamato" : " ha bussato")) + " · " + fmtTime(m.date));
         return;
       }
       const li = add(m, (mine ? "me" : "") + (m.deleted ? " del" : ""));
       li.dataset.id = m.id;
-      const who = document.createElement("span"); who.className = "who"; who.textContent = (m.pinned ? "📌 " : "") + (m.fromName || S.persons[m.from] || "");
+      const who = document.createElement("span"); who.className = "who"; who.textContent = (m.fromName || S.persons[m.from] || "") + (m.pinned ? " · fissato" : "");
       li.appendChild(who);
       if (m.deleted) { li.appendChild(document.createTextNode("Messaggio eliminato")); }
       else {
@@ -339,7 +341,7 @@
         if (m.kind === "file" && m.file) {
           const a = document.createElement("a");
           const voice = /^Nota vocale/.test(m.file.name);
-          a.href = "#"; a.textContent = (voice ? "🎙 " : "📎 ") + m.file.name + " · " + fmtSize(m.file.size || 0);
+          a.href = "#"; a.innerHTML = HPI.svg(voice ? "mic" : "send", 15); a.append(" " + m.file.name + " · " + fmtSize(m.file.size || 0));
           a.onclick = (e) => { e.preventDefault(); e.stopPropagation(); download(m, a); };
           li.appendChild(a);
         } else li.appendChild(document.createTextNode(m.text || ""));
@@ -408,12 +410,12 @@
     });
     box.appendChild(row);
     const act = (label, fn, cls) => { const b = document.createElement("button"); b.type = "button"; b.textContent = label; if (cls) b.className = cls; b.onclick = () => { closeSheet(); fn(); }; box.appendChild(b); };
-    act("↩︎  Rispondi", () => startQuote(m));
-    if (m.askAck && !mine && !m.ackBy.includes(S.me)) act("✓  Ricevuto", () => update(m, "ack", "", true));
+    act("Rispondi", () => startQuote(m));
+    if (m.askAck && !mine && !m.ackBy.includes(S.me)) act("Ricevuto", () => update(m, "ack", "", true));
     if (mine && m.kind === "text") act(m.askAck ? "Non chiedere più «Ricevuto»" : "Chiedi conferma «Ricevuto»", () => update(m, "askack", "", !m.askAck));
-    act(m.pinned ? "Togli dai fissati" : "📌  Fissa in alto", () => update(m, "pin", "", !m.pinned));
+    act(m.pinned ? "Togli dai fissati" : "Fissa in alto", () => update(m, "pin", "", !m.pinned));
     if (m.text) act("Copia", () => navigator.clipboard && navigator.clipboard.writeText(m.text).catch(() => {}));
-    if (mine && m.kind === "text") act("✎  Modifica", () => { const t = prompt("Modifica il messaggio", m.text || ""); if (t && t.trim() && t.trim() !== m.text) update(m, "edit", t.trim(), false); });
+    if (mine && m.kind === "text") act("Modifica", () => { const t = prompt("Modifica il messaggio", m.text || ""); if (t && t.trim() && t.trim() !== m.text) update(m, "edit", t.trim(), false); });
     if (mine) act("Elimina per tutti", () => { if (confirm("Eliminare il messaggio per tutti?")) update(m, "delete", "", false); }, "danger");
     act("Annulla", () => {}, "link");
     s.appendChild(box);
@@ -543,7 +545,7 @@
     const blob = new Blob(VOICE.chunks, { type });
     const d = new Date(), p2 = (n) => String(n).padStart(2, "0");
     const name = "Nota vocale " + d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + " " + p2(d.getHours()) + "-" + p2(d.getMinutes()) + "-" + p2(d.getSeconds()) + "." + ext;
-    const li = document.createElement("li"); li.className = "me pending"; li.textContent = "🎙 " + name + " · invio…";
+    const li = document.createElement("li"); li.className = "me pending"; li.textContent = name + " · invio…";
     $("msgs").appendChild(li); scrollTo(0, document.body.scrollHeight);
     try {
       const path = "/v1/upload?conv=" + encodeURIComponent(S.open) + "&id=" + crypto.randomUUID() + "&name=" + encodeURIComponent(name);
@@ -552,7 +554,7 @@
       li.remove();
       await loadChat(true);
     } catch (e) {
-      li.textContent = "🎙 " + name + " · non inviata";
+      li.textContent = name + " · non inviata";
       alert(e.message === "Failed to fetch" ? "Non inviata: devi essere in studio." : e.message);
     }
   }

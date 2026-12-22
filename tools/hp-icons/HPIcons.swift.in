@@ -1,0 +1,119 @@
+import Cocoa
+
+// Icone di Hyper+ (menu, testate, pulsanti): tratto da disegno tecnico in inchiostro, un dettaglio in vermiglio come il "+"
+// del logo. Griglia 20 × 20 con origine in alto a sinistra. Disegnate in codice: uguali su Mojave e sui macOS recenti,
+// seguono tema, epoche e cianografia. Generate da tools/hp-icons.py insieme a quelle dell'app del telefono (hp-icons.js).
+
+enum HPIcon: String, CaseIterable {
+    case {{CASES}}
+
+    /// Disegna l'icona nel riquadro dato (anche in viste capovolte).
+    func draw(in r: NSRect, flipped: Bool, ink: NSColor, accent: NSColor = Style.accent) {
+        let side = min(r.width, r.height)
+        let k = side / 20
+        let ox = r.midX - side / 2, oy = r.midY - side / 2
+        let acc = accent
+        func P(_ x: Double, _ y: Double) -> NSPoint {
+            return NSPoint(x: ox + CGFloat(x) * k, y: flipped ? oy + CGFloat(y) * k : oy + side - CGFloat(y) * k)
+        }
+        func stroke(_ p: NSBezierPath, _ c: NSColor, _ w: Double, dashed: Bool = false) {
+            p.lineWidth = max(0.8, 1.2 * k * CGFloat(w))
+            p.lineCapStyle = .round
+            p.lineJoinStyle = .round
+            if dashed { p.setLineDash([1.6 * k, 1.6 * k], count: 2, phase: 0) }
+            c.setStroke()
+            p.stroke()
+        }
+        func poly(_ pts: [(Double, Double)], close: Bool) -> NSBezierPath {
+            let p = NSBezierPath()
+            p.move(to: P(pts[0].0, pts[0].1))
+            for q in pts.dropFirst() { p.line(to: P(q.0, q.1)) }
+            if close { p.close() }
+            return p
+        }
+        func circle(_ cx: Double, _ cy: Double, _ rad: Double, fill: Bool, _ c: NSColor, _ w: Double) {
+            let c0 = P(cx, cy), rr = CGFloat(rad) * k
+            let p = NSBezierPath(ovalIn: NSRect(x: c0.x - rr, y: c0.y - rr, width: 2 * rr, height: 2 * rr))
+            if fill { c.setFill(); p.fill() } else { stroke(p, c, w) }
+        }
+        func arc(_ cx: Double, _ cy: Double, _ rad: Double, _ a0: Double, _ a1: Double, _ c: NSColor, _ w: Double) {
+            let n = max(6, Int(abs(a1 - a0) / 8))
+            var pts: [(Double, Double)] = []
+            for i in 0...n {
+                let a = (a0 + (a1 - a0) * Double(i) / Double(n)) * .pi / 180
+                pts.append((cx + rad * cos(a), cy + rad * sin(a)))
+            }
+            stroke(poly(pts, close: false), c, w)
+        }
+        func rect(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ rad: Double, fill: Bool, _ c: NSColor, _ lw: Double) {
+            let a = P(x, y), b = P(x + w, y + h)
+            let rr = NSRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(b.x - a.x), height: abs(b.y - a.y))
+            let p = rad > 0 ? NSBezierPath(roundedRect: rr, xRadius: CGFloat(rad) * k, yRadius: CGFloat(rad) * k) : NSBezierPath(rect: rr)
+            if fill { c.setFill(); p.fill() } else { stroke(p, c, lw) }
+        }
+        func curve(_ p0: (Double, Double), _ segs: [((Double, Double), (Double, Double), (Double, Double))], close: Bool, _ c: NSColor) {
+            let p = NSBezierPath()
+            p.move(to: P(p0.0, p0.1))
+            for s in segs { p.curve(to: P(s.0.0, s.0.1), controlPoint1: P(s.1.0, s.1.1), controlPoint2: P(s.2.0, s.2.1)) }
+            if close { p.close() }
+            stroke(p, c, 1)
+        }
+        switch self {
+{{DRAW}}
+        }
+    }
+
+    /// Per i menu: inchiostro del tema, dettaglio vermiglio.
+    func image(size: CGFloat = 16) -> NSImage {
+        return NSImage(size: NSSize(width: size, height: size), flipped: false) { r in
+            self.draw(in: r, flipped: false, ink: Style.ink)
+            return true
+        }
+    }
+}
+
+extension NSMenuItem {
+    /// Voce di menu con l'icona di Hyper+.
+    func hp(_ icon: HPIcon) -> NSMenuItem { image = icon.image(); return self }
+}
+
+/// Pulsante della testata: icona di Hyper+ e testo, come i pulsanti di testo della chat.
+final class IconTextButton: NSView {
+    var icon: HPIcon { didSet { needsDisplay = true } }
+    var text: String { didSet { needsDisplay = true } }
+    var size: CGFloat
+    var onClick: (() -> Void)?
+    private var hover = false { didSet { needsDisplay = true } }
+    private var tracking: NSTrackingArea?
+
+    init(_ icon: HPIcon, _ text: String, size: CGFloat = 11, frame: NSRect) {
+        self.icon = icon
+        self.text = text
+        self.size = size
+        super.init(frame: frame)
+        setAccessibilityRole(.button)
+        setAccessibilityLabel(text)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) non usato") }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let t = tracking { removeTrackingArea(t) }
+        let t = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self, userInfo: nil)
+        addTrackingArea(t)
+        tracking = t
+    }
+    override func mouseEntered(with event: NSEvent) { hover = true }
+    override func mouseExited(with event: NSEvent) { hover = false }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let s = size + 4
+        icon.draw(in: NSRect(x: 0, y: (bounds.height - s) / 2, width: s, height: s), flipped: isFlipped, ink: hover ? Style.ink : Style.muted)
+        let t = Style.label(text, size: size, color: Style.ink, spacing: 0.3)
+        t.draw(at: NSPoint(x: s + 5, y: (bounds.height - t.size().height) / 2))
+    }
+
+    override func mouseDown(with event: NSEvent) { onClick?() }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+}

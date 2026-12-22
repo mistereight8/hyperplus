@@ -606,46 +606,48 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         }
         menu.addItem(disabled("Hyper+ " + AppCore.versionText + "  —  questo computer: " + core.myName))
         if let n = core.newer {
-            menu.addItem(action("⬆︎  È uscita la versione 2.1." + String(n.build) + " (ce l'ha " + n.from + ")", #selector(newerInfo), key: ""))
+            menu.addItem(action("È uscita la versione 2.1." + String(n.build) + " (ce l'ha " + n.from + ")", #selector(newerInfo), key: "").hp(.update))
         }
         menu.addItem(.separator())
 
         let unread = core.store.unread.count
-        menu.addItem(action(unread > 0 ? "Apri chat (\(unread) da leggere)" : "Apri chat", #selector(openChat), key: "o"))
+        menu.addItem(action(unread > 0 ? "Apri chat (\(unread) da leggere)" : "Apri chat", #selector(openChat), key: "o").hp(.chat))
         let forMe = PerMe.count
-        menu.addItem(action(forMe > 0 ? "🎯  Per me (\(forMe))" : "🎯  Per me", #selector(showPerMe), key: ""))
-        menu.addItem(action("Invia file…", #selector(sendFilePanel), key: ""))
-        if core.isSP { menu.addItem(action("Pratiche", #selector(openPratiche), key: "")) }
-        menu.addItem(action("Da fare", #selector(openTodo), key: ""))
-        menu.addItem(action("📡  Radar dello studio", #selector(showRadar), key: ""))
+        menu.addItem(action(forMe > 0 ? "Per me (\(forMe))" : "Per me", #selector(showPerMe), key: "").hp(.perme))
+        menu.addItem(action("Invia file…", #selector(sendFilePanel), key: "").hp(.send))
+        if core.isSP { menu.addItem(action("Pratiche", #selector(openPratiche), key: "").hp(.pratiche)) }
+        menu.addItem(action("Da fare", #selector(openTodo), key: "").hp(.todo))
+        menu.addItem(action("Radar dello studio", #selector(showRadar), key: "").hp(.radar))
         let tools = action("Hyper+ Tools", #selector(showTools), key: "")
-        tools.image = GlyphButton.image(.tools)
+        tools.image = HPIcon.tools.image()
         menu.addItem(tools)
         menu.addItem(finestreMenuItem())
         menu.addItem(connectMenuItem())
         let feste = action("Temi delle ricorrenze" + (Ricorrenze.active.map { " (oggi: " + $0.nome + ")" } ?? ""), #selector(toggleFeste), key: "")
         feste.state = Ricorrenze.enabled ? .on : .off
+        feste.image = HPIcon.star.image()
         feste.toolTip = "Halloween, Natale, Capodanno, Pasqua e inizio delle stagioni: per quel giorno cambiano colore e saluto"
         menu.addItem(feste)
-        menu.addItem(action("📋  Lascia le consegne…", #selector(leaveHandoff), key: ""))
+        menu.addItem(action("Lascia le consegne…", #selector(leaveHandoff), key: "").hp(.handoff))
         if !Handoff.shared.pending.isEmpty {
-            menu.addItem(action("📋  Consegne ricevute (\(Handoff.shared.pending.count))", #selector(showHandoff), key: ""))
+            menu.addItem(action("Consegne ricevute (\(Handoff.shared.pending.count))", #selector(showHandoff), key: "").hp(.handoff))
         }
         for c in Consegne.upcoming().prefix(3) {
-            let t = "⏱  " + c.name + "  ·  " + Consegne.remaining(c.due) + (c.progress.map { "  ·  \($0.0)/\($0.1)" } ?? "")
+            let t = c.name + "  ·  " + Consegne.remaining(c.due) + (c.progress.map { "  ·  \($0.0)/\($0.1)" } ?? "")
             let i = action(t, #selector(openDeadline(_:)), key: "")
             i.representedObject = c.col + "|" + c.id
+            i.image = GlyphButton.image(.clock)
             menu.addItem(i)
         }
-        menu.addItem(action("🪙  Gettoni: \(Gesti.shared.leftThisWeek) da regalare · \(Gesti.shared.receivedThisMonth) ricevuti nel mese",
-                            #selector(showTokens), key: ""))
+        menu.addItem(action("Gettoni: \(Gesti.shared.leftThisWeek) da regalare · \(Gesti.shared.receivedThisMonth) ricevuti nel mese",
+                            #selector(showTokens), key: "").hp(.coin))
         let king = Gesti.shared.kingLine
-        if !king.isEmpty { menu.addItem(action(king, #selector(showTokens), key: "")) }
+        if !king.isEmpty { menu.addItem(action(king.replacingOccurrences(of: "👑", with: "").trimmingCharacters(in: .whitespaces), #selector(showTokens), key: "").hp(.crown)) }
 
         if !core.transfers.isEmpty {
             menu.addItem(.separator())
             for (_, t) in core.transfers.sorted(by: { $0.value.label < $1.value.label }) {
-                menu.addItem(disabled("⇅  " + t.label + "   " + t.detail))
+                menu.addItem(disabled(t.label + "   " + t.detail).hp(.transfer))
             }
         }
 
@@ -656,12 +658,12 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
             menu.addItem(disabled("   nessuno al momento"))
         }
         for p in online {
-            let i = NSMenuItem(title: "●  " + p.name + (Gesti.shared.isKing(p.id) ? "  👑" : ""), action: #selector(openDirect(_:)), keyEquivalent: "")
+            let i = NSMenuItem(title: "●  " + p.name + (Gesti.shared.isKing(p.id) ? "  · re del mese" : ""), action: #selector(openDirect(_:)), keyEquivalent: "")
             i.target = self
             i.representedObject = p.id
             menu.addItem(i)
             // tenendo premuto ⌥ la voce diventa "Chiama"
-            let alt = NSMenuItem(title: "🔔  Chiama " + p.name, action: #selector(ringPeer(_:)), keyEquivalent: "")
+            let alt = NSMenuItem(title: "Chiama " + p.name, action: #selector(ringPeer(_:)), keyEquivalent: "").hp(.bell)
             alt.target = self
             alt.representedObject = p.id
             alt.keyEquivalentModifierMask = [.option]
@@ -669,10 +671,10 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
             menu.addItem(alt)
         }
 
-        if online.count > 1 { menu.addItem(action("🔔  Chiama più persone…", #selector(ringMany), key: "")) }
+        if online.count > 1 { menu.addItem(action("Chiama più persone…", #selector(ringMany), key: "").hp(.bell)) }
 
         menu.addItem(.separator())
-        menu.addItem(action("Nuovo gruppo…", #selector(newGroup), key: ""))
+        menu.addItem(action("Nuovo gruppo…", #selector(newGroup), key: "").hp(.group))
         menu.addItem(action("Rinomina questo computer…", #selector(rename), key: ""))
         menu.addItem(action("Reset di questo Mac…", #selector(resetMac), key: ""))
         if !StartGuard.skipped.isEmpty {
@@ -800,7 +802,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
     /// Hyper+ Connect: telefoni collegati tramite il Hub sul NAS (facoltativo).
     private func connectMenuItem() -> NSMenuItem {
         let c = Connect.shared
-        let root = NSMenuItem(title: "📱  Telefoni", action: nil, keyEquivalent: "")
+        let root = NSMenuItem(title: "Telefoni", action: nil, keyEquivalent: "").hp(.phone)
         let m = NSMenu()
         m.autoenablesItems = false
         let pair = action("Collega un telefono…", #selector(connectPair), key: "")
@@ -846,7 +848,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
     private func finestreMenuItem() -> NSMenuItem {
         let f = Finestre.shared
         f.refresh()
-        let root = NSMenuItem(title: "▦  Disposizione finestre", action: nil, keyEquivalent: "")
+        let root = NSMenuItem(title: "Disposizione finestre", action: nil, keyEquivalent: "").hp(.windows)
         let m = NSMenu()
         m.autoenablesItems = false
         func zona(_ t: String, _ z: Finestre.Zona, _ key: String, _ extra: NSEvent.ModifierFlags = []) {
