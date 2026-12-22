@@ -1600,12 +1600,12 @@ final class AppCore {
         let what = h.pin == true ? "aspetta il tuo «Ricevuto»" : "ti chiede di leggere"
         let card = GestureCard(image: img, title: name + " " + what, subtitle: "“" + (h.text ?? "") + "”", button: "Apri", seconds: 20)
         let key = c.key, msg = h.msgId
-        let open = {
+        let openIt = {
             ChatWindowController.shared.show(convKey: key)
             if let m = msg { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { ChatWindowController.shared.reveal(messageId: m) } }
         }
-        card.onButton = open
-        card.onClick = { [weak card] in card?.close(); open() }
+        card.onButton = openIt
+        card.onClick = { [weak card] in card?.close(); openIt() }
         card.show()
         if soundsOn && !CallDetector.inCall() { NSSound(named: "Glass")?.play() }
     }
