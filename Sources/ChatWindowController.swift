@@ -857,11 +857,11 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         scrollToMessage(pins[pins.count - 1 - pinIndex].id)
     }
 
-    /// Porta in vista un messaggio (se sta in un thread, apre il thread). false se non c'è più.
-    @discardableResult
-    /// Porta in vista un messaggio della conversazione aperta (dai solleciti).
+    /// Porta in vista un messaggio della conversazione aperta (dai solleciti e da "Per me").
     func reveal(messageId: String) { _ = scrollToMessage(messageId) }
 
+    /// Porta in vista un messaggio (se sta in un thread, apre il thread). false se non c'è più.
+    @discardableResult
     private func scrollToMessage(_ id: String, depth: Int = 0) -> Bool {
         guard let storage = transcript.textStorage else { return false }
         var found: NSRange?
