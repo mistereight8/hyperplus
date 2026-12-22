@@ -14,6 +14,10 @@ final class Connect: NSObject, URLSessionDelegate {
     private let ud = UserDefaults.standard
     private let kEnabled = "hp.connect.enabled", kDevice = "hp.connect.device", kCursor = "hp.connect.cursor", kURL = "hp.connect.url"
     private static let keyTag = "it.signorottoandpartners.hyperplus.connect.key".data(using: .utf8)!
+    /// Chiave nuova (dalla 2.1.159): etichetta propria e chiave pubblica ricordata, così il Mac non dipende da una
+    /// lettura del portachiavi che su alcuni Mojave fallisce in silenzio o resta in attesa di una conferma.
+    private static let keyTag2 = "it.signorottoandpartners.hyperplus.connect.key2".data(using: .utf8)!
+    private let kPub = "hp.connect.pub"
 
     var enabled: Bool {
         get { return ud.object(forKey: kEnabled) as? Bool ?? true }
@@ -63,6 +67,7 @@ final class Connect: NSObject, URLSessionDelegate {
 
     func start() {
         guard enabled else { status = "spento"; return }
+        if status == "spento" { status = "avvio…" }
         captureIdentity()
         _ = key   // la chiave si crea qui, sul thread principale, prima di usarla dalla coda di rete
         q.async {
@@ -86,28 +91,55 @@ final class Connect: NSObject, URLSessionDelegate {
 
     // MARK: - Chiave del Mac (portachiavi, non esportabile)
 
-    private lazy var key: SecKey? = loadOrCreateKey()
+    private var cachedKey: SecKey?
+    private var keyProblem = ""
+    private var key: SecKey? {
+        if cachedKey == nil { cachedKey = loadOrCreateKey() }
+        return cachedKey
+    }
+
+    private static func findKey(_ tag: Data) -> SecKey? {
+        let query: [String: Any] = [kSecClass as String: kSecClassKey, kSecAttrApplicationTag as String: tag,
+                                    kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
+                                    kSecAttrKeyClass as String: kSecAttrKeyClassPrivate, kSecReturnRef as String: true]
+        var ref: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &ref) == errSecSuccess, let r = ref, CFGetTypeID(r) == SecKeyGetTypeID() else { return nil }
+        return (r as! SecKey)
+    }
+
+    static func rawPublic(_ k: SecKey) -> Data? {
+        guard let pub = SecKeyCopyPublicKey(k), let d = SecKeyCopyExternalRepresentation(pub, nil) as Data?,
+              d.count == 65, d.first == 4 else { return nil }
+        return d
+    }
 
     private func loadOrCreateKey() -> SecKey? {
-        let query: [String: Any] = [kSecClass as String: kSecClassKey, kSecAttrApplicationTag as String: Connect.keyTag,
-                                    kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom, kSecReturnRef as String: true]
-        var ref: CFTypeRef?
-        if SecItemCopyMatching(query as CFDictionary, &ref) == errSecSuccess, let r = ref {
-            return (r as! SecKey)
+        // un Mac già associato resta sulla sua chiave di prima
+        if deviceId != nil, ud.data(forKey: kPub) == nil, let old = Connect.findKey(Connect.keyTag) { return old }
+        if let k = Connect.findKey(Connect.keyTag2) {
+            if ud.data(forKey: kPub) == nil, let p = Connect.rawPublic(k) { ud.set(p, forKey: kPub) }
+            return k
         }
         let attrs: [String: Any] = [
             kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits as String: 256,
             kSecAttrLabel as String: "Hyper+ Connect",
-            kSecPrivateKeyAttrs as String: [kSecAttrIsPermanent as String: true, kSecAttrApplicationTag as String: Connect.keyTag,
-                                            kSecAttrIsExtractable as String: false],
+            kSecPrivateKeyAttrs as String: [kSecAttrIsPermanent as String: true, kSecAttrApplicationTag as String: Connect.keyTag2,
+                                            kSecAttrLabel as String: "Hyper+ Connect", kSecAttrIsExtractable as String: false],
         ]
         var err: Unmanaged<CFError>?
-        return SecKeyCreateRandomKey(attrs as CFDictionary, &err)
+        guard let k = SecKeyCreateRandomKey(attrs as CFDictionary, &err) else {
+            keyProblem = (err?.takeRetainedValue()).map { CFErrorGetCode($0) }.map { "chiave non creata (errore \($0))" } ?? "chiave non creata"
+            return nil
+        }
+        if let p = Connect.rawPublic(k) { ud.set(p, forKey: kPub) }
+        return k
     }
 
+    /// Chiave pubblica del Mac (65 byte): quella ricordata, altrimenti letta dalla chiave.
     private var publicRaw: Data? {
-        guard let k = key, let pub = SecKeyCopyPublicKey(k) else { return nil }
-        return SecKeyCopyExternalRepresentation(pub, nil) as Data?
+        if let k = key, let p = Connect.rawPublic(k) { return p }
+        if Connect.findKey(Connect.keyTag2) != nil, let saved = ud.data(forKey: kPub), saved.count == 65 { return saved }
+        return nil
     }
 
     /// Impronta della chiave (le stesse 12 lettere che mostrano Hub e telefono).
@@ -208,10 +240,16 @@ final class Connect: NSObject, URLSessionDelegate {
     // MARK: - Associazione del Mac (automatica quando l'amministratore apre la finestra sul NAS)
 
     private func enrollLoop(_ g: Int) {
-        guard running, g == generation, let pub = publicRaw else { if key == nil { status = "chiave non disponibile" }; return }
+        guard running, g == generation else { return }
+        guard let pub = publicRaw else {
+            status = key == nil ? (keyProblem.isEmpty ? "chiave del Mac non disponibile" : keyProblem)
+                                : "chiave del Mac non leggibile (portachiavi)"
+            q.asyncAfter(deadline: .now() + 60) { self.enrollLoop(g) }
+            return
+        }
         status = "in attesa di associazione"
         let id = me
-        guard !id.id.isEmpty else { return }
+        guard !id.id.isEmpty else { status = "manca il nome di questo Mac in Hyper+"; return }
         var r = URLRequest(url: URL(string: base + "/v1/pair/claim")!)
         r.httpMethod = "POST"
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -227,6 +265,7 @@ final class Connect: NSObject, URLSessionDelegate {
                       let u = URL(string: self.base + "/v1/pair/status?id=" + Connect.qv(pid)) else {
                     if st == 409 { self.status = "serve un codice dal NAS (persona già associata)" }
                     else if st == 0 { self.status = "Hub non raggiungibile" }
+                    else { self.status = "in attesa della finestra sul NAS (risposta \(st))" }
                     self.q.asyncAfter(deadline: .now() + 120) { self.enrollLoop(g) }
                     return
                 }
