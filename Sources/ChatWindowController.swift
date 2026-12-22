@@ -75,6 +75,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     private var sideScroll: NSScrollView!
 
     private var callButton: TextButton?
+    private var talkButton: HoldTextButton?
     private var addButton: TextButton?
     private let search = NSSearchField()
     private var query = ""
@@ -255,7 +256,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         // --- Intestazione conversazione ---
         let x0 = sideW + 1
         let mainW = W - x0
-        titleLabel.frame = NSRect(x: x0 + 24, y: 34, width: mainW - 48 - 210, height: 28)
+        titleLabel.frame = NSRect(x: x0 + 24, y: 34, width: mainW - 48 - 310, height: 28)
         titleLabel.font = Style.font(21, medium: true)
         titleLabel.textColor = Style.ink
         titleLabel.lineBreakMode = .byTruncatingTail
@@ -289,6 +290,20 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         }
         c.addSubview(call)
         callButton = call
+
+        // interfono: tieni premuto e la voce esce dal Mac del collega (o dei colleghi del gruppo)
+        let talk = HoldTextButton("🎙  Interfono", active: "🎙  Parla…", size: 11, frame: NSRect(x: W - 322, y: 38, width: 92, height: 18))
+        talk.autoresizingMask = [.minXMargin, .maxYMargin]
+        talk.toolTip = "Tieni premuto e parla: ti sente dal suo Mac"
+        talk.setAccessibilityLabel("Interfono, tieni premuto per parlare")
+        talk.onDown = { [weak self, weak talk] in
+            guard let self = self else { return }
+            Interfono.shared.onLevel = { l in talk?.level = l }
+            Interfono.shared.begin(.intercom, to: Interfono.shared.targets(for: self.current))
+        }
+        talk.onUp = { Interfono.shared.end() }
+        c.addSubview(talk)
+        talkButton = talk
 
         let dec = TextButton("⚖︎  Decisioni", size: 11, frame: NSRect(x: W - 450, y: 62, width: 95, height: 18))
         dec.autoresizingMask = [.minXMargin, .maxYMargin]
@@ -380,7 +395,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         c.addSubview(input)
 
         // Hyper+ Tools: strumenti di calcolo, il risultato si inserisce nella bozza (mai inviato da solo)
-        let tools = TextButton("∑", size: 16, frame: NSRect(x: W - 114, y: H - composerH + 16, width: 22, height: 26))
+        let tools = GlyphButton(.tools, frame: NSRect(x: W - 116, y: H - composerH + 16, width: 26, height: 26))
         tools.autoresizingMask = [.minXMargin, .minYMargin]
         tools.toolTip = "Hyper+ Tools: scale, rampe, tetti, sottotetti, pixel…"
         tools.setAccessibilityRole(.button)
@@ -388,9 +403,10 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         tools.onClick = { [weak self] in HyperToolsWindow.show(fromConv: self?.current.key) }
         c.addSubview(tools)
 
-        let later = TextButton("⏱", size: 16, frame: NSRect(x: W - 86, y: H - composerH + 16, width: 24, height: 26))
+        let later = GlyphButton(.clock, frame: NSRect(x: W - 87, y: H - composerH + 16, width: 26, height: 26))
         later.autoresizingMask = [.minXMargin, .minYMargin]
         later.toolTip = "Programma l'invio del messaggio"
+        later.setAccessibilityLabel("Programma l'invio")
         later.onClick = { [weak self] in self?.scheduleCurrentText() }
         c.addSubview(later)
 
@@ -699,6 +715,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         lastRenderedView = viewKey
         printPlusOK = PrintPlusLink.isInstalled
         callButton?.isHidden = current.kind == .all
+        talkButton?.isHidden = current.kind == .all
         addButton?.isHidden = current.kind == .all
         titleLabel.stringValue = core.title(current)
         let others = Ricorrenze.compleanniColleghi
@@ -842,6 +859,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
     /// Porta in vista un messaggio (se sta in un thread, apre il thread). false se non c'è più.
     @discardableResult
+    /// Porta in vista un messaggio della conversazione aperta (dai solleciti).
+    func reveal(messageId: String) { _ = scrollToMessage(messageId) }
+
     private func scrollToMessage(_ id: String, depth: Int = 0) -> Bool {
         guard let storage = transcript.textStorage else { return false }
         var found: NSRange?
@@ -1166,6 +1186,18 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                 out.append(NSAttributedString(string: "✓ Ho visto la modifica\n", attributes: [
                     .font: Style.font(11.5, medium: true), .foregroundColor: Style.accent, .link: "editseen|" + it.id, .paragraphStyle: ip]))
             }
+            if it.askAck == true && !it.outgoing {
+                if (it.ackBy ?? []).contains(core.myId) {
+                    out.append(NSAttributedString(string: "✓ Ricevuto\n", attributes: [
+                        .font: Style.font(11.5, medium: true), .foregroundColor: Style.muted, .paragraphStyle: ip]))
+                } else {
+                    out.append(NSAttributedString(string: it.fromName + " chiede conferma  ·  ", attributes: [
+                        .font: Style.font(11.5), .foregroundColor: Style.muted, .paragraphStyle: ip]))
+                    out.append(NSAttributedString(string: "✓ Ricevuto\n", attributes: [
+                        .font: Style.font(11.5, medium: true), .foregroundColor: Style.accent, .link: "ack|" + it.id, .paragraphStyle: ip,
+                        .toolTip: "Conferma di averlo preso in carico"]))
+                }
+            }
             if it.outgoing, let w = it.editSeenBy, !w.isEmpty {
                 // id di chi ha confermato (le versioni vecchie salvavano il nome)
                 let names = w.map { core.store.peers[$0] != nil ? core.firstName(core.peerName($0)) : core.firstName($0) }
@@ -1363,8 +1395,33 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             p.paragraphSpacingBefore = 4
             let queued = core.store.queue.filter { $0.itemId == it.id }.count
             let s = NSMutableAttributedString()
-            if let read = core.readText(it) {
+            // chiamate, righe di servizio ed eliminati: niente solleciti
+            let nudgeable = it.deleted != true && it.system != true && !(it.text?.hasPrefix("🔔") ?? false)
+            let missingNames = nudgeable ? core.missing(for: it, in: current).map { core.firstName(core.peerName($0)) } : []
+            let nudgeLink = { (label: String) in
+                let a = NSMutableAttributedString(attributedString: Style.label("  ·  " + label, size: 10.5, color: Style.accent, spacing: 0.4, medium: true))
+                a.addAttributes([.link: "nudge|" + it.id, .toolTip: "Manda un sollecito a chi manca"], range: NSRange(location: 5, length: a.length - 5))
+                return a
+            }
+            if it.askAck == true, it.deleted != true {
+                // "Ricevuto": conta chi ha preso in carico, non chi ha solo letto
+                let n = (it.ackBy ?? []).count, tot = max(it.total, n)
+                s.append(Style.label(n >= tot && tot > 0 ? "✓ Ricevuto da tutti" : "Ricevuto \(n)/\(tot)", size: 10.5,
+                                     color: n >= tot && tot > 0 ? Style.accent : Style.muted, spacing: 0.4, medium: true))
+                if !missingNames.isEmpty {
+                    s.append(Style.label("  ·  manca " + AppCore.listText(missingNames), size: 10.5, color: Style.muted, spacing: 0.4))
+                    s.append(nudgeLink("Sollecita"))
+                }
+            } else if let read = core.readText(it) {
                 s.append(Style.label(read, size: 10.5, color: Style.muted, spacing: 0.4))
+                // chi non l'ha ancora letto (dopo un minuto, per non disturbare subito)
+                if it.deleted != true, !missingNames.isEmpty, it.total > 1, Date().timeIntervalSince(it.date) > 60 {
+                    s.append(Style.label("  ·  non ancora " + AppCore.listText(missingNames), size: 10.5, color: Style.muted, spacing: 0.4))
+                    s.append(nudgeLink("Sollecita"))
+                }
+            } else if nudgeable, it.total > 0, it.delivered >= it.total, Date().timeIntervalSince(it.date) > 60 {
+                s.append(Style.label(it.total == 1 ? "Consegnato, non ancora letto" : "Consegnato a tutti, nessuno l'ha ancora letto", size: 10.5, color: Style.faint, spacing: 0.4))
+                s.append(nudgeLink("Sollecita"))
             } else if it.total == 0 {
                 s.append(Style.label("Nessun destinatario", size: 10.5, color: Style.faint, spacing: 0.4))
             } else if it.delivered >= it.total {
@@ -1417,6 +1474,13 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             Ricorrenze.greetIfNeeded(on: content)
             return
         }
+        // modalità segreta: annuncio con l'altoparlante del supermercato
+        if cmd == "/annuncio" || cmd.hasPrefix("/annuncio ") {
+            input.stringValue = ""
+            let rest = t.trimmingCharacters(in: .whitespacesAndNewlines).dropFirst("/annuncio".count).trimmingCharacters(in: .whitespaces)
+            if rest.isEmpty { AnnouncePanel.shared.show() } else { Interfono.shared.speakAnnouncement(rest) }
+            return
+        }
         switch cmd {
         case "/plot":
             input.stringValue = ""
@@ -1446,6 +1510,15 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         if let result = Calcoli.run(cmd) {
             input.stringValue = ""
             core.addLocalCalc(result, query: t.trimmingCharacters(in: .whitespacesAndNewlines), to: current)
+            return
+        }
+        // "/ricevuto testo": il messaggio parte già con la richiesta di conferma
+        if cmd.hasPrefix("/ricevuto ") {
+            let body = t.trimmingCharacters(in: .whitespacesAndNewlines).dropFirst("/ricevuto ".count).trimmingCharacters(in: .whitespaces)
+            guard !body.isEmpty else { return }
+            input.stringValue = ""
+            core.sendText(body, to: current, replyTo: threadRoot)
+            if let id = core.store.history[current.key]?.last(where: { $0.outgoing && $0.text == body })?.id { core.setAskAck(id, in: current, true) }
             return
         }
         if cmd == "/caffè" || cmd == "/caffe" || cmd == "/coffee" {
@@ -1922,6 +1995,12 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             case "editseen":
                 if parts.count > 1 { core.ackEdit(parts[1], in: current) }
                 return true
+            case "ack":
+                if parts.count > 1 { core.sendAck(parts[1], in: current) }
+                return true
+            case "nudge":
+                if parts.count > 1 { core.nudge(parts[1], in: current) }
+                return true
             case "rev":
                 if parts.count > 1, let it = (core.store.history[current.key] ?? []).first(where: { $0.id == parts[1] }),
                    let path = it.filePath, FileManager.default.fileExists(atPath: path) {
@@ -2042,6 +2121,10 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         remind.submenu = rem
         m.addItem(remind)
         m.addItem(.separator())
+        if it.outgoing && it.text != nil { add(it.askAck == true ? "Non chiedere più «Ricevuto»" : "Chiedi conferma «Ricevuto»", #selector(toggleAskAck(_:))) }
+        if it.outgoing && !core.missing(for: it, in: current).isEmpty {
+            add(it.askAck == true ? "Sollecita chi non ha confermato" : "Sollecita chi non ha letto", #selector(nudgeFromMenu(_:)))
+        }
         if it.outgoing && it.text != nil { add("Modifica messaggio…", #selector(editMessage(_:))) }
         if it.outgoing { add("Elimina per tutti…", #selector(deleteMessage(_:))) }
         let run = mergeRun(endingAt: it)
@@ -2097,6 +2180,16 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             if (v as? String) == id { found = r; stop.pointee = true }
         }
         return found
+    }
+
+    @objc private func toggleAskAck(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String, let it = (core.store.history[current.key] ?? []).first(where: { $0.id == id }) else { return }
+        core.setAskAck(id, in: current, it.askAck != true)
+    }
+
+    @objc private func nudgeFromMenu(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        core.nudge(id, in: current)
     }
 
     @objc private func pinToBoard(_ sender: NSMenuItem) {

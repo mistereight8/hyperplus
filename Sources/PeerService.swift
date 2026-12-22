@@ -327,6 +327,12 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
                     return
                 }
                 wd.touch()
+                if h.type == "voice" {
+                    // voce in diretta (interfono, annunci): la connessione resta aperta finché chi parla non rilascia
+                    wd.stopped = true
+                    self.receiveVoice(conn, h)
+                    return
+                }
                 if h.type == "file", let size = h.fileSize, let name = h.fileName, size >= 0 {
                     self.receiveFile(conn, h, name: name, size: size, wd: wd)
                 } else {
@@ -336,6 +342,80 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
                 }
             }
         }
+    }
+
+    // MARK: - Voce in diretta
+    //
+    // Dopo l'intestazione "voice": blocchi [4 byte lunghezza big-endian][8 byte ora di registrazione in ms][PCM 16 bit 16 kHz mono];
+    // un blocco di lunghezza 0 chiude. Al massimo 70 secondi, poi la connessione si chiude comunque.
+
+    /// Blocchi di voce in arrivo: dati, oppure nil alla fine (chiusa o caduta). Chiamata sulla coda di rete.
+    var onVoice: ((WireHeader, Data?) -> Void)?
+
+    private func receiveVoice(_ conn: NWConnection, _ h: WireHeader) {
+        let started = Date()
+        func next() {
+            readExact(conn, 4) { [weak self] d in
+                guard let self = self else { conn.cancel(); return }
+                guard let d = d, Date().timeIntervalSince(started) < 70 else { self.onVoice?(h, nil); conn.cancel(); return }
+                let b = [UInt8](d)
+                let len = Int(b[0]) << 24 | Int(b[1]) << 16 | Int(b[2]) << 8 | Int(b[3])
+                if len == 0 { self.onVoice?(h, nil); conn.cancel(); return }
+                guard len > 8, len <= 64_000 else { self.onVoice?(h, nil); conn.cancel(); return }
+                self.readExact(conn, len) { chunk in
+                    guard let chunk = chunk else { self.onVoice?(h, nil); conn.cancel(); return }
+                    self.onVoice?(h, chunk)
+                    next()
+                }
+            }
+        }
+        next()
+    }
+
+    /// Canale di voce verso un collega: si apre, si scrivono i blocchi, si chiude. Se il collega non c'è, i blocchi si perdono.
+    final class VoiceSender {
+        private let conn: NWConnection
+        private var closed = false
+        private var pending = 0
+        private let lock = NSLock()
+        fileprivate init(_ conn: NWConnection) { self.conn = conn }
+
+        func send(_ chunk: Data) {
+            lock.lock()
+            let skip = closed || pending >= 50   // rete lenta: meglio saltare un pezzo che accumulare ritardo
+            if !skip { pending += 1 }
+            lock.unlock()
+            guard !skip else { return }
+            var n = UInt32(chunk.count).bigEndian
+            var d = Data(bytes: &n, count: 4)
+            d.append(chunk)
+            conn.send(content: d, completion: .contentProcessed { [weak self] _ in
+                guard let self = self else { return }
+                self.lock.lock(); self.pending -= 1; self.lock.unlock()
+            })
+        }
+
+        func close() {
+            lock.lock()
+            let was = closed
+            closed = true
+            lock.unlock()
+            guard !was else { return }
+            conn.send(content: Data([0, 0, 0, 0]), completion: .contentProcessed { [conn] _ in
+                conn.cancel()
+            })
+        }
+    }
+
+    func openVoice(to id: String, header: WireHeader) -> VoiceSender? {
+        guard let f = PeerService.frame(header) else { return nil }
+        let conn = NWConnection(to: endpoint(id), using: PeerService.params())
+        conn.stateUpdateHandler = { state in
+            if case .failed(_) = state { conn.cancel() }
+        }
+        conn.start(queue: q)
+        conn.send(content: f, completion: .contentProcessed { _ in })
+        return VoiceSender(conn)
     }
 
     private func readExact(_ conn: NWConnection, _ n: Int, _ done: @escaping (Data?) -> Void) {

@@ -12,6 +12,7 @@ struct Peer: Codable {
     var birthday: String? = nil
     var ver: Int? = nil       // numero di build di Hyper+
     var admin: Bool? = nil    // Mac abilitato al resoconto presenze
+    var caps: [String]? = nil // funzioni che il suo Hyper+ sa gestire (per esempio "voce": interfono e annunci)
 }
 
 enum ConvKind: String, Codable {
@@ -78,6 +79,8 @@ struct ChatItem: Codable {
     var pollId: String? = nil     // confronto o moodboard da votare
     var rocket: Bool? = nil       // lanciato come un razzo (invio tenuto premuto 5 secondi)
     var tasksDone: [Int]? = nil   // incarichi (righe "@nome …") spuntati, per indice di riga
+    var askAck: Bool? = nil       // chi scrive chiede "Ricevuto" (presa in carico, non solo lettura)
+    var ackBy: [String]? = nil    // chi ha confermato "Ricevuto"
     var previousText: String? = nil // testo prima della modifica (per mostrare le differenze a chi legge)
     var editSeen: Bool? = nil     // chi legge ha confermato di aver visto la modifica
     var editSeenBy: [String]? = nil // chi scrive: chi ha confermato di aver visto la modifica
@@ -143,6 +146,7 @@ struct WireHeader: Codable {
     var bitem: BoardItem? = nil    // elemento della Pinboard
     var boardImage: String? = nil  // file: immagine della Pinboard
     var live: String? = nil        // file: pacchetto di un Live Message
+    var caps: [String]? = nil      // hello: funzioni che questo Hyper+ sa gestire ("voce")
 }
 
 /// Invio in attesa (destinatario offline o errore temporaneo).

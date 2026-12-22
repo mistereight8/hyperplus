@@ -36,6 +36,8 @@
 	<string>Hyper+ scrive le scadenze delle pratiche nel calendario dell'ufficio.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Hyper+ scrive e aggiorna le scadenze delle pratiche nel calendario dell'ufficio.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Hyper+ usa il microfono solo mentre tieni premuto l'interfono o fai un annuncio allo studio.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_hyperplus._tcp</string>

@@ -47,6 +47,9 @@ final class AppCore {
     var transfers: [String: Transfer] = [:]
     /// Numero di build di questa copia di Hyper+
     static let build: Int = Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
+    /// Funzioni annunciate agli altri Mac nel saluto: chi non le dichiara non riceve quei messaggi.
+    static let caps = ["voce"]
+    func peerCan(_ id: String, _ cap: String) -> Bool { return store.peers[id]?.caps?.contains(cap) ?? false }
     static let versionText: String = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
     /// Conversazione visibile in primo piano (per non segnare come "non letto")
     var visibleConvKey: String?
@@ -560,6 +563,7 @@ final class AppCore {
         net.onLost = { [weak self] _ in self?.changed(save: false) }
         net.onHeader = { [weak self] h in self?.handle(h) }
         net.onFile = { [weak self] h, url in self?.handleFile(h, url) }
+        DispatchQueue.main.async { _ = Interfono.shared }   // pronto a ricevere voce in diretta (interfono e annunci)
         net.onDiskProblem = { [weak self] msg in self?.diskProblem(msg) }
         net.onProgress = { [weak self] key, label, done, total, finished in
             guard let self = self else { return }
@@ -671,6 +675,7 @@ final class AppCore {
         h.color = myColor
         h.birthday = store.settings.birthday ?? ""
         h.admin = PresenzeAdmin.shared.isAdmin ? true : nil
+        h.caps = AppCore.caps
         if let d = try? Data(contentsOf: avatarURL(myId)) {
             h.avatar = d
             h.avatarHash = AppCore.fnv(d)
@@ -1545,6 +1550,66 @@ final class AppCore {
         sendMessageOp("react", itemId, in: c) { h in h.text = emoji; h.pin = on }
     }
 
+    // MARK: - "Ricevuto" e solleciti
+
+    /// Chiedo (o smetto di chiedere) la conferma "Ricevuto" su un mio messaggio.
+    func setAskAck(_ itemId: String, in c: ConvRef, _ on: Bool) {
+        sendMessageOp("askack", itemId, in: c) { h in h.pin = on }
+    }
+
+    /// Confermo "Ricevuto" su un messaggio di un collega.
+    func sendAck(_ itemId: String, in c: ConvRef) {
+        guard let it = store.history[c.key]?.first(where: { $0.id == itemId }), !it.outgoing,
+              !(it.ackBy ?? []).contains(myId) else { return }
+        sendMessageOp("ack", itemId, in: c) { h in h.pin = true }
+    }
+
+    /// Chi manca: chi non ha confermato (se chiedo "Ricevuto") o chi non ha ancora letto.
+    func missing(for it: ChatItem, in c: ConvRef) -> [String] {
+        let all = recipients(for: c)
+        if it.askAck == true { return all.filter { !(it.ackBy ?? []).contains($0) } }
+        return all.filter { !(it.readBy ?? []).contains($0) }
+    }
+
+    private var lastNudge: [String: Date] = [:]
+
+    /// Sollecito a chi manca: sul suo Mac compare un avviso con il messaggio e il pulsante per aprirlo.
+    func nudge(_ itemId: String, in c: ConvRef) {
+        guard let it = store.history[c.key]?.first(where: { $0.id == itemId }), it.outgoing, it.deleted != true else { return }
+        let who = missing(for: it, in: c)
+        guard !who.isEmpty else { return }
+        if let l = lastNudge[itemId], Date().timeIntervalSince(l) < 60 { alert("Sollecito già mandato meno di un minuto fa."); return }
+        lastNudge[itemId] = Date()
+        var h = WireHeader(type: "nudge", fromId: myId, fromName: myName)
+        h.conv = c
+        h.msgId = itemId
+        h.text = String(AppCore.hidingSpoilers(it.text ?? ("📎 " + (it.fileName ?? ""))).prefix(140))
+        h.pin = it.askAck == true
+        if c.kind == .group { h.group = store.groups[c.id] }
+        for p in who {
+            deliver(QueuedSend(id: UUID().uuidString, peerId: p, header: h, filePath: nil, convKey: c.key, itemId: ""))
+        }
+        let names = who.map { firstName(peerName($0)) }
+        GestureCard(image: nil, title: "Sollecito mandato", subtitle: AppCore.listText(names), seconds: 3).show()
+    }
+
+    private func receiveNudge(_ h: WireHeader) {
+        let c = conv(for: h)
+        let name = h.fromName.isEmpty ? peerName(h.fromId) : h.fromName
+        let img = avatar(h.fromId) ?? Style.badgeImage(Style.initials(name), size: 60)
+        let what = h.pin == true ? "aspetta il tuo «Ricevuto»" : "ti chiede di leggere"
+        let card = GestureCard(image: img, title: name + " " + what, subtitle: "“" + (h.text ?? "") + "”", button: "Apri", seconds: 20)
+        let key = c.key, msg = h.msgId
+        let open = {
+            ChatWindowController.shared.show(convKey: key)
+            if let m = msg { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { ChatWindowController.shared.reveal(messageId: m) } }
+        }
+        card.onButton = open
+        card.onClick = { [weak card] in card?.close(); open() }
+        card.show()
+        if soundsOn && !CallDetector.inCall() { NSSound(named: "Glass")?.play() }
+    }
+
     /// Unisce i miei messaggi consecutivi in uno solo: il primo prende tutto il testo, gli altri spariscono.
     func mergeMessages(_ ids: [String], in c: ConvRef) {
         guard ids.count >= 2, let list = store.history[c.key] else { return }
@@ -1598,7 +1663,7 @@ final class AppCore {
     /// il messaggio originale (ancora in coda) riceve direttamente la versione aggiornata.
     private func sendMessageOp(_ type: String, _ itemId: String, in c: ConvRef, _ fill: (inout WireHeader) -> Void) {
         guard let item = store.history[c.key]?.first(where: { $0.id == itemId }) else { return }
-        if !["pin", "react", "task"].contains(type) && !(item.outgoing && item.fromId == myId) { return }   // modifica/elimina solo l'autore
+        if !["pin", "react", "task", "ack"].contains(type) && !(item.outgoing && item.fromId == myId) { return }   // modifica/elimina solo l'autore
         var h = WireHeader(type: type, fromId: myId, fromName: myName)
         h.conv = c
         h.msgId = itemId
@@ -1635,7 +1700,7 @@ final class AppCore {
             return
         }
         // modifica, eliminazione, unione e oscuramento valgono solo se arrivano dall'autore del messaggio
-        if ["edit", "delete", "merge", "spoil"].contains(h.type) && item.fromId != h.fromId { return }
+        if ["edit", "delete", "merge", "spoil", "askack"].contains(h.type) && item.fromId != h.fromId { return }
         applyLocally(h, convKey: c.key, author: item.fromId)
     }
 
@@ -1694,6 +1759,14 @@ final class AppCore {
                     it.pinned = h.pin == true ? true : nil
                     it.pinnedBy = h.pin == true ? (h.fromId == myId ? "te" : h.fromName) : nil
                 }
+            case "askack":
+                if it.deleted != true { it.askAck = h.pin == true ? true : nil }
+            case "ack":
+                // "Ricevuto": vale solo da chi ha ricevuto il messaggio, non dall'autore
+                guard it.deleted != true, h.fromId != it.fromId else { break }
+                var a = it.ackBy ?? []
+                if !a.contains(h.fromId) { a.append(h.fromId) }
+                it.ackBy = a
             case "react":
                 guard let e = h.text, AppCore.reactionEmoji.contains(e), it.deleted != true else { break }
                 var r = it.reactions ?? [:]
@@ -1910,6 +1983,7 @@ final class AppCore {
             if let b = h.birthday { p.birthday = b }
             p.ver = h.ver
             p.admin = h.admin
+            p.caps = h.caps
             if let v = h.ver { checkNewer(v, from: h.fromName) }
             applyAvatar(h, to: &p)
         }
@@ -1920,6 +1994,7 @@ final class AppCore {
         if resetting { return }
         touchPeer(h)
         if h.type == "typing" { Typing.shared.receive(h); return }
+        if h.type == "announce" { Interfono.shared.receiveAnnounce(h); return }   // annuncio registrato: niente storico
         if h.type == "bcur" || h.type == "bpres" { Pinboard.shared.receive(h); return }   // cursori: niente salvataggio   // niente salvataggio né ridisegno completo
         switch h.type {
         case "hello":
@@ -1962,7 +2037,7 @@ final class AppCore {
                 }
                 store.history[c.key] = list
             }
-        case "edit", "delete", "pin", "react", "merge", "spoil", "task":
+        case "edit", "delete", "pin", "react", "merge", "spoil", "task", "askack", "ack":
             applyMessageOp(h)
         case "editseen":
             // vale solo per la modifica attuale (punto 07); si registra l'id di chi conferma
@@ -1975,6 +2050,8 @@ final class AppCore {
             } }
         case "knock", "five", "token", "tokstat":
             Gesti.shared.receive(h)
+        case "nudge":
+            receiveNudge(h)
         case "decision":
             Decisioni.shared.receive(h)
         case "pollvote", "pollnote", "pollclose":
