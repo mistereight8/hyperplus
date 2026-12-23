@@ -606,7 +606,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         }
         menu.addItem(disabled("Hyper+ " + AppCore.versionText + "  —  questo computer: " + core.myName))
         if let n = core.newer {
-            menu.addItem(action("È uscita la versione 2.1." + String(n.build) + " (ce l'ha " + n.from + ")", #selector(newerInfo), key: "").hp(.update))
+            menu.addItem(action("È uscita la versione 2.2." + String(n.build) + " (ce l'ha " + n.from + ")", #selector(newerInfo), key: "").hp(.update))
         }
         menu.addItem(.separator())
 
@@ -1071,7 +1071,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
 
     @objc private func newerInfo() {
         guard let n = core.newer else { return }
-        core.alert("È uscita Hyper+ 2.1." + String(n.build) + ": ce l'ha già " + n.from + ".\n\n"
+        core.alert("È uscita Hyper+ 2.2." + String(n.build) + ": ce l'ha già " + n.from + ".\n\n"
                    + "Per installarla: fatti mandare il file Hyperplus.zip (oppure scaricalo da GitHub), "
                    + "aprilo e trascina Hyper+ in Applicazioni, sostituendo quella vecchia. Poi riapri Hyper+.\n\n"
                    + "Chat, pratiche e impostazioni restano: sono salvate a parte.")

@@ -93,7 +93,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v2.1.${{ github.run_number }}"
+          TAG="v2.2.${{ github.run_number }}"
           gh release create "$TAG" build/Hyperplus.zip -R "${{ github.repository }}" \
             --title "Hyper+ $TAG" --notes "Scarica Hyperplus.zip, scompattalo e trascina Hyper+.app in Applicazioni." --latest
 
