@@ -529,6 +529,10 @@ final class PiantaWindow: NSObject, NSWindowDelegate {
         toggle.autoresizingMask = [.maxYMargin]
         v.addSubview(toggle)
         p.contentView = v
+        // la pianta è una striscia lunga: su uno schermo largo la finestra si allarga, così le postazioni sono più grandi
+        if let vf = NSScreen.main?.visibleFrame, vf.width - 80 > r.width {
+            p.setContentSize(NSSize(width: min(vf.width - 80, 1700), height: r.height))
+        }
         p.center()
         panel = p
     }
@@ -566,6 +570,7 @@ private final class PlanView: NSView {
     private struct Dot { let id: String; let name: String; var pos: CGPoint? }
     private var dots: [Dot] = []
     private var dragging: Int?
+    private var hover: Int?
     private var dragPoint: NSPoint = .zero
     private var waveStart: Date?
     private var timer: Timer?
@@ -595,6 +600,32 @@ private final class PlanView: NSView {
         dots = list.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         needsDisplay = true
     }
+
+    /// Raggio del pallino: nella striscia è grande con le iniziali; sulla pianta disegnata è in scala
+    /// (circa una postazione, 0,6 m di diametro), così non copre le scrivanie e non si sovrappone.
+    private func radius(_ d: Dot) -> CGFloat {
+        guard d.pos != nil else { return 13 }
+        if let v = Pianta.drawing, v.w > 0 { return max(5, min(11, 0.32 * (planRect.width - 28) / v.w)) }
+        return 9
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach { removeTrackingArea($0) }
+        addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self, userInfo: nil))
+    }
+    private func hit(_ p: NSPoint) -> Int? {
+        for (i, d) in dots.enumerated().reversed() {
+            let c = point(d, i)
+            if hypot(c.x - p.x, c.y - p.y) < max(radius(d) + 4, 9) { return i }
+        }
+        return nil
+    }
+    override func mouseMoved(with event: NSEvent) {
+        let h = hit(convert(event.locationInWindow, from: nil))
+        if h != hover { hover = h; needsDisplay = true }
+    }
+    override func mouseExited(with event: NSEvent) { if hover != nil { hover = nil; needsDisplay = true } }
 
     private func point(_ d: Dot, _ i: Int) -> NSPoint {
         if let p = d.pos { return NSPoint(x: planRect.minX + p.x * planRect.width, y: planRect.minY + p.y * planRect.height) }
@@ -648,26 +679,43 @@ private final class PlanView: NSView {
             ring.lineWidth = 2
             NSGraphicsContext.saveGraphicsState(); NSBezierPath(rect: pr).addClip(); ring.stroke(); NSGraphicsContext.restoreGraphicsState()
         }
+        var tag: (NSPoint, CGFloat, String)?
         for (i, d) in dots.enumerated() {
             let p = dragging == i ? dragPoint : point(d, i)
             let mine = d.id == AppCore.shared.myId
-            let r: CGFloat = 13
+            // mentre lo trascini sulla pianta prende già la misura della postazione
+            let onPlan = d.pos != nil || (dragging == i && planRect.contains(dragPoint))
+            let r: CGFloat = onPlan ? radius(Dot(id: d.id, name: d.name, pos: .zero)) : 13
             let circle = NSBezierPath(ovalIn: NSRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
             (mine ? Style.accent : Style.paper).setFill(); circle.fill()
-            (mine ? Style.accent : Style.ink).setStroke(); circle.lineWidth = 1.2; circle.stroke()
-            let ini = Style.label(Style.initials(d.name), size: 10, color: mine ? .white : Style.ink, spacing: 0, medium: true)
-            ini.draw(at: NSPoint(x: p.x - ini.size().width / 2, y: p.y - ini.size().height / 2))
-            let n = Style.label(d.name, size: 10, color: Style.muted, spacing: 0.2)
-            n.draw(at: NSPoint(x: p.x - min(n.size().width, 88) / 2, y: p.y + r + 2))
+            (mine ? Style.accent : Style.ink).setStroke(); circle.lineWidth = r < 8 ? 1 : 1.2; circle.stroke()
+            if r >= 9 {
+                let ini = Style.label(Style.initials(d.name), size: r >= 12 ? 10 : 8, color: mine ? .white : Style.ink, spacing: 0, medium: true)
+                ini.draw(at: NSPoint(x: p.x - ini.size().width / 2, y: p.y - ini.size().height / 2))
+            }
+            if !onPlan {
+                let n = Style.label(d.name, size: 10, color: Style.muted, spacing: 0.2)
+                n.draw(at: NSPoint(x: p.x - min(n.size().width, 88) / 2, y: p.y + r + 2))
+            } else if hover == i || dragging == i {
+                tag = (p, r, d.name)
+            }
+        }
+        // sulla pianta il nome compare solo sotto il puntatore, su un cartellino, così non si accavalla
+        if let (p, r, name) = tag {
+            let n = Style.label(name, size: 10, color: Style.ink, spacing: 0.2, medium: true)
+            let sz = n.size()
+            var box = NSRect(x: p.x - sz.width / 2 - 6, y: p.y - r - sz.height - 8, width: sz.width + 12, height: sz.height + 4)
+            if box.minY < bounds.minY { box.origin.y = p.y + r + 4 }
+            box.origin.x = min(max(box.minX, bounds.minX), bounds.maxX - box.width)
+            Style.paper.setFill(); Style.ink.withAlphaComponent(0.5).setStroke()
+            let bp = NSBezierPath(roundedRect: box, xRadius: 4, yRadius: 4); bp.lineWidth = 0.8; bp.fill(); bp.stroke()
+            n.draw(at: NSPoint(x: box.minX + 6, y: box.minY + 2))
         }
     }
 
     override func mouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
-        for (i, d) in dots.enumerated().reversed() {
-            let c = point(d, i)
-            if hypot(c.x - p.x, c.y - p.y) < 16 { dragging = i; dragPoint = p; needsDisplay = true; return }
-        }
+        if let i = hit(p) { dragging = i; dragPoint = p; needsDisplay = true }
     }
     override func mouseDragged(with event: NSEvent) {
         guard dragging != nil else { return }
