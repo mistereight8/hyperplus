@@ -118,7 +118,7 @@ final class SharedDB {
     }
 
     func records(_ col: String, deleted: Bool) -> [Rec] {
-        return recs.values.filter { $0.col == col && isDeleted($0) == deleted && ($0.col == "timbrature" || teams.contains(SharedDB.teamOf($0))) }
+        return recs.values.filter { $0.col == col && isDeleted($0) == deleted && ($0.col == "timbrature" || teams.contains(SharedDB.teamOf($0)) || SharedDB.teamOf($0) == "tutti") }
     }
 
     var all: [Rec] { return Array(recs.values) }

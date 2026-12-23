@@ -1052,9 +1052,10 @@ final class AppCore {
         let pt = peerTeams(id)
         guard !pt.isEmpty else { return }
         // le timbrature non viaggiano con i dati condivisi: vanno cifrate ai soli Mac abilitati (sendPunches)
-        var out = recs.filter { $0.col != "timbrature" && pt.contains(SharedDB.teamOf($0)) }
+        // "tutti" (pianta dello studio e posizioni dei Mac) va a ogni Mac, qualunque sia la sua società
+        var out = recs.filter { $0.col != "timbrature" && (pt.contains(SharedDB.teamOf($0)) || SharedDB.teamOf($0) == "tutti") }
         // lavori passati a un altro reparto: al reparto di prima va solo il riferimento (id e reparto nuovo, punto 30)
-        for r in recs where r.col != "timbrature" && !pt.contains(SharedDB.teamOf(r)) {
+        for r in recs where r.col != "timbrature" && !pt.contains(SharedDB.teamOf(r)) && SharedDB.teamOf(r) != "tutti" {
             let prev = Set(SharedDB.val(r, "_teamPrev").split(separator: ",").map(String.init))
             guard !prev.isDisjoint(with: pt) else { continue }
             out.append(Rec(id: r.id, col: r.col, f: r.f.filter { $0.key == "_team" || $0.key == "_teamPrev" }))
@@ -1070,7 +1071,7 @@ final class AppCore {
         let known = Set(SharedDB.shared.all.map { $0.id })
         let accepted = recs.filter { r in
             guard r.col != "timbrature" else { return false }
-            if mine.contains(SharedDB.teamOf(r)) { return true }
+            if mine.contains(SharedDB.teamOf(r)) || SharedDB.teamOf(r) == "tutti" { return true }
             // riferimento di un lavoro che avevo e che è passato a un altro reparto: si aggiorna solo il reparto
             return known.contains(r.id) && Set(r.f.keys).isSubset(of: ["_team", "_teamPrev"])
         }
