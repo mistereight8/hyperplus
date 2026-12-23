@@ -686,8 +686,8 @@ private final class LoopView: NSView {
             var lv = 0.0
             let life = 2.7
             for cy in [cycle - 1, cycle] {
-                for i in 0..<7 {
-                    let tb = (Double(cy) + (Double(i) + hpRnd(cy, i, 1) * 0.7) / 7) * period
+                for i in 0..<14 {
+                    let tb = (Double(cy) + (Double(i) + hpRnd(cy, i, 1) * 0.7) / 14) * period
                     let tau = el - tb
                     guard tau >= 0 && tau < life else { continue }
                     let q = CGPoint(x: hpRnd(cy, i, 2) * W, y: (0.15 + 0.7 * hpRnd(cy, i, 3)) * H)
@@ -697,8 +697,8 @@ private final class LoopView: NSView {
                     let near = vis.insetBy(dx: -12, dy: -12).contains(q)
                     if near {
                         for j in 0..<64 {
-                            let ang = 2 * .pi * Double(j) / 64 + hpRnd(cy * 7 + i, j, 5) * 0.2
-                            let sp = 3 + hpRnd(cy * 7 + i, j, 6) * 5
+                            let ang = 2 * .pi * Double(j) / 64 + hpRnd(cy * 14 + i, j, 5) * 0.2
+                            let sp = 3 + hpRnd(cy * 14 + i, j, 6) * 5
                             func pos(_ t: Double) -> CGPoint {
                                 let d = sp * (1 - exp(-1.6 * t)) / 1.6
                                 return CGPoint(x: Double(q.x) + cos(ang) * d, y: Double(q.y) + sin(ang) * d + 0.55 * t * t)
@@ -706,7 +706,7 @@ private final class LoopView: NSView {
                             let p1 = pos(tau), p0 = pos(max(0, tau - 0.12))
                             g.setStrokeColor(c(col, fade * 0.8)); g.setLineWidth(0.06)
                             g.move(to: p0); g.addLine(to: p1); g.strokePath()
-                            if hpRnd(cy * 7 + i, j, Int(el * 12)) > 0.3 { dot(g, p1, 0.08, c(white, fade)) }   // scintillio
+                            if hpRnd(cy * 14 + i, j, Int(el * 12)) > 0.3 { dot(g, p1, 0.08, c(white, fade)) }   // scintillio
                         }
                     }
                     let rr = 5.5 * (1 - exp(-1.6 * tau)) / 1.6
