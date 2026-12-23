@@ -665,6 +665,7 @@ final class AppCore {
         sendHello(to: id)
         flushQueue(for: id)
         changed()
+        Onda.shared.peerJoined(id)
     }
 
     func sendHello(to id: String) {

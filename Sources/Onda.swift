@@ -183,6 +183,25 @@ final class Onda: NSObject {
     private var assertion: IOPMAssertionID = 0
 
     var looping: Bool { return !loopWindows.isEmpty }
+    /// Istante zero del loop in corso: un Mac che entra dopo riceve questo e si mette allo stesso punto del ciclo.
+    private var loopT0: Date?
+
+    /// Un Mac è appena comparso in rete: se qui l'inaugurazione è in corso, lo aggancio al loop.
+    /// Aspetto il suo saluto (che porta le capacità); se è una versione senza onda non gli mando nulla.
+    func peerJoined(_ id: String, attempt: Int = 0) {
+        guard looping, let t0 = loopT0 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            guard let self = self, self.looping, self.loopT0 == t0, self.core.net.onlineIds.contains(id) else { return }
+            guard self.core.peerCan(id, "onda") else {
+                if attempt < 3 { self.peerJoined(id, attempt: attempt + 1) }
+                return
+            }
+            var h = WireHeader(type: "waveloop", fromId: self.core.myId, fromName: self.core.myName)
+            h.text = "start"
+            h.date = t0
+            self.core.net.send(to: id, header: h, fileURL: nil, label: "") { _ in }
+        }
+    }
 
     /// Parte (o si ferma) su tutti i Mac in rete, allo stesso istante.
     func broadcastLoop(_ on: Bool) {
@@ -195,11 +214,17 @@ final class Onda: NSObject {
     }
 
     func receiveLoop(_ h: WireHeader) {
-        if h.text == "start" { startLoop(h.date ?? Date()) } else { stopLoop() }
+        if h.text == "start" {
+            let t0 = h.date ?? Date()
+            // più Mac possono agganciarmi insieme: se sono già sullo stesso loop non riparto (niente sfarfallio)
+            if looping, let cur = loopT0, abs(cur.timeIntervalSince(t0)) < 0.05 { return }
+            startLoop(t0)
+        } else { stopLoop() }
     }
 
     func startLoop(_ t0: Date) {
         stopLoop()
+        loopT0 = t0
         let me = Pianta.place(core.myId)
         for s in NSScreen.screens {
             let w = LoopWindow(screen: s, t0: t0, place: me)
@@ -215,6 +240,7 @@ final class Onda: NSObject {
     }
 
     func stopLoop() {
+        loopT0 = nil
         guard !loopWindows.isEmpty else { return }
         let ws = loopWindows
         loopWindows = []
