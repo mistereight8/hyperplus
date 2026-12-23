@@ -750,8 +750,12 @@ struct PlanDrawing {
             NSGraphicsContext.saveGraphicsState()
             NSBezierPath(rect: rr).addClip()
             let p = NSBezierPath(); p.lineWidth = 0.6
-            var x = rr.minX - rr.height
-            while x < rr.maxX { p.move(to: NSPoint(x: x, y: rr.maxY)); p.line(to: NSPoint(x: x + rr.height, y: rr.minY)); x += max(5, 0.35 * k) }
+            // fase comune a tutti i rettangoli: le righe continuano da un esterno all'altro
+            let st = max(5, 0.35 * k)
+            var c = ((rr.minX + rr.minY) / st).rounded(.down) * st
+            while c < rr.maxX + rr.maxY + st {
+                p.move(to: NSPoint(x: c - rr.minY, y: rr.minY)); p.line(to: NSPoint(x: c - rr.maxY, y: rr.maxY)); c += st
+            }
             ink.withAlphaComponent(0.14).setStroke(); p.stroke()
             NSGraphicsContext.restoreGraphicsState()
         }
