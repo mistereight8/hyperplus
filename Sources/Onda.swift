@@ -36,6 +36,66 @@ enum Pianta {
         }
     }
 
+    // MARK: Zone dello studio: decidono dove passa l'onda di tutti i giorni e dove l'inaugurazione
+
+    enum Zona: String, CaseIterable {
+        case open, uffici, riunioni, altro
+        var title: String {
+            switch self {
+            case .open: return "Open space"
+            case .uffici: return "Uffici"
+            case .riunioni: return "Sale riunioni"
+            case .altro: return "Altre stanze"
+            }
+        }
+    }
+
+    /// Zona di un Mac: quella scelta nella pianta, altrimenti la stanza più vicina nel disegno della pianta.
+    static func zone(_ id: String) -> Zona {
+        if let r = SharedDB.shared.recs["pianta-" + id], let z = Zona(rawValue: SharedDB.val(r, "zona")) { return z }
+        return roomZone(id)
+    }
+    /// Zona dedotta dalla stanza più vicina nel disegno della pianta.
+    static func roomZone(_ id: String) -> Zona {
+        guard let p = position(id), let d = drawing, !d.rooms.isEmpty else { return .open }
+        let px = Double(p.x) * Double(d.w), py = Double(p.y) * Double(d.h)
+        let near = d.rooms.min { hypot(Double($0.1.x) - px, Double($0.1.y) - py) < hypot(Double($1.1.x) - px, Double($1.1.y) - py) }!
+        let n = near.0.lowercased()
+        if n.contains("riunion") || n.contains("meeting") { return .riunioni }
+        if n.contains("uffic") || n.contains("direzion") { return .uffici }
+        if n.contains("open") || n.contains("disegnat") || n.contains("operativ") { return .open }
+        return .altro
+    }
+    static func zoneIsChosen(_ id: String) -> Bool {
+        guard let r = SharedDB.shared.recs["pianta-" + id] else { return false }
+        return Zona(rawValue: SharedDB.val(r, "zona")) != nil
+    }
+    static func setZone(_ id: String, _ z: Zona?) {
+        SharedDB.shared.set("pianta-" + id, col: col, ["_team": "tutti", "zona": z?.rawValue ?? ""])
+    }
+
+    private static func zoneSet(_ field: String, _ def: Set<Zona>) -> Set<Zona> {
+        guard let r = SharedDB.shared.recs["pianta-zone"] else { return def }
+        let v = SharedDB.val(r, field)
+        if v.isEmpty { return def }
+        if v == "-" { return [] }
+        return Set(v.split(separator: ",").compactMap { Zona(rawValue: String($0)) })
+    }
+    private static func setZoneSet(_ field: String, _ z: Set<Zona>) {
+        let v = z.isEmpty ? "-" : Zona.allCases.filter { z.contains($0) }.map { $0.rawValue }.joined(separator: ",")
+        SharedDB.shared.set("pianta-zone", col: col, ["_team": "tutti", field: v])
+    }
+    /// Zone dove passa l'onda dei messaggi a "Tutti" (uguale su tutti i Mac). Di serie: solo l'open space.
+    static var waveZones: Set<Zona> {
+        get { return zoneSet("onda", [.open]) }
+        set { setZoneSet("onda", newValue) }
+    }
+    /// Zone dell'inaugurazione (le ultime scelte). Di serie: tutte.
+    static var inaugZones: Set<Zona> {
+        get { return zoneSet("inaug", Set(Zona.allCases)) }
+        set { setZoneSet("inaug", newValue) }
+    }
+
     /// Schermi di un Mac secondo la pianta condivisa (1 se non si sa).
     static func screens(_ id: String) -> Int {
         guard let r = SharedDB.shared.recs["pianta-" + id], let n = Int(SharedDB.val(r, "schermi")), n > 0 else { return 1 }
@@ -185,7 +245,8 @@ final class Onda: NSObject {
 
     /// Messaggio a "Tutti": l'onda arriva su questo schermo con il ritardo della distanza da chi l'ha scritto.
     func messageToAll(from sender: String, sentAt: Date) {
-        guard Onda.enabled, Date().timeIntervalSince(sentAt) < 20, Date().timeIntervalSince(lastWave) > 4 else { return }
+        guard Onda.enabled, Pianta.waveZones.contains(Pianta.zone(core.myId)),
+              Date().timeIntervalSince(sentAt) < 20, Date().timeIntervalSince(lastWave) > 4 else { return }
         lastWave = Date()
         let v = Pianta.vector(from: Pianta.place(sender), to: Pianta.place(core.myId))
         // circa 1,2 secondi per attraversare tutta la pianta in diagonale
@@ -210,14 +271,21 @@ final class Onda: NSObject {
     /// false per l'anteprima sul solo Mac: in quel caso non si agganciano gli altri.
     private var loopShared = false
     private var loopPhotos: (set: String, count: Int)?
+    private var loopZones: Set<Pianta.Zona> = Set(Pianta.Zona.allCases)
+
+    /// Mac in rete che partecipano (zona compresa) e sanno fare la cosa richiesta.
+    private func participants(_ zones: Set<Pianta.Zona>, cap: String) -> [String] {
+        return core.net.onlineIds.filter { $0 != core.myId && core.peerCan($0, cap) && zones.contains(Pianta.zone($0)) }
+    }
 
     /// Un Mac è appena comparso in rete: se qui l'inaugurazione è in corso, lo aggancio al loop.
     /// Aspetto il suo saluto (che porta le capacità); se è una versione senza onda non gli mando nulla.
     func peerJoined(_ id: String, attempt: Int = 0) {
-        guard looping, loopShared, let t0 = loopT0 else { return }
-        let mode = loopMode, photos = loopPhotos
+        guard looping || loopLaunched, loopShared, let t0 = loopT0 else { return }
+        let mode = loopMode, photos = loopPhotos, zones = loopZones
+        guard zones.contains(Pianta.zone(id)) else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
-            guard let self = self, self.looping, self.loopT0 == t0, self.core.net.onlineIds.contains(id) else { return }
+            guard let self = self, self.looping || self.loopLaunched, self.loopT0 == t0, self.core.net.onlineIds.contains(id) else { return }
             guard self.core.peerCan(id, "onda") else {
                 if attempt < 3 { self.peerJoined(id, attempt: attempt + 1) }
                 return
@@ -226,6 +294,7 @@ final class Onda: NSObject {
             h.text = "start"
             h.date = t0
             h.mode = mode.rawValue
+            h.zones = zones.map { $0.rawValue }
             if let ph = photos {
                 // prima le foto (o il video), poi l'avvio: chi arriva tardi si mette al punto giusto
                 guard self.core.peerCan(id, "foto") else { return }
@@ -234,7 +303,7 @@ final class Onda: NSObject {
                     if mode == .video { FotoLoop.sendVideo(ph.set, to: id, done: done) } else { FotoLoop.send(ph.set, count: ph.count, to: id, done: done) }
                 }
                 sendAll { [weak self] in
-                    guard let self = self, self.looping, self.loopT0 == t0 else { return }
+                    guard let self = self, self.looping || self.loopLaunched, self.loopT0 == t0 else { return }
                     self.core.net.send(to: id, header: h, fileURL: nil, label: "") { _ in }
                 }
                 return
@@ -244,17 +313,29 @@ final class Onda: NSObject {
     }
 
     /// Parte (o si ferma) su tutti i Mac in rete, allo stesso istante.
-    func broadcastLoop(_ on: Bool, mode: LoopMode = .mix, photos: (set: String, count: Int)? = nil) {
+    /// true quando l'ho lanciata io ma questo Mac è fuori dalle zone scelte (fa da regia: aggancia chi arriva dopo).
+    private var loopLaunched = false
+
+    func broadcastLoop(_ on: Bool, mode: LoopMode = .mix, photos: (set: String, count: Int)? = nil, zones: Set<Pianta.Zona>? = nil) {
         let t0 = Date().addingTimeInterval(on ? 1.5 : 0)
+        let zs = zones ?? Pianta.inaugZones
         var h = WireHeader(type: "waveloop", fromId: core.myId, fromName: core.myName)
         h.text = on ? "start" : "stop"
         h.date = t0
         h.mode = mode.rawValue
+        h.zones = zs.map { $0.rawValue }
         if let ph = photos { h.slide = ph.set + "/" + String(ph.count) }
-        for p in core.net.onlineIds where core.peerCan(p, photos == nil ? "onda" : "foto") {
-            core.net.send(to: p, header: h, fileURL: nil, label: "") { _ in }
-        }
-        if on { startLoop(t0, mode: mode, shared: true, photos: photos) } else { stopLoop() }
+        // lo stop va a tutti (anche a chi fosse in una zona tolta nel frattempo); l'avvio solo alle zone scelte
+        let targets = on ? participants(zs, cap: photos == nil ? "onda" : "foto") : core.net.onlineIds.filter { $0 != core.myId && core.peerCan($0, "onda") }
+        for p in targets { core.net.send(to: p, header: h, fileURL: nil, label: "") { _ in } }
+        if on {
+            if zs.contains(Pianta.zone(core.myId)) { startLoop(t0, mode: mode, shared: true, photos: photos, zones: zs) }
+            else {
+                // non partecipo, ma tengo i dati del loop per agganciare i Mac che si accendono dopo
+                stopLoop()
+                loopT0 = t0; loopMode = mode; loopShared = true; loopPhotos = photos; loopZones = zs; loopLaunched = true
+            }
+        } else { stopLoop() }
     }
 
     /// Inaugurazione con le foto di una cartella: le prepara, le manda a tutti i Mac in rete e parte su tutti.
@@ -271,14 +352,15 @@ final class Onda: NSObject {
                     return
                 }
                 if preview { prog.close(); self.startLoop(Date().addingTimeInterval(0.3), mode: .foto, shared: false, photos: ph); return }
-                let peers = self.core.net.onlineIds.filter { $0 != self.core.myId && self.core.peerCan($0, "foto") }
+                let zs = Pianta.inaugZones
+                let peers = self.participants(zs, cap: "foto")
                 var left = peers.count
                 var started = false
                 let go = {
                     guard !started else { return }
                     started = true
                     prog.close()
-                    self.broadcastLoop(true, mode: .foto, photos: ph)
+                    self.broadcastLoop(true, mode: .foto, photos: ph, zones: zs)
                 }
                 if left == 0 { go(); return }
                 prog.show("Mando \(ph.count) foto a \(left) Mac…")
@@ -305,14 +387,15 @@ final class Onda: NSObject {
                 return
             }
             if preview { prog.close(); self.startLoop(Date().addingTimeInterval(0.3), mode: .video, shared: false, photos: ph); return }
-            let peers = self.core.net.onlineIds.filter { $0 != self.core.myId && self.core.peerCan($0, "foto") }
+            let zs = Pianta.inaugZones
+            let peers = self.participants(zs, cap: "foto")
             var left = peers.count
             var started = false
             let go = {
                 guard !started else { return }
                 started = true
                 prog.close()
-                self.broadcastLoop(true, mode: .video, photos: ph)
+                self.broadcastLoop(true, mode: .video, photos: ph, zones: zs)
             }
             if left == 0 { go(); return }
             prog.show("Mando il video a \(left) Mac…")
@@ -354,6 +437,9 @@ final class Onda: NSObject {
     func receiveLoop(_ h: WireHeader) {
         if h.text == "start" {
             let t0 = h.date ?? Date()
+            var zones = Set(Pianta.Zona.allCases)
+            if let z = h.zones { zones = Set(z.compactMap { Pianta.Zona(rawValue: $0) }) }
+            guard zones.contains(Pianta.zone(core.myId)) else { return }     // la mia zona non partecipa
             // più Mac possono agganciarmi insieme: se sono già sullo stesso loop non riparto (niente sfarfallio)
             let mode = LoopMode(rawValue: h.mode ?? "") ?? .mix
             var photos: (set: String, count: Int)?
@@ -363,16 +449,18 @@ final class Onda: NSObject {
                 photos = (parts[0], n)
             }
             if looping, loopShared, let cur = loopT0, abs(cur.timeIntervalSince(t0)) < 0.05, loopMode == mode { return }
-            startLoop(t0, mode: mode, shared: true, photos: photos)
+            startLoop(t0, mode: mode, shared: true, photos: photos, zones: zones)
         } else { stopLoop() }
     }
 
-    func startLoop(_ t0: Date, mode: LoopMode, shared: Bool, photos: (set: String, count: Int)? = nil) {
+    func startLoop(_ t0: Date, mode: LoopMode, shared: Bool, photos: (set: String, count: Int)? = nil,
+                   zones: Set<Pianta.Zona> = Set(Pianta.Zona.allCases)) {
         stopLoop()
         loopT0 = t0
         loopMode = mode
         loopShared = shared
         loopPhotos = photos
+        loopZones = zones
         let me = Pianta.place(core.myId)
         Pianta.publishScreens()
         let main = NSScreen.screens.first?.frame ?? .zero
@@ -380,7 +468,7 @@ final class Onda: NSObject {
             // schermi affiancati: ognuno mostra il pezzo di pianta accanto (6 m per larghezza dello schermo principale)
             let mpp = main.width > 0 ? 6.0 / Double(main.width) : 0
             let shift = CGPoint(x: Double(s.frame.midX - main.midX) * mpp, y: -Double(s.frame.midY - main.midY) * mpp)
-            let w = LoopWindow(screen: s, t0: t0, place: me, mode: mode, photos: photos, screenIndex: si, shift: shift)
+            let w = LoopWindow(screen: s, t0: t0, place: me, mode: mode, photos: photos, screenIndex: si, shift: shift, zones: zones)
             w.onClose = { [weak self] in self?.stopLoop() }
             loopWindows.append(w)
             w.makeKeyAndOrderFront(nil)
@@ -395,6 +483,7 @@ final class Onda: NSObject {
     func stopLoop() {
         loopT0 = nil
         loopPhotos = nil
+        loopLaunched = false
         guard !loopWindows.isEmpty else { return }
         let ws = loopWindows
         loopWindows = []
@@ -556,9 +645,10 @@ private final class LoopWindow: NSWindow {
     var onClose: (() -> Void)?
     private let loopView: LoopView
 
-    init(screen: NSScreen, t0: Date, place: CGPoint, mode: LoopMode, photos: (set: String, count: Int)?, screenIndex: Int, shift: CGPoint) {
+    init(screen: NSScreen, t0: Date, place: CGPoint, mode: LoopMode, photos: (set: String, count: Int)?, screenIndex: Int, shift: CGPoint,
+         zones: Set<Pianta.Zona>) {
         loopView = LoopView(frame: NSRect(origin: .zero, size: screen.frame.size), t0: t0, place: place, mode: mode,
-                            photos: photos, screenIndex: screenIndex, shift: shift)
+                            photos: photos, screenIndex: screenIndex, shift: shift, zones: zones)
         super.init(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         isReleasedWhenClosed = false
         backgroundColor = .black
@@ -611,7 +701,8 @@ private final class LoopView: NSView {
     /// Posto di questo schermo nell'ordine di tutti gli schermi dello studio: ogni schermo ha la sua foto.
     private let slot: Int
 
-    init(frame: NSRect, t0: Date, place: CGPoint, mode: LoopMode, photos: (set: String, count: Int)?, screenIndex: Int, shift: CGPoint) {
+    init(frame: NSRect, t0: Date, place: CGPoint, mode: LoopMode, photos: (set: String, count: Int)?, screenIndex: Int, shift: CGPoint,
+         zones: Set<Pianta.Zona>) {
         self.t0 = t0
         self.mode = mode
         self.photos = photos
@@ -624,7 +715,7 @@ private final class LoopView: NSView {
         }.sorted { ($0.x, $0.y, $0.id) < ($1.x, $1.y, $1.id) }
         let placedIds = placed.map { $0.id }
         let rest = Set(Array(AppCore.shared.store.peers.keys) + [me]).subtracting(placedIds).sorted()
-        let order = placedIds + rest
+        let order = (placedIds + rest).filter { $0 == me || zones.contains(Pianta.zone($0)) }
         // numerazione continua di tutti gli schermi dello studio: prima quelli dei Mac che vengono prima di me
         var offset = 0
         for id in order { if id == me { break }; offset += Pianta.screens(id) }
@@ -1492,59 +1583,111 @@ final class PiantaWindow: NSObject, NSWindowDelegate {
         panel?.makeKeyAndOrderFront(nil)
     }
 
+    private var waveBoxes: [NSButton] = []
+    private var inaugBoxes: [NSButton] = []
+
+    private func label(_ t: String, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat) -> NSTextField {
+        let l = NSTextField(labelWithString: t)
+        l.font = Style.font(11, medium: true)
+        l.textColor = Style.ink
+        l.frame = NSRect(x: x, y: y, width: w, height: 18)
+        l.autoresizingMask = [.maxYMargin]
+        return l
+    }
+
     private func build() {
-        let r = NSRect(x: 0, y: 0, width: 1100, height: 460)
+        let r = NSRect(x: 0, y: 0, width: 1100, height: 540)
         let p = NSPanel(contentRect: r, styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         p.title = "Pianta dello studio"
         p.isReleasedWhenClosed = false
         p.hidesOnDeactivate = false
-        p.minSize = NSSize(width: 1000, height: 420)
+        p.minSize = NSSize(width: 1000, height: 480)
         p.delegate = self
         let v = NSView(frame: r)
-        let note = NSTextField(wrappingLabelWithString: "Trascina i computer nella loro posizione: la pianta è la stessa su tutti i Mac. Serve all'onda dei messaggi a «Tutti» e all'inaugurazione. Riporta un nome nella striscia in basso per toglierlo.")
+        let note = NSTextField(wrappingLabelWithString: "Trascina i computer nella loro posizione (per un Mac collegato a una TV, dove sta la TV): la pianta è la stessa su tutti i Mac. Tasto destro su un computer per la sua zona. Riporta un nome nella striscia in basso per toglierlo.")
         note.font = Style.font(11)
         note.textColor = Style.muted
         note.frame = NSRect(x: 18, y: r.height - 46, width: r.width - 36, height: 34)
         note.autoresizingMask = [.width, .minYMargin]
         v.addSubview(note)
-        let pv = PlanView(frame: NSRect(x: 18, y: 52, width: r.width - 36, height: r.height - 110))
+        let pv = PlanView(frame: NSRect(x: 18, y: 124, width: r.width - 36, height: r.height - 182))
         pv.autoresizingMask = [.width, .height]
         v.addSubview(pv)
         plan = pv
+
+        // riga 1: onda dei messaggi a «Tutti», per zona (vale per tutto lo studio) + interruttore di questo Mac
+        v.addSubview(label("Onda dei messaggi a «Tutti» in:", 18, 92, 210))
+        var x: CGFloat = 230
+        let wz = Pianta.waveZones
+        waveBoxes = Pianta.Zona.allCases.map { z in
+            let b = NSButton(checkboxWithTitle: z.title, target: self, action: #selector(zonesChanged))
+            b.state = wz.contains(z) ? .on : .off
+            b.identifier = NSUserInterfaceItemIdentifier("onda." + z.rawValue)
+            b.frame = NSRect(x: x, y: 90, width: 128, height: 22); b.autoresizingMask = [.maxYMargin]
+            x += 130
+            v.addSubview(b)
+            return b
+        }
+        let toggle = NSButton(checkboxWithTitle: "Su questo Mac", target: self, action: #selector(toggleWave(_:)))
+        toggle.state = Onda.enabled ? .on : .off
+        toggle.toolTip = "Spegne l'onda solo su questo computer, qualunque sia la sua zona"
+        toggle.frame = NSRect(x: x + 20, y: 90, width: 140, height: 22); toggle.autoresizingMask = [.maxYMargin]
+        v.addSubview(toggle)
+        let test = NSButton(title: "Prova l'onda", target: self, action: #selector(testWave))
+        test.bezelStyle = .rounded
+        test.frame = NSRect(x: r.width - 150, y: 86, width: 132, height: 30)
+        test.autoresizingMask = [.minXMargin, .maxYMargin]
+        v.addSubview(test)
+
+        // riga 2: inaugurazione — effetto, zone, anteprima, avvio e stop su tutti
+        v.addSubview(label("Inaugurazione:", 18, 54, 110))
+        let modes = NSPopUpButton(frame: NSRect(x: 124, y: 49, width: 180, height: 28), pullsDown: false)
+        for m in LoopMode.allCases { modes.addItem(withTitle: m.title); modes.lastItem?.representedObject = m.rawValue }
+        modes.autoresizingMask = [.maxYMargin]
+        v.addSubview(modes)
+        modePopup = modes
+        v.addSubview(label("in:", 312, 54, 24))
+        x = 336
+        let iz = Pianta.inaugZones
+        inaugBoxes = Pianta.Zona.allCases.map { z in
+            let b = NSButton(checkboxWithTitle: z.title, target: self, action: #selector(zonesChanged))
+            b.state = iz.contains(z) ? .on : .off
+            b.identifier = NSUserInterfaceItemIdentifier("inaug." + z.rawValue)
+            b.frame = NSRect(x: x, y: 52, width: 128, height: 22); b.autoresizingMask = [.maxYMargin]
+            x += 130
+            v.addSubview(b)
+            return b
+        }
+        let prev = NSButton(title: "Anteprima", target: self, action: #selector(previewLoop))
+        prev.bezelStyle = .rounded
+        prev.frame = NSRect(x: r.width - 390, y: 48, width: 110, height: 30)
+        prev.autoresizingMask = [.minXMargin, .maxYMargin]
+        prev.toolTip = "Solo su questo Mac, a schermo intero. Esc o un clic per uscire."
+        v.addSubview(prev)
+        let go = NSButton(title: "Avvia su tutti", target: self, action: #selector(startLoopAll))
+        go.bezelStyle = .rounded
+        go.frame = NSRect(x: r.width - 276, y: 48, width: 140, height: 30)
+        go.autoresizingMask = [.minXMargin, .maxYMargin]
+        go.toolTip = "Parte a schermo intero su tutti i Mac delle zone scelte. Esc chiude su un Mac, «Ferma» su tutti."
+        v.addSubview(go)
+        let stop = NSButton(title: "Ferma", target: self, action: #selector(stopLoopAll))
+        stop.bezelStyle = .rounded
+        stop.frame = NSRect(x: r.width - 132, y: 48, width: 114, height: 30)
+        stop.autoresizingMask = [.minXMargin, .maxYMargin]
+        v.addSubview(stop)
+
+        // riga 3: la pianta
         let pick = NSButton(title: "Scegli la pianta…", target: self, action: #selector(pickPlan))
         pick.bezelStyle = .rounded
-        pick.frame = NSRect(x: r.width - 470, y: 12, width: 160, height: 30)
-        pick.autoresizingMask = [.minXMargin, .maxYMargin]
-        pick.toolTip = "PDF o immagine della pianta dell'ufficio: diventa lo sfondo su cui mettere i computer, su tutti i Mac"
+        pick.frame = NSRect(x: 18, y: 10, width: 160, height: 30)
+        pick.autoresizingMask = [.maxYMargin]
+        pick.toolTip = "File .hppianta, PDF o immagine della pianta dell'ufficio: diventa lo sfondo su cui mettere i computer, su tutti i Mac"
         v.addSubview(pick)
         let clear = NSButton(title: "Togli la pianta", target: self, action: #selector(clearPlan))
         clear.bezelStyle = .rounded
-        clear.frame = NSRect(x: r.width - 306, y: 12, width: 150, height: 30)
-        clear.autoresizingMask = [.minXMargin, .maxYMargin]
+        clear.frame = NSRect(x: 182, y: 10, width: 150, height: 30)
+        clear.autoresizingMask = [.maxYMargin]
         v.addSubview(clear)
-        let test = NSButton(title: "Prova l'onda", target: self, action: #selector(testWave))
-        test.bezelStyle = .rounded
-        test.frame = NSRect(x: r.width - 150, y: 12, width: 132, height: 30)
-        test.autoresizingMask = [.minXMargin, .maxYMargin]
-        v.addSubview(test)
-        let toggle = NSButton(checkboxWithTitle: "Onda per i messaggi a «Tutti»", target: self, action: #selector(toggleWave(_:)))
-        toggle.state = Onda.enabled ? .on : .off
-        toggle.frame = NSRect(x: 18, y: 16, width: 280, height: 22)
-        toggle.autoresizingMask = [.maxYMargin]
-        v.addSubview(toggle)
-        // inaugurazione: scegli l'effetto e guardalo su questo Mac (per tutti: /inaugurazione nome in chat)
-        let modes = NSPopUpButton(frame: NSRect(x: 300, y: 13, width: 190, height: 28), pullsDown: false)
-        for m in LoopMode.allCases { modes.addItem(withTitle: m.title); modes.lastItem?.representedObject = m.rawValue }
-        modes.autoresizingMask = [.maxYMargin]
-        modes.toolTip = "Effetti dell'inaugurazione. Per avviarla su tutti i Mac scrivi in chat /inaugurazione seguito dal nome (es. /inaugurazione radar)"
-        v.addSubview(modes)
-        modePopup = modes
-        let prev = NSButton(title: "Anteprima", target: self, action: #selector(previewLoop))
-        prev.bezelStyle = .rounded
-        prev.frame = NSRect(x: 494, y: 12, width: 110, height: 30)
-        prev.autoresizingMask = [.maxYMargin]
-        prev.toolTip = "Solo su questo Mac, a schermo intero. Esc o un clic per uscire."
-        v.addSubview(prev)
         p.contentView = v
         // la pianta è una striscia lunga: su uno schermo largo la finestra si allarga, così le postazioni sono più grandi
         if let vf = NSScreen.main?.visibleFrame, vf.width - 80 > r.width {
@@ -1554,11 +1697,37 @@ final class PiantaWindow: NSObject, NSWindowDelegate {
         panel = p
     }
 
+    @objc private func zonesChanged() {
+        func read(_ boxes: [NSButton]) -> Set<Pianta.Zona> {
+            return Set(boxes.compactMap { b -> Pianta.Zona? in
+                guard b.state == .on, let id = b.identifier?.rawValue, let raw = id.split(separator: ".").last else { return nil }
+                return Pianta.Zona(rawValue: String(raw))
+            })
+        }
+        Pianta.waveZones = read(waveBoxes)
+        Pianta.inaugZones = read(inaugBoxes)
+    }
+
+    private var selectedMode: LoopMode {
+        return (modePopup?.selectedItem?.representedObject as? String).flatMap { LoopMode(rawValue: $0) } ?? .mix
+    }
+
+    @objc private func startLoopAll() {
+        zonesChanged()
+        guard !Pianta.inaugZones.isEmpty else { AppCore.shared.alert("Scegli almeno una zona per l'inaugurazione."); return }
+        switch selectedMode {
+        case .foto: if let u = Onda.pickPhotoFolder() { Onda.shared.startPhotos(folder: u, preview: false) }
+        case .video: if let u = Onda.pickVideo() { Onda.shared.startVideo(u, preview: false) }
+        default: Onda.shared.broadcastLoop(true, mode: selectedMode, zones: Pianta.inaugZones)
+        }
+    }
+    @objc private func stopLoopAll() { Onda.shared.broadcastLoop(false) }
+
     @objc private func testWave() { plan?.preview() }
 
     private var modePopup: NSPopUpButton?
     @objc private func previewLoop() {
-        let m = (modePopup?.selectedItem?.representedObject as? String).flatMap { LoopMode(rawValue: $0) } ?? .mix
+        let m = selectedMode
         if m == .foto {
             guard let u = Onda.pickPhotoFolder() else { return }
             Onda.shared.startPhotos(folder: u, preview: true)
@@ -1596,7 +1765,13 @@ final class PiantaWindow: NSObject, NSWindowDelegate {
         plan?.reload()
     }
     @objc private func toggleWave(_ s: NSButton) { Onda.enabled = s.state == .on }
-    func windowDidBecomeKey(_ notification: Notification) { plan?.reload() }
+    func windowDidBecomeKey(_ notification: Notification) {
+        plan?.reload()
+        // le zone sono di tutto lo studio: qualcuno può averle cambiate da un altro Mac
+        let wz = Pianta.waveZones, iz = Pianta.inaugZones
+        for b in waveBoxes { if let z = b.identifier?.rawValue.split(separator: ".").last.flatMap({ Pianta.Zona(rawValue: String($0)) }) { b.state = wz.contains(z) ? .on : .off } }
+        for b in inaugBoxes { if let z = b.identifier?.rawValue.split(separator: ".").last.flatMap({ Pianta.Zona(rawValue: String($0)) }) { b.state = iz.contains(z) ? .on : .off } }
+    }
 }
 
 private final class PlanView: NSView {
@@ -1730,7 +1905,7 @@ private final class PlanView: NSView {
                 let n = Style.label(d.name, size: 10, color: Style.muted, spacing: 0.2)
                 n.draw(at: NSPoint(x: p.x - min(n.size().width, 88) / 2, y: p.y + r + 2))
             } else if hover == i || dragging == i {
-                tag = (p, r, d.name)
+                tag = (p, r, d.name + "  ·  " + Pianta.zone(d.id).title)
             }
         }
         // sulla pianta il nome compare solo sotto il puntatore, su un cartellino, così non si accavalla
@@ -1749,6 +1924,37 @@ private final class PlanView: NSView {
     override func mouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
         if let i = hit(p) { dragging = i; dragPoint = p; needsDisplay = true }
+    }
+
+    /// Tasto destro su un computer della pianta: la sua zona (onda di tutti i giorni e inaugurazione).
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let p = convert(event.locationInWindow, from: nil)
+        guard let i = hit(p), dots[i].pos != nil else { return nil }
+        let id = dots[i].id
+        let m = NSMenu()
+        let head = NSMenuItem(title: dots[i].name + " — zona", action: nil, keyEquivalent: "")
+        head.isEnabled = false
+        m.addItem(head)
+        let cur = Pianta.zone(id), chosen = Pianta.zoneIsChosen(id)
+        for z in Pianta.Zona.allCases {
+            let it = NSMenuItem(title: z.title, action: #selector(pickZone(_:)), keyEquivalent: "")
+            it.target = self
+            it.representedObject = [id, z.rawValue]
+            it.state = chosen && z == cur ? .on : .off
+            m.addItem(it)
+        }
+        m.addItem(.separator())
+        let auto = NSMenuItem(title: "Come la stanza della pianta (" + Pianta.roomZone(id).title + ")", action: #selector(pickZone(_:)), keyEquivalent: "")
+        auto.target = self
+        auto.representedObject = [id, ""]
+        auto.state = chosen ? .off : .on
+        m.addItem(auto)
+        return m
+    }
+    @objc private func pickZone(_ it: NSMenuItem) {
+        guard let a = it.representedObject as? [String], a.count == 2 else { return }
+        Pianta.setZone(a[0], Pianta.Zona(rawValue: a[1]))
+        needsDisplay = true
     }
     override func mouseDragged(with event: NSEvent) {
         guard dragging != nil else { return }
