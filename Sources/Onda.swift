@@ -36,7 +36,7 @@ enum Pianta {
 
     /// Disegno della pianta (tratto nero su trasparente: si ricolora con il tema), se qualcuno l'ha scelto.
     static var background: NSImage? {
-        guard let r = SharedDB.shared.recs["pianta-sfondo"], SharedDB.val(r, "_del") != "1" else { return nil }
+        guard let r = SharedDB.shared.recs["pianta-sfondo"], SharedDB.val(r, "_del") != "1", !SharedDB.val(r, "png").isEmpty else { return nil }
         let b64 = SharedDB.val(r, "png")
         let key = String(b64.count) + (r.f["png"].map { String($0.s.c) + $0.s.n } ?? "")
         if bgCache.key == key { return bgCache.image }
@@ -47,6 +47,7 @@ enum Pianta {
 
     /// Larghezza / altezza della pianta: serve a misurare le distanze nelle giuste proporzioni.
     static var aspect: CGFloat {
+        if let v = drawing, v.h > 0 { return v.w / v.h }
         guard let b = background, b.size.height > 0 else { return 1.6 }
         return b.size.width / b.size.height
     }
@@ -101,10 +102,30 @@ enum Pianta {
 
     static func setBackground(_ png: Data?) {
         if let d = png {
-            SharedDB.shared.set("pianta-sfondo", col: col, ["_del": "0", "_team": "tutti", "png": d.base64EncodedString()])
+            SharedDB.shared.set("pianta-sfondo", col: col, ["_del": "0", "_team": "tutti", "png": d.base64EncodedString(), "vec": ""])
         } else {
-            SharedDB.shared.set("pianta-sfondo", col: col, ["_del": "1", "png": ""])
+            SharedDB.shared.set("pianta-sfondo", col: col, ["_del": "1", "png": "", "vec": ""])
         }
+    }
+
+    // MARK: Pianta disegnata (file .hppianta): muri, vetrate, arredi, esterni e nomi in metri; l'app la disegna
+    // con i colori del tema, quindi resta nitida a ogni zoom e cambia con chiaro/scuro e con le epoche.
+
+    private static var vecCache: (key: String, plan: PlanDrawing?) = ("", nil)
+
+    static var drawing: PlanDrawing? {
+        guard let r = SharedDB.shared.recs["pianta-sfondo"], SharedDB.val(r, "_del") != "1" else { return nil }
+        let js = SharedDB.val(r, "vec")
+        guard !js.isEmpty else { return nil }
+        let key = String(js.count) + (r.f["vec"].map { String($0.s.c) + $0.s.n } ?? "")
+        if vecCache.key == key { return vecCache.plan }
+        let p = PlanDrawing(json: Data(js.utf8))
+        vecCache = (key, p)
+        return p
+    }
+
+    static func setDrawing(_ json: Data) {
+        SharedDB.shared.set("pianta-sfondo", col: col, ["_del": "0", "_team": "tutti", "png": "", "vec": String(decoding: json, as: UTF8.self)])
     }
 
     /// Distanza nella pianta in proporzione reale (0…1 = diagonale), e direzione.
@@ -516,9 +537,17 @@ final class PiantaWindow: NSObject, NSWindowDelegate {
 
     @objc private func pickPlan() {
         let op = NSOpenPanel()
-        op.allowedFileTypes = ["pdf", "png", "jpg", "jpeg", "tif", "tiff"]
-        op.message = "Pianta dell'ufficio (PDF o immagine)"
+        op.allowedFileTypes = ["hppianta", "json", "pdf", "png", "jpg", "jpeg", "tif", "tiff"]
+        op.message = "Pianta dell'ufficio: file .hppianta (disegnata in stile Hyper+), PDF o immagine"
         guard op.runModal() == .OK, let u = op.url else { return }
+        if ["hppianta", "json"].contains(u.pathExtension.lowercased()) {
+            guard let d = try? Data(contentsOf: u), d.count < 400_000, PlanDrawing(json: d) != nil else {
+                AppCore.shared.alert("Questo file non è una pianta di Hyper+."); return
+            }
+            Pianta.setDrawing(d)
+            plan?.reload()
+            return
+        }
         guard let png = Pianta.loadBackground(from: u) else { AppCore.shared.alert("Questo file non si legge come pianta."); return }
         guard png.count < 3_000_000 else { AppCore.shared.alert("La pianta è troppo pesante: esportala più semplice (solo la planimetria)."); return }
         Pianta.setBackground(png)
@@ -546,9 +575,13 @@ private final class PlanView: NSView {
     /// Area della pianta: con lo sfondo prende le sue proporzioni, centrata nello spazio disponibile.
     private var planRect: NSRect {
         let avail = NSRect(x: 0, y: 0, width: bounds.width, height: bounds.height - trayH - 8)
-        guard let bg = Pianta.background, bg.size.width > 0, bg.size.height > 0 else { return avail }
-        let k = min(avail.width / bg.size.width, avail.height / bg.size.height)
-        let w = bg.size.width * k, h = bg.size.height * k
+        let size: NSSize
+        if let v = Pianta.drawing { size = NSSize(width: v.w, height: v.h) }
+        else if let bg = Pianta.background { size = bg.size }
+        else { return avail }
+        guard size.width > 0, size.height > 0 else { return avail }
+        let k = min(avail.width / size.width, avail.height / size.height)
+        let w = size.width * k, h = size.height * k
         return NSRect(x: avail.midX - w / 2, y: avail.midY - h / 2, width: w, height: h)
     }
     private var trayRect: NSRect { return NSRect(x: 0, y: bounds.height - trayH, width: bounds.width, height: trayH) }
@@ -575,7 +608,7 @@ private final class PlanView: NSView {
         // carta millimetrata da disegno: fine ogni 5 %, più marcata ogni 25 %
         Style.paper.setFill()
         NSBezierPath.fill(pr)
-        for i in 0...20 where Pianta.background == nil {
+        for i in 0...20 where Pianta.background == nil && Pianta.drawing == nil {
             let f = CGFloat(i) / 20
             let strong = i % 5 == 0
             (strong ? Style.rule : Style.rule.withAlphaComponent(0.35)).setStroke()
@@ -584,7 +617,9 @@ private final class PlanView: NSView {
             let h = NSBezierPath(); h.move(to: NSPoint(x: pr.minX, y: pr.minY + f * pr.height)); h.line(to: NSPoint(x: pr.maxX, y: pr.minY + f * pr.height))
             h.lineWidth = strong ? 0.8 : 0.4; h.stroke()
         }
-        if let bg = Pianta.background {
+        if let v = Pianta.drawing {
+            v.draw(in: pr.insetBy(dx: 14, dy: 14), flipped: true)
+        } else if let bg = Pianta.background {
             // tratto della pianta nel colore del tema
             let tinted = NSImage(size: bg.size)
             tinted.lockFocus()
@@ -665,5 +700,108 @@ private final class PlanView: NSView {
         }
         RunLoop.main.add(tm, forMode: .common)
         timer = tm
+    }
+}
+
+
+/// Pianta in stile Hyper+: muri pieni in inchiostro, vetrate a filo, arredi sottili, esterni tratteggiati,
+/// nomi delle stanze in maiuscoletto spaziato, un solo accento vermiglio (l'ingresso). Coordinate in metri,
+/// origine in alto a sinistra.
+struct PlanDrawing {
+    var w: CGFloat = 0, h: CGFloat = 0
+    var walls: [(CGPoint, CGPoint, CGFloat)] = []
+    var glass: [(CGPoint, CGPoint)] = []
+    var items: [[Any]] = []
+    var outside: [CGRect] = []
+    var rooms: [(String, CGPoint)] = []
+    var entrance: CGPoint?
+
+    init?(json: Data) {
+        guard let o = (try? JSONSerialization.jsonObject(with: json)) as? [String: Any], (o["hp"] as? String) == "pianta",
+              let w = (o["w"] as? NSNumber)?.doubleValue, let h = (o["h"] as? NSNumber)?.doubleValue, w > 0, h > 0, w < 1000, h < 1000 else { return nil }
+        self.w = CGFloat(w); self.h = CGFloat(h)
+        func nums(_ a: Any) -> [CGFloat] { return ((a as? [Any]) ?? []).compactMap { ($0 as? NSNumber).map { CGFloat($0.doubleValue) } } }
+        for m in (o["muri"] as? [Any]) ?? [] { let n = nums(m); if n.count >= 5 { walls.append((CGPoint(x: n[0], y: n[1]), CGPoint(x: n[2], y: n[3]), n[4])) } }
+        for m in (o["vetri"] as? [Any]) ?? [] { let n = nums(m); if n.count >= 4 { glass.append((CGPoint(x: n[0], y: n[1]), CGPoint(x: n[2], y: n[3]))) } }
+        for m in (o["esterni"] as? [Any]) ?? [] { let n = nums(m); if n.count >= 4 { outside.append(CGRect(x: n[0], y: n[1], width: n[2], height: n[3])) } }
+        for a in (o["arredi"] as? [Any]) ?? [] { if let arr = a as? [Any], arr.first is String { items.append(arr) } }
+        for r in (o["stanze"] as? [Any]) ?? [] {
+            if let arr = r as? [Any], arr.count >= 3, let n = arr[0] as? String,
+               let x = (arr[1] as? NSNumber)?.doubleValue, let y = (arr[2] as? NSNumber)?.doubleValue { rooms.append((n, CGPoint(x: x, y: y))) }
+        }
+        let e = nums((o["ingresso"] as? [Any]) ?? [])
+        if e.count >= 2 { entrance = CGPoint(x: e[0], y: e[1]) }
+    }
+
+    /// Disegna nel rettangolo (proporzioni già giuste); `flipped` = vista con y verso il basso.
+    func draw(in r: NSRect, flipped: Bool) {
+        let k = min(r.width / w, r.height / h)
+        let ox = r.midX - w * k / 2, oy = r.midY - h * k / 2
+        func P(_ x: CGFloat, _ y: CGFloat) -> NSPoint { return NSPoint(x: ox + x * k, y: flipped ? oy + y * k : oy + (h - y) * k) }
+        func R(_ x: CGFloat, _ y: CGFloat, _ ww: CGFloat, _ hh: CGFloat) -> NSRect {
+            let a = P(x, y), b = P(x + ww, y + hh)
+            return NSRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(b.x - a.x), height: abs(b.y - a.y))
+        }
+        func num(_ v: Any) -> CGFloat { return CGFloat((v as? NSNumber)?.doubleValue ?? 0) }
+        let ink = Style.ink
+        // esterni: tratteggio leggero a 45°
+        for o in outside {
+            let rr = R(o.minX, o.minY, o.width, o.height)
+            NSGraphicsContext.saveGraphicsState()
+            NSBezierPath(rect: rr).addClip()
+            let p = NSBezierPath(); p.lineWidth = 0.6
+            var x = rr.minX - rr.height
+            while x < rr.maxX { p.move(to: NSPoint(x: x, y: rr.maxY)); p.line(to: NSPoint(x: x + rr.height, y: rr.minY)); x += max(5, 0.35 * k) }
+            ink.withAlphaComponent(0.14).setStroke(); p.stroke()
+            NSGraphicsContext.restoreGraphicsState()
+        }
+        // arredi
+        let f = NSBezierPath(); f.lineWidth = max(0.6, 0.04 * k)
+        for a in items {
+            guard let t = a.first as? String else { continue }
+            let n = a.dropFirst().map(num)
+            switch t {
+            case "r" where n.count >= 4: f.appendRect(R(n[0], n[1], n[2], n[3]))
+            case "c" where n.count >= 3: f.appendOval(in: R(n[0] - n[2], n[1] - n[2], n[2] * 2, n[2] * 2))
+            case "o" where n.count >= 4:
+                let rr = R(n[0], n[1], n[2], n[3]); let rad = min(rr.width, rr.height) / 2
+                f.appendRoundedRect(rr, xRadius: rad, yRadius: rad)
+            case "l" where n.count >= 4: f.move(to: P(n[0], n[1])); f.line(to: P(n[2], n[3]))
+            default: break
+            }
+        }
+        ink.withAlphaComponent(0.38).setStroke(); f.stroke()
+        // vetrate e tramezzi leggeri
+        let g = NSBezierPath(); g.lineWidth = max(0.8, 0.05 * k)
+        for (a, b) in glass { g.move(to: P(a.x, a.y)); g.line(to: P(b.x, b.y)) }
+        ink.withAlphaComponent(0.7).setStroke(); g.stroke()
+        // muri pieni
+        ink.setStroke()
+        for (a, b, s) in walls {
+            let m = NSBezierPath(); m.lineWidth = max(1.2, s * k); m.lineCapStyle = .square
+            m.move(to: P(a.x, a.y)); m.line(to: P(b.x, b.y)); m.stroke()
+        }
+        // ingresso: l'unico accento
+        if let e = entrance {
+            let s = max(4, 0.38 * k), c = P(e.x, e.y)
+            let up: CGFloat = flipped ? -1 : 1
+            let t = NSBezierPath()
+            t.move(to: NSPoint(x: c.x, y: c.y + up * s * 0.4)); t.line(to: NSPoint(x: c.x - s, y: c.y - up * s)); t.line(to: NSPoint(x: c.x + s, y: c.y - up * s)); t.close()
+            Style.accent.setFill(); t.fill()
+        }
+        // nomi delle stanze
+        let size = max(6.5, min(12, 0.34 * k))
+        let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: size, weight: .semibold),
+                                                    .foregroundColor: ink.withAlphaComponent(0.55), .kern: size * 0.14]
+        for (name, c) in rooms {
+            let lines = name.uppercased().components(separatedBy: "\n")
+            let lh = size * 1.25
+            for (i, l) in lines.enumerated() {
+                let a = NSAttributedString(string: l, attributes: attrs)
+                let sz = a.size(), p = P(c.x, c.y)
+                let dy = (CGFloat(i) - CGFloat(lines.count - 1) / 2) * lh
+                a.draw(at: NSPoint(x: p.x - sz.width / 2, y: p.y + (flipped ? dy : -dy) - sz.height / 2))
+            }
+        }
     }
 }
