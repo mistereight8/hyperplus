@@ -1916,7 +1916,7 @@ private final class PlanView: NSView {
                 n.draw(at: NSPoint(x: p.x - min(n.size().width, 88) / 2, y: p.y + r + 2))
             } else if hover == i || dragging == i {
                 let int = Pianta.interno(d.id)
-                tag = (p, r, d.name + "  ·  " + Pianta.zone(d.id).title + (int.isEmpty ? "" : "  ·  int. " + int))
+                tag = (p, r, d.name + (int.isEmpty ? "" : "  ·  int. " + int))
             }
         }
         // sulla pianta il nome compare solo sotto il puntatore, su un cartellino, così non si accavalla
