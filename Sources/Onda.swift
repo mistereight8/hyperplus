@@ -22,6 +22,26 @@ enum Pianta {
         return CGPoint(x: min(1, max(0, x)), y: min(1, max(0, y)))
     }
 
+    /// Scrive nella pianta condivisa quanti schermi ha questo Mac (monitor e TV compresi); si aggiorna quando cambiano.
+    private static var screensObserver: NSObjectProtocol?
+    static func publishScreens() {
+        let core = AppCore.shared
+        let n = String(max(1, NSScreen.screens.count))
+        if let r = SharedDB.shared.recs["pianta-" + core.myId], SharedDB.val(r, "schermi") == n { } else {
+            SharedDB.shared.set("pianta-" + core.myId, col: col, ["_team": "tutti", "schermi": n])
+        }
+        if screensObserver == nil {
+            screensObserver = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
+                                                                     object: nil, queue: .main) { _ in publishScreens() }
+        }
+    }
+
+    /// Schermi di un Mac secondo la pianta condivisa (1 se non si sa).
+    static func screens(_ id: String) -> Int {
+        guard let r = SharedDB.shared.recs["pianta-" + id], let n = Int(SharedDB.val(r, "schermi")), n > 0 else { return 1 }
+        return min(n, 8)
+    }
+
     static func set(_ id: String, name: String, _ p: CGPoint?) {
         if let p = p {
             SharedDB.shared.set("pianta-" + id, col: col, ["_del": "0", "_team": "tutti", "nome": name,
@@ -354,8 +374,13 @@ final class Onda: NSObject {
         loopShared = shared
         loopPhotos = photos
         let me = Pianta.place(core.myId)
+        Pianta.publishScreens()
+        let main = NSScreen.screens.first?.frame ?? .zero
         for (si, s) in NSScreen.screens.enumerated() {
-            let w = LoopWindow(screen: s, t0: t0, place: me, mode: mode, photos: photos, screenIndex: si)
+            // schermi affiancati: ognuno mostra il pezzo di pianta accanto (6 m per larghezza dello schermo principale)
+            let mpp = main.width > 0 ? 6.0 / Double(main.width) : 0
+            let shift = CGPoint(x: Double(s.frame.midX - main.midX) * mpp, y: -Double(s.frame.midY - main.midY) * mpp)
+            let w = LoopWindow(screen: s, t0: t0, place: me, mode: mode, photos: photos, screenIndex: si, shift: shift)
             w.onClose = { [weak self] in self?.stopLoop() }
             loopWindows.append(w)
             w.makeKeyAndOrderFront(nil)
@@ -531,9 +556,9 @@ private final class LoopWindow: NSWindow {
     var onClose: (() -> Void)?
     private let loopView: LoopView
 
-    init(screen: NSScreen, t0: Date, place: CGPoint, mode: LoopMode, photos: (set: String, count: Int)?, screenIndex: Int) {
+    init(screen: NSScreen, t0: Date, place: CGPoint, mode: LoopMode, photos: (set: String, count: Int)?, screenIndex: Int, shift: CGPoint) {
         loopView = LoopView(frame: NSRect(origin: .zero, size: screen.frame.size), t0: t0, place: place, mode: mode,
-                            photos: photos, screenIndex: screenIndex)
+                            photos: photos, screenIndex: screenIndex, shift: shift)
         super.init(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         isReleasedWhenClosed = false
         backgroundColor = .black
@@ -586,25 +611,28 @@ private final class LoopView: NSView {
     /// Posto di questo schermo nell'ordine di tutti gli schermi dello studio: ogni schermo ha la sua foto.
     private let slot: Int
 
-    init(frame: NSRect, t0: Date, place: CGPoint, mode: LoopMode, photos: (set: String, count: Int)?, screenIndex: Int) {
+    init(frame: NSRect, t0: Date, place: CGPoint, mode: LoopMode, photos: (set: String, count: Int)?, screenIndex: Int, shift: CGPoint) {
         self.t0 = t0
         self.mode = mode
         self.photos = photos
         // ordine stabile uguale su tutti i Mac: le postazioni della pianta (condivisa), poi chi non è in pianta
         let me = AppCore.shared.myId
-        let placed = SharedDB.shared.all.filter { $0.col == Pianta.col && $0.id.hasPrefix("pianta-") && $0.id != "pianta-sfondo" && SharedDB.val($0, "_del") != "1" }
-            .map { (id: String($0.id.dropFirst("pianta-".count)), x: Double(SharedDB.val($0, "x")) ?? 0, y: Double(SharedDB.val($0, "y")) ?? 0) }
-            .sorted { ($0.x, $0.y, $0.id) < ($1.x, $1.y, $1.id) }
+        let placed = SharedDB.shared.all.compactMap { r -> (id: String, x: Double, y: Double)? in
+            guard r.col == Pianta.col, r.id.hasPrefix("pianta-"), r.id != "pianta-sfondo", SharedDB.val(r, "_del") != "1",
+                  let x = Double(SharedDB.val(r, "x")), let y = Double(SharedDB.val(r, "y")) else { return nil }
+            return (String(r.id.dropFirst("pianta-".count)), x, y)
+        }.sorted { ($0.x, $0.y, $0.id) < ($1.x, $1.y, $1.id) }
         let placedIds = placed.map { $0.id }
         let rest = Set(Array(AppCore.shared.store.peers.keys) + [me]).subtracting(placedIds).sorted()
         let order = placedIds + rest
-        let rank = order.firstIndex(of: me) ?? 0
-        // schermi principali 0…N−1, i secondi schermi dopo: numeri tutti diversi
-        slot = rank + screenIndex * max(1, order.count)
+        // numerazione continua di tutti gli schermi dello studio: prima quelli dei Mac che vengono prima di me
+        var offset = 0
+        for id in order { if id == me { break }; offset += Pianta.screens(id) }
+        slot = offset + screenIndex
         logo = Style.currentLogo()
         if let d = Pianta.drawing, d.w > 0, d.h > 0 { W = Double(d.w); H = Double(d.h) }
         else { W = 40; H = 40 / Double(max(1, Pianta.aspect)) }
-        P = CGPoint(x: Double(place.x) * W, y: Double(place.y) * H)
+        P = CGPoint(x: Double(place.x) * W + Double(shift.x), y: Double(place.y) * H + Double(shift.y))
         var pts: [CGPoint] = []
         for r in SharedDB.shared.all where r.col == Pianta.col && r.id.hasPrefix("pianta-") && r.id != "pianta-sfondo" {
             guard SharedDB.val(r, "_del") != "1", let x = Double(SharedDB.val(r, "x")), let y = Double(SharedDB.val(r, "y")) else { continue }

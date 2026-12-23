@@ -564,6 +564,7 @@ final class AppCore {
         net.onHeader = { [weak self] h in self?.handle(h) }
         net.onFile = { [weak self] h, url in self?.handleFile(h, url) }
         DispatchQueue.main.async { _ = Interfono.shared }   // pronto a ricevere voce in diretta (interfono e annunci)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { Pianta.publishScreens() }   // quanti schermi ha questo Mac (inaugurazione)
         net.onDiskProblem = { [weak self] msg in self?.diskProblem(msg) }
         net.onProgress = { [weak self] key, label, done, total, finished in
             guard let self = self else { return }
