@@ -75,6 +75,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     private var sideScroll: NSScrollView!
 
     private var callButton: IconTextButton?
+    private var internoButton: IconTextButton?
     private var talkButton: HoldTextButton?
     private var addButton: IconTextButton?
     private let search = NSSearchField()
@@ -263,7 +264,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         titleLabel.autoresizingMask = [.width, .maxYMargin]
         c.addSubview(titleLabel)
 
-        metaLabel.frame = NSRect(x: x0 + 24, y: 64, width: max(120, mainW - 480), height: 15)
+        metaLabel.frame = NSRect(x: x0 + 24, y: 64, width: max(120, mainW - 590), height: 15)
         metaLabel.lineBreakMode = .byTruncatingTail
         metaLabel.autoresizingMask = [.width, .maxYMargin]
         c.addSubview(metaLabel)
@@ -281,6 +282,23 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         folder.autoresizingMask = [.minXMargin, .maxYMargin]
         folder.onClick = { [weak self] in self?.openReceived() }
         c.addSubview(folder)
+
+        // interno telefonico della persona (dalla pianta dello studio): clic per copiarlo
+        let intB = IconTextButton(.phone, "", size: 11, frame: NSRect(x: W - 560, y: 62, width: 100, height: 18))
+        intB.autoresizingMask = [.minXMargin, .maxYMargin]
+        intB.isHidden = true
+        intB.toolTip = "Interno telefonico: clic per copiarlo"
+        intB.onClick = { [weak self, weak intB] in
+            guard let self = self, self.current.kind == .direct else { return }
+            let n = Pianta.interno(self.current.id)
+            guard !n.isEmpty else { return }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(n, forType: .string)
+            intB?.text = "copiato"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { intB?.text = "int. " + n }
+        }
+        c.addSubview(intB)
+        internoButton = intB
 
         let call = IconTextButton(.bell, "Chiama", size: 11, frame: NSRect(x: W - 252, y: 62, width: 84, height: 18))
         call.autoresizingMask = [.minXMargin, .maxYMargin]
@@ -721,6 +739,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         callButton?.isHidden = current.kind == .all
         talkButton?.isHidden = current.kind == .all
         addButton?.isHidden = current.kind == .all
+        let interno = current.kind == .direct && current.id != core.myId ? Pianta.interno(current.id) : ""
+        internoButton?.isHidden = interno.isEmpty
+        if !interno.isEmpty { internoButton?.text = "int. " + interno }
         titleLabel.stringValue = core.title(current)
         let others = Ricorrenze.compleanniColleghi
         if Ricorrenze.active != nil || !others.isEmpty {
