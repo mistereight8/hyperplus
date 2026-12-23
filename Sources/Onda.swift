@@ -1,6 +1,7 @@
 import Cocoa
 import IOKit.pwr_mgt
 import Quartz
+import AVFoundation
 
 // L'onda dello studio.
 //
@@ -206,10 +207,13 @@ final class Onda: NSObject {
             h.date = t0
             h.mode = mode.rawValue
             if let ph = photos {
-                // prima le foto, poi l'avvio: chi arriva tardi si mette sulla foto giusta
+                // prima le foto (o il video), poi l'avvio: chi arriva tardi si mette al punto giusto
                 guard self.core.peerCan(id, "foto") else { return }
                 h.slide = ph.set + "/" + String(ph.count)
-                FotoLoop.send(ph.set, count: ph.count, to: id) { [weak self] in
+                let sendAll: (@escaping () -> Void) -> Void = { done in
+                    if mode == .video { FotoLoop.sendVideo(ph.set, to: id, done: done) } else { FotoLoop.send(ph.set, count: ph.count, to: id, done: done) }
+                }
+                sendAll { [weak self] in
                     guard let self = self, self.looping, self.loopT0 == t0 else { return }
                     self.core.net.send(to: id, header: h, fileURL: nil, label: "") { _ in }
                 }
@@ -270,6 +274,48 @@ final class Onda: NSObject {
         }
     }
 
+    /// Inaugurazione con un video: lo converte in 1080p, lo manda a tutti i Mac e lo fa girare in loop su tutti.
+    func startVideo(_ url: URL, preview: Bool) {
+        let prog = FotoProgress.shared
+        prog.show("Preparo il video…")
+        FotoLoop.prepareVideo(url, progress: { f in prog.show("Preparo il video: \(Int(f * 100))%") }) { res in
+            guard let ph = res else {
+                prog.close()
+                self.core.alert("Il video non si è potuto preparare. Prova con un file .mov o .mp4.")
+                return
+            }
+            if preview { prog.close(); self.startLoop(Date().addingTimeInterval(0.3), mode: .video, shared: false, photos: ph); return }
+            let peers = self.core.net.onlineIds.filter { $0 != self.core.myId && self.core.peerCan($0, "foto") }
+            var left = peers.count
+            var started = false
+            let go = {
+                guard !started else { return }
+                started = true
+                prog.close()
+                self.broadcastLoop(true, mode: .video, photos: ph)
+            }
+            if left == 0 { go(); return }
+            prog.show("Mando il video a \(left) Mac…")
+            for p in peers {
+                FotoLoop.sendVideo(ph.set, to: p) {
+                    left -= 1
+                    if left > 0 { prog.show("Mando il video: mancano \(left) Mac…") } else { go() }
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 300) { go() }
+        }
+    }
+
+    static func pickVideo() -> URL? {
+        let op = NSOpenPanel()
+        op.canChooseDirectories = false
+        op.allowedFileTypes = ["mov", "mp4", "m4v"]
+        op.prompt = "Usa questo video"
+        op.message = "Video per l'inaugurazione: gira muto, in loop, sincronizzato su tutti i Mac (meglio clip brevi, fino a 3 minuti)"
+        NSApp.activate(ignoringOtherApps: true)
+        return op.runModal() == .OK ? op.url : nil
+    }
+
     /// Cartella delle foto per l'inaugurazione.
     static func pickPhotoFolder() -> URL? {
         let op = NSOpenPanel()
@@ -291,7 +337,7 @@ final class Onda: NSObject {
             // più Mac possono agganciarmi insieme: se sono già sullo stesso loop non riparto (niente sfarfallio)
             let mode = LoopMode(rawValue: h.mode ?? "") ?? .mix
             var photos: (set: String, count: Int)?
-            if mode == .foto {
+            if mode == .foto || mode == .video {
                 let parts = (h.slide ?? "").split(separator: "/").map(String.init)
                 guard parts.count == 2, FotoLoop.validSet(parts[0]), let n = Int(parts[1]), n > 0, n <= 200 else { return }
                 photos = (parts[0], n)
@@ -444,9 +490,11 @@ private final class WaveView: NSView {
 /// all'altro nell'ordine vero della stanza. Tutto dipende solo dall'istante zero comune e da semi fissi:
 /// nessun messaggio durante il loop, e un Mac che entra dopo si trova già al punto giusto.
 enum LoopMode: String, CaseIterable {
-    case mix, fronte, anello, radar, pingpong, collisione, spirale, battito, fuochi, codice, ola, scanner, aurora, foto
+    case mix, fronte, anello, radar, pingpong, collisione, spirale, battito, fuochi, codice, ola, scanner, aurora
+    case matrix, halloween, natale, foto, video
 
-    static var effects: [LoopMode] { return allCases.filter { $0 != .mix && $0 != .foto } }
+    /// Effetti della sequenza; i temi (Matrix, Halloween, Natale) e foto/video vanno scelti da soli.
+    static var effects: [LoopMode] { return allCases.filter { ![.mix, .matrix, .halloween, .natale, .foto, .video].contains($0) } }
 
     var title: String {
         switch self {
@@ -463,7 +511,11 @@ enum LoopMode: String, CaseIterable {
         case .ola: return "Ola"
         case .scanner: return "Laser"
         case .aurora: return "Aurora"
+        case .matrix: return "Matrix"
+        case .halloween: return "Halloween"
+        case .natale: return "Natale"
         case .foto: return "Foto dei lavori…"
+        case .video: return "Video…"
         }
     }
 
@@ -549,11 +601,76 @@ private final class LoopView: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) non usato") }
 
     func start() {
-        let tm = Timer(timeInterval: 1.0 / 45, repeats: true) { [weak self] _ in self?.needsDisplay = true }
+        let tm = Timer(timeInterval: 1.0 / (mode == .matrix ? 30 : 45), repeats: true) { [weak self] _ in
+            guard let self = self else { return }
+            if self.mode != .video || self.player == nil { self.needsDisplay = true }
+        }
         RunLoop.main.add(tm, forMode: .common)
         timer = tm
+        if mode == .video {
+            setupVideo()
+            let st = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.syncVideo() }
+            RunLoop.main.add(st, forMode: .common)
+            syncTimer = st
+        }
     }
-    func stop() { timer?.invalidate(); timer = nil }
+    func stop() {
+        timer?.invalidate(); timer = nil
+        syncTimer?.invalidate(); syncTimer = nil
+        if let o = endObserver { NotificationCenter.default.removeObserver(o); endObserver = nil }
+        player?.pause(); playerLayer?.removeFromSuperlayer(); player = nil; playerLayer = nil
+    }
+
+    // MARK: video (muto, in loop, allineato all'istante zero comune)
+
+    private var player: AVPlayer?
+    private var playerLayer: AVPlayerLayer?
+    private var videoDur: Double = 0
+    private var syncTimer: Timer?
+    private var endObserver: NSObjectProtocol?
+
+    private func setupVideo() {
+        guard player == nil, let ph = photos else { return }
+        let url = FotoLoop.videoFile(ph.set)
+        guard FileManager.default.fileExists(atPath: url.path) else { return }   // non ancora arrivato: si riprova ogni secondo
+        let asset = AVURLAsset(url: url)
+        let d = CMTimeGetSeconds(asset.duration)
+        guard d.isFinite, d > 0.5 else { return }
+        videoDur = d
+        let item = AVPlayerItem(asset: asset)
+        let pl = AVPlayer(playerItem: item)
+        pl.isMuted = true                         // 15 Mac con l'audio fuori fase sarebbero un'eco
+        pl.actionAtItemEnd = .none
+        if #available(macOS 10.12, *) { pl.automaticallyWaitsToMinimizeStalling = false }
+        let lay = AVPlayerLayer(player: pl)
+        lay.videoGravity = .resizeAspectFill
+        lay.frame = bounds
+        lay.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+        lay.backgroundColor = NSColor.black.cgColor
+        wantsLayer = true
+        layer?.addSublayer(lay)
+        player = pl; playerLayer = lay
+        endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak pl] _ in
+            pl?.seek(to: .zero); pl?.play()
+        }
+        syncVideo()
+        needsDisplay = true
+    }
+
+    private func syncVideo() {
+        guard let pl = player, videoDur > 0 else { setupVideo(); return }
+        let el = Date().timeIntervalSince(t0)
+        guard el >= 0 else { pl.pause(); return }
+        let target = el.truncatingRemainder(dividingBy: videoDur)
+        let cur = CMTimeGetSeconds(pl.currentTime())
+        var diff = abs(cur - target)
+        diff = min(diff, videoDur - diff)
+        if diff > 0.12 || !cur.isFinite {
+            pl.seek(to: CMTime(seconds: min(videoDur - 0.05, target + 0.04), preferredTimescale: 600),
+                    toleranceBefore: .zero, toleranceAfter: .zero)
+        }
+        if pl.rate == 0 { pl.play() }
+    }
 
     // MARK: utilità di disegno (coordinate in metri)
 
@@ -606,7 +723,14 @@ private final class LoopView: NSView {
         guard let g = NSGraphicsContext.current?.cgContext else { return }
         g.setFillColor(.black); g.fill(b)
         let el = Date().timeIntervalSince(t0)
-        if mode == .foto { drawPhotos(b, g, el); return }
+        switch mode {
+        case .foto: drawPhotos(b, g, el); return
+        case .video: if player == nil { g.setFillColor(.black); g.fill(b); drawLogo(b, level: 0, jump: 0, beat: 0) }; return
+        case .matrix: drawMatrix(b, g, max(0, el)); return
+        case .halloween: drawHalloween(b, g, max(0, el)); return
+        case .natale: drawNatale(b, g, max(0, el)); return
+        default: break
+        }
         var level = 0.0, jump = 0.0, beat = 0.0
         if el >= 0 {
             let cycle = Int(el / period)
@@ -634,7 +758,7 @@ private final class LoopView: NSView {
     private func scene(_ m: LoopMode, _ g: CGContext, _ vis: CGRect, _ el: Double, _ cycle: Int, _ ph: Double) -> (Double, Double, Double) {
         let px = Double(P.x), py = Double(P.y)
         switch m {
-        case .mix, .foto:
+        case .mix, .foto, .video, .matrix, .halloween, .natale:
             return (0, 0, 0)
 
         case .fronte:
@@ -940,6 +1064,329 @@ private final class LoopView: NSView {
         }
     }
 
+    // MARK: - Modalità a tema (disegnate in coordinate di schermo, posizioni sempre dalla pianta)
+
+    private var kpx: CGFloat { return bounds.width / CGFloat(span) }
+    private func sx(_ gx: Double) -> CGFloat { return bounds.midX + CGFloat(gx - Double(P.x)) * kpx }
+    private func sy(_ gy: Double) -> CGFloat { return bounds.midY - CGFloat(gy - Double(P.y)) * kpx }
+    private func ns(_ r: Double, _ g: Double, _ b: Double, _ a: Double) -> NSColor {
+        return NSColor(srgbRed: CGFloat(r), green: CGFloat(g), blue: CGFloat(b), alpha: CGFloat(max(0, min(1, a))))
+    }
+    private func softDot(_ g: CGContext, _ p: CGPoint, _ r: CGFloat, _ rgb: (Double, Double, Double), _ a: Double, edge: Bool = false) {
+        let cols = edge ? [c(rgb, a * 0.75), c(rgb, a), c(rgb, 0)] : [c(rgb, a), c(rgb, a * 0.35), c(rgb, 0)]
+        guard let gr = grad(cols, edge ? [0, 0.82, 1] : [0, 0.4, 1]) else { return }
+        g.drawRadialGradient(gr, startCenter: p, startRadius: 0, endCenter: p, endRadius: r, options: [])
+    }
+
+    /// Logo ricolorato a piacere, con tremolio (Halloween) e sdoppiamento dei colori.
+    private func themedLogo(_ b: NSRect, _ col: NSColor, alpha: CGFloat, split: CGFloat = 0, key: Int) {
+        guard alpha > 0.01 else { return }
+        let draw: (NSColor, CGFloat, Int) -> Void = { cc, dx, kk in
+            if let l = self.logo, l.size.width > 0 {
+                let k = min(b.width * 0.42 / l.size.width, b.height * 0.22 / l.size.height)
+                let sz = NSSize(width: l.size.width * k, height: l.size.height * k)
+                self.tinted(l, kk, cc).draw(in: NSRect(x: b.midX - sz.width / 2 + dx, y: b.midY - sz.height / 2, width: sz.width, height: sz.height),
+                                            from: .zero, operation: .sourceOver, fraction: alpha)
+            }
+        }
+        if split > 0 {
+            draw(ns(0, 1, 1, 1), -split, key + 1); draw(ns(1, 0, 0.1, 1), split, key + 2)
+        }
+        draw(col, 0, key)
+    }
+
+    // MARK: Matrix
+
+    private static let glyphChars = Array("ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789Z:.=*+-<>¦")
+    private var glyphs: [Int: [CGImage]] = [:]     // chiave: dimensione in px × 10 + colore
+
+    private func glyphSet(_ px: Int, _ tone: Int) -> [CGImage] {
+        let key = px * 10 + tone
+        if let g = glyphs[key] { return g }
+        let col: NSColor = tone == 0 ? ns(0.86, 1, 0.9, 1) : (tone == 1 ? ns(0.36, 1, 0.48, 1) : ns(0.0, 0.78, 0.27, 1))
+        let font = NSFont(name: "HiraginoSans-W3", size: CGFloat(px) * 0.82) ?? NSFont.monospacedDigitSystemFont(ofSize: CGFloat(px) * 0.82, weight: .regular)
+        var out: [CGImage] = []
+        for ch in LoopView.glyphChars {
+            let img = NSImage(size: NSSize(width: px, height: px))
+            img.lockFocus()
+            let t = NSAffineTransform(); t.translateX(by: CGFloat(px), yBy: 0); t.scaleX(by: -1, yBy: 1); t.concat()   // specchiati, come nel film
+            let s = NSAttributedString(string: String(ch), attributes: [.font: font, .foregroundColor: col])
+            let sz = s.size()
+            s.draw(at: NSPoint(x: (CGFloat(px) - sz.width) / 2, y: (CGFloat(px) - sz.height) / 2))
+            img.unlockFocus()
+            if let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) { out.append(cg) }
+        }
+        glyphs[key] = out
+        return out
+    }
+
+    private func drawMatrix(_ b: NSRect, _ g: CGContext, _ el: Double) {
+        g.setFillColor(.black); g.fill(b)
+        var lv = 0.0
+        for layer in 0..<2 {
+            let cell = layer == 0 ? 0.09 : 0.14, spm = layer == 0 ? 0.55 : 1.0, la = layer == 0 ? 0.4 : 1.0
+            let px = max(8, Int((CGFloat(cell) * kpx).rounded()))
+            let sets = [glyphSet(px, 0), glyphSet(px, 1), glyphSet(px, 2)]
+            guard !sets[2].isEmpty else { continue }
+            let n = sets[2].count
+            var i = Int(floor((Double(P.x) - span / 2) / cell)) - 1
+            let iEnd = Int(ceil((Double(P.x) + span / 2) / cell)) + 1
+            while i <= iEnd {
+              let x = sx(Double(i) * cell)
+              for stream in 0..<3 {
+                let s = layer * 100_000 + stream * 10
+                let sp = (2.5 + hpRnd(i, s + 1) * 5) * spm, len = 12 + Int(hpRnd(i, s + 2) * 30), off = hpRnd(i, s + 3) * 80
+                let wrap = 5.0 + Double(len) * cell
+                let head = Double(P.y) - 2.5 + (el * sp + off).truncatingRemainder(dividingBy: wrap)
+                let headRow = Int(floor(head / cell))
+                for kk in 0..<len {
+                    let row = headRow - kk
+                    let gy = Double(row) * cell
+                    let y = sy(gy)
+                    guard y > b.minY - CGFloat(px) && y < b.maxY + CGFloat(px) else { continue }
+                    let gi = Int(hpRnd(i, row, Int(el * (kk == 0 ? 12 : 1.5)) + s) * Double(n)) % n
+                    let tone = kk == 0 ? 0 : (kk < 3 ? 1 : 2)
+                    let a = kk == 0 ? 1 : pow(1 - Double(kk) / Double(len), 1.2)
+                    g.setAlpha(CGFloat(a * la))
+                    g.draw(sets[tone][gi], in: CGRect(x: x, y: y, width: CGFloat(px), height: CGFloat(px)))
+                }
+                if layer == 1 && abs(Double(i) * cell - Double(P.x)) < 0.4 && abs(head - Double(P.y)) < 0.3 { lv = 1 }
+              }
+              i += 1
+            }
+        }
+        g.setAlpha(1)
+        themedLogo(b, ns(0.75, 1, 0.8, 1).blended(withFraction: CGFloat(lv), of: ns(0.3, 1, 0.45, 1)) ?? .green,
+                   alpha: CGFloat(0.55 + 0.45 * lv), key: 300 + Int(lv * 10))
+    }
+
+    // MARK: Halloween
+
+    private func drawHalloween(_ b: NSRect, _ g: CGContext, _ el: Double) {
+        let cycle = Int(floor(el / period))
+        // fondo: buio con un rosso che respira
+        g.setFillColor(c((0.02, 0, 0.01), 1)); g.fill(b)
+        let breath = 0.5 + 0.5 * sin(el * 2 * .pi * 0.35)
+        if let gr = grad([c((0.35, 0, 0.02), 0.28 + 0.12 * breath), c((0, 0, 0), 0)], [0, 1]) {
+            g.drawRadialGradient(gr, startCenter: CGPoint(x: b.midX, y: b.midY), startRadius: 0,
+                                 endCenter: CGPoint(x: b.midX, y: b.midY), endRadius: max(b.width, b.height) * 0.75, options: [])
+        }
+        // fulmini: stesso istante su tutti i Mac
+        var flash = 0.0, boltX = -1000.0, boltSeed = 0
+        for cy in [cycle - 1, cycle] where hpRnd(cy, 1, 77) < 0.7 {
+            let tl = (Double(cy) + 0.1 + hpRnd(cy, 2, 77) * 0.7) * period
+            let tau = el - tl
+            guard tau > -0.01 && tau < 1.6 else { continue }
+            let f = exp(-pow(tau / 0.05, 2)) + 0.75 * exp(-pow((tau - 0.2) / 0.06, 2)) + (tau > 0.2 ? 0.25 * exp(-(tau - 0.2) / 0.35) : 0)
+            if f > flash { flash = f; boltX = hpRnd(cy, 3, 77) * W; boltSeed = cy }
+        }
+        // nebbia che scorre lenta sulla pianta
+        var j = Int(floor((Double(P.x) - span / 2 - 5) / 2.2))
+        while Double(j) * 2.2 < Double(P.x) + span / 2 + 5 {
+            for layer in 0..<2 {
+                let gx = Double(j) * 2.2 + hpRnd(j, layer, 5) * 1.5 + sin(el * 0.12 + hpRnd(j, layer, 6) * 6) * 1.4
+                let gy = H * (0.2 + 0.7 * hpRnd(j, layer, 7)) + sin(el * 0.2 + Double(j)) * 0.6
+                let r = (2.2 + 2 * hpRnd(j, layer, 8)) * Double(kpx)
+                softDot(g, CGPoint(x: sx(gx), y: sy(gy)), CGFloat(r), (0.45, 0.5, 0.46), 0.07 + 0.25 * flash)
+            }
+            j += 1
+        }
+        // occhi nel buio
+        for slot in 0..<16 {
+            let cy = Int(floor((el + Double(slot) * 0.43) / 4.2))
+            let t0e = Double(cy) * 4.2 - Double(slot) * 0.43
+            let tau = el - t0e
+            let gx = hpRnd(cy, slot, 11) * W, gy = H * (0.15 + 0.7 * hpRnd(cy, slot, 12))
+            guard abs(gx - Double(P.x)) < span, hpRnd(cy, slot, 13) < 0.55 else { continue }
+            let vis = smooth(0.2, 0.9, tau) * (1 - smooth(3.0, 3.8, tau))
+            let blink = abs(tau - 2.0) < 0.09 ? 0.1 : 1.0
+            guard vis > 0.01 else { continue }
+            let ctr = CGPoint(x: sx(gx), y: sy(gy))
+            let e = CGFloat(0.07) * kpx, gap = CGFloat(0.13) * kpx
+            for side in [-1.0, 1.0] {
+                let p = CGPoint(x: ctr.x + CGFloat(side) * gap, y: ctr.y)
+                softDot(g, p, e * 3.2, (0.9, 0.05, 0.02), 0.35 * vis)
+                g.saveGState()
+                g.translateBy(x: p.x, y: p.y); g.rotate(by: CGFloat(side) * -0.25); g.scaleBy(x: 1, y: CGFloat(0.55 * blink))
+                g.setFillColor(c((1, 0.25, 0.05), vis)); g.fillEllipse(in: CGRect(x: -e, y: -e, width: 2 * e, height: 2 * e))
+                g.setFillColor(c((0, 0, 0), vis)); g.fillEllipse(in: CGRect(x: -e * 0.2, y: -e * 0.9, width: e * 0.4, height: e * 1.8))
+                g.restoreGState()
+            }
+        }
+        // pipistrelli che attraversano lo studio
+        for k in 0..<6 {
+            let tb = (Double(cycle) + hpRnd(cycle, k, 21)) * period
+            for (cyc, start) in [(cycle, tb), (cycle - 1, (Double(cycle - 1) + hpRnd(cycle - 1, k, 21)) * period)] {
+                let tau = el - start
+                let speed = 4 + hpRnd(cyc, k, 22) * 5
+                let gx = -3 + tau * speed, gy = H * (0.1 + 0.8 * hpRnd(cyc, k, 23)) + sin(tau * 3 + Double(k)) * 0.5
+                guard tau > 0, gx < W + 3, abs(gx - Double(P.x)) < span else { continue }
+                let flap = sin(tau * 22 + Double(k))
+                drawBat(g, CGPoint(x: sx(gx), y: sy(gy)), size: CGFloat(0.35 + 0.25 * hpRnd(cyc, k, 24)) * kpx, flap: CGFloat(flap))
+            }
+        }
+        // sangue che cola dal bordo alto
+        var d = Int(floor((Double(P.x) - span / 2) / 0.33))
+        while Double(d) * 0.33 < Double(P.x) + span / 2 {
+            if hpRnd(d, 31) < 0.45 {
+                let x = sx(Double(d) * 0.33 + hpRnd(d, 32) * 0.2)
+                let w = CGFloat(0.05 + 0.06 * hpRnd(d, 33)) * kpx
+                let speed = 0.015 + 0.03 * hpRnd(d, 34)
+                let u = (el * speed + hpRnd(d, 35)).truncatingRemainder(dividingBy: 1)
+                let len = CGFloat(u) * b.height * CGFloat(0.12 + 0.28 * hpRnd(d, 36))
+                let top = b.maxY
+                let path = CGMutablePath()
+                path.addRect(CGRect(x: x - w / 2, y: top - len, width: w, height: len))
+                path.addEllipse(in: CGRect(x: x - w * 0.75, y: top - len - w * 0.9, width: w * 1.5, height: w * 1.7))
+                g.addPath(path)
+                g.setFillColor(c((0.42, 0, 0.02), 0.95)); g.fillPath()
+                g.setFillColor(c((1, 0.5, 0.5), 0.25)); g.fill(CGRect(x: x - w * 0.25, y: top - len, width: w * 0.15, height: len))
+            }
+            d += 1
+        }
+        // lampo e saetta
+        if flash > 0.01 {
+            g.setFillColor(c((0.75, 0.82, 1), min(0.75, 0.6 * flash))); g.fill(b)
+            if abs(boltX - Double(P.x)) < span {
+                let path = CGMutablePath()
+                var x = sx(boltX), y = b.maxY
+                path.move(to: CGPoint(x: x, y: y))
+                var s = 0
+                while y > b.minY {
+                    y -= b.height * CGFloat(0.04 + 0.05 * hpRnd(boltSeed, s, 41))
+                    x += b.width * CGFloat(hpRnd(boltSeed, s, 42) - 0.5) * 0.08
+                    path.addLine(to: CGPoint(x: x, y: y)); s += 1
+                }
+                for (w, a) in [(18.0, 0.12), (6.0, 0.35), (2.0, 1.0)] {
+                    g.addPath(path); g.setLineWidth(CGFloat(w)); g.setStrokeColor(c((0.9, 0.95, 1), a * min(1, flash))); g.setLineJoin(.round); g.strokePath()
+                }
+            }
+        }
+        // logo rosso sangue, neon che sfarfalla
+        let n = hpRnd(Int(el * 18), 51)
+        var alpha: CGFloat = n < 0.06 ? 0.1 : (n < 0.12 ? 0.5 : 0.92)
+        if flash > 0.3 { alpha = 1 }
+        themedLogo(b, ns(0.75, 0.02, 0.04, 1), alpha: alpha, split: flash > 0.2 || n < 0.03 ? b.width * 0.006 : 0, key: 400)
+    }
+
+    private func drawBat(_ g: CGContext, _ p: CGPoint, size s: CGFloat, flap: CGFloat) {
+        let w = s, up = flap * s * 0.45
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: p.x, y: p.y))
+        path.addCurve(to: CGPoint(x: p.x - w, y: p.y + up), control1: CGPoint(x: p.x - w * 0.3, y: p.y + s * 0.25), control2: CGPoint(x: p.x - w * 0.7, y: p.y + up + s * 0.2))
+        path.addCurve(to: CGPoint(x: p.x - w * 0.15, y: p.y - s * 0.12), control1: CGPoint(x: p.x - w * 0.75, y: p.y + up - s * 0.25), control2: CGPoint(x: p.x - w * 0.45, y: p.y - s * 0.05))
+        path.addLine(to: CGPoint(x: p.x, y: p.y - s * 0.2))
+        path.addLine(to: CGPoint(x: p.x + w * 0.15, y: p.y - s * 0.12))
+        path.addCurve(to: CGPoint(x: p.x + w, y: p.y + up), control1: CGPoint(x: p.x + w * 0.45, y: p.y - s * 0.05), control2: CGPoint(x: p.x + w * 0.75, y: p.y + up - s * 0.25))
+        path.addCurve(to: CGPoint(x: p.x, y: p.y), control1: CGPoint(x: p.x + w * 0.7, y: p.y + up + s * 0.2), control2: CGPoint(x: p.x + w * 0.3, y: p.y + s * 0.25))
+        g.addPath(path)
+        g.setFillColor(c((0.01, 0, 0), 1)); g.fillPath()
+        g.addPath(path); g.setStrokeColor(c((0.5, 0.05, 0.05), 0.6)); g.setLineWidth(1); g.strokePath()
+    }
+
+    // MARK: Natale
+
+    private func drawNatale(_ b: NSRect, _ g: CGContext, _ el: Double) {
+        if let gr = grad([c((0.07, 0.09, 0.2), 1), c((0.01, 0.02, 0.07), 1)], [0, 1]) {
+            g.drawLinearGradient(gr, start: CGPoint(x: 0, y: b.minY), end: CGPoint(x: 0, y: b.maxY), options: [])
+        }
+        let warm: [(Double, Double, Double)] = [(1, 0.82, 0.55), (1, 0.25, 0.18), (0.3, 0.9, 0.45), (1, 0.7, 0.2), (0.55, 0.7, 1)]
+        // luci sfocate sullo sfondo (bokeh)
+        g.setBlendMode(.plusLighter)
+        var i = Int(floor((Double(P.x) - span / 2 - 2) / 1.3))
+        while Double(i) * 1.3 < Double(P.x) + span / 2 + 2 {
+            for layer in 0..<2 {
+                let gx = Double(i) * 1.3 + hpRnd(i, layer, 61) * 1.3 + sin(el * 0.1 + Double(i)) * 0.2
+                let gy = H * hpRnd(i, layer, 62)
+                let r = CGFloat(0.35 + 0.8 * hpRnd(i, layer, 63)) * kpx
+                let tw = 0.6 + 0.4 * sin(el * (0.6 + hpRnd(i, layer, 64)) + hpRnd(i, layer, 65) * 6)
+                softDot(g, CGPoint(x: sx(gx), y: sy(gy)), r, warm[Int(hpRnd(i, layer, 66) * 5) % 5], 0.16 * tw, edge: true)
+            }
+            i += 1
+        }
+        g.setBlendMode(.normal)
+        // ghirlanda di lucine in alto, catenaria tra ganci ogni 2,4 m; la luce corre lungo tutto lo studio
+        let top = b.maxY - b.height * 0.05, sag = b.height * 0.09
+        var h = Int(floor((Double(P.x) - span / 2) / 2.4)) - 1
+        while Double(h) * 2.4 < Double(P.x) + span / 2 + 2.4 {
+            let x0 = Double(h) * 2.4, x1 = x0 + 2.4
+            func yAt(_ gx: Double) -> CGFloat { let u = (gx - x0) / 2.4 * 2 - 1; return top - sag * CGFloat(1 - u * u) }
+            let wire = CGMutablePath()
+            wire.move(to: CGPoint(x: sx(x0), y: yAt(x0)))
+            var gx = x0
+            while gx < x1 { gx += 0.1; wire.addLine(to: CGPoint(x: sx(gx), y: yAt(min(gx, x1)))) }
+            g.addPath(wire); g.setStrokeColor(c((0.05, 0.18, 0.08), 1)); g.setLineWidth(2); g.strokePath()
+            // palline appese ad alcuni ganci, che dondolano
+            if hpRnd(h, 71) < 0.65 {
+                let len = b.height * CGFloat(0.08 + 0.14 * hpRnd(h, 72))
+                let ang = 0.07 * sin(el * 1.3 + hpRnd(h, 73) * 6)
+                let hook = CGPoint(x: sx(x0), y: top)
+                let ctr = CGPoint(x: hook.x + CGFloat(sin(ang)) * len, y: hook.y - CGFloat(cos(ang)) * len)
+                g.setStrokeColor(c((0.8, 0.7, 0.4), 0.8)); g.setLineWidth(1)
+                g.move(to: hook); g.addLine(to: ctr); g.strokePath()
+                drawBauble(g, ctr, r: CGFloat(0.16 + 0.12 * hpRnd(h, 74)) * kpx, kind: Int(hpRnd(h, 75) * 4))
+            }
+            var k = 0
+            var bx = x0 + 0.15
+            while bx < x1 {
+                let col = warm[(((h * 8 + k) % 4) + 4) % 4]
+                let on = 0.45 + 0.55 * max(0, sin(2 * .pi * (bx / 3.0 - el * 0.5)))
+                let p = CGPoint(x: sx(bx), y: yAt(bx) - 6)
+                g.setBlendMode(.plusLighter)
+                softDot(g, p, CGFloat(0.16) * kpx, col, 0.55 * on)
+                g.setBlendMode(.normal)
+                g.setFillColor(c(col, 0.6 + 0.4 * on))
+                g.fillEllipse(in: CGRect(x: p.x - 3.5, y: p.y - 6, width: 7, height: 10))
+                bx += 0.3; k += 1
+            }
+            h += 1
+        }
+        // neve su tre profondità
+        for (layer, (step, r, sp, a)) in [(0.05, 0.012, 0.35, 0.5), (0.11, 0.025, 0.65, 0.75), (0.32, 0.055, 1.15, 0.85)].enumerated() {
+            var col = Int(floor((Double(P.x) - span / 2 - 0.5) / step))
+            while Double(col) * step < Double(P.x) + span / 2 + 0.5 {
+                for f in 0..<2 {
+                    let s = layer * 1000 + f
+                    let speed = sp * (0.8 + 0.4 * hpRnd(col, s, 81))
+                    let gy = (el * speed + hpRnd(col, s, 82) * (H + 6)).truncatingRemainder(dividingBy: H + 6) - 3
+                    let gx = Double(col) * step + hpRnd(col, s, 83) * step + sin(el * (0.6 + hpRnd(col, s, 84)) + Double(col)) * 0.18
+                    let p = CGPoint(x: sx(gx), y: sy(gy))
+                    guard b.insetBy(dx: -20, dy: -20).contains(p) else { continue }
+                    let rr = max(1.2, CGFloat(r) * kpx)
+                    if layer == 2 { softDot(g, p, rr * 1.8, (1, 1, 1), a * 0.6) }
+                    else { g.setFillColor(c((1, 1, 1), a)); g.fillEllipse(in: CGRect(x: p.x - rr, y: p.y - rr, width: 2 * rr, height: 2 * rr)) }
+                }
+                col += 1
+            }
+        }
+        // neve posata in basso, con qualche scintilla
+        if let gr = grad([c((0.92, 0.95, 1), 0.95), c((0.92, 0.95, 1), 0)], [0, 1]) {
+            g.drawLinearGradient(gr, start: CGPoint(x: 0, y: b.minY), end: CGPoint(x: 0, y: b.minY + b.height * 0.07), options: [])
+        }
+        for s in 0..<24 {
+            let gx = Double(P.x) - span / 2 + hpRnd(s, 91) * span
+            let tw = max(0, sin(el * 3 + hpRnd(s, 92) * 20))
+            softDot(g, CGPoint(x: sx(gx), y: b.minY + b.height * CGFloat(0.01 + 0.04 * hpRnd(s, 93))), 4, (1, 1, 1), tw)
+        }
+        themedLogo(b, ns(1, 0.93, 0.8, 1), alpha: 0.95, key: 500)
+    }
+
+    private func drawBauble(_ g: CGContext, _ p: CGPoint, r: CGFloat, kind: Int) {
+        let base: [(Double, Double, Double)] = [(0.75, 0.05, 0.08), (0.85, 0.62, 0.15), (0.75, 0.78, 0.82), (0.05, 0.4, 0.2)]
+        let col = base[kind % 4]
+        let hi = CGPoint(x: p.x - r * 0.35, y: p.y + r * 0.35)
+        if let gr = grad([c((min(1, col.0 + 0.45), min(1, col.1 + 0.45), min(1, col.2 + 0.45)), 1), c(col, 1), c((col.0 * 0.25, col.1 * 0.25, col.2 * 0.25), 1)], [0, 0.45, 1]) {
+            g.saveGState()
+            g.addEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)); g.clip()
+            g.drawRadialGradient(gr, startCenter: hi, startRadius: 0, endCenter: p, endRadius: r * 1.05, options: [.drawsAfterEndLocation])
+            g.restoreGState()
+        }
+        g.setFillColor(c((1, 1, 1), 0.8))
+        g.fillEllipse(in: CGRect(x: hi.x - r * 0.18, y: hi.y - r * 0.1, width: r * 0.32, height: r * 0.2))
+        g.setFillColor(c((0.85, 0.72, 0.4), 1))
+        g.fill(CGRect(x: p.x - r * 0.18, y: p.y + r * 0.92, width: r * 0.36, height: r * 0.22))
+    }
+
     private func k0(_ x: Double, _ px: Double, _ step: Double) -> Bool { return abs(x - px) < step * 0.75 }
 
     /// Logo monocromatico ricolorato (bianco su nero, vermiglio quando passa la luce). Cache per livelli.
@@ -1059,6 +1506,11 @@ final class PiantaWindow: NSObject, NSWindowDelegate {
         if m == .foto {
             guard let u = Onda.pickPhotoFolder() else { return }
             Onda.shared.startPhotos(folder: u, preview: true)
+            return
+        }
+        if m == .video {
+            guard let u = Onda.pickVideo() else { return }
+            Onda.shared.startVideo(u, preview: true)
             return
         }
         Onda.shared.preview(m)

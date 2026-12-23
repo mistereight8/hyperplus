@@ -1487,12 +1487,16 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                 if let u = Onda.pickPhotoFolder() { Onda.shared.startPhotos(folder: u, preview: false) }
                 return
             }
+            if arg == "video" {
+                if let u = Onda.pickVideo() { Onda.shared.startVideo(u, preview: false) }
+                return
+            }
             let norm = arg.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).replacingOccurrences(of: "-", with: "")
             let mode = arg.isEmpty ? LoopMode.mix
                 : LoopMode.allCases.first { $0.rawValue == norm || $0.title.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).replacingOccurrences(of: "-", with: "") == norm }
             guard let m = mode else {
-                core.alert("Effetti dell'inaugurazione: " + LoopMode.effects.map { $0.rawValue }.joined(separator: ", ")
-                           + ".\n\n/inaugurazione da solo li fa tutti in sequenza; /inaugurazione foto fa passare le foto di una cartella; /inaugurazione stop chiude su tutti i Mac.")
+                core.alert("Effetti dell'inaugurazione: " + (LoopMode.effects + [.matrix, .halloween, .natale]).map { $0.rawValue }.joined(separator: ", ")
+                           + ".\n\n/inaugurazione da solo li fa tutti in sequenza; /inaugurazione foto fa passare le foto di una cartella; /inaugurazione video un filmato in loop; /inaugurazione stop chiude su tutti i Mac.")
                 return
             }
             Onda.shared.broadcastLoop(true, mode: m)

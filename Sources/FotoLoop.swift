@@ -1,5 +1,6 @@
 import AppKit
 import ImageIO
+import AVFoundation
 
 /// Inaugurazione con le foto dei lavori: una cartella scelta su un Mac viene preparata (JPEG fino a 2560 px,
 /// orientamento giusto, in ordine di nome), mandata a tutti i Mac in rete e poi mostrata a schermo intero su ogni
@@ -47,6 +48,43 @@ enum FotoLoop {
         return n > 0 ? (set, n) : nil
     }
 
+    static func videoFile(_ set: String) -> URL { return setDir(set).appendingPathComponent("video.mp4") }
+
+    /// Converte il video in H.264 fino a 1080p (al massimo 3 minuti) nella cartella di Hyper+.
+    static func prepareVideo(_ src: URL, progress: @escaping (Double) -> Void, done: @escaping ((set: String, count: Int)?) -> Void) {
+        let set = String(UUID().uuidString.prefix(8)).lowercased()
+        clear(except: set)
+        try? FileManager.default.createDirectory(at: setDir(set), withIntermediateDirectories: true)
+        let asset = AVURLAsset(url: src)
+        guard let ex = AVAssetExportSession(asset: asset, presetName: AVAssetExportPreset1920x1080) else { done(nil); return }
+        ex.outputURL = videoFile(set)
+        ex.outputFileType = .mp4
+        ex.shouldOptimizeForNetworkUse = true
+        let dur = CMTimeGetSeconds(asset.duration)
+        if dur.isFinite && dur > 180 { ex.timeRange = CMTimeRange(start: .zero, duration: CMTime(seconds: 180, preferredTimescale: 600)) }
+        let t = Timer(timeInterval: 0.5, repeats: true) { _ in progress(Double(ex.progress)) }
+        RunLoop.main.add(t, forMode: .common)
+        ex.exportAsynchronously {
+            DispatchQueue.main.async {
+                t.invalidate()
+                done(ex.status == .completed ? (set, 1) : nil)
+            }
+        }
+    }
+
+    static func sendVideo(_ set: String, to peer: String, done: @escaping () -> Void) {
+        let core = AppCore.shared
+        let u = videoFile(set)
+        guard FileManager.default.fileExists(atPath: u.path) else { done(); return }
+        var h = WireHeader(type: "file", fromId: core.myId, fromName: core.myName)
+        h.conv = ConvRef.all
+        h.fileName = "video.mp4"
+        let attrs = try? FileManager.default.attributesOfItem(atPath: u.path)
+        h.fileSize = (attrs?[.size] as? NSNumber)?.int64Value ?? 0
+        h.slide = set + "/v"
+        core.net.send(to: peer, header: h, fileURL: u, label: "Video per l'inaugurazione") { _ in DispatchQueue.main.async { done() } }
+    }
+
     /// Tiene solo il gruppo indicato (le foto di prima si cancellano).
     static func clear(except keep: String) {
         guard let all = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else { return }
@@ -56,12 +94,13 @@ enum FotoLoop {
     /// Foto arrivata da un altro Mac: header.slide = "gruppo/indice".
     static func receive(_ h: WireHeader, _ tmp: URL) {
         let parts = (h.slide ?? "").split(separator: "/").map(String.init)
-        guard parts.count == 2, validSet(parts[0]), let i = Int(parts[1]), i >= 0, i < 200 else {
-            try? FileManager.default.removeItem(at: tmp); return
-        }
+        guard parts.count == 2, validSet(parts[0]) else { try? FileManager.default.removeItem(at: tmp); return }
+        let dest: URL
+        if parts[1] == "v" { dest = videoFile(parts[0]) }
+        else if let i = Int(parts[1]), i >= 0, i < 200 { dest = file(parts[0], i) }
+        else { try? FileManager.default.removeItem(at: tmp); return }
         clear(except: parts[0])
         try? FileManager.default.createDirectory(at: setDir(parts[0]), withIntermediateDirectories: true)
-        let dest = file(parts[0], i)
         try? FileManager.default.removeItem(at: dest)
         if (try? FileManager.default.moveItem(at: tmp, to: dest)) == nil { try? FileManager.default.removeItem(at: tmp) }
     }
