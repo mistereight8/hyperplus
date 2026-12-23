@@ -1479,9 +1479,19 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             return
         }
         // modalità segreta: inaugurazione, l'onda a ciclo continuo su tutti i Mac
-        if cmd == "/inaugurazione" || cmd == "/inaugurazione stop" {
+        if cmd == "/inaugurazione" || cmd.hasPrefix("/inaugurazione ") {
             input.stringValue = ""
-            Onda.shared.broadcastLoop(cmd == "/inaugurazione")
+            let arg = cmd.dropFirst("/inaugurazione".count).trimmingCharacters(in: .whitespaces)
+            if arg == "stop" { Onda.shared.broadcastLoop(false); return }
+            let norm = arg.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).replacingOccurrences(of: "-", with: "")
+            let mode = arg.isEmpty ? LoopMode.mix
+                : LoopMode.allCases.first { $0.rawValue == norm || $0.title.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).replacingOccurrences(of: "-", with: "") == norm }
+            guard let m = mode else {
+                core.alert("Effetti dell'inaugurazione: " + LoopMode.effects.map { $0.rawValue }.joined(separator: ", ")
+                           + ".\n\n/inaugurazione da solo li fa tutti in sequenza; /inaugurazione stop chiude su tutti i Mac.")
+                return
+            }
+            Onda.shared.broadcastLoop(true, mode: m)
             return
         }
         // modalità segreta: annuncio con l'altoparlante del supermercato

@@ -185,11 +185,15 @@ final class Onda: NSObject {
     var looping: Bool { return !loopWindows.isEmpty }
     /// Istante zero del loop in corso: un Mac che entra dopo riceve questo e si mette allo stesso punto del ciclo.
     private var loopT0: Date?
+    private var loopMode: LoopMode = .mix
+    /// false per l'anteprima sul solo Mac: in quel caso non si agganciano gli altri.
+    private var loopShared = false
 
     /// Un Mac è appena comparso in rete: se qui l'inaugurazione è in corso, lo aggancio al loop.
     /// Aspetto il suo saluto (che porta le capacità); se è una versione senza onda non gli mando nulla.
     func peerJoined(_ id: String, attempt: Int = 0) {
-        guard looping, let t0 = loopT0 else { return }
+        guard looping, loopShared, let t0 = loopT0 else { return }
+        let mode = loopMode
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
             guard let self = self, self.looping, self.loopT0 == t0, self.core.net.onlineIds.contains(id) else { return }
             guard self.core.peerCan(id, "onda") else {
@@ -199,35 +203,43 @@ final class Onda: NSObject {
             var h = WireHeader(type: "waveloop", fromId: self.core.myId, fromName: self.core.myName)
             h.text = "start"
             h.date = t0
+            h.mode = mode.rawValue
             self.core.net.send(to: id, header: h, fileURL: nil, label: "") { _ in }
         }
     }
 
     /// Parte (o si ferma) su tutti i Mac in rete, allo stesso istante.
-    func broadcastLoop(_ on: Bool) {
+    func broadcastLoop(_ on: Bool, mode: LoopMode = .mix) {
         let t0 = Date().addingTimeInterval(on ? 1.5 : 0)
         var h = WireHeader(type: "waveloop", fromId: core.myId, fromName: core.myName)
         h.text = on ? "start" : "stop"
         h.date = t0
+        h.mode = mode.rawValue
         for p in core.net.onlineIds where core.peerCan(p, "onda") { core.net.send(to: p, header: h, fileURL: nil, label: "") { _ in } }
-        if on { startLoop(t0) } else { stopLoop() }
+        if on { startLoop(t0, mode: mode, shared: true) } else { stopLoop() }
     }
+
+    /// Anteprima a schermo intero su questo Mac soltanto (Esc o un clic per uscire).
+    func preview(_ mode: LoopMode) { startLoop(Date().addingTimeInterval(0.3), mode: mode, shared: false) }
 
     func receiveLoop(_ h: WireHeader) {
         if h.text == "start" {
             let t0 = h.date ?? Date()
             // più Mac possono agganciarmi insieme: se sono già sullo stesso loop non riparto (niente sfarfallio)
-            if looping, let cur = loopT0, abs(cur.timeIntervalSince(t0)) < 0.05 { return }
-            startLoop(t0)
+            let mode = LoopMode(rawValue: h.mode ?? "") ?? .mix
+            if looping, loopShared, let cur = loopT0, abs(cur.timeIntervalSince(t0)) < 0.05, loopMode == mode { return }
+            startLoop(t0, mode: mode, shared: true)
         } else { stopLoop() }
     }
 
-    func startLoop(_ t0: Date) {
+    func startLoop(_ t0: Date, mode: LoopMode, shared: Bool) {
         stopLoop()
         loopT0 = t0
+        loopMode = mode
+        loopShared = shared
         let me = Pianta.place(core.myId)
         for s in NSScreen.screens {
-            let w = LoopWindow(screen: s, t0: t0, place: me)
+            let w = LoopWindow(screen: s, t0: t0, place: me, mode: mode)
             w.onClose = { [weak self] in self?.stopLoop() }
             loopWindows.append(w)
             w.makeKeyAndOrderFront(nil)
@@ -356,12 +368,47 @@ private final class WaveView: NSView {
 
 // MARK: - Inaugurazione: schermo intero con il logo e il fronte d'onda
 
+/// Effetti dell'inaugurazione. Ognuno è una sola scena grande quanto lo studio (in metri, sulla pianta):
+/// ogni Mac mostra la finestra di 6 m centrata sulla sua postazione, quindi gli effetti passano da uno schermo
+/// all'altro nell'ordine vero della stanza. Tutto dipende solo dall'istante zero comune e da semi fissi:
+/// nessun messaggio durante il loop, e un Mac che entra dopo si trova già al punto giusto.
+enum LoopMode: String, CaseIterable {
+    case mix, fronte, anello, radar, pingpong, collisione, spirale, battito, fuochi, codice, ola, scanner, aurora
+
+    static var effects: [LoopMode] { return allCases.filter { $0 != .mix } }
+
+    var title: String {
+        switch self {
+        case .mix: return "Tutte in sequenza"
+        case .fronte: return "Fronte"
+        case .anello: return "Anello"
+        case .radar: return "Radar"
+        case .pingpong: return "Ping-pong"
+        case .collisione: return "Collisione"
+        case .spirale: return "Spirale"
+        case .battito: return "Battito"
+        case .fuochi: return "Fuochi d'artificio"
+        case .codice: return "Pioggia di codice"
+        case .ola: return "Ola"
+        case .scanner: return "Laser"
+        case .aurora: return "Aurora"
+        }
+    }
+
+    /// Effetto in scena in un certo giro (in sequenza: uno per giro).
+    func at(cycle: Int) -> LoopMode {
+        guard self == .mix else { return self }
+        let e = LoopMode.effects
+        return e[((cycle % e.count) + e.count) % e.count]
+    }
+}
+
 private final class LoopWindow: NSWindow {
     var onClose: (() -> Void)?
     private let loopView: LoopView
 
-    init(screen: NSScreen, t0: Date, place: CGPoint) {
-        loopView = LoopView(frame: NSRect(origin: .zero, size: screen.frame.size), t0: t0, place: place)
+    init(screen: NSScreen, t0: Date, place: CGPoint, mode: LoopMode) {
+        loopView = LoopView(frame: NSRect(origin: .zero, size: screen.frame.size), t0: t0, place: place, mode: mode)
         super.init(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         isReleasedWhenClosed = false
         backgroundColor = .black
@@ -379,123 +426,409 @@ private final class LoopWindow: NSWindow {
     func stop() { loopView.stop() }
 }
 
+/// Numero pseudocasuale 0…1 da tre interi: uguale su tutti i Mac.
+private func hpRnd(_ a: Int, _ b: Int, _ c: Int = 0) -> Double {
+    var z = (UInt64(bitPattern: Int64(a)) &* 0x9E3779B97F4A7C15) ^ (UInt64(bitPattern: Int64(b)) &* 0xBF58476D1CE4E5B9)
+        ^ (UInt64(bitPattern: Int64(c)) &* 0x94D049BB133111EB)
+    z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+    z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+    z = z ^ (z >> 31)
+    return Double(z >> 11) / Double(UInt64(1) << 53)
+}
+
 private final class LoopView: NSView {
     private let t0: Date
-    private let place: CGPoint
+    private let mode: LoopMode
     private var timer: Timer?
     private let logo: NSImage?
+    private var tintCache: [Int: NSImage] = [:]
 
-    init(frame: NSRect, t0: Date, place: CGPoint) {
+    // scena in metri
+    private let W: Double, H: Double
+    private let P: CGPoint                       // la mia postazione
+    private let others: [CGPoint]                // tutte le postazioni (per i bersagli del radar)
+    private let span = 6.0                       // metri di pianta che corrispondono alla larghezza dello schermo
+    private let period = Onda.period
+
+    private let acc = (0.847, 0.353, 0.188)
+    private let gold = (1.0, 0.76, 0.36)
+    private let white = (1.0, 1.0, 1.0)
+    private let space = CGColorSpaceCreateDeviceRGB()
+
+    init(frame: NSRect, t0: Date, place: CGPoint, mode: LoopMode) {
         self.t0 = t0
-        self.place = place
+        self.mode = mode
         logo = Style.currentLogo()
+        if let d = Pianta.drawing, d.w > 0, d.h > 0 { W = Double(d.w); H = Double(d.h) }
+        else { W = 40; H = 40 / Double(max(1, Pianta.aspect)) }
+        P = CGPoint(x: Double(place.x) * W, y: Double(place.y) * H)
+        var pts: [CGPoint] = []
+        for r in SharedDB.shared.all where r.col == Pianta.col && r.id.hasPrefix("pianta-") && r.id != "pianta-sfondo" {
+            guard SharedDB.val(r, "_del") != "1", let x = Double(SharedDB.val(r, "x")), let y = Double(SharedDB.val(r, "y")) else { continue }
+            pts.append(CGPoint(x: x * W, y: y * H))
+        }
+        others = pts
         super.init(frame: frame)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) non usato") }
 
     func start() {
-        let tm = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.needsDisplay = true }
+        let tm = Timer(timeInterval: 1.0 / 45, repeats: true) { [weak self] _ in self?.needsDisplay = true }
         RunLoop.main.add(tm, forMode: .common)
         timer = tm
     }
     func stop() { timer?.invalidate(); timer = nil }
 
-    /// Logo monocromatico ricolorato (bianco su nero, vermiglio quando passa l'onda).
-    private func tinted(_ img: NSImage, _ c: NSColor) -> NSImage {
-        let out = NSImage(size: img.size)
-        out.lockFocus()
-        img.draw(in: NSRect(origin: .zero, size: img.size))
-        c.set()
-        NSRect(origin: .zero, size: img.size).fill(using: .sourceAtop)
-        out.unlockFocus()
-        return out
+    // MARK: utilità di disegno (coordinate in metri)
+
+    private func c(_ rgb: (Double, Double, Double), _ a: Double) -> CGColor {
+        return CGColor(red: CGFloat(rgb.0), green: CGFloat(rgb.1), blue: CGFloat(rgb.2), alpha: CGFloat(max(0, min(1, a))))
     }
+    private func grad(_ cols: [CGColor], _ locs: [CGFloat]) -> CGGradient? {
+        return CGGradient(colorsSpace: space, colors: cols as CFArray, locations: locs)
+    }
+    private var C: CGPoint { return CGPoint(x: W / 2, y: H / 2) }
+    private var R: Double { return hypot(W / 2, H / 2) + 8 }
+    private func dist(_ a: CGPoint, _ b: CGPoint) -> Double { return Double(hypot(a.x - b.x, a.y - b.y)) }
+    private func smooth(_ e0: Double, _ e1: Double, _ x: Double) -> Double {
+        let t = max(0, min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t)
+    }
+
+    /// Banda verticale con sfumatura da x0 a x1 (colori lungo x).
+    private func band(_ g: CGContext, _ vis: CGRect, _ x0: Double, _ x1: Double, _ cols: [CGColor], _ locs: [CGFloat]) {
+        guard x1 > x0, x1 > Double(vis.minX), x0 < Double(vis.maxX), let gr = grad(cols, locs) else { return }
+        g.saveGState()
+        g.clip(to: CGRect(x: x0, y: Double(vis.minY), width: x1 - x0, height: Double(vis.height)))
+        g.drawLinearGradient(gr, start: CGPoint(x: x0, y: 0), end: CGPoint(x: x1, y: 0), options: [])
+        g.restoreGState()
+    }
+    private func vline(_ g: CGContext, _ vis: CGRect, _ x: Double, _ w: Double, _ col: CGColor) {
+        g.setFillColor(col); g.fill(CGRect(x: x - w / 2, y: Double(vis.minY), width: w, height: Double(vis.height)))
+    }
+    /// Anello sfumato: trasparente all'interno (r − th) e pieno sul bordo r.
+    private func ring(_ g: CGContext, _ ctr: CGPoint, _ r: Double, _ th: Double, _ rgb: (Double, Double, Double), _ a: Double) {
+        guard r > 0, let gr = grad([c(rgb, 0), c(rgb, a)], [0, 1]) else { return }
+        g.drawRadialGradient(gr, startCenter: ctr, startRadius: CGFloat(max(0, r - th)), endCenter: ctr, endRadius: CGFloat(r), options: [])
+        g.setStrokeColor(c(white, min(1, a * 1.5))); g.setLineWidth(0.07)
+        g.strokeEllipse(in: CGRect(x: Double(ctr.x) - r, y: Double(ctr.y) - r, width: 2 * r, height: 2 * r))
+    }
+    private func dot(_ g: CGContext, _ p: CGPoint, _ r: Double, _ col: CGColor) {
+        g.setFillColor(col); g.fillEllipse(in: CGRect(x: Double(p.x) - r, y: Double(p.y) - r, width: 2 * r, height: 2 * r))
+    }
+    private func glow(_ g: CGContext, _ p: CGPoint, _ r: Double, _ rgb: (Double, Double, Double), _ a: Double) {
+        guard let gr = grad([c(rgb, a), c(rgb, 0)], [0, 1]) else { return }
+        g.drawRadialGradient(gr, startCenter: p, startRadius: 0, endCenter: p, endRadius: CGFloat(r), options: [])
+    }
+    private func angBehind(_ a: Double, _ b: Double) -> Double {
+        let x = (a - b).truncatingRemainder(dividingBy: 2 * .pi); return x < 0 ? x + 2 * .pi : x
+    }
+
+    // MARK: disegno
 
     override func draw(_ dirtyRect: NSRect) {
         let b = bounds
-        NSColor.black.setFill()
-        NSBezierPath.fill(b)
-        let acc = NSColor(srgbRed: 0.847, green: 0.353, blue: 0.188, alpha: 1)
+        guard let g = NSGraphicsContext.current?.cgContext else { return }
+        g.setFillColor(.black); g.fill(b)
         let el = Date().timeIntervalSince(t0)
-        guard el >= 0 else { drawLogo(b, glow: 0, acc: acc); return }
-        let cycle = Int(el / Onda.period)
-        let ph = (el.truncatingRemainder(dividingBy: Onda.period)) / Onda.period   // 0…1
-        var glow: CGFloat = 0
-        if cycle % 2 == 0 {
-            // giro pari: un fronte attraversa la stanza da sinistra a destra (−0,2 → 1,2 della pianta)
-            let front = -0.2 + ph * 1.4
-            let w = 0.18   // larghezza della pianta che corrisponde a uno schermo
-            let u = (front - (Double(place.x) - w / 2)) / w          // 0…1 mentre il fronte passa su questo schermo
-            if u > -0.6 && u < 1.6 {
-                let x = CGFloat(u) * b.width
-                drawBand(at: x, in: b, acc: acc, vertical: true)
-                glow = CGFloat(max(0, 1 - abs(u - 0.5) * 1.6))
+        var level = 0.0, jump = 0.0, beat = 0.0
+        if el >= 0 {
+            let cycle = Int(el / period)
+            let ph = el.truncatingRemainder(dividingBy: period) / period
+            let m = mode.at(cycle: cycle)
+            // in sequenza, gli effetti continui entrano ed escono in dissolvenza
+            let env = mode == .mix ? smooth(0, 0.06, ph) * (1 - smooth(0.94, 1, ph)) : 1
+            let k = Double(b.width) / span
+            let vis = CGRect(x: Double(P.x) - span / 2 - 0.5, y: Double(P.y) - Double(b.height) / k / 2 - 0.5,
+                             width: span + 1, height: Double(b.height) / k + 1)
+            g.saveGState()
+            g.translateBy(x: b.midX, y: b.midY)
+            g.scaleBy(x: CGFloat(k), y: CGFloat(-k))                 // y della pianta verso il basso
+            g.translateBy(x: -P.x, y: -P.y)
+            g.setBlendMode(.plusLighter)                             // luce che si somma: gli incroci brillano
+            g.setAlpha(CGFloat(m == .battito || m == .collisione || m == .fuochi ? 1 : env))
+            let out = scene(m, g, vis, el, cycle, ph)
+            g.restoreGState()
+            level = out.0 * (m == .battito ? 1 : env); jump = out.1; beat = out.2
+        }
+        drawLogo(b, level: level, jump: jump, beat: beat)
+    }
+
+    /// Disegna l'effetto e restituisce (luce sulla mia postazione 0…1, salto del logo 0…1, battito 0…1).
+    private func scene(_ m: LoopMode, _ g: CGContext, _ vis: CGRect, _ el: Double, _ cycle: Int, _ ph: Double) -> (Double, Double, Double) {
+        let px = Double(P.x), py = Double(P.y)
+        switch m {
+        case .mix:
+            return (0, 0, 0)
+
+        case .fronte:
+            let x = -8 + ph * (W + 16)
+            band(g, vis, x - 9, x, [c(acc, 0), c(acc, 0.55)], [0, 1])
+            band(g, vis, x - 0.5, x + 0.5, [c(gold, 0), c(gold, 0.5), c(gold, 0)], [0, 0.5, 1])
+            vline(g, vis, x, 0.06, c(white, 0.95))
+            let d = x - px
+            return (d >= 0 && d < 9 ? max(1 - d / 9, abs(d) < 0.6 ? 1 : 0) : 0, 0, 0)
+
+        case .anello:
+            var lv = 0.0
+            for (delay, a) in [(0.0, 0.6), (0.17, 0.32), (0.3, 0.18)] {
+                let r = (ph - delay) * R * 1.15
+                guard r > 0 else { continue }
+                ring(g, C, r, 5, acc, a)
+                let d = r - dist(P, C)
+                if d >= 0 && d < 5 { lv = max(lv, (1 - d / 5) * a / 0.6) }
             }
-        } else {
-            // giro dispari: un anello parte dal centro della stanza e si allarga
-            let v = Pianta.vector(from: CGPoint(x: 0.5, y: 0.5), to: place)
-            let d = v.dist * 2
-            let dx = Double(v.dir.dx), dy = Double(v.dir.dy)
-            let r = ph * 0.95
-            let u = (r - (d - 0.09)) / 0.18
-            if u > -0.6 && u < 1.6 {
-                let ang = atan2(dy, dx)
-                // il fronte entra dal lato opposto al centro della stanza
-                let along = CGFloat(u) * (b.width + b.height) / 2
-                drawRingFront(progress: along, angle: CGFloat(ang), in: b, acc: acc)
-                glow = CGFloat(max(0, 1 - abs(u - 0.5) * 1.6))
+            return (lv, 0, 0)
+
+        case .radar:
+            let a = ph * 4 * .pi
+            g.setStrokeColor(c(acc, 0.16)); g.setLineWidth(0.03)
+            var rr = 3.0
+            while rr < R + 10 { g.strokeEllipse(in: CGRect(x: Double(C.x) - rr, y: Double(C.y) - rr, width: 2 * rr, height: 2 * rr)); rr += 3 }
+            g.move(to: CGPoint(x: -100, y: C.y)); g.addLine(to: CGPoint(x: W + 100, y: Double(C.y)))
+            g.move(to: CGPoint(x: C.x, y: -100)); g.addLine(to: CGPoint(x: Double(C.x), y: H + 100)); g.strokePath()
+            let n = 40, sweep = Double.pi * 0.55, big = CGFloat(R * 3)
+            for i in 0..<n {
+                let a0 = a - Double(i) * sweep / Double(n), a1 = a0 - sweep / Double(n)
+                g.setFillColor(c(acc, 0.5 * pow(1 - Double(i) / Double(n), 2)))
+                g.move(to: C)
+                g.addArc(center: C, radius: big, startAngle: CGFloat(a0), endAngle: CGFloat(a1), clockwise: true)
+                g.closePath(); g.fillPath()
             }
+            g.setStrokeColor(c(white, 0.95)); g.setLineWidth(0.06)
+            g.move(to: C); g.addLine(to: CGPoint(x: Double(C.x) + cos(a) * Double(big), y: Double(C.y) + sin(a) * Double(big))); g.strokePath()
+            for q in others {
+                let dq = angBehind(a, atan2(Double(q.y - C.y), Double(q.x - C.x)))
+                guard dq < 1.4 else { continue }
+                let f = 1 - dq / 1.4
+                glow(g, q, 0.9, acc, 0.8 * f)
+                dot(g, q, 0.12, c(white, f))
+            }
+            let dp = angBehind(a, atan2(py - Double(C.y), px - Double(C.x)))
+            return (max(0, 1 - dp / 1.1), 0, 0)
+
+        case .pingpong:
+            func xAt(_ p: Double) -> Double {
+                let s = (p * 4).truncatingRemainder(dividingBy: 2)
+                let t = s < 1 ? s : 2 - s
+                let e = t * t * (3 - 2 * t)
+                return -3 + e * (W + 6)
+            }
+            for gh in stride(from: 9, through: 0, by: -1) {
+                let x = xAt(max(0, ph - Double(gh) * 0.010))
+                let a = 0.55 * pow(0.7, Double(gh))
+                band(g, vis, x - 1.3, x + 1.3, [c(gh == 0 ? gold : acc, 0), c(gh == 0 ? gold : acc, a), c(acc, 0)], [0, 0.5, 1])
+            }
+            let x = xAt(ph)
+            vline(g, vis, x, 0.07, c(white, 0.95))
+            return (max(0, 1 - abs(x - px) / 2), 0, 0)
+
+        case .collisione:
+            if ph < 0.45 {
+                let u = pow(ph / 0.45, 1.6)
+                let x1 = -4 + u * (W / 2 + 4), x2 = W + 4 - u * (W / 2 + 4)
+                band(g, vis, x1 - 6, x1, [c(acc, 0), c(acc, 0.6)], [0, 1])
+                band(g, vis, x2, x2 + 6, [c(gold, 0.6), c(gold, 0)], [0, 1])
+                vline(g, vis, x1, 0.06, c(white, 0.95)); vline(g, vis, x2, 0.06, c(white, 0.95))
+                let d1 = x1 - px, d2 = px - x2
+                let l1 = d1 >= 0 && d1 < 6 ? 1 - d1 / 6 : 0, l2 = d2 >= 0 && d2 < 6 ? 1 - d2 / 6 : 0
+                return (max(l1, l2), 0, 0)
+            }
+            let v = (ph - 0.45) / 0.55
+            let tau = v * period * 0.55
+            g.setFillColor(c(white, 0.85 * pow(1 - v, 5))); g.fill(vis)        // lampo su tutto lo studio
+            let r = v * R * 1.3
+            ring(g, C, r, 4, gold, 0.7 * (1 - v))
+            ring(g, C, r * 0.8, 3, acc, 0.5 * (1 - v))
+            let fade = pow(1 - v, 1.4)
+            for i in 0..<110 {
+                let ang = hpRnd(cycle, i, 1) * 2 * .pi, sp = 4 + hpRnd(cycle, i, 2) * 12
+                let d = sp * (1 - exp(-1.1 * tau)) / 1.1
+                let p = CGPoint(x: Double(C.x) + cos(ang) * d, y: Double(C.y) + sin(ang) * d)
+                guard vis.insetBy(dx: -1, dy: -1).contains(p) else { continue }
+                let col = [acc, gold, white][i % 3]
+                dot(g, p, 0.07 + 0.08 * hpRnd(cycle, i, 3), c(col, fade))
+            }
+            let dd = abs(r - dist(P, C))
+            return (max(pow(1 - v, 3), dd < 3 ? (1 - dd / 3) * (1 - v) : 0), 0, 0)
+
+        case .spirale:
+            let rot = ph * 2 * .pi
+            var lv = 0.0
+            let rp = dist(P, C), fp = atan2(py - Double(C.y), px - Double(C.x))
+            for arm in 0..<3 {
+                let off = Double(arm) * 2 * .pi / 3 + rot
+                let path = CGMutablePath()
+                var r = 0.3
+                path.move(to: CGPoint(x: Double(C.x) + r * cos(r * 0.3 + off), y: Double(C.y) + r * sin(r * 0.3 + off)))
+                while r < R + 6 { r += 0.25; path.addLine(to: CGPoint(x: Double(C.x) + r * cos(r * 0.3 + off), y: Double(C.y) + r * sin(r * 0.3 + off))) }
+                for (w, col, a) in [(1.8, acc, 0.22), (0.7, gold, 0.35), (0.08, white, 0.9)] {
+                    g.addPath(path); g.setLineWidth(CGFloat(w)); g.setStrokeColor(c(col, a)); g.setLineCap(.round); g.strokePath()
+                }
+                var dlt = (fp - (rp * 0.3 + off)).truncatingRemainder(dividingBy: 2 * .pi)
+                if dlt > .pi { dlt -= 2 * .pi }; if dlt < -.pi { dlt += 2 * .pi }
+                lv = max(lv, exp(-pow(rp * abs(dlt) / 0.9, 2)))
+            }
+            glow(g, C, 2.5, white, 0.6)
+            return (lv, 0, 0)
+
+        case .battito:
+            let u = (ph * 3).truncatingRemainder(dividingBy: 1)
+            let pulse = exp(-pow((u - 0.06) / 0.035, 2)) + 0.75 * exp(-pow((u - 0.2) / 0.035, 2))
+            g.setFillColor(c(acc, 0.5 * pulse)); g.fill(vis)
+            for s in [0.06, 0.2] where u > s {
+                let k = (u - s) / 0.8
+                guard k < 1 else { continue }
+                ring(g, C, k * R * 1.4, 1.6, s < 0.1 ? gold : acc, 0.55 * (1 - k))
+            }
+            return (min(1, pulse), 0, min(1, pulse))
+
+        case .fuochi:
+            var lv = 0.0
+            let life = 2.7
+            for cy in [cycle - 1, cycle] {
+                for i in 0..<7 {
+                    let tb = (Double(cy) + (Double(i) + hpRnd(cy, i, 1) * 0.7) / 7) * period
+                    let tau = el - tb
+                    guard tau >= 0 && tau < life else { continue }
+                    let q = CGPoint(x: hpRnd(cy, i, 2) * W, y: (0.15 + 0.7 * hpRnd(cy, i, 3)) * H)
+                    let col = [acc, gold, white][Int(hpRnd(cy, i, 4) * 3) % 3]
+                    let fade = pow(1 - tau / life, 1.6)
+                    if tau < 0.3 { glow(g, q, 3.5, white, 0.9 * (1 - tau / 0.3)) }
+                    let near = vis.insetBy(dx: -12, dy: -12).contains(q)
+                    if near {
+                        for j in 0..<64 {
+                            let ang = 2 * .pi * Double(j) / 64 + hpRnd(cy * 7 + i, j, 5) * 0.2
+                            let sp = 3 + hpRnd(cy * 7 + i, j, 6) * 5
+                            func pos(_ t: Double) -> CGPoint {
+                                let d = sp * (1 - exp(-1.6 * t)) / 1.6
+                                return CGPoint(x: Double(q.x) + cos(ang) * d, y: Double(q.y) + sin(ang) * d + 0.55 * t * t)
+                            }
+                            let p1 = pos(tau), p0 = pos(max(0, tau - 0.12))
+                            g.setStrokeColor(c(col, fade * 0.8)); g.setLineWidth(0.06)
+                            g.move(to: p0); g.addLine(to: p1); g.strokePath()
+                            if hpRnd(cy * 7 + i, j, Int(el * 12)) > 0.3 { dot(g, p1, 0.08, c(white, fade)) }   // scintillio
+                        }
+                    }
+                    let rr = 5.5 * (1 - exp(-1.6 * tau)) / 1.6
+                    let dd = abs(dist(P, q) - rr)
+                    lv = max(lv, dd < 2 ? (1 - dd / 2) * fade : 0, dist(P, q) < 4 && tau < 0.35 ? 1 - tau / 0.35 : 0)
+                }
+            }
+            return (lv, 0, 0)
+
+        case .codice:
+            let step = 0.5, cell = 0.32
+            var lv = 0.12
+            var i = Int(floor(Double(vis.minX) / step))
+            while Double(i) * step < Double(vis.maxX) {
+                let x = Double(i) * step + step / 2
+                let sp = 2.5 + hpRnd(i, 7) * 5.5, len = 2 + hpRnd(i, 8) * 5, off = hpRnd(i, 9) * 60
+                let head = (el * sp + off).truncatingRemainder(dividingBy: H + 24) - 12
+                let n = Int(len / cell)
+                for k in 0..<n {
+                    let y = head - Double(k) * cell
+                    guard y > Double(vis.minY) - 1 && y < Double(vis.maxY) + 1 else { continue }
+                    guard k == 0 || hpRnd(i, k, Int(el * 9) + k) > 0.22 else { continue }    // sfarfallio dei simboli
+                    let a = pow(1 - Double(k) / Double(n), 1.3)
+                    g.setFillColor(k == 0 ? c(white, 1) : c(k < 3 ? gold : acc, a * 0.9))
+                    let s = k == 0 ? 0.24 : 0.18
+                    g.fill(CGRect(x: x - s / 2, y: y - s / 2, width: s, height: s))
+                }
+                if k0(x, px, step) && abs(head - py) < 1.2 { lv = 1 }
+                i += 1
+            }
+            return (lv, 0, 0)
+
+        case .ola:
+            let x = -6 + ph * (W + 12)
+            func bump(_ gx: Double) -> Double { let u = max(-1, min(1, (gx - x) / 3)); return pow(max(0, cos(u * .pi / 2)), 2) }
+            band(g, vis, x - 3, x + 3, [c(acc, 0), c(acc, 0.35), c(acc, 0)], [0, 0.5, 1])
+            let bottom = Double(vis.maxY) - 0.6
+            var gx = floor(Double(vis.minX) / 0.3) * 0.3
+            while gx < Double(vis.maxX) {
+                let bmp = bump(gx)
+                let h = 0.35 + 3.4 * bmp
+                g.setFillColor(c(bmp > 0.4 ? gold : acc, 0.3 + 0.6 * bmp))
+                g.fill(CGRect(x: gx + 0.04, y: bottom - h, width: 0.22, height: h))
+                if bmp > 0.5 { dot(g, CGPoint(x: gx + 0.15, y: bottom - h - 0.25), 0.1, c(white, bmp)) }
+                gx += 0.3
+            }
+            let j = bump(px)
+            return (j, j, 0)
+
+        case .scanner:
+            var lv = 0.0
+            let fam: [(Double, Double, Double, (Double, Double, Double))] = [(90, 1.6, 2.2, acc), (60, 1.9, -1.7, gold), (-55, 2.3, 1.3, white)]
+            let corners = [CGPoint(x: vis.minX, y: vis.minY), CGPoint(x: vis.maxX, y: vis.minY),
+                           CGPoint(x: vis.minX, y: vis.maxY), CGPoint(x: vis.maxX, y: vis.maxY)]
+            for (deg, spacing, speed, col) in fam {
+                let a = deg * .pi / 180, nx = cos(a), ny = sin(a)
+                let proj = corners.map { Double($0.x) * nx + Double($0.y) * ny }
+                let off = (el * speed).truncatingRemainder(dividingBy: spacing)
+                var d = floor((proj.min()! - off) / spacing) * spacing + off
+                while d <= proj.max()! {
+                    let p0 = CGPoint(x: nx * d - ny * 200, y: ny * d + nx * 200), p1 = CGPoint(x: nx * d + ny * 200, y: ny * d - nx * 200)
+                    g.setStrokeColor(c(col, 0.09)); g.setLineWidth(0.4); g.move(to: p0); g.addLine(to: p1); g.strokePath()
+                    g.setStrokeColor(c(col, 0.6)); g.setLineWidth(0.04); g.move(to: p0); g.addLine(to: p1); g.strokePath()
+                    d += spacing
+                }
+                let pd = (px * nx + py * ny - off).truncatingRemainder(dividingBy: spacing)
+                let near = min(abs(pd), spacing - abs(pd))
+                lv += 0.45 * exp(-pow(near / 0.3, 2))
+            }
+            return (min(1, lv), 0, 0)
+
+        case .aurora:
+            var lv = 0.0
+            for k in 0..<4 {
+                let amp = H * (0.08 + 0.14 * hpRnd(k, 1)), f = 0.10 + hpRnd(k, 2) * 0.18
+                let w = 0.35 + hpRnd(k, 3) * 0.55, phs = hpRnd(k, 4) * 2 * .pi, yc = H * (0.25 + 0.5 * hpRnd(k, 5))
+                func y(_ x: Double) -> Double { return yc + amp * sin(f * x + w * el + phs) + amp * 0.35 * sin(2.3 * f * x - 1.3 * w * el) }
+                let path = CGMutablePath()
+                var x = Double(vis.minX) - 1
+                path.move(to: CGPoint(x: x, y: y(x)))
+                while x < Double(vis.maxX) + 1 { x += 0.2; path.addLine(to: CGPoint(x: x, y: y(x))) }
+                let col = k % 2 == 0 ? acc : gold
+                for (lw, cc, a) in [(3.4, col, 0.10), (1.7, col, 0.14), (0.6, white, 0.22), (0.07, white, 0.6)] {
+                    g.addPath(path); g.setLineWidth(CGFloat(lw)); g.setStrokeColor(c(cc, a)); g.setLineCap(.round); g.strokePath()
+                }
+                lv = max(lv, exp(-pow((py - y(px)) / 1.2, 2)))
+            }
+            return (lv, 0, 0)
         }
-        drawLogo(b, glow: glow, acc: acc)
     }
 
-    private func drawBand(at x: CGFloat, in b: NSRect, acc: NSColor, vertical: Bool) {
-        let band = b.width * 0.5
-        if let g = NSGradient(colors: [acc.withAlphaComponent(0), acc.withAlphaComponent(0.55), acc.withAlphaComponent(0)]) {
-            g.draw(in: NSRect(x: x - band / 2, y: b.minY, width: band, height: b.height), angle: 0)
-        }
-        acc.setFill()
-        NSBezierPath.fill(NSRect(x: x + band * 0.1, y: b.minY, width: 2, height: b.height))
+    private func k0(_ x: Double, _ px: Double, _ step: Double) -> Bool { return abs(x - px) < step * 0.75 }
+
+    /// Logo monocromatico ricolorato (bianco su nero, vermiglio quando passa la luce). Cache per livelli.
+    private func tinted(_ img: NSImage, _ lv: Int, _ col: NSColor) -> NSImage {
+        if let t = tintCache[lv] { return t }
+        let out = NSImage(size: img.size)
+        out.lockFocus()
+        img.draw(in: NSRect(origin: .zero, size: img.size))
+        col.set()
+        NSRect(origin: .zero, size: img.size).fill(using: .sourceAtop)
+        out.unlockFocus()
+        tintCache[lv] = out
+        return out
     }
 
-    private func drawRingFront(progress: CGFloat, angle: CGFloat, in b: NSRect, acc: NSColor) {
-        // arco molto grande che entra dal lato da cui arriva l'onda
-        let big = (b.width + b.height) * 1.5
-        let ux = cos(angle), uy = -sin(angle)                     // verso schermo (y in alto)
-        let cx = b.midX - ux * (big + b.width / 2 - progress), cy = b.midY - uy * (big + b.height / 2 - progress)
-        let band: CGFloat = b.width * 0.35
-        let outer = NSBezierPath(ovalIn: NSRect(x: cx - big, y: cy - big, width: 2 * big, height: 2 * big))
-        outer.append(NSBezierPath(ovalIn: NSRect(x: cx - (big - band), y: cy - (big - band), width: 2 * (big - band), height: 2 * (big - band))).reversed)
-        if let g = NSGradient(colors: [acc.withAlphaComponent(0), acc.withAlphaComponent(0.5), acc.withAlphaComponent(0)]) {
-            NSGraphicsContext.saveGraphicsState()
-            outer.addClip()
-            let a = atan2(uy, ux) * 180 / .pi
-            let tr = NSAffineTransform()
-            tr.translateX(by: b.midX, yBy: b.midY)
-            tr.rotate(byDegrees: a)
-            tr.concat()
-            let diag = hypot(b.width, b.height)
-            g.draw(in: NSRect(x: progress - diag / 2 - band, y: -diag, width: band, height: 2 * diag), angle: 0)
-            NSGraphicsContext.restoreGraphicsState()
-        }
-        acc.withAlphaComponent(0.9).setStroke()
-        let edge = NSBezierPath(ovalIn: NSRect(x: cx - big, y: cy - big, width: 2 * big, height: 2 * big))
-        edge.lineWidth = 2
-        edge.stroke()
-    }
-
-    private func drawLogo(_ b: NSRect, glow: CGFloat, acc: NSColor) {
+    private func drawLogo(_ b: NSRect, level: Double, jump: Double, beat: Double) {
+        let accN = NSColor(srgbRed: 0.847, green: 0.353, blue: 0.188, alpha: 1)
         let white = NSColor(white: 1, alpha: 0.88)
-        let col = glow > 0 ? (white.blended(withFraction: glow, of: acc) ?? white) : white
+        let q = Int((max(0, min(1, level)) * 20).rounded())
+        let col = q > 0 ? (white.blended(withFraction: CGFloat(q) / 20, of: accN) ?? white) : white
+        let scale = CGFloat(1 + 0.10 * beat + 0.04 * level)
+        let lift = CGFloat(jump) * b.height * 0.16
         if let l = logo, l.size.width > 0 {
-            let maxW = b.width * 0.42, maxH = b.height * 0.22
+            let maxW = b.width * 0.42 * scale, maxH = b.height * 0.22 * scale
             let k = min(maxW / l.size.width, maxH / l.size.height)
             let sz = NSSize(width: l.size.width * k, height: l.size.height * k)
-            tinted(l, col).draw(in: NSRect(x: b.midX - sz.width / 2, y: b.midY - sz.height / 2, width: sz.width, height: sz.height))
+            tinted(l, q, col).draw(in: NSRect(x: b.midX - sz.width / 2, y: b.midY - sz.height / 2 + lift, width: sz.width, height: sz.height))
         } else {
-            let t = NSAttributedString(string: "Hyper+", attributes: [.font: NSFont.systemFont(ofSize: b.height * 0.12, weight: .semibold), .foregroundColor: col])
+            let t = NSAttributedString(string: "Hyper+", attributes: [.font: NSFont.systemFont(ofSize: b.height * 0.12 * scale, weight: .semibold), .foregroundColor: col])
             let sz = t.size()
-            t.draw(at: NSPoint(x: b.midX - sz.width / 2, y: b.midY - sz.height / 2))
+            t.draw(at: NSPoint(x: b.midX - sz.width / 2, y: b.midY - sz.height / 2 + lift))
         }
     }
 }
@@ -520,7 +853,7 @@ final class PiantaWindow: NSObject, NSWindowDelegate {
         p.title = "Pianta dello studio"
         p.isReleasedWhenClosed = false
         p.hidesOnDeactivate = false
-        p.minSize = NSSize(width: 520, height: 420)
+        p.minSize = NSSize(width: 1000, height: 420)
         p.delegate = self
         let v = NSView(frame: r)
         let note = NSTextField(wrappingLabelWithString: "Trascina i computer nella loro posizione: la pianta è la stessa su tutti i Mac. Serve all'onda dei messaggi a «Tutti» e all'inaugurazione. Riporta un nome nella striscia in basso per toglierlo.")
@@ -554,6 +887,19 @@ final class PiantaWindow: NSObject, NSWindowDelegate {
         toggle.frame = NSRect(x: 18, y: 16, width: 280, height: 22)
         toggle.autoresizingMask = [.maxYMargin]
         v.addSubview(toggle)
+        // inaugurazione: scegli l'effetto e guardalo su questo Mac (per tutti: /inaugurazione nome in chat)
+        let modes = NSPopUpButton(frame: NSRect(x: 300, y: 13, width: 190, height: 28), pullsDown: false)
+        for m in LoopMode.allCases { modes.addItem(withTitle: m.title); modes.lastItem?.representedObject = m.rawValue }
+        modes.autoresizingMask = [.maxYMargin]
+        modes.toolTip = "Effetti dell'inaugurazione. Per avviarla su tutti i Mac scrivi in chat /inaugurazione seguito dal nome (es. /inaugurazione radar)"
+        v.addSubview(modes)
+        modePopup = modes
+        let prev = NSButton(title: "Anteprima", target: self, action: #selector(previewLoop))
+        prev.bezelStyle = .rounded
+        prev.frame = NSRect(x: 494, y: 12, width: 110, height: 30)
+        prev.autoresizingMask = [.maxYMargin]
+        prev.toolTip = "Solo su questo Mac, a schermo intero. Esc o un clic per uscire."
+        v.addSubview(prev)
         p.contentView = v
         // la pianta è una striscia lunga: su uno schermo largo la finestra si allarga, così le postazioni sono più grandi
         if let vf = NSScreen.main?.visibleFrame, vf.width - 80 > r.width {
@@ -564,6 +910,12 @@ final class PiantaWindow: NSObject, NSWindowDelegate {
     }
 
     @objc private func testWave() { plan?.preview() }
+
+    private var modePopup: NSPopUpButton?
+    @objc private func previewLoop() {
+        let m = (modePopup?.selectedItem?.representedObject as? String).flatMap { LoopMode(rawValue: $0) } ?? .mix
+        Onda.shared.preview(m)
+    }
 
     @objc private func pickPlan() {
         let op = NSOpenPanel()

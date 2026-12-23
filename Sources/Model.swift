@@ -141,6 +141,7 @@ struct WireHeader: Codable {
     var rocket: Bool? = nil
     var plane: Plane? = nil        // aeroplanino a catena
     var rev: Int? = nil            // numero di revisione (modifiche e conferme di lettura delle modifiche)
+    var mode: String? = nil        // inaugurazione: effetto (vuoto = tutti in sequenza)
     var rmark: ReviewMark? = nil   // segno di una revisione
     var handoff: HandoffNote? = nil // consegne di fine giornata
     var bitem: BoardItem? = nil    // elemento della Pinboard
