@@ -24,9 +24,15 @@ enum Lancio {
         if let t = text?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty {
             core.sendText(t, to: ConvRef(kind: .direct, id: peer))
         }
+        animate(to: peer, kind: kind)
+    }
+
+    /// Solo il volo (per esempio l'aeroplanino a catena): esce dal mio schermo e, se il collega è acceso, entra nel suo.
+    static func animate(to peer: String, kind: Kind) {
+        let core = AppCore.shared
         let p = path(from: core.myId, to: peer)
         TossOverlay.play(kind: kind, outgoing: true, dir: p.dir, delay: 0)
-        guard core.peerCan(peer, "lancio") else { return }
+        guard core.net.isOnline(peer), core.peerCan(peer, "lancio") else { return }
         var h = WireHeader(type: "toss", fromId: core.myId, fromName: core.myName)
         h.text = kind.rawValue
         h.date = Date()

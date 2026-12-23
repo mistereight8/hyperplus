@@ -90,6 +90,7 @@ final class PaperPlanes {
         h.conv = c
         h.plane = p
         core.queueExtra(h, to: to, conv: c)
+        DispatchQueue.main.async { Lancio.animate(to: to, kind: .aereo) }   // vola davvero da una scrivania all'altra
     }
 
     func receive(_ h: WireHeader) {

@@ -96,6 +96,16 @@ enum Pianta {
         set { setZoneSet("inaug", newValue) }
     }
 
+    /// Interno telefonico della postazione (condiviso, lo può scrivere chiunque dalla pianta).
+    static func interno(_ id: String) -> String {
+        guard let r = SharedDB.shared.recs["pianta-" + id] else { return "" }
+        return SharedDB.val(r, "interno")
+    }
+    static func setInterno(_ id: String, _ v: String) {
+        let clean = String(v.trimmingCharacters(in: .whitespacesAndNewlines).prefix(20))
+        SharedDB.shared.set("pianta-" + id, col: col, ["_team": "tutti", "interno": clean])
+    }
+
     /// Schermi di un Mac secondo la pianta condivisa (1 se non si sa).
     static func screens(_ id: String) -> Int {
         guard let r = SharedDB.shared.recs["pianta-" + id], let n = Int(SharedDB.val(r, "schermi")), n > 0 else { return 1 }
@@ -1905,7 +1915,8 @@ private final class PlanView: NSView {
                 let n = Style.label(d.name, size: 10, color: Style.muted, spacing: 0.2)
                 n.draw(at: NSPoint(x: p.x - min(n.size().width, 88) / 2, y: p.y + r + 2))
             } else if hover == i || dragging == i {
-                tag = (p, r, d.name + "  ·  " + Pianta.zone(d.id).title)
+                let int = Pianta.interno(d.id)
+                tag = (p, r, d.name + "  ·  " + Pianta.zone(d.id).title + (int.isEmpty ? "" : "  ·  int. " + int))
             }
         }
         // sulla pianta il nome compare solo sotto il puntatore, su un cartellino, così non si accavalla
@@ -1921,8 +1932,10 @@ private final class PlanView: NSView {
         }
     }
 
+    private var downPoint: NSPoint = .zero
     override func mouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
+        downPoint = p
         if let i = hit(p) { dragging = i; dragPoint = p; needsDisplay = true }
     }
 
@@ -1930,11 +1943,36 @@ private final class PlanView: NSView {
     override func menu(for event: NSEvent) -> NSMenu? {
         let p = convert(event.locationInWindow, from: nil)
         guard let i = hit(p), dots[i].pos != nil else { return nil }
-        let id = dots[i].id
+        return contactMenu(i)
+    }
+
+    /// Scheda della postazione: la pianta come rubrica dello studio.
+    private func contactMenu(_ i: Int) -> NSMenu {
+        let id = dots[i].id, name = dots[i].name
+        let me = id == AppCore.shared.myId
         let m = NSMenu()
-        let head = NSMenuItem(title: dots[i].name + " — zona", action: nil, keyEquivalent: "")
+        m.autoenablesItems = false
+        let int = Pianta.interno(id)
+        let head = NSMenuItem(title: name + (int.isEmpty ? "" : "  ·  int. " + int), action: nil, keyEquivalent: "")
         head.isEnabled = false
         m.addItem(head)
+        func item(_ t: String, _ sel: Selector, _ icon: HPIcon?) {
+            let it = NSMenuItem(title: t, action: sel, keyEquivalent: "")
+            it.target = self
+            it.representedObject = id
+            m.addItem(icon.map { it.hp($0) } ?? it)
+        }
+        if !me {
+            item("Scrivi a " + name, #selector(openChat(_:)), nil)
+            item("Chiama su Hyper+", #selector(ringPeer(_:)), nil)
+            item("Lancia una pallina di carta", #selector(tossPeer(_:)), nil)
+        }
+        if !int.isEmpty { item("Copia l'interno " + int, #selector(copyInterno(_:)), nil) }
+        item(int.isEmpty ? "Imposta l'interno telefonico…" : "Cambia l'interno…", #selector(editInterno(_:)), nil)
+        m.addItem(.separator())
+        let zh = NSMenuItem(title: "Zona", action: nil, keyEquivalent: "")
+        zh.isEnabled = false
+        m.addItem(zh)
         let cur = Pianta.zone(id), chosen = Pianta.zoneIsChosen(id)
         for z in Pianta.Zona.allCases {
             let it = NSMenuItem(title: z.title, action: #selector(pickZone(_:)), keyEquivalent: "")
@@ -1951,6 +1989,41 @@ private final class PlanView: NSView {
         m.addItem(auto)
         return m
     }
+
+    @objc private func openChat(_ it: NSMenuItem) {
+        guard let id = it.representedObject as? String else { return }
+        ChatWindowController.shared.show(convKey: ConvRef(kind: .direct, id: id).key)
+    }
+    @objc private func ringPeer(_ it: NSMenuItem) {
+        guard let id = it.representedObject as? String else { return }
+        AppCore.shared.ring(ConvRef(kind: .direct, id: id))
+    }
+    @objc private func tossPeer(_ it: NSMenuItem) {
+        guard let id = it.representedObject as? String else { return }
+        Lancio.throwTo(id, kind: .carta, text: nil)
+    }
+    @objc private func copyInterno(_ it: NSMenuItem) {
+        guard let id = it.representedObject as? String else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(Pianta.interno(id), forType: .string)
+    }
+    @objc private func editInterno(_ it: NSMenuItem) {
+        guard let id = it.representedObject as? String else { return }
+        let name = dots.first { $0.id == id }?.name ?? ""
+        let a = NSAlert()
+        a.messageText = "Interno telefonico di " + name
+        a.informativeText = "Lo vedono tutti nella pianta (passando col mouse sulla postazione). Lascia vuoto per toglierlo."
+        let f = NSTextField(frame: NSRect(x: 0, y: 0, width: 160, height: 22))
+        f.stringValue = Pianta.interno(id)
+        f.placeholderString = "es. 214"
+        a.accessoryView = f
+        a.addButton(withTitle: "Salva")
+        a.addButton(withTitle: "Annulla")
+        a.window.initialFirstResponder = f
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        Pianta.setInterno(id, f.stringValue)
+        needsDisplay = true
+    }
     @objc private func pickZone(_ it: NSMenuItem) {
         guard let a = it.representedObject as? [String], a.count == 2 else { return }
         Pianta.setZone(a[0], Pianta.Zona(rawValue: a[1]))
@@ -1965,6 +2038,13 @@ private final class PlanView: NSView {
         guard let i = dragging else { return }
         dragging = nil
         let p = convert(event.locationInWindow, from: nil)
+        // clic senza trascinare su un computer della pianta: la sua scheda (scrivi, chiama, lancia, interno, zona)
+        if hypot(p.x - downPoint.x, p.y - downPoint.y) < 4, dots[i].pos != nil {
+            needsDisplay = true
+            let m = contactMenu(i)
+            m.popUp(positioning: nil, at: p, in: self)
+            return
+        }
         let pr = planRect
         if pr.contains(p) {
             let np = CGPoint(x: (p.x - pr.minX) / pr.width, y: (p.y - pr.minY) / pr.height)
