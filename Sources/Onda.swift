@@ -354,8 +354,8 @@ final class Onda: NSObject {
         loopShared = shared
         loopPhotos = photos
         let me = Pianta.place(core.myId)
-        for s in NSScreen.screens {
-            let w = LoopWindow(screen: s, t0: t0, place: me, mode: mode, photos: photos)
+        for (si, s) in NSScreen.screens.enumerated() {
+            let w = LoopWindow(screen: s, t0: t0, place: me, mode: mode, photos: photos, screenIndex: si)
             w.onClose = { [weak self] in self?.stopLoop() }
             loopWindows.append(w)
             w.makeKeyAndOrderFront(nil)
@@ -531,8 +531,9 @@ private final class LoopWindow: NSWindow {
     var onClose: (() -> Void)?
     private let loopView: LoopView
 
-    init(screen: NSScreen, t0: Date, place: CGPoint, mode: LoopMode, photos: (set: String, count: Int)?) {
-        loopView = LoopView(frame: NSRect(origin: .zero, size: screen.frame.size), t0: t0, place: place, mode: mode, photos: photos)
+    init(screen: NSScreen, t0: Date, place: CGPoint, mode: LoopMode, photos: (set: String, count: Int)?, screenIndex: Int) {
+        loopView = LoopView(frame: NSRect(origin: .zero, size: screen.frame.size), t0: t0, place: place, mode: mode,
+                            photos: photos, screenIndex: screenIndex)
         super.init(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         isReleasedWhenClosed = false
         backgroundColor = .black
@@ -582,10 +583,26 @@ private final class LoopView: NSView {
     private let photos: (set: String, count: Int)?
     private var photoCache: [Int: NSImage] = [:]
 
-    init(frame: NSRect, t0: Date, place: CGPoint, mode: LoopMode, photos: (set: String, count: Int)?) {
+    /// Posto di questo schermo nell'ordine di tutti gli schermi dello studio: ogni schermo ha la sua foto.
+    private let slot: Int
+
+    init(frame: NSRect, t0: Date, place: CGPoint, mode: LoopMode, photos: (set: String, count: Int)?, screenIndex: Int) {
         self.t0 = t0
         self.mode = mode
         self.photos = photos
+        // ordine stabile uguale su tutti i Mac: le postazioni della pianta (condivisa), poi chi non è in pianta
+        let me = AppCore.shared.myId
+        let placed = SharedDB.shared.all.filter { $0.col == Pianta.col && $0.id.hasPrefix("pianta-") && $0.id != "pianta-sfondo" && SharedDB.val($0, "_del") != "1" }
+            .map { (id: String($0.id.dropFirst("pianta-".count)), x: Double(SharedDB.val($0, "x")) ?? 0, y: Double(SharedDB.val($0, "y")) ?? 0) }
+            .sorted { ($0.x, $0.y, $0.id) < ($1.x, $1.y, $1.id) }
+        var rank: Int
+        if let r = placed.firstIndex(where: { $0.id == me }) { rank = r }
+        else {
+            var hsh: UInt64 = 5381
+            for b in me.utf8 { hsh = (hsh &* 33) &+ UInt64(b) }      // hash stabile (non quello di Swift, che cambia a ogni avvio)
+            rank = placed.count + Int(hsh % 997)
+        }
+        slot = rank * 4 + screenIndex
         logo = Style.currentLogo()
         if let d = Pianta.drawing, d.w > 0, d.h > 0 { W = Double(d.w); H = Double(d.h) }
         else { W = 40; H = 40 / Double(max(1, Pianta.aspect)) }
@@ -1005,7 +1022,7 @@ private final class LoopView: NSView {
         guard let ph = photos else { return nil }
         if let im = photoCache[i] { return im }
         guard FotoLoop.have(ph.set, i), let im = NSImage(contentsOf: FotoLoop.file(ph.set, i)) else { return nil }
-        if photoCache.count > 3 { photoCache = photoCache.filter { abs($0.key - i) <= 1 } }
+        if photoCache.count > 3 { photoCache = [:] }
         photoCache[i] = im
         return im
     }
@@ -1019,11 +1036,24 @@ private final class LoopView: NSView {
         im.draw(in: NSRect(x: b.midX - w / 2, y: b.midY - h / 2, width: w, height: h), from: .zero, operation: .sourceOver, fraction: 1)
     }
 
+    /// Ordine delle foto per un giro: rimescolato a ogni cambio, uguale su tutti i Mac. Lo schermo `slot` prende
+    /// la foto al suo posto nell'ordine, quindi in ogni momento schermi diversi hanno foto diverse.
+    private var permCache: [Int: [Int]] = [:]
+    private func photoIndex(_ s: Int, _ n: Int) -> Int {
+        if permCache[s] == nil {
+            var p = Array(0..<n)
+            if n > 1 { for i in stride(from: n - 1, to: 0, by: -1) { p.swapAt(i, Int(hpRnd(s, i, 999) * Double(i + 1)) % (i + 1)) } }
+            if permCache.count > 3 { permCache = [:] }
+            permCache[s] = p
+        }
+        return permCache[s]![((slot % n) + n) % n]
+    }
+
     private func drawPhotos(_ b: NSRect, _ g: CGContext, _ el: Double) {
         guard let ph = photos, ph.count > 0, el >= 0 else { drawLogo(b, level: 0, jump: 0, beat: 0); return }
         let s = Int(floor(el / FotoLoop.slide))
         let tau = el - Double(s) * FotoLoop.slide
-        let cur = s % ph.count, prev = (s - 1 + ph.count) % ph.count
+        let prev = photoIndex(s - 1, ph.count), cur = photoIndex(s, ph.count)
         let zoomCur = CGFloat(1 + 0.035 * tau / FotoLoop.slide)
         // il fronte attraversa la pianta: a sinistra del fronte c'è già la foto nuova
         let k = Double(b.width) / span
