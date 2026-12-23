@@ -595,14 +595,12 @@ private final class LoopView: NSView {
         let placed = SharedDB.shared.all.filter { $0.col == Pianta.col && $0.id.hasPrefix("pianta-") && $0.id != "pianta-sfondo" && SharedDB.val($0, "_del") != "1" }
             .map { (id: String($0.id.dropFirst("pianta-".count)), x: Double(SharedDB.val($0, "x")) ?? 0, y: Double(SharedDB.val($0, "y")) ?? 0) }
             .sorted { ($0.x, $0.y, $0.id) < ($1.x, $1.y, $1.id) }
-        var rank: Int
-        if let r = placed.firstIndex(where: { $0.id == me }) { rank = r }
-        else {
-            var hsh: UInt64 = 5381
-            for b in me.utf8 { hsh = (hsh &* 33) &+ UInt64(b) }      // hash stabile (non quello di Swift, che cambia a ogni avvio)
-            rank = placed.count + Int(hsh % 997)
-        }
-        slot = rank * 4 + screenIndex
+        let placedIds = placed.map { $0.id }
+        let rest = Set(Array(AppCore.shared.store.peers.keys) + [me]).subtracting(placedIds).sorted()
+        let order = placedIds + rest
+        let rank = order.firstIndex(of: me) ?? 0
+        // schermi principali 0…N−1, i secondi schermi dopo: numeri tutti diversi
+        slot = rank + screenIndex * max(1, order.count)
         logo = Style.currentLogo()
         if let d = Pianta.drawing, d.w > 0, d.h > 0 { W = Double(d.w); H = Double(d.h) }
         else { W = 40; H = 40 / Double(max(1, Pianta.aspect)) }
