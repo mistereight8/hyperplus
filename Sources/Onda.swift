@@ -188,12 +188,13 @@ final class Onda: NSObject {
     private var loopMode: LoopMode = .mix
     /// false per l'anteprima sul solo Mac: in quel caso non si agganciano gli altri.
     private var loopShared = false
+    private var loopPhotos: (set: String, count: Int)?
 
     /// Un Mac è appena comparso in rete: se qui l'inaugurazione è in corso, lo aggancio al loop.
     /// Aspetto il suo saluto (che porta le capacità); se è una versione senza onda non gli mando nulla.
     func peerJoined(_ id: String, attempt: Int = 0) {
         guard looping, loopShared, let t0 = loopT0 else { return }
-        let mode = loopMode
+        let mode = loopMode, photos = loopPhotos
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
             guard let self = self, self.looping, self.loopT0 == t0, self.core.net.onlineIds.contains(id) else { return }
             guard self.core.peerCan(id, "onda") else {
@@ -204,19 +205,81 @@ final class Onda: NSObject {
             h.text = "start"
             h.date = t0
             h.mode = mode.rawValue
+            if let ph = photos {
+                // prima le foto, poi l'avvio: chi arriva tardi si mette sulla foto giusta
+                guard self.core.peerCan(id, "foto") else { return }
+                h.slide = ph.set + "/" + String(ph.count)
+                FotoLoop.send(ph.set, count: ph.count, to: id) { [weak self] in
+                    guard let self = self, self.looping, self.loopT0 == t0 else { return }
+                    self.core.net.send(to: id, header: h, fileURL: nil, label: "") { _ in }
+                }
+                return
+            }
             self.core.net.send(to: id, header: h, fileURL: nil, label: "") { _ in }
         }
     }
 
     /// Parte (o si ferma) su tutti i Mac in rete, allo stesso istante.
-    func broadcastLoop(_ on: Bool, mode: LoopMode = .mix) {
+    func broadcastLoop(_ on: Bool, mode: LoopMode = .mix, photos: (set: String, count: Int)? = nil) {
         let t0 = Date().addingTimeInterval(on ? 1.5 : 0)
         var h = WireHeader(type: "waveloop", fromId: core.myId, fromName: core.myName)
         h.text = on ? "start" : "stop"
         h.date = t0
         h.mode = mode.rawValue
-        for p in core.net.onlineIds where core.peerCan(p, "onda") { core.net.send(to: p, header: h, fileURL: nil, label: "") { _ in } }
-        if on { startLoop(t0, mode: mode, shared: true) } else { stopLoop() }
+        if let ph = photos { h.slide = ph.set + "/" + String(ph.count) }
+        for p in core.net.onlineIds where core.peerCan(p, photos == nil ? "onda" : "foto") {
+            core.net.send(to: p, header: h, fileURL: nil, label: "") { _ in }
+        }
+        if on { startLoop(t0, mode: mode, shared: true, photos: photos) } else { stopLoop() }
+    }
+
+    /// Inaugurazione con le foto di una cartella: le prepara, le manda a tutti i Mac in rete e parte su tutti.
+    /// Con `preview` parte solo su questo Mac.
+    func startPhotos(folder: URL, preview: Bool) {
+        let prog = FotoProgress.shared
+        prog.show("Preparo le foto…")
+        DispatchQueue.global(qos: .userInitiated).async {
+            let res = FotoLoop.prepare(folder: folder) { k, n in DispatchQueue.main.async { prog.show("Preparo le foto: \(k) di \(n)") } }
+            DispatchQueue.main.async {
+                guard let ph = res else {
+                    prog.close()
+                    self.core.alert("Nella cartella non ci sono foto che Hyper+ sa leggere (JPEG, PNG, HEIC, TIFF).")
+                    return
+                }
+                if preview { prog.close(); self.startLoop(Date().addingTimeInterval(0.3), mode: .foto, shared: false, photos: ph); return }
+                let peers = self.core.net.onlineIds.filter { $0 != self.core.myId && self.core.peerCan($0, "foto") }
+                var left = peers.count
+                var started = false
+                let go = {
+                    guard !started else { return }
+                    started = true
+                    prog.close()
+                    self.broadcastLoop(true, mode: .foto, photos: ph)
+                }
+                if left == 0 { go(); return }
+                prog.show("Mando \(ph.count) foto a \(left) Mac…")
+                for p in peers {
+                    FotoLoop.send(ph.set, count: ph.count, to: p) {
+                        left -= 1
+                        if left > 0 { prog.show("Mando \(ph.count) foto: mancano \(left) Mac…") } else { go() }
+                    }
+                }
+                // un Mac lento non blocca la festa: dopo 2 minuti si parte comunque (riceverà le foto mancanti dopo)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 120) { go() }
+            }
+        }
+    }
+
+    /// Cartella delle foto per l'inaugurazione.
+    static func pickPhotoFolder() -> URL? {
+        let op = NSOpenPanel()
+        op.canChooseDirectories = true
+        op.canChooseFiles = false
+        op.allowsMultipleSelection = false
+        op.prompt = "Usa queste foto"
+        op.message = "Cartella con le foto dei lavori: passano in ordine di nome (01, 02, …), 8 secondi l'una, su tutti i Mac"
+        NSApp.activate(ignoringOtherApps: true)
+        return op.runModal() == .OK ? op.url : nil
     }
 
     /// Anteprima a schermo intero su questo Mac soltanto (Esc o un clic per uscire).
@@ -227,19 +290,26 @@ final class Onda: NSObject {
             let t0 = h.date ?? Date()
             // più Mac possono agganciarmi insieme: se sono già sullo stesso loop non riparto (niente sfarfallio)
             let mode = LoopMode(rawValue: h.mode ?? "") ?? .mix
+            var photos: (set: String, count: Int)?
+            if mode == .foto {
+                let parts = (h.slide ?? "").split(separator: "/").map(String.init)
+                guard parts.count == 2, FotoLoop.validSet(parts[0]), let n = Int(parts[1]), n > 0, n <= 200 else { return }
+                photos = (parts[0], n)
+            }
             if looping, loopShared, let cur = loopT0, abs(cur.timeIntervalSince(t0)) < 0.05, loopMode == mode { return }
-            startLoop(t0, mode: mode, shared: true)
+            startLoop(t0, mode: mode, shared: true, photos: photos)
         } else { stopLoop() }
     }
 
-    func startLoop(_ t0: Date, mode: LoopMode, shared: Bool) {
+    func startLoop(_ t0: Date, mode: LoopMode, shared: Bool, photos: (set: String, count: Int)? = nil) {
         stopLoop()
         loopT0 = t0
         loopMode = mode
         loopShared = shared
+        loopPhotos = photos
         let me = Pianta.place(core.myId)
         for s in NSScreen.screens {
-            let w = LoopWindow(screen: s, t0: t0, place: me, mode: mode)
+            let w = LoopWindow(screen: s, t0: t0, place: me, mode: mode, photos: photos)
             w.onClose = { [weak self] in self?.stopLoop() }
             loopWindows.append(w)
             w.makeKeyAndOrderFront(nil)
@@ -253,6 +323,7 @@ final class Onda: NSObject {
 
     func stopLoop() {
         loopT0 = nil
+        loopPhotos = nil
         guard !loopWindows.isEmpty else { return }
         let ws = loopWindows
         loopWindows = []
@@ -373,9 +444,9 @@ private final class WaveView: NSView {
 /// all'altro nell'ordine vero della stanza. Tutto dipende solo dall'istante zero comune e da semi fissi:
 /// nessun messaggio durante il loop, e un Mac che entra dopo si trova già al punto giusto.
 enum LoopMode: String, CaseIterable {
-    case mix, fronte, anello, radar, pingpong, collisione, spirale, battito, fuochi, codice, ola, scanner, aurora
+    case mix, fronte, anello, radar, pingpong, collisione, spirale, battito, fuochi, codice, ola, scanner, aurora, foto
 
-    static var effects: [LoopMode] { return allCases.filter { $0 != .mix } }
+    static var effects: [LoopMode] { return allCases.filter { $0 != .mix && $0 != .foto } }
 
     var title: String {
         switch self {
@@ -392,6 +463,7 @@ enum LoopMode: String, CaseIterable {
         case .ola: return "Ola"
         case .scanner: return "Laser"
         case .aurora: return "Aurora"
+        case .foto: return "Foto dei lavori…"
         }
     }
 
@@ -407,8 +479,8 @@ private final class LoopWindow: NSWindow {
     var onClose: (() -> Void)?
     private let loopView: LoopView
 
-    init(screen: NSScreen, t0: Date, place: CGPoint, mode: LoopMode) {
-        loopView = LoopView(frame: NSRect(origin: .zero, size: screen.frame.size), t0: t0, place: place, mode: mode)
+    init(screen: NSScreen, t0: Date, place: CGPoint, mode: LoopMode, photos: (set: String, count: Int)?) {
+        loopView = LoopView(frame: NSRect(origin: .zero, size: screen.frame.size), t0: t0, place: place, mode: mode, photos: photos)
         super.init(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         isReleasedWhenClosed = false
         backgroundColor = .black
@@ -455,9 +527,13 @@ private final class LoopView: NSView {
     private let white = (1.0, 1.0, 1.0)
     private let space = CGColorSpaceCreateDeviceRGB()
 
-    init(frame: NSRect, t0: Date, place: CGPoint, mode: LoopMode) {
+    private let photos: (set: String, count: Int)?
+    private var photoCache: [Int: NSImage] = [:]
+
+    init(frame: NSRect, t0: Date, place: CGPoint, mode: LoopMode, photos: (set: String, count: Int)?) {
         self.t0 = t0
         self.mode = mode
+        self.photos = photos
         logo = Style.currentLogo()
         if let d = Pianta.drawing, d.w > 0, d.h > 0 { W = Double(d.w); H = Double(d.h) }
         else { W = 40; H = 40 / Double(max(1, Pianta.aspect)) }
@@ -530,6 +606,7 @@ private final class LoopView: NSView {
         guard let g = NSGraphicsContext.current?.cgContext else { return }
         g.setFillColor(.black); g.fill(b)
         let el = Date().timeIntervalSince(t0)
+        if mode == .foto { drawPhotos(b, g, el); return }
         var level = 0.0, jump = 0.0, beat = 0.0
         if el >= 0 {
             let cycle = Int(el / period)
@@ -557,7 +634,7 @@ private final class LoopView: NSView {
     private func scene(_ m: LoopMode, _ g: CGContext, _ vis: CGRect, _ el: Double, _ cycle: Int, _ ph: Double) -> (Double, Double, Double) {
         let px = Double(P.x), py = Double(P.y)
         switch m {
-        case .mix:
+        case .mix, .foto:
             return (0, 0, 0)
 
         case .fronte:
@@ -798,6 +875,71 @@ private final class LoopView: NSView {
         }
     }
 
+    // MARK: foto dei lavori
+
+    private func photo(_ i: Int) -> NSImage? {
+        guard let ph = photos else { return nil }
+        if let im = photoCache[i] { return im }
+        guard FotoLoop.have(ph.set, i), let im = NSImage(contentsOf: FotoLoop.file(ph.set, i)) else { return nil }
+        if photoCache.count > 3 { photoCache = photoCache.filter { abs($0.key - i) <= 1 } }
+        photoCache[i] = im
+        return im
+    }
+
+    /// Foto intera nello schermo (niente tagli: sono foto di architettura), con un lento avvicinamento.
+    private func drawPhoto(_ im: NSImage, in b: NSRect, zoom: CGFloat) {
+        guard im.size.width > 0, im.size.height > 0 else { return }
+        let k = min(b.width / im.size.width, b.height / im.size.height) * zoom
+        let w = im.size.width * k, h = im.size.height * k
+        NSGraphicsContext.current?.imageInterpolation = .high
+        im.draw(in: NSRect(x: b.midX - w / 2, y: b.midY - h / 2, width: w, height: h), from: .zero, operation: .sourceOver, fraction: 1)
+    }
+
+    private func drawPhotos(_ b: NSRect, _ g: CGContext, _ el: Double) {
+        guard let ph = photos, ph.count > 0, el >= 0 else { drawLogo(b, level: 0, jump: 0, beat: 0); return }
+        let s = Int(floor(el / FotoLoop.slide))
+        let tau = el - Double(s) * FotoLoop.slide
+        let cur = s % ph.count, prev = (s - 1 + ph.count) % ph.count
+        let zoomCur = CGFloat(1 + 0.035 * tau / FotoLoop.slide)
+        // il fronte attraversa la pianta: a sinistra del fronte c'è già la foto nuova
+        let k = Double(b.width) / span
+        let xFront = -6 + (tau / FotoLoop.sweep) * (W + 12)
+        let sx = CGFloat(Double(b.midX) + (xFront - Double(P.x)) * k)
+        var lv = 0.0
+        if s > 0 && sx < b.maxX + b.width * 0.6 {
+            if let old = photo(prev) { drawPhoto(old, in: b, zoom: 1.035) }
+            if sx > b.minX {
+                NSGraphicsContext.saveGraphicsState()
+                NSBezierPath(rect: NSRect(x: b.minX, y: b.minY, width: min(b.width, sx - b.minX), height: b.height)).addClip()
+                NSColor.black.setFill(); NSBezierPath.fill(b)
+                if let im = photo(cur) { drawPhoto(im, in: b, zoom: zoomCur) }
+                NSGraphicsContext.restoreGraphicsState()
+            }
+            // la luce del fronte
+            let bw = b.width * 0.35
+            if let gr = NSGradient(colors: [NSColor(srgbRed: 0.847, green: 0.353, blue: 0.188, alpha: 0),
+                                            NSColor(srgbRed: 0.847, green: 0.353, blue: 0.188, alpha: 0.6)]) {
+                gr.draw(in: NSRect(x: sx - bw, y: b.minY, width: bw, height: b.height), angle: 0)
+            }
+            NSColor(white: 1, alpha: 0.95).setFill()
+            NSBezierPath.fill(NSRect(x: sx - 1.5, y: b.minY, width: 3, height: b.height))
+            lv = max(0, 1 - abs(Double(sx - b.midX)) / Double(b.width))
+        } else if let im = photo(cur) {
+            drawPhoto(im, in: b, zoom: zoomCur)
+        } else {
+            drawLogo(b, level: 0, jump: 0, beat: 0)     // foto non ancora arrivata su questo Mac
+            return
+        }
+        // logo piccolo in basso a destra, si accende al passaggio del fronte
+        if let l = logo, l.size.width > 0 {
+            let h = b.height * 0.045, w = l.size.width * h / l.size.height
+            let q = Int((lv * 20).rounded())
+            let col = NSColor(white: 1, alpha: 0.85).blended(withFraction: CGFloat(q) / 20,
+                                                              of: NSColor(srgbRed: 0.847, green: 0.353, blue: 0.188, alpha: 1)) ?? .white
+            tinted(l, 100 + q, col).draw(in: NSRect(x: b.maxX - w - b.height * 0.04, y: b.minY + b.height * 0.04, width: w, height: h))
+        }
+    }
+
     private func k0(_ x: Double, _ px: Double, _ step: Double) -> Bool { return abs(x - px) < step * 0.75 }
 
     /// Logo monocromatico ricolorato (bianco su nero, vermiglio quando passa la luce). Cache per livelli.
@@ -914,6 +1056,11 @@ final class PiantaWindow: NSObject, NSWindowDelegate {
     private var modePopup: NSPopUpButton?
     @objc private func previewLoop() {
         let m = (modePopup?.selectedItem?.representedObject as? String).flatMap { LoopMode(rawValue: $0) } ?? .mix
+        if m == .foto {
+            guard let u = Onda.pickPhotoFolder() else { return }
+            Onda.shared.startPhotos(folder: u, preview: true)
+            return
+        }
         Onda.shared.preview(m)
     }
 

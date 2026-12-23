@@ -48,7 +48,7 @@ final class AppCore {
     /// Numero di build di questa copia di Hyper+
     static let build: Int = Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
     /// Funzioni annunciate agli altri Mac nel saluto: chi non le dichiara non riceve quei messaggi.
-    static let caps = ["voce", "onda"]
+    static let caps = ["voce", "onda", "foto"]
     func peerCan(_ id: String, _ cap: String) -> Bool { return store.peers[id]?.caps?.contains(cap) ?? false }
     static let versionText: String = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
     /// Conversazione visibile in primo piano (per non segnare come "non letto")
@@ -2155,6 +2155,10 @@ final class AppCore {
     private func handleFile(_ h: WireHeader, _ url: URL) {
         if resetting { try? FileManager.default.removeItem(at: url); return }
         touchPeer(h)
+        if h.slide != nil {   // foto per l'inaugurazione: non vanno nei ricevuti
+            FotoLoop.receive(h, url)
+            return
+        }
         if let l = h.live {   // messaggio grafico
             LiveMessages.receiveZip(h, l, url)
             return
