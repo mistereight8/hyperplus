@@ -1478,6 +1478,19 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             Ricorrenze.greetIfNeeded(on: content)
             return
         }
+        // lancio: pallina di carta (o aeroplanino) verso la scrivania del collega, nella direzione vera della pianta
+        if cmd == "/lancia" || cmd.hasPrefix("/lancia ") {
+            input.stringValue = ""
+            guard current.kind == .direct, current.id != core.myId else {
+                core.alert("Il lancio va a una persona: apri la sua conversazione e scrivi /lancia (o /lancia aereo) seguito, se vuoi, dal messaggio.")
+                return
+            }
+            var rest = t.trimmingCharacters(in: .whitespacesAndNewlines).dropFirst("/lancia".count).trimmingCharacters(in: .whitespaces)
+            var kind = Lancio.Kind.carta
+            if rest.lowercased().hasPrefix("aereo") { kind = .aereo; rest = String(rest.dropFirst("aereo".count)).trimmingCharacters(in: .whitespaces) }
+            Lancio.throwTo(current.id, kind: kind, text: rest)
+            return
+        }
         // modalità segreta: inaugurazione, l'onda a ciclo continuo su tutti i Mac
         if cmd == "/inaugurazione" || cmd.hasPrefix("/inaugurazione ") {
             input.stringValue = ""
