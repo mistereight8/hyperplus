@@ -1,5 +1,6 @@
 import Cocoa
 import IOKit.pwr_mgt
+import Quartz
 
 // L'onda dello studio.
 //
@@ -27,6 +28,92 @@ enum Pianta {
         } else {
             SharedDB.shared.set("pianta-" + id, col: col, ["_del": "1"])
         }
+    }
+
+    // MARK: Sfondo: la pianta vera dello studio (da PDF o immagine), condivisa tra i Mac come tratto su trasparente
+
+    private static var bgCache: (key: String, image: NSImage?) = ("", nil)
+
+    /// Disegno della pianta (tratto nero su trasparente: si ricolora con il tema), se qualcuno l'ha scelto.
+    static var background: NSImage? {
+        guard let r = SharedDB.shared.recs["pianta-sfondo"], SharedDB.val(r, "_del") != "1" else { return nil }
+        let b64 = SharedDB.val(r, "png")
+        let key = String(b64.count) + (r.f["png"].map { String($0.s.c) + $0.s.n } ?? "")
+        if bgCache.key == key { return bgCache.image }
+        let img = Data(base64Encoded: b64).flatMap { NSImage(data: $0) }
+        bgCache = (key, img)
+        return img
+    }
+
+    /// Larghezza / altezza della pianta: serve a misurare le distanze nelle giuste proporzioni.
+    static var aspect: CGFloat {
+        guard let b = background, b.size.height > 0 else { return 1.6 }
+        return b.size.width / b.size.height
+    }
+
+    /// PDF (prima pagina) o immagine → tratto su trasparente, largo al massimo 2400 px.
+    static func loadBackground(from url: URL) -> Data? {
+        var draw: ((NSRect) -> Void)?
+        var size = NSSize.zero
+        if url.pathExtension.lowercased() == "pdf" {
+            guard let doc = PDFDocument(url: url), let page = doc.page(at: 0) else { return nil }
+            let b = page.bounds(for: .mediaBox)
+            let rot = page.rotation % 180 != 0
+            size = rot ? NSSize(width: b.height, height: b.width) : b.size
+            draw = { r in
+                guard let ctx = NSGraphicsContext.current?.cgContext else { return }
+                ctx.saveGState()
+                ctx.scaleBy(x: r.width / size.width, y: r.height / size.height)
+                page.draw(with: .mediaBox, to: ctx)
+                ctx.restoreGState()
+            }
+        } else {
+            guard let img = NSImage(contentsOf: url), img.size.width > 0 else { return nil }
+            size = img.size
+            draw = { r in img.draw(in: r) }
+        }
+        guard size.width > 0, size.height > 0, let paint = draw else { return nil }
+        let w = min(2400, max(800, Int(size.width * 2))), h = max(1, Int(CGFloat(w) * size.height / size.width))
+        guard let src = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h, bitsPerSample: 8, samplesPerPixel: 4,
+                                         hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+              let ctx = NSGraphicsContext(bitmapImageRep: src) else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = ctx
+        NSColor.white.setFill()
+        NSRect(x: 0, y: 0, width: w, height: h).fill()
+        paint(NSRect(x: 0, y: 0, width: w, height: h))
+        NSGraphicsContext.restoreGraphicsState()
+        guard let dst = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h, bitsPerSample: 8, samplesPerPixel: 4,
+                                         hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+              let sp = src.bitmapData, let dp = dst.bitmapData else { return nil }
+        let sbr = src.bytesPerRow, dbr = dst.bytesPerRow
+        for y in 0..<h {
+            for x in 0..<w {
+                let i = y * sbr + x * 4
+                let lum = 0.299 * Double(sp[i]) + 0.587 * Double(sp[i + 1]) + 0.114 * Double(sp[i + 2])
+                let a = UInt8(max(0, min(255, (255 - lum) * 1.6)))
+                let o = y * dbr + x * 4
+                dp[o] = 0; dp[o + 1] = 0; dp[o + 2] = 0; dp[o + 3] = a
+            }
+        }
+        return dst.representation(using: .png, properties: [:])
+    }
+
+    static func setBackground(_ png: Data?) {
+        if let d = png {
+            SharedDB.shared.set("pianta-sfondo", col: col, ["_del": "0", "_team": "tutti", "png": d.base64EncodedString()])
+        } else {
+            SharedDB.shared.set("pianta-sfondo", col: col, ["_del": "1", "png": ""])
+        }
+    }
+
+    /// Distanza nella pianta in proporzione reale (0…1 = diagonale), e direzione.
+    static func vector(from a: CGPoint, to b: CGPoint) -> (dist: Double, dir: CGVector) {
+        let k = aspect
+        let dx = (b.x - a.x) * k, dy = b.y - a.y
+        let d = sqrt(dx * dx + dy * dy)
+        let diag = sqrt(k * k + 1)
+        return (Double(d / diag), d < 0.0001 ? CGVector(dx: 0, dy: 0) : CGVector(dx: dx / d, dy: dy / d))
     }
 
     /// Posizione da usare per l'onda: quella della pianta, oppure una di ripiego in fila per nome (così l'inaugurazione
@@ -58,12 +145,10 @@ final class Onda: NSObject {
     func messageToAll(from sender: String, sentAt: Date) {
         guard Onda.enabled, Date().timeIntervalSince(sentAt) < 20, Date().timeIntervalSince(lastWave) > 4 else { return }
         lastWave = Date()
-        let me = Pianta.place(core.myId), src = Pianta.place(sender)
-        let dx = me.x - src.x, dy = me.y - src.y
-        let dist = Double(sqrt(dx * dx + dy * dy))
+        let v = Pianta.vector(from: Pianta.place(sender), to: Pianta.place(core.myId))
         // circa 1,2 secondi per attraversare tutta la pianta in diagonale
-        let at = sentAt.addingTimeInterval(sender == core.myId ? 0 : 0.12 + dist * 0.85)
-        let dir = dist < 0.02 ? CGVector(dx: 0, dy: 0) : CGVector(dx: dx / CGFloat(dist), dy: dy / CGFloat(dist))
+        let at = sentAt.addingTimeInterval(sender == core.myId ? 0 : 0.12 + v.dist * 1.1)
+        let dir = v.dist < 0.01 ? CGVector(dx: 0, dy: 0) : v.dir
         let delay = max(0, at.timeIntervalSinceNow)
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             WaveOverlay.play(direction: dir, fromHere: sender == self.core.myId)
@@ -301,8 +386,9 @@ private final class LoopView: NSView {
             }
         } else {
             // giro dispari: un anello parte dal centro della stanza e si allarga
-            let dx = Double(place.x) - 0.5, dy = Double(place.y) - 0.5
-            let d = sqrt(dx * dx + dy * dy)
+            let v = Pianta.vector(from: CGPoint(x: 0.5, y: 0.5), to: place)
+            let d = v.dist * 2
+            let dx = Double(v.dir.dx), dy = Double(v.dir.dy)
             let r = ph * 0.95
             let u = (r - (d - 0.09)) / 0.18
             if u > -0.6 && u < 1.6 {
@@ -382,7 +468,7 @@ final class PiantaWindow: NSObject, NSWindowDelegate {
     }
 
     private func build() {
-        let r = NSRect(x: 0, y: 0, width: 720, height: 540)
+        let r = NSRect(x: 0, y: 0, width: 1100, height: 460)
         let p = NSPanel(contentRect: r, styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         p.title = "Pianta dello studio"
         p.isReleasedWhenClosed = false
@@ -400,6 +486,17 @@ final class PiantaWindow: NSObject, NSWindowDelegate {
         pv.autoresizingMask = [.width, .height]
         v.addSubview(pv)
         plan = pv
+        let pick = NSButton(title: "Scegli la pianta…", target: self, action: #selector(pickPlan))
+        pick.bezelStyle = .rounded
+        pick.frame = NSRect(x: r.width - 470, y: 12, width: 160, height: 30)
+        pick.autoresizingMask = [.minXMargin, .maxYMargin]
+        pick.toolTip = "PDF o immagine della pianta dell'ufficio: diventa lo sfondo su cui mettere i computer, su tutti i Mac"
+        v.addSubview(pick)
+        let clear = NSButton(title: "Togli la pianta", target: self, action: #selector(clearPlan))
+        clear.bezelStyle = .rounded
+        clear.frame = NSRect(x: r.width - 306, y: 12, width: 150, height: 30)
+        clear.autoresizingMask = [.minXMargin, .maxYMargin]
+        v.addSubview(clear)
         let test = NSButton(title: "Prova l'onda", target: self, action: #selector(testWave))
         test.bezelStyle = .rounded
         test.frame = NSRect(x: r.width - 150, y: 12, width: 132, height: 30)
@@ -416,6 +513,22 @@ final class PiantaWindow: NSObject, NSWindowDelegate {
     }
 
     @objc private func testWave() { plan?.preview() }
+
+    @objc private func pickPlan() {
+        let op = NSOpenPanel()
+        op.allowedFileTypes = ["pdf", "png", "jpg", "jpeg", "tif", "tiff"]
+        op.message = "Pianta dell'ufficio (PDF o immagine)"
+        guard op.runModal() == .OK, let u = op.url else { return }
+        guard let png = Pianta.loadBackground(from: u) else { AppCore.shared.alert("Questo file non si legge come pianta."); return }
+        guard png.count < 3_000_000 else { AppCore.shared.alert("La pianta è troppo pesante: esportala più semplice (solo la planimetria)."); return }
+        Pianta.setBackground(png)
+        plan?.reload()
+    }
+
+    @objc private func clearPlan() {
+        Pianta.setBackground(nil)
+        plan?.reload()
+    }
     @objc private func toggleWave(_ s: NSButton) { Onda.enabled = s.state == .on }
     func windowDidBecomeKey(_ notification: Notification) { plan?.reload() }
 }
@@ -430,7 +543,14 @@ private final class PlanView: NSView {
     override var isFlipped: Bool { return true }
 
     private var trayH: CGFloat { return 44 }
-    private var planRect: NSRect { return NSRect(x: 0, y: 0, width: bounds.width, height: bounds.height - trayH - 8) }
+    /// Area della pianta: con lo sfondo prende le sue proporzioni, centrata nello spazio disponibile.
+    private var planRect: NSRect {
+        let avail = NSRect(x: 0, y: 0, width: bounds.width, height: bounds.height - trayH - 8)
+        guard let bg = Pianta.background, bg.size.width > 0, bg.size.height > 0 else { return avail }
+        let k = min(avail.width / bg.size.width, avail.height / bg.size.height)
+        let w = bg.size.width * k, h = bg.size.height * k
+        return NSRect(x: avail.midX - w / 2, y: avail.midY - h / 2, width: w, height: h)
+    }
     private var trayRect: NSRect { return NSRect(x: 0, y: bounds.height - trayH, width: bounds.width, height: trayH) }
 
     func reload() {
@@ -455,7 +575,7 @@ private final class PlanView: NSView {
         // carta millimetrata da disegno: fine ogni 5 %, più marcata ogni 25 %
         Style.paper.setFill()
         NSBezierPath.fill(pr)
-        for i in 0...20 {
+        for i in 0...20 where Pianta.background == nil {
             let f = CGFloat(i) / 20
             let strong = i % 5 == 0
             (strong ? Style.rule : Style.rule.withAlphaComponent(0.35)).setStroke()
@@ -463,6 +583,16 @@ private final class PlanView: NSView {
             v.lineWidth = strong ? 0.8 : 0.4; v.stroke()
             let h = NSBezierPath(); h.move(to: NSPoint(x: pr.minX, y: pr.minY + f * pr.height)); h.line(to: NSPoint(x: pr.maxX, y: pr.minY + f * pr.height))
             h.lineWidth = strong ? 0.8 : 0.4; h.stroke()
+        }
+        if let bg = Pianta.background {
+            // tratto della pianta nel colore del tema
+            let tinted = NSImage(size: bg.size)
+            tinted.lockFocus()
+            bg.draw(in: NSRect(origin: .zero, size: bg.size))
+            Style.ink.withAlphaComponent(0.75).set()
+            NSRect(origin: .zero, size: bg.size).fill(using: .sourceAtop)
+            tinted.unlockFocus()
+            tinted.draw(in: pr, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
         Style.ink.setStroke()
         let frame = NSBezierPath(rect: pr.insetBy(dx: 0.5, dy: 0.5)); frame.lineWidth = 1.2; frame.stroke()
