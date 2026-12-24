@@ -701,9 +701,11 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             m.items.last?.image = HPIcon.knock.image()
             add(m, "Batti il cinque", #selector(fivePeer(_:)), c.id)
             m.items.last?.image = HPIcon.five.image()
-            add(m, "Regala un gettone…  (\(Gesti.shared.leftThisWeek) questa settimana)", #selector(tokenPeer(_:)), c.id)
-            m.items.last?.image = HPIcon.coin.image()
-            if NFCGame.installed {
+            if !core.isRoom(c.id) && !core.isSala {
+                add(m, "Regala un gettone…  (\(Gesti.shared.leftThisWeek) questa settimana)", #selector(tokenPeer(_:)), c.id)
+                m.items.last?.image = HPIcon.coin.image()
+            }
+            if NFCGame.installed && !core.isRoom(c.id) && !core.isSala {
                 add(m, "Sfida a Nutria Fight Club…", #selector(nfcPeer(_:)), c.id)
             }
             m.addItem(.separator())

@@ -254,6 +254,7 @@ final class NFCCenter {
         let name = core.displayName(peer)
         guard NFCGame.installed else { core.alert("Nutria Fight Club non è ancora installato in questa versione di Hyper+."); return }
         guard peer != core.myId else { return }
+        guard !core.isRoom(peer), !core.isSala else { core.alert("Nutria Fight Club si gioca tra persone, non con le sale riunioni."); return }
         guard core.net.isOnline(peer) else { core.alert(name + " non è collegato in questo momento."); return }
         guard core.peerCan(peer, "nfc") else { core.alert("Il Hyper+ di " + name + " non ha ancora Nutria Fight Club: si aggiorna da solo a breve."); return }
         guard !busy else { core.alert("Hai già una sfida in corso."); return }
@@ -308,7 +309,7 @@ final class NFCCenter {
         let name = core.displayName(h.fromId, fallback: h.fromName)
         switch op {
         case "invito":
-            if busy || incoming[id] != nil { send(h.fromId, "occupato", ["match": id]); return }
+            if busy || incoming[id] != nil || core.isSala { send(h.fromId, "occupato", ["match": id]); return }
             showInvite(h, id: id, f: f)
         case "annulla":
             incoming[id]?.close(); incoming[id] = nil
@@ -688,7 +689,7 @@ enum NFCUnlocks {
         var claims: [String: [String]] = [:]       // personaggio → Mac che lo reclamano in automatico
         var ids = Array(core.store.peers.keys)
         if !ids.contains(core.myId) { ids.append(core.myId) }
-        for id in ids where man[id] == nil {
+        for id in ids where man[id] == nil && !core.isRoom(id) {
             let full = norm(id == core.myId ? core.myName : core.peerName(id))
             guard !full.isEmpty else { continue }
             let first = String(full.split(separator: " ").first ?? "")

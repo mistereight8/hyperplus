@@ -267,7 +267,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
     private func buildTimbraMenu() {
         let m = timbraMenu
         m.removeAllItems()
-        m.addItem(disabled("Accessi — " + core.myName + (core.isCollaboratore ? " (collaboratore)" : (core.isTitolare ? " (titolare)" : ""))))
+        m.addItem(disabled("Accessi — " + core.myName + (core.isCollaboratore ? " (collaboratore)" : (core.isSala ? " (sala riunioni)" : (core.isTitolare ? " (titolare)" : "")))))
         let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "EEEE d MMMM"
         m.addItem(disabled(f.string(from: Date()).capitalized))
         m.addItem(.separator())
@@ -933,7 +933,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
     }
 
     @objc private func rename() {
-        let v = NSView(frame: NSRect(x: 0, y: 0, width: 330, height: 186))
+        let v = NSView(frame: NSRect(x: 0, y: 0, width: 330, height: 210))
         let st = core.store.settings
         func field(_ label: String, _ value: String, _ y: CGFloat, _ hint: String) -> NSTextField {
             let l = NSTextField(labelWithString: label)
@@ -946,24 +946,28 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
             return f
         }
         // chi non ha mai indicato nome e cognome: il nome attuale va tutto nel campo Nome
-        let f = field("Nome", st.nome ?? core.myName, 160, "es. Davide")
-        let fc = field("Cognome", st.cognome ?? "", 130, "es. Perini")
-        let fk = field("Soprannome", st.nick ?? "", 100, "facoltativo, es. Bistecca")
+        let f = field("Nome", st.nome ?? core.myName, 184, "es. Davide  (o \"Sala riunioni\")")
+        let fc = field("Cognome", st.cognome ?? "", 154, "es. Perini")
+        let fk = field("Soprannome", st.nick ?? "", 124, "facoltativo, es. Bistecca")
         let dip = NSButton(radioButtonWithTitle: "Dipendente", target: nil, action: nil)
-        dip.frame = NSRect(x: 0, y: 52, width: 280, height: 20)
+        dip.frame = NSRect(x: 0, y: 76, width: 280, height: 20)
         let col = NSButton(radioButtonWithTitle: "Collaboratore esterno", target: nil, action: nil)
-        col.frame = NSRect(x: 0, y: 28, width: 280, height: 20)
-        let tit = NSButton(radioButtonWithTitle: "Titolare (non timbra: anche per la sala riunioni)", target: nil, action: nil)
-        tit.frame = NSRect(x: 0, y: 4, width: 330, height: 20)
+        col.frame = NSRect(x: 0, y: 52, width: 280, height: 20)
+        let tit = NSButton(radioButtonWithTitle: "Titolare (non timbra)", target: nil, action: nil)
+        tit.frame = NSRect(x: 0, y: 28, width: 330, height: 20)
+        let sala = NSButton(radioButtonWithTitle: "Sala riunioni o postazione condivisa (non timbra)", target: nil, action: nil)
+        sala.frame = NSRect(x: 0, y: 4, width: 330, height: 20)
         // i radio stanno nella stessa vista con la stessa azione: si escludono a vicenda
-        let pick = RadioPair(dip, col, tit)   // resta in vita legata al primo bottone
-        for b in [dip, col, tit] { b.target = pick; b.action = #selector(RadioPair.clicked(_:)) }
+        let pick = RadioPair(dip, col, tit, sala)   // resta in vita legata al primo bottone
+        for b in [dip, col, tit, sala] { b.target = pick; b.action = #selector(RadioPair.clicked(_:)) }
         dip.state = core.myRole == "dipendente" ? .on : .off
         col.state = core.isCollaboratore ? .on : .off
-        tit.state = core.isTitolare ? .on : .off
+        tit.state = core.isTitolare && !core.isSala ? .on : .off
+        sala.state = core.isSala ? .on : .off
         v.addSubview(dip)
         v.addSubview(col)
         v.addSubview(tit)
+        v.addSubview(sala)
         let a = NSAlert()
         a.messageText = "Il tuo nome"
         a.informativeText = "Gli altri vedranno il soprannome, se lo indichi, altrimenti il nome. Nome e cognome servono per i resoconti e per riconoscerti senza confusione."
@@ -974,9 +978,10 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         NSApp.activate(ignoringOtherApps: true)
         guard a.runModal() == .alertFirstButtonReturn else { return }
         core.setIdentity(nome: f.stringValue, cognome: fc.stringValue, nick: fk.stringValue)
+        core.setSala(sala.state == .on)
         if dip.state == .on { core.setRole("dipendente") }
         if col.state == .on { core.setRole("collaboratore") }
-        if tit.state == .on { core.setRole("titolare") }
+        if tit.state == .on || sala.state == .on { core.setRole("titolare") }
     }
 
     /// Chiede se si è dipendente o collaboratore (la prima volta che si usa il registro accessi).

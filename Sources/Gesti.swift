@@ -424,6 +424,7 @@ final class Gesti {
 
     func giveToken(_ peer: String) {
         guard peer != core.myId else { return }
+        guard !core.isRoom(peer), !core.isSala else { core.alert("I gettoni sono tra persone: le sale riunioni non ne danno né ricevono."); return }
         guard leftThisWeek > 0 else {
             core.alert("Hai già regalato i tuoi \(Gesti.perWeek) gettoni di questa settimana. Lunedì arrivano quelli nuovi.")
             return

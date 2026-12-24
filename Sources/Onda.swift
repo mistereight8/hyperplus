@@ -1966,11 +1966,11 @@ private final class PlanView: NSView {
             item("Scrivi a " + name, #selector(openChat(_:)), nil)
             item("Chiama su Hyper+", #selector(ringPeer(_:)), nil)
             item("Lancia una pallina di carta", #selector(tossPeer(_:)), nil)
-            if NFCGame.installed { item("Sfida a Nutria Fight Club…", #selector(nfcPeer(_:)), nil) }
+            if NFCGame.installed && !AppCore.shared.isRoom(id) && !AppCore.shared.isSala { item("Sfida a Nutria Fight Club…", #selector(nfcPeer(_:)), nil) }
         }
         if !int.isEmpty { item("Copia l'interno " + int, #selector(copyInterno(_:)), nil) }
         item(int.isEmpty ? "Imposta l'interno telefonico…" : "Cambia l'interno…", #selector(editInterno(_:)), nil)
-        if NFCGame.installed && PresenzeAdmin.shared.isAdmin { item("Personaggio di Nutria Fight Club…", #selector(assignNFC(_:)), nil) }
+        if NFCGame.installed && PresenzeAdmin.shared.isAdmin && !AppCore.shared.isRoom(id) { item("Personaggio di Nutria Fight Club…", #selector(assignNFC(_:)), nil) }
         m.addItem(.separator())
         let zh = NSMenuItem(title: "Zona", action: nil, keyEquivalent: "")
         zh.isEnabled = false

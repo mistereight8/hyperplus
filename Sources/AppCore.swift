@@ -712,6 +712,7 @@ final class AppCore {
         h.admin = PresenzeAdmin.shared.isAdmin ? true : nil
         h.caps = AppCore.caps
         h.short = myShort
+        h.sala = isSala ? true : nil
         if let d = try? Data(contentsOf: avatarURL(myId)) {
             h.avatar = d
             h.avatarHash = AppCore.fnv(d)
@@ -1200,6 +1201,17 @@ final class AppCore {
     /// Titolare (o Mac della sala riunioni): non timbra, niente avvisi di timbrature mancanti né richieste di ferie.
     /// Il resoconto degli accessi resta a parte: si abilita con la password, come prima.
     var isTitolare: Bool { return store.settings.ruolo == "titolare" }
+    /// Mac di una sala riunioni o postazione condivisa: non timbra (come il titolare, le presenze non cambiano)
+    /// e non è una persona: niente gettoni, sfide o personaggio di Nutria Fight Club.
+    var isSala: Bool { return store.settings.sala == true }
+    func isRoom(_ id: String) -> Bool { return id == myId ? isSala : (store.peers[id]?.sala == true) }
+    func setSala(_ on: Bool) {
+        guard isSala != on else { return }
+        store.settings.sala = on ? true : nil
+        if on { setRole("titolare") }
+        for id in net.onlineIds { sendHello(to: id) }
+        changed()
+    }
 
     func setRole(_ r: String) {
         guard ["dipendente", "collaboratore", "titolare"].contains(r), store.settings.ruolo != r else { return }
@@ -2076,6 +2088,7 @@ final class AppCore {
             p.admin = h.admin
             p.caps = h.caps
             p.short = h.short
+            p.sala = h.sala
             if let v = h.ver { checkNewer(v, from: h.fromName) }
             applyAvatar(h, to: &p)
         }
