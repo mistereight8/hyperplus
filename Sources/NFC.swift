@@ -230,8 +230,8 @@ final class NFCCenter {
         let me: Int            // 1 = ha lanciato la sfida, 2 = l'ha accettata
         var over = false
     }
-    private var outgoing: (id: String, peer: String, pers: String, scena: String, seme: Int, panel: NFCPanel)?
-    private var incoming: [String: NFCPanel] = [:]
+    private var outgoing: (id: String, peer: String, pers: String, scena: String, seme: Int, panel: NFCRetroPanel)?
+    private var incoming: [String: NFCRetroPanel] = [:]
     private var match: Match?
     private var link: NFCLink?
     private var gameWin: NFCWindowController?
@@ -284,7 +284,7 @@ final class NFCCenter {
         NFCGame.lastCharacter = pers
         let id = String(UUID().uuidString.prefix(8)).lowercased()
         let seme = Int.random(in: 1...2_000_000_000)
-        let panel = NFCPanel(title: "Sfida a " + name, text: "In attesa che " + name + " accetti…", buttons: ["Annulla"], seconds: 45)
+        let panel = NFCRetroPanel(["modo": "attesa", "a": name, "palio": 1, "secondi": 45], seconds: 45)
         panel.onButton = { [weak self] _ in self?.cancelOutgoing(notify: true) }
         panel.onTimeout = { [weak self] in
             self?.cancelOutgoing(notify: true)
@@ -338,9 +338,8 @@ final class NFCCenter {
             return
         }
         let chars = NFCUnlocks.available()
-        let panel = NFCPanel(title: name + " ti sfida a Nutria Fight Club!",
-                             text: "In palio un gettone a testa. Scegli con chi combatti:", buttons: ["Accetta", "Rifiuta"], seconds: 40,
-                             choices: chars.map { ($0.id, $0.name) }, selected: NFCGame.lastCharacter)
+        let panel = NFCRetroPanel(["modo": "invito", "da": name, "palio": 1, "secondi": 40,
+                                   "personaggi": chars.map { ["id": $0.id, "nome": $0.name] }, "scelto": NFCGame.lastCharacter], seconds: 40)
         panel.onButton = { [weak self, weak panel] i in
             guard let self = self else { return }
             let pers = panel?.choice ?? NFCGame.lastCharacter
@@ -772,5 +771,89 @@ enum NFCUnlocks {
     static func publish(_ u: Set<String>? = nil) {
         let list = (u ?? unlocked()).sorted().joined(separator: ",")
         SharedDB.shared.set("nfc-" + AppCore.shared.myId, col: col, ["_team": "tutti", "sbloccati": list])
+    }
+}
+
+
+// MARK: - Riquadro di sfida in stile cabinato (pagina hyper-invito.html)
+
+private final class NFCKeyPanel: NSPanel {
+    override var canBecomeKey: Bool { return true }
+}
+
+private final class NFCInviteProxy: NSObject, WKScriptMessageHandler {
+    weak var target: NFCRetroPanel?
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) { target?.received(m.body) }
+}
+
+/// Invito in arrivo ("!! NUOVO SFIDANTE !!", scelta del personaggio, SÌ/NO) o attesa della risposta (ANNULLA).
+/// onButton(0) = accetta (o annulla, in attesa), onButton(1) = rifiuta; onTimeout allo scadere.
+final class NFCRetroPanel: NSObject {
+    private let panel: NFCKeyPanel
+    private let web: WKWebView
+    private let proxy = NFCInviteProxy()
+    private var timer: Timer?
+    private var left: Int
+    private var done = false
+    var onButton: ((Int) -> Void)?
+    var onTimeout: (() -> Void)?
+    private(set) var choice: String?
+
+    init(_ config: [String: Any], seconds: Int) {
+        left = seconds
+        let conf = WKWebViewConfiguration()
+        if #available(macOS 10.12, *) { conf.mediaTypesRequiringUserActionForPlayback = [] }
+        let js = (try? JSONSerialization.data(withJSONObject: config)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+        conf.userContentController.addUserScript(WKUserScript(source: "window.INVITO = \(js);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        let frame = NSRect(x: 0, y: 0, width: 520, height: 324)
+        web = WKWebView(frame: frame, configuration: conf)
+        panel = NFCKeyPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        super.init()
+        proxy.target = self
+        conf.userContentController.add(proxy, name: "nfcInvito")
+        panel.level = .floating
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        panel.hasShadow = true
+        panel.backgroundColor = .black
+        panel.isMovableByWindowBackground = true
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        web.autoresizingMask = [.width, .height]
+        panel.contentView = web
+        if let d = NFCGame.dir { web.loadFileURL(d.appendingPathComponent("hyper-invito.html"), allowingReadAccessTo: d) }
+    }
+
+    func show() {
+        if let s = NSScreen.main?.visibleFrame {
+            panel.setFrameOrigin(NSPoint(x: s.maxX - panel.frame.width - 20, y: s.maxY - panel.frame.height - 20))
+        }
+        panel.orderFrontRegardless()
+        panel.makeKey()
+        panel.makeFirstResponder(web)
+        let tm = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
+        RunLoop.main.add(tm, forMode: .common)
+        timer = tm
+    }
+    private func tick() {
+        left -= 1
+        if left <= 0 && !done { done = true; close(); onTimeout?() }
+    }
+    fileprivate func received(_ body: Any) {
+        guard !done, let o = body as? [String: Any] else { return }
+        switch o["t"] as? String {
+        case "scelta":
+            done = true
+            choice = o["pers"] as? String
+            onButton?((o["ok"] as? Bool) == true ? 0 : 1)
+        case "annulla":
+            done = true
+            onButton?(0)
+        default: break
+        }
+    }
+    func close() {
+        timer?.invalidate(); timer = nil
+        panel.orderOut(nil)
+        web.configuration.userContentController.removeScriptMessageHandler(forName: "nfcInvito")
     }
 }

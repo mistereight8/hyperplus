@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Nutria Fight Club - sfida</title>
+<!-- Riquadro di sfida in stile cabinato (file di Hyper+). Hyper+ inietta window.INVITO:
+     { modo: "invito" | "attesa", da: "Flavia", a: "Flavia", palio: 1, secondi: 40,
+       personaggi: [ { id, nome } ], scelto: "nfc46" }
+     e riceve dal gestore "nfcInvito": { t: "scelta", ok: true|false, pers } oppure { t: "annulla" }. -->
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: default; -webkit-user-select: none; }
+  canvas { display: block; width: 100vw; height: 100vh; image-rendering: pixelated; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<script src="hyper-intro.js"></script>
+<script>
+(function () {
+  "use strict";
+  var I = window.INVITO || { modo: "invito", da: "Flavia", palio: 1, secondi: 40, personaggi: [{ id: "01-nane", nome: "Nane del Sile" }], scelto: "01-nane" };
+  var P = window.HyperIntro.pixel, tono = window.HyperIntro.tono, rumore = window.HyperIntro.rumore;
+  var cv = document.getElementById("cv"), c = cv.getContext("2d");
+  var W = 260, H = 162;                                        // schermo a pixel, ingrandito
+  var lo = document.createElement("canvas"); lo.width = W; lo.height = H;
+  var l = lo.getContext("2d");
+  var pers = I.personaggi || [], idx = Math.max(0, pers.map(function (p) { return p.id; }).indexOf(I.scelto));
+  var sel = 0;                                                 // 0 = SI, 1 = NO
+  var t0 = performance.now(), fatto = false, ritr = {}, stelle = [];
+  for (var i = 0; i < 40; i++) stelle.push([Math.random() * W, Math.random() * H, Math.random()]);
+  var zone = [];                                               // aree cliccabili, in coordinate del lo-res
+
+  function manda(o) { try { window.webkit.messageHandlers.nfcInvito.postMessage(o); } catch (e) { console.log(JSON.stringify(o)); } }
+  function ritratto(id) {
+    if (ritr[id] !== undefined) return ritr[id];
+    ritr[id] = null;
+    var prove = ["personaggi/" + id + "/ritratto.png", "personaggi/" + id + "/posa.png", "personaggi/" + id + "/parti/posa.png"];
+    (function prova(k) {
+      if (k >= prove.length) return;
+      var im = new Image();
+      im.onload = function () {
+        var h = 56, w = Math.max(1, Math.round(im.width * h / im.height)), x = document.createElement("canvas");
+        x.width = w; x.height = h; x.getContext("2d").drawImage(im, 0, 0, w, h); ritr[id] = x;
+      };
+      im.onerror = function () { prova(k + 1); };
+      im.src = prove[k];
+    })(0);
+    return null;
+  }
+  function blip() { tono(880, 0.05, "square", 0.04); }
+  function sirena() { for (var j = 0; j < 4; j++) { tono(660, 0.18, "square", 0.05, j * 0.36); tono(990, 0.18, "square", 0.05, j * 0.36 + 0.18); } }
+
+  function moneta(x, y, t) {
+    var lw = Math.max(1, Math.round(Math.abs(Math.cos(t * 9)) * 5));
+    l.fillStyle = "#8a5a00"; l.fillRect(x - lw - 1, y - 6, lw * 2 + 2, 12);
+    l.fillStyle = "#ffd23a"; l.fillRect(x - lw, y - 5, lw * 2, 10);
+    if (lw > 2) { l.fillStyle = "#fff6b0"; l.fillRect(x - lw + 1, y - 4, 1, 7); }
+  }
+  function bottone(testo, x, y, attivo, col, azione) {
+    var w = P.larghezza(testo, 2) + 14;
+    l.fillStyle = attivo ? col : "#1a1238"; l.fillRect(x - w / 2, y, w, 20);
+    l.fillStyle = attivo ? "#fff" : col; l.fillRect(x - w / 2, y, w, 1); l.fillRect(x - w / 2, y + 19, w, 1);
+    P.scrivi(l, testo, x, y + 4, 2, attivo ? "#14002e" : col, "centro");
+    if (attivo && Math.floor((performance.now() - t0) / 250) % 2) P.scrivi(l, ">", x - w / 2 - 9, y + 4, 2, "#fff36b");
+    zone.push([x - w / 2, y, w, 20, azione]);
+  }
+
+  function disegna() {
+    var t = (performance.now() - t0) / 1000, rest = Math.max(0, Math.ceil((I.secondi || 40) - t));
+    zone = [];
+    // sfondo: notte al neon
+    var g = l.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#0b0022"); g.addColorStop(1, "#2a0638");
+    l.fillStyle = g; l.fillRect(0, 0, W, H);
+    for (var j = 0; j < stelle.length; j++) { var s = stelle[j]; if ((Math.sin(t * 3 + s[2] * 30) + 1) / 2 > 0.4) { l.fillStyle = "#8a7cff"; l.fillRect(s[0] | 0, s[1] | 0, 1, 1); } }
+    l.strokeStyle = "#ff2bd6"; for (var q = 0; q < 8; q++) { var yy = H - 30 + q * q * 0.5 + ((t * 6) % 4); l.globalAlpha = 0.25; l.beginPath(); l.moveTo(0, yy | 0); l.lineTo(W, yy | 0); l.stroke(); }
+    l.globalAlpha = 1;
+    // cornice
+    l.fillStyle = Math.floor(t * 4) % 2 ? "#ff2d95" : "#38e8ff"; l.fillRect(0, 0, W, 2); l.fillRect(0, H - 2, W, 2); l.fillRect(0, 0, 2, H); l.fillRect(W - 2, 0, 2, H);
+
+    if (I.modo === "attesa") {
+      P.scriviOmbra(l, "SFIDA LANCIATA!", W / 2, 14, 2, "#fff36b", "#ff2d95", "centro");
+      P.scrivi(l, "IN ATTESA DI", W / 2, 46, 1, "#c9a8ff", "centro");
+      P.scriviOmbra(l, String(I.a || "").slice(0, 14), W / 2, 58, 2, "#38e8ff", "#14002e", "centro");
+      var pun = ".".repeat(1 + Math.floor(t * 2) % 3);
+      P.scrivi(l, pun, W / 2 + P.larghezza(String(I.a || "").slice(0, 14), 2) / 2 + 3, 65, 1, "#38e8ff");
+      var tp = "IN PALIO: " + (I.palio || 1) + " GETTONE", lp = P.larghezza(tp, 1);
+      moneta(W / 2 - lp / 2 - 2, 90, t); P.scrivi(l, tp, W / 2 + 6, 87, 1, "#fff36b", "centro");
+      bottone("ANNULLA", W / 2, 116, true, "#ff8a3d", function () { if (!fatto) { fatto = true; manda({ t: "annulla" }); } });
+      P.scrivi(l, String(rest), W - 10, H - 12, 1, "#c9a8ff", "destra");
+    } else {
+      var lamp = Math.floor(t * 5) % 2;
+      P.scriviOmbra(l, "!! NUOVO SFIDANTE !!", W / 2, 8, 1, lamp ? "#ff3d3d" : "#fff36b", "#000", "centro");
+      P.scriviOmbra(l, (String(I.da || "") + " TI SFIDA!").slice(0, 21), W / 2, 22, 2, "#fff", "#ff2d95", "centro");
+      moneta(18, 47, t); P.scrivi(l, "IN PALIO: " + (I.palio || 1) + " GETTONE", 28, 44, 1, "#fff36b");
+      // conto alla rovescia da cabinato
+      P.scriviOmbra(l, (rest < 10 ? "0" : "") + rest, W - 8, 40, 2, rest <= 10 && lamp ? "#ff3d3d" : "#fff", "#000", "destra");
+      // scelta del personaggio
+      if (pers.length) {
+        var p = pers[idx], im = ritratto(p.id);
+        l.fillStyle = "#38e8ff"; l.fillRect(14, 58, 52, 60); l.fillStyle = "#0b0420"; l.fillRect(16, 60, 48, 56);
+        if (im) { l.save(); l.beginPath(); l.rect(16, 60, 48, 56); l.clip(); l.imageSmoothingEnabled = false; l.drawImage(im, Math.round(40 - im.width / 2), 60); l.restore(); }
+        P.scrivi(l, "COMBATTI CON", 76, 62, 1, "#c9a8ff");
+        var nome = String(p.nome || p.id).toUpperCase(), parti = nome.length > 16 ? [nome.slice(0, nome.lastIndexOf(" ", 16) > 0 ? nome.lastIndexOf(" ", 16) : 16), nome.slice(nome.lastIndexOf(" ", 16) > 0 ? nome.lastIndexOf(" ", 16) + 1 : 16)] : [nome];
+        P.scrivi(l, parti[0].slice(0, 16), 76, 76, 1, "#fff");
+        if (parti[1]) P.scrivi(l, parti[1].slice(0, 16), 76, 86, 1, "#fff");
+        if (pers.length > 1) {
+          P.scrivi(l, "<", 76, 102, 2, "#38e8ff"); P.scrivi(l, ">", 168, 102, 2, "#38e8ff");
+          P.scrivi(l, (idx + 1) + "/" + pers.length, 124, 105, 1, "#c9a8ff", "centro");
+          zone.push([72, 98, 18, 20, function () { idx = (idx - 1 + pers.length) % pers.length; blip(); }]);
+          zone.push([164, 98, 18, 20, function () { idx = (idx + 1) % pers.length; blip(); }]);
+        }
+      }
+      P.scrivi(l, "ACCETTI?", 210, 66, 1, "#fff36b", "centro");
+      bottone("SI", 210, 80, sel === 0, "#39ff6a", function () { sel = 0; scegli(); });
+      bottone("NO", 210, 108, sel === 1, "#ff3d3d", function () { sel = 1; scegli(); });
+      P.scrivi(l, "FRECCE E INVIO, OPPURE CLIC", W / 2, H - 13, 1, "#6c5ca8", "centro");
+    }
+    // a schermo, con le righe del tubo catodico
+    var cw = Math.max(1, cv.clientWidth), ch = Math.max(1, cv.clientHeight);
+    if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+    var k = Math.min(cw / W, ch / H), dw = W * k, dh = H * k, ox = (cw - dw) / 2, oy = (ch - dh) / 2;
+    c.fillStyle = "#000"; c.fillRect(0, 0, cw, ch);
+    c.imageSmoothingEnabled = false; c.drawImage(lo, ox, oy, dw, dh);
+    c.fillStyle = "rgba(0,0,0,0.2)"; var pp = Math.max(1, Math.round(k / 2));
+    for (var y = oy; y < oy + dh; y += pp * 2) c.fillRect(ox, y, dw, pp);
+    disegna.scala = [k, ox, oy];
+    requestAnimationFrame(disegna);
+  }
+  function scegli() {
+    if (fatto) return;
+    fatto = true;
+    if (sel === 0) { tono(523, 0.1, "square", 0.06); tono(784, 0.1, "square", 0.06, 0.1); tono(1046, 0.3, "square", 0.06, 0.2); }
+    manda({ t: "scelta", ok: sel === 0, pers: pers.length ? pers[idx].id : null });
+  }
+  addEventListener("keydown", function (e) {
+    if (fatto) return;
+    if (I.modo === "attesa") { if (e.code === "Escape" || e.code === "Enter") { fatto = true; manda({ t: "annulla" }); } return; }
+    if (e.code === "ArrowUp" || e.code === "ArrowDown") { sel = 1 - sel; blip(); }
+    else if (e.code === "ArrowLeft" && pers.length > 1) { idx = (idx - 1 + pers.length) % pers.length; blip(); }
+    else if (e.code === "ArrowRight" && pers.length > 1) { idx = (idx + 1) % pers.length; blip(); }
+    else if (e.code === "Enter" || e.code === "Space") scegli();
+    else if (e.code === "KeyS") { sel = 0; scegli(); }
+    else if (e.code === "KeyN" || e.code === "Escape") { sel = 1; scegli(); }
+    e.preventDefault();
+  });
+  cv.addEventListener("mousedown", function (e) {
+    if (fatto || !disegna.scala) return;
+    var k = disegna.scala[0], x = (e.clientX - disegna.scala[1]) / k, y = (e.clientY - disegna.scala[2]) / k;
+    for (var j = 0; j < zone.length; j++) { var z = zone[j]; if (x >= z[0] && x <= z[0] + z[2] && y >= z[1] && y <= z[1] + z[3]) { z[4](); return; } }
+  });
+  if (I.modo !== "attesa") sirena(); else rumore(0.2, 0.05, 0, 1500);
+  requestAnimationFrame(disegna);
+})();
+</script>
+</body>
+</html>

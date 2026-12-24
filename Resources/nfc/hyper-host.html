@@ -12,12 +12,14 @@
     text-shadow: 0 1px 3px #000; pointer-events: none; }
   #msg b { color: #ffb347; }
   #intro { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 10; background: #000; }
+  #sigla { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 11; background: #000; object-fit: contain; display: none; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="msg"></div>
 <canvas id="intro"></canvas>
+<video id="sigla" playsinline preload="none"></video>
 <script src="hyper-intro.js"></script>
 <script>
 /* Ospite di Hyper+ per Nutria Fight Club (questo file è di Hyper+, non del gioco).
@@ -52,6 +54,7 @@
   addEventListener("keydown", function (e) {
     if (MAPPA[e.code]) { premuti |= MAPPA[e.code]; e.preventDefault(); }
     if (e.code === "Escape") invia({ t: "chiudi" });
+    else if (siglaInCorso) saltaSigla();
     else if (!introFinita && intro) intro.salta();
     if (introFinita) musica();
   });
@@ -73,6 +76,30 @@
   // --------------------------------------------------------------- animazione di apertura (viaggio nel tempo fino al 1991)
   // la partita parte solo quando l'animazione è finita; intanto i due Mac si collegano e si misura il ritardo
   var introCv = document.getElementById("intro"), introFinita = false, intro = null, pingTimer = null;
+  // dopo l'animazione la sigla del gioco (se c'è il file); un tasto o un clic la saltano
+  var SIGLA = window.NFC_SIGLA || "Sile.mp4", siglaEl = document.getElementById("sigla"), siglaInCorso = false, siglaSaltata = false;
+  function dopoIntro() {
+    introCv.style.display = "none";
+    if (!SIGLA || M.sigla === false || siglaSaltata) return fineIntro();
+    siglaInCorso = true;
+    siglaEl.style.display = "block";
+    siglaEl.onended = fineSigla; siglaEl.onerror = fineSigla; siglaEl.onclick = saltaSigla;
+    siglaEl.src = SIGLA;
+    var p = siglaEl.play();
+    if (p && p.catch) p.catch(function () { siglaEl.muted = true; siglaEl.play().catch(fineSigla); });
+    setTimeout(function () { if (siglaInCorso && siglaEl.readyState === 0) fineSigla(); }, 3000);   // file assente o illeggibile
+  }
+  function saltaSigla() {                      // chi salta la sigla la salta anche all'altro: si parte insieme
+    if (M.online) rete({ t: "saltasigla" });
+    fineSigla();
+  }
+  function fineSigla() {
+    if (!siglaInCorso) return;
+    siglaInCorso = false;
+    try { siglaEl.pause(); } catch (e) { /* */ }
+    siglaEl.style.display = "none"; siglaEl.removeAttribute("src");
+    fineIntro();
+  }
   function fineIntro() {
     introFinita = true;
     if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
@@ -81,7 +108,7 @@
   }
   try {
     if (window.HyperIntro) intro = window.HyperIntro.avvia({ canvas: introCv, p1: M.p1, p2: M.p2, me: M.me, online: !!M.online,
-      difficolta: M.difficolta, fine: fineIntro,
+      difficolta: M.difficolta, fine: dopoIntro,
       personaggio: function (id) {
         var l = (window.NFC && window.NFC.personaggi) || [];
         for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i].nome;
@@ -155,6 +182,7 @@
       } else if (o.t === "h") { sueImpronte[o.f] = o.h; controlla(o.f); }
       else if (o.t === "pronto") { suoPronto = true; if (!o.eco) rete({ t: "pronto", eco: 1 }); controllaPronti(); }
       else if (o.t === "ping") rete({ t: "pong", n: o.n });
+      else if (o.t === "saltasigla") { siglaSaltata = true; fineSigla(); }
       else if (o.t === "pong") { if (intro) intro.ritardo(Date.now() - o.n); }
       else if (o.t === "chiedi" && M.me === 1 && istantanee[o.f]) rete({ t: "stato", f: o.f, s: istantanee[o.f] });
       else if (o.t === "stato" && M.me === 2) riallinea(o.f, o.s);
