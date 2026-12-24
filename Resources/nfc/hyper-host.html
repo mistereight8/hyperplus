@@ -11,11 +11,14 @@
   #msg { position: fixed; left: 0; right: 0; bottom: 18px; text-align: center; color: #fff; font-size: 14px;
     text-shadow: 0 1px 3px #000; pointer-events: none; }
   #msg b { color: #ffb347; }
+  #intro { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 10; background: #000; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="msg"></div>
+<canvas id="intro"></canvas>
+<script src="hyper-intro.js"></script>
 <script>
 /* Ospite di Hyper+ per Nutria Fight Club (questo file è di Hyper+, non del gioco).
  * Carica il gioco (window.NFC), legge la tastiera e fa avanzare la partita a passi sincronizzati:
@@ -49,7 +52,8 @@
   addEventListener("keydown", function (e) {
     if (MAPPA[e.code]) { premuti |= MAPPA[e.code]; e.preventDefault(); }
     if (e.code === "Escape") invia({ t: "chiudi" });
-    musica();
+    else if (!introFinita && intro) intro.salta();
+    if (introFinita) musica();
   });
   // colonna sonora del gioco (facoltativa): parte al primo tasto, perché il browser vuole un gesto dell'utente
   var musicaPartita = false;
@@ -65,6 +69,28 @@
   // --------------------------------------------------------------- stato della partita in rete
   var gioco = null, f = 0, mie = {}, sue = {}, impronte = {}, istantanee = {}, sueImpronte = {};
   var pronto = !M.online, suoPronto = !M.online, finita = false, fermo = 0, ultimoArrivo = Date.now(), riallineamenti = 0;
+
+  // --------------------------------------------------------------- animazione di apertura (viaggio nel tempo fino al 1991)
+  // la partita parte solo quando l'animazione è finita; intanto i due Mac si collegano e si misura il ritardo
+  var introCv = document.getElementById("intro"), introFinita = false, intro = null, pingTimer = null;
+  function fineIntro() {
+    introFinita = true;
+    if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+    introCv.style.display = "none";
+    musica();
+  }
+  try {
+    if (window.HyperIntro) intro = window.HyperIntro.avvia({ canvas: introCv, p1: M.p1, p2: M.p2, me: M.me, online: !!M.online,
+      difficolta: M.difficolta, fine: fineIntro,
+      personaggio: function (id) {
+        var l = (window.NFC && window.NFC.personaggi) || [];
+        for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i].nome;
+        return "";
+      } });
+  } catch (e) { intro = null; }
+  if (!intro) fineIntro();
+  function controllaPronti() { if (intro && pronto && suoPronto) intro.pronti(); }
+  if (M.online) pingTimer = setInterval(function () { rete({ t: "ping", n: Date.now() }); }, 500);
 
   function impronta(s) {     // FNV-1a sullo stato in testo
     var t = JSON.stringify(s), h = 2166136261;
@@ -82,7 +108,7 @@
     return M.me === 1 ? [a, b] : [b, a];
   }
   function avanza() {
-    if (!gioco || finita || !pronto || !suoPronto) return false;
+    if (!gioco || finita || !pronto || !suoPronto || !introFinita) return false;
     if (mie[f + RIT] === undefined) { mie[f + RIT] = leggi() & 255; mandaComandi(); }
     var c = comandiPer(f);
     if (!c) { fermo++; if (fermo % 6 === 0) mandaComandi(); return false; }
@@ -127,7 +153,9 @@
       if (o.t === "i") {
         for (var j = 0; j < o.b.length; j++) { var k = o.f - (o.b.length - 1) + j; if (o.b[j] >= 0 && sue[k] === undefined) sue[k] = o.b[j]; }
       } else if (o.t === "h") { sueImpronte[o.f] = o.h; controlla(o.f); }
-      else if (o.t === "pronto") { suoPronto = true; if (!o.eco) rete({ t: "pronto", eco: 1 }); }
+      else if (o.t === "pronto") { suoPronto = true; if (!o.eco) rete({ t: "pronto", eco: 1 }); controllaPronti(); }
+      else if (o.t === "ping") rete({ t: "pong", n: o.n });
+      else if (o.t === "pong") { if (intro) intro.ritardo(Date.now() - o.n); }
       else if (o.t === "chiedi" && M.me === 1 && istantanee[o.f]) rete({ t: "stato", f: o.f, s: istantanee[o.f] });
       else if (o.t === "stato" && M.me === 2) riallinea(o.f, o.s);
       else if (o.t === "esce" && !finita) { msg.innerHTML = "<b>" + nomeAltro() + "</b> si è ritirato: hai vinto."; finita = true; invia({ t: "ritirato" }); }
@@ -152,6 +180,11 @@
   }
   function stato() {
     if (finita) return;
+    if (!introFinita) {                       // durante l'animazione parla lei; resta il controllo della rete
+      msg.innerHTML = "";
+      if (M.online && suoPronto && Date.now() - ultimoArrivo > 5000) { invia({ t: "perso" }); finita = true; }
+      return;
+    }
     if (!suoPronto) { msg.innerHTML = "In attesa di <b>" + nomeAltro() + "</b>…"; return; }
     if (M.online && Date.now() - ultimoArrivo > 5000) {
       msg.innerHTML = "Collegamento con <b>" + nomeAltro() + "</b> perso.";
@@ -185,6 +218,7 @@
       gioco = window.NFC.crea({ seme: M.seme, p1: M.p1, p2: M.p2, scena: M.scena, modo: M.modo, cpu: M.cpu || null, difficolta: M.difficolta || 2 });
     } catch (e) { msg.textContent = "Partita non avviata: " + e.message; invia({ t: "log", m: "crea: " + e.message }); return; }
     pronto = true;
+    controllaPronti();
     if (M.online) {
       var t = setInterval(function () { if (suoPronto) { clearInterval(t); return; } rete({ t: "pronto" }); }, 250);
       rete({ t: "pronto" });
