@@ -146,6 +146,27 @@
       c.fillStyle = CREMA; c.fillRect(x - 5 * k, y - 2 * k, 10 * k, 7 * k); c.fillStyle = FONDO; c.fillRect(x - k, y, 2 * k, 3 * k);
     }
 
+    // nomi sotto le caselle: un corpo solo per tutti, il più grande con cui ogni nome sta in una o due righe
+    var corpoNomi = 0, nomi = [];
+    function preparaNomi(c) {
+      if (corpoNomi) return;
+      for (var k = 18; k >= 11; k--) {
+        c.font = "italic 900 " + k + "px " + FONT;
+        nomi = tutti.map(function (p) {
+          var t = p.nome.toUpperCase(), parole = t.split(" "), meglio = [t], largo = c.measureText(t).width;
+          if (largo <= LW - 8) return meglio;
+          for (var j = 1; j < parole.length; j++) {
+            var due = [parole.slice(0, j).join(" "), parole.slice(j).join(" ")], m = Math.max(c.measureText(due[0]).width, c.measureText(due[1]).width);
+            if (m < largo) { largo = m; meglio = due; }
+          }
+          return largo <= LW - 8 ? meglio : null;
+        });
+        if (nomi.indexOf(null) < 0) break;
+      }
+      corpoNomi = Math.max(k, 11);
+      nomi = nomi.map(function (n, i) { return n || [tutti[i].nome.toUpperCase()]; });
+    }
+
     // griglia: si prepara una volta e si rifà solo quando arriva un'immagine nuova
     var griglia = null, grigliaFatta = -1, sagoma = tela(LW * 2, LH * 2), RIS = 2;
     function preparaGriglia() {
@@ -155,6 +176,7 @@
       var c = griglia.getContext("2d");
       c.setTransform(RIS, 0, 0, RIS, 0, 0);
       c.clearRect(0, 0, COL * PX, righe * PY);
+      preparaNomi(c);
       for (var i = 0; i < quanti; i++) {
         var x = (i % COL) * PX, y = ((i / COL) | 0) * PY, im = ritratti[i], v = luoghi[i] && viste[luoghi[i].id], chiuso = !ammessi[io][i];
         c.save(); c.beginPath(); c.rect(x, y, LW, LH); c.clip();
@@ -171,8 +193,8 @@
             c.drawImage(sagoma, x, y, LW, LH);
           } else c.drawImage(im, sx, y + 2, w, h);
         }
-        c.fillStyle = "rgba(10,8,21,0.92)"; c.fillRect(x, y + LH - 32, LW, 32);
-        testo(c, tutti[i].nome.toUpperCase(), x + LW / 2, y + LH - 15, 16, chiuso ? "#a7a1c4" : CREMA, "center", LW - 10);
+        c.fillStyle = "rgba(10,8,21,0.92)"; c.fillRect(x, y + LH - 42, LW, 42);
+        nomi[i].forEach(function (riga, j, r) { testo(c, riga, x + LW / 2, y + LH - 20 + (j - (r.length - 1) / 2) * 18, corpoNomi, chiuso ? "#a7a1c4" : CREMA, "center"); });
         if (chiuso) lucchetto(c, x + LW - 17, y + 17, 1.7);
         c.restore();
         c.strokeStyle = chiuso ? "#4a4468" : "#8d7650"; c.lineWidth = 2; c.strokeRect(x + 1, y + 1, LW - 2, LH - 2);
@@ -289,8 +311,8 @@
           var dentro = i === 1 && S.c[0] === S.c[1] ? 8 : 0, x = X0 + (S.c[i] % COL) * PX, y = Y0 + ((S.c[i] / COL) | 0) * PY;
           c.strokeStyle = S.ok[i] || Math.floor(S.tick / 8) % 2 ? COLORI[i] : "#fff"; c.lineWidth = 7;
           c.strokeRect(x + dentro, y + dentro, LW - dentro * 2, LH - dentro * 2);
-          c.fillStyle = COLORI[i]; c.fillRect(i ? x + LW - 42 : x, y + (i ? LH - 58 : 0), 42, 26);
-          testo(c, i ? "2P" : "1P", (i ? x + LW - 42 : x) + 21, y + (i ? LH - 58 : 0) + 14, 20, FONDO, "center");
+          c.fillStyle = COLORI[i]; c.fillRect(i ? x + LW - 42 : x, y + (i ? LH - 68 : 0), 42, 26);
+          testo(c, i ? "2P" : "1P", (i ? x + LW - 42 : x) + 21, y + (i ? LH - 68 : 0) + 14, 20, FONDO, "center");
         }
         // come si sblocca il personaggio sotto il proprio cursore, altrimenti i tasti
         var mio = o.cpu ? (S.ok[0] ? 1 : 0) : io, sotto = tutti[S.c[mio]];
