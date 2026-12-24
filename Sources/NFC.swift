@@ -262,26 +262,15 @@ final class NFCCenter {
             core.alert("Per sfidare serve un gettone da mettere in palio, e quelli di questa settimana li hai già regalati. Lunedì arrivano quelli nuovi.")
             return
         }
-        let chars = NFCUnlocks.available(), scenes = NFCGame.scenes()
         let a = NSAlert()
-        a.messageText = "Sfida " + name + " a Nutria Fight Club"
-        a.informativeText = "In palio un gettone a testa: chi perde ne regala uno a chi vince. Al meglio di 3 round."
-        let v = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 62))
-        let pc = NSPopUpButton(frame: NSRect(x: 90, y: 34, width: 210, height: 26)), ps = NSPopUpButton(frame: NSRect(x: 90, y: 2, width: 210, height: 26))
-        for c in chars { pc.addItem(withTitle: c.name); pc.lastItem?.representedObject = c.id }
-        for s in scenes { ps.addItem(withTitle: s.name); ps.lastItem?.representedObject = s.id }
-        if let i = chars.firstIndex(where: { $0.id == NFCGame.lastCharacter }) { pc.selectItem(at: i) }
-        let l1 = NSTextField(labelWithString: "Combatti con"), l2 = NSTextField(labelWithString: "Dove")
-        l1.frame = NSRect(x: 0, y: 38, width: 88, height: 18); l2.frame = NSRect(x: 0, y: 6, width: 88, height: 18)
-        [pc, ps, l1, l2].forEach { v.addSubview($0) }
-        a.accessoryView = v
+        a.messageText = "Sfidi " + name + " a Nutria Fight Club?"
+        a.informativeText = "In palio un gettone a testa: chi perde ne regala uno a chi vince. Personaggi e arena si scelgono nel gioco."
         a.addButton(withTitle: "Sfida")
         a.addButton(withTitle: "Annulla")
         NSApp.activate(ignoringOtherApps: true)
         guard a.runModal() == .alertFirstButtonReturn else { return }
-        let pers = (pc.selectedItem?.representedObject as? String) ?? "01-nane"
-        let scena = (ps.selectedItem?.representedObject as? String) ?? "01-restera"
-        NFCGame.lastCharacter = pers
+        let pers = NFCGame.lastCharacter                       // solo di riserva, se il gioco non ha la scelta interna
+        let scene = NFCGame.scenes(), scena = scene.isEmpty ? "01-restera" : scene[Int.random(in: 0..<scene.count)].id
         let id = String(UUID().uuidString.prefix(8)).lowercased()
         let seme = Int.random(in: 1...2_000_000_000)
         let panel = NFCRetroPanel(["modo": "attesa", "a": name, "palio": 1, "secondi": 45], seconds: 45)
@@ -292,7 +281,7 @@ final class NFCCenter {
         }
         outgoing = (id, peer, pers, scena, seme, panel)
         panel.show()
-        send(peer, "invito", ["match": id, "pers": pers, "scena": scena, "seme": String(seme), "nome": core.myName])
+        send(peer, "invito", ["match": id, "pers": pers, "scena": scena, "seme": String(seme), "nome": core.myName, "disp": NFCUnlocks.availableIds()])
     }
 
     private func cancelOutgoing(notify: Bool) {
@@ -317,7 +306,8 @@ final class NFCCenter {
             guard let o = outgoing, o.id == id, o.peer == h.fromId else { return }
             o.panel.close(); outgoing = nil
             start(id: id, peer: h.fromId, me: 1, seme: o.seme, scena: o.scena,
-                  p1: (o.pers, core.myShort), p2: (f["pers"] ?? "01-nane", core.displayName(h.fromId, fallback: h.fromName)))
+                  p1: (o.pers, core.myShort), p2: (f["pers"] ?? "01-nane", core.displayName(h.fromId, fallback: h.fromName)),
+                  disp1: NFCUnlocks.availableIds(), disp2: f["disp"] ?? "")
         case "rifiuta", "occupato", "senzagettoni":
             guard let o = outgoing, o.id == id else { return }
             o.panel.close(); outgoing = nil
@@ -337,22 +327,22 @@ final class NFCCenter {
                         subtitle: "Ma non hai più gettoni da mettere in palio questa settimana.", seconds: 8).show()
             return
         }
-        let chars = NFCUnlocks.available()
-        let panel = NFCRetroPanel(["modo": "invito", "da": name, "palio": 1, "secondi": 40,
-                                   "personaggi": chars.map { ["id": $0.id, "nome": $0.name] }, "scelto": NFCGame.lastCharacter], seconds: 40)
+        let panel = NFCRetroPanel(["modo": "invito", "da": name, "palio": 1, "secondi": 40], seconds: 40)
         panel.onButton = { [weak self, weak panel] i in
             guard let self = self else { return }
-            let pers = panel?.choice ?? NFCGame.lastCharacter
+            let pers = NFCGame.lastCharacter                  // solo di riserva: il personaggio si sceglie nel gioco
             panel?.close()
             self.incoming[id] = nil
             if i == 0 {
                 guard !self.busy else { self.send(h.fromId, "occupato", ["match": id]); return }
-                NFCGame.lastCharacter = pers
-                self.send(h.fromId, "accetta", ["match": id, "pers": pers])
+                let mine = NFCUnlocks.availableIds()
+                self.send(h.fromId, "accetta", ["match": id, "pers": pers, "disp": mine])
                 self.start(id: id, peer: h.fromId, me: 2, seme: Int(f["seme"] ?? "") ?? 1, scena: f["scena"] ?? "01-restera",
-                           p1: (f["pers"] ?? "01-nane", self.core.displayName(h.fromId, fallback: h.fromName)), p2: (pers, self.core.myShort))
+                           p1: (f["pers"] ?? "01-nane", self.core.displayName(h.fromId, fallback: h.fromName)), p2: (pers, self.core.myShort),
+                           disp1: f["disp"] ?? "", disp2: mine)
             } else {
                 self.send(h.fromId, "rifiuta", ["match": id])
+                NFCRifiuto.show(da: name)                     // cacca gigante e pioggia di cacchette a chi rifiuta
             }
         }
         panel.onTimeout = { [weak self] in self?.incoming[id] = nil; self?.send(h.fromId, "rifiuta", ["match": id]) }
@@ -363,13 +353,17 @@ final class NFCCenter {
 
     // --- partita
 
-    private func start(id: String, peer: String, me: Int, seme: Int, scena: String, p1: (String, String), p2: (String, String)) {
+    /// disp1/disp2: personaggi sbloccati da ciascun giocatore (id separati da virgola) per la scelta nel gioco.
+    private func start(id: String, peer: String, me: Int, seme: Int, scena: String, p1: (String, String), p2: (String, String),
+                       disp1: String, disp2: String) {
         match = Match(id: id, peer: peer, me: me)
         let l = NFCLink()
         link = l
+        let list = { (s: String) -> [String] in s.split(separator: ",").map { String($0) }.filter { !$0.isEmpty } }
         let cfg: [String: Any] = ["seme": seme, "scena": scena, "modo": "partita", "me": me, "online": true, "ritardo": 2,
                                   "p1": ["personaggio": p1.0, "nome": p1.1],
-                                  "p2": ["personaggio": p2.0, "nome": p2.1]]
+                                  "p2": ["personaggio": p2.0, "nome": p2.1],
+                                  "scelta": ["p1": list(disp1), "p2": list(disp2)]]
         let w = NFCWindowController(match: cfg, title: "Nutria Fight Club — " + p1.1 + " contro " + p2.1)
         gameWin = w
         l.onMessage = { [weak w] o in w?.deliver(o) }
@@ -387,29 +381,11 @@ final class NFCCenter {
         let mine = NFCUnlocks.available(), all = NFCGame.characters(), scenes = NFCGame.scenes()
         let a = NSAlert()
         a.messageText = plotter ? "Nutria Fight Club — livello bonus del plotter" : "Nutria Fight Club — allenamento"
-        a.informativeText = plotter ? "Batti Plotterone per sbloccarlo." : "Contro il computer, solo su questo Mac. Le vittorie a livello difficile contano per gli sblocchi."
-        let v = NSView(frame: NSRect(x: 0, y: 0, width: 320, height: plotter ? 62 : 126))
-        func row(_ label: String, _ y: CGFloat) -> NSPopUpButton {
-            let l = NSTextField(labelWithString: label); l.frame = NSRect(x: 0, y: y + 4, width: 100, height: 18); v.addSubview(l)
-            let p = NSPopUpButton(frame: NSRect(x: 100, y: y, width: 220, height: 26), pullsDown: false); v.addSubview(p); return p
-        }
-        let pc = row("Combatti con", plotter ? 34 : 98)
-        for c in mine { pc.addItem(withTitle: c.name); pc.lastItem?.representedObject = c.id }
-        if let i = mine.firstIndex(where: { $0.id == NFCGame.lastCharacter }) { pc.selectItem(at: i) }
-        let pd = row("Livello", plotter ? 2 : 66)
-        for (i, t) in ["Facile", "Normale", "Difficile"].enumerated() { pd.addItem(withTitle: t); pd.lastItem?.tag = i + 1 }
+        a.informativeText = plotter ? "Batti Plotterone per sbloccarlo." : "Contro il computer, solo su questo Mac. Personaggi e arena si scelgono nel gioco; le vittorie a livello difficile contano per gli sblocchi."
+        let pd = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 220, height: 26), pullsDown: false)
+        for (i, t) in ["Livello facile", "Livello normale", "Livello difficile"].enumerated() { pd.addItem(withTitle: t); pd.lastItem?.tag = i + 1 }
         pd.selectItem(at: 1)
-        var po: NSPopUpButton?, ps: NSPopUpButton?
-        if !plotter {
-            let o = row("Contro", 34)
-            for c in all where !c.secret || mine.contains(where: { $0.id == c.id }) { o.addItem(withTitle: c.name); o.lastItem?.representedObject = c.id }
-            o.selectItem(at: Int.random(in: 0..<max(1, o.numberOfItems)))
-            let sc = row("Dove", 2)
-            for x in scenes { sc.addItem(withTitle: x.name); sc.lastItem?.representedObject = x.id }
-            sc.selectItem(at: Int.random(in: 0..<max(1, sc.numberOfItems)))
-            po = o; ps = sc
-        }
-        a.accessoryView = v
+        a.accessoryView = pd
         a.addButton(withTitle: "Gioca")
         a.addButton(withTitle: "Annulla")
         if !plotter { a.addButton(withTitle: "Collezione…") }
@@ -417,15 +393,18 @@ final class NFCCenter {
         let resp = a.runModal()
         if resp == .alertThirdButtonReturn { showCollection(); return }
         guard resp == .alertFirstButtonReturn else { return }
-        let pers = (pc.selectedItem?.representedObject as? String) ?? NFCGame.lastCharacter
-        NFCGame.lastCharacter = pers
+        let pers = mine.contains(where: { $0.id == NFCGame.lastCharacter }) ? NFCGame.lastCharacter : (mine.first?.id ?? "01-nane")
         let level = pd.selectedItem?.tag ?? 2
-        let opp = plotter ? NFCUnlocks.plotterone : ((po?.selectedItem?.representedObject as? String) ?? pers)
+        let rivali = all.filter { c in !c.secret || mine.contains(where: { $0.id == c.id }) }
+        let opp = plotter ? NFCUnlocks.plotterone : (rivali.isEmpty ? pers : rivali[Int.random(in: 0..<rivali.count)].id)
+        var scelta: [String: Any] = ["p1": mine.map { $0.id }]
+        if !plotter { scelta["p2"] = rivali.map { $0.id } }
         let cfg: [String: Any] = ["seme": Int.random(in: 1...2_000_000_000),
-                                  "scena": (ps?.selectedItem?.representedObject as? String) ?? scenes.first?.id ?? "01-restera",
+                                  "scena": scenes.isEmpty ? "01-restera" : scenes[Int.random(in: 0..<scenes.count)].id,
                                   "modo": plotter ? "bonus-plotter" : "partita", "me": 1, "online": false, "cpu": 2, "difficolta": level,
                                   "p1": ["personaggio": pers, "nome": core.myShort],
-                                  "p2": ["personaggio": opp, "nome": "Computer"]]
+                                  "p2": ["personaggio": opp, "nome": "Computer"],
+                                  "scelta": scelta]
         let w = NFCWindowController(match: cfg, title: a.messageText)
         gameWin = w
         w.onMessage = { [weak w] o in
@@ -722,6 +701,9 @@ enum NFCUnlocks {
         return s
     }
 
+    /// Id dei personaggi sbloccati, separati da virgola (viaggiano con la sfida).
+    static func availableIds() -> String { return available().map { $0.id }.joined(separator: ",") }
+
     /// Personaggi selezionabili, nell'ordine del gioco.
     static func available() -> [(id: String, name: String, secret: Bool)] {
         let u = unlocked()
@@ -855,5 +837,44 @@ final class NFCRetroPanel: NSObject {
         timer?.invalidate(); timer = nil
         panel.orderOut(nil)
         web.configuration.userContentController.removeScriptMessageHandler(forName: "nfcInvito")
+    }
+}
+
+
+// MARK: - Scherzo per chi rifiuta una sfida (pagina hyper-rifiuto.html)
+
+/// Sopra tutto lo schermo, trasparente e attraversabile dai clic, circa 6 secondi. Non parte se lo schermo è duplicato
+/// (proiettore o TV in duplicazione: spesso c'è un cliente a guardare) e non parte per gli inviti scaduti senza risposta.
+enum NFCRifiuto {
+    private static var win: NSWindow?
+
+    static func show(da name: String) {
+        guard win == nil, let dir = NFCGame.dir, let screen = NSScreen.main else { return }
+        if CGDisplayIsInMirrorSet(CGMainDisplayID()) != 0 { return }
+        let conf = WKWebViewConfiguration()
+        if #available(macOS 10.12, *) { conf.mediaTypesRequiringUserActionForPlayback = [] }
+        let js = (try? JSONSerialization.data(withJSONObject: ["da": name])).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+        conf.userContentController.addUserScript(WKUserScript(source: "window.RIFIUTO = \(js);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        let web = WKWebView(frame: NSRect(origin: .zero, size: screen.frame.size), configuration: conf)
+        web.setValue(false, forKey: "drawsBackground")             // pagina trasparente sopra le altre finestre
+        web.autoresizingMask = [.width, .height]
+        let w = NSWindow(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        w.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.overlayWindow)))
+        w.isOpaque = false
+        w.backgroundColor = .clear
+        w.hasShadow = false
+        w.ignoresMouseEvents = true
+        w.isReleasedWhenClosed = false
+        w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        w.contentView = web
+        w.setFrame(screen.frame, display: false)
+        web.loadFileURL(dir.appendingPathComponent("hyper-rifiuto.html"), allowingReadAccessTo: dir)
+        w.orderFrontRegardless()
+        win = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6.8) {
+            win?.orderOut(nil)
+            (win?.contentView as? WKWebView)?.loadHTMLString("", baseURL: nil)
+            win = nil
+        }
     }
 }

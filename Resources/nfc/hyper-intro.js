@@ -132,7 +132,7 @@
     var l = lo.getContext("2d");
     var anno = new Date().getFullYear(), ARRIVO = 1990;
     var online = !!o.online, me = o.me || 1;
-    var t0 = 0, ora = 0, pronto = false, tLampo = -1, finito = false, salto = 0;
+    var t0 = 0, ora = 0, pronto = false, tLampo = -1, finito = false, salto = 0, tr = null, trc = null;
     var suonati = {}, stelle = [], i;
     for (i = 0; i < 70; i++) stelle.push([Math.random() * W, Math.random() * H * 0.55, Math.random()]);
     var nome1 = ((o.p1 && o.p1.nome) || "1P"), nome2 = ((o.p2 && o.p2.nome) || (online ? "2P" : "CPU"));
@@ -223,10 +223,10 @@
       c.lineWidth = 6; c.strokeStyle = "rgba(0,200,255,0.25)"; c.strokeText(String(anno), cx, h * 0.18);
       c.lineWidth = 1.5; c.strokeStyle = "#bff8ff"; c.strokeText(String(anno), cx, h * 0.18);
       // le scie si incontrano: si apre il varco
-      var k = fase(t, 2.7, T.tron);
+      var k = fase(t, 2.6, T.tron);
       if (k > 0) {
         suona("incontro");
-        var P0 = px(0, t * vel + AV) || [cx, oriz + 20], r = k * k * Math.max(w, h) * 0.9;
+        var P0 = px(0, t * vel + AV) || [cx, oriz + 20], r = k * Math.max(w, h) * 0.25;
         c.globalCompositeOperation = "lighter";
         var gg = c.createRadialGradient(P0[0], P0[1], 0, P0[0], P0[1], Math.max(4, r));
         gg.addColorStop(0, "rgba(255,255,255,1)"); gg.addColorStop(0.5, "rgba(180,120,255," + (0.6 * k) + ")"); gg.addColorStop(1, "rgba(0,0,0,0)");
@@ -235,54 +235,67 @@
       }
     }
 
-    // ---------------- 2: il vortice, dal futuro al passato
+    // ---------------- 2: il tunnel del tempo, stessi neon di Tron (azzurro, arancione, magenta)
+    function neon(px, py, col, largo, fine, alfa) {          // linea doppia: alone largo + filo chiaro
+      c.globalAlpha = alfa * 0.25; c.strokeStyle = col; c.lineWidth = largo; c.stroke();
+      c.globalAlpha = alfa; c.lineWidth = fine; c.stroke(); c.globalAlpha = 1;
+    }
     function disegnaVortice(t) {
       var w = cv.width, h = cv.height, cx = w / 2, cy = h / 2, R = Math.max(w, h);
-      var k = fase(t, T.tron, T.vortice), v = 1 + k * 7;
+      var k = fase(t, T.tron - 0.5, T.vortice), v = 1 + k * 6;
       suona("vortice");
-      c.fillStyle = "#020008"; c.fillRect(0, 0, w, h);
-      c.save(); c.translate(cx, cy); c.rotate(-t * (0.6 + k * 2.2));
+      c.fillStyle = "#01030a"; c.fillRect(0, 0, w, h);
+      c.save(); c.translate(cx, cy); c.rotate(-t * (0.35 + k * 1.6));
       c.globalCompositeOperation = "lighter";
-      for (var j = 0; j < 26; j++) {
-        var z = ((j / 26) - t * 0.35 * v) % 1; if (z < 0) z += 1;
-        var r = R * 0.02 / (z + 0.02), hue = (j * 23 + t * 160) % 360;
-        c.strokeStyle = "hsla(" + hue + ",100%,60%," + (0.15 + 0.6 * (1 - z)) + ")";
-        c.lineWidth = Math.max(1, 14 * (1 - z));
+      // anelli ottagonali del tunnel
+      for (var j = 0; j < 30; j++) {
+        var z = ((j / 30) - t * 0.42 * v) % 1; if (z < 0) z += 1;
+        var r = R * 0.035 / (z + 0.035), col = j % 5 === 0 ? "#ff2bd6" : "#38e8ff";
         c.beginPath();
-        for (var a = 0; a <= 6; a++) { var ang = a / 6 * Math.PI * 2 + z * 3, ppx = Math.cos(ang) * r, ppy = Math.sin(ang) * r; if (a === 0) c.moveTo(ppx, ppy); else c.lineTo(ppx, ppy); }
-        c.stroke();
+        for (var a = 0; a <= 8; a++) { var ang = a / 8 * Math.PI * 2 + Math.PI / 8; if (a) c.lineTo(Math.cos(ang) * r, Math.sin(ang) * r); else c.moveTo(Math.cos(ang) * r, Math.sin(ang) * r); }
+        neon(0, 0, col, Math.max(3, 12 * (1 - z)), Math.max(1, 2.5 * (1 - z)), 0.15 + 0.7 * (1 - z));
       }
-      for (var s = 0; s < 64; s++) {
-        var base = s / 64 * Math.PI * 2, z1 = ((s * 0.137) - t * 0.9 * v) % 1; if (z1 < 0) z1 += 1;
-        var r1 = R * 0.03 / (z1 + 0.03), r2 = r1 * (1.25 + k);
-        c.strokeStyle = s % 2 ? "rgba(0,240,255,0.55)" : "rgba(255,40,200,0.55)";
-        c.lineWidth = 2 + 3 * (1 - z1);
-        c.beginPath(); c.moveTo(Math.cos(base + z1 * 0.5) * r1, Math.sin(base + z1 * 0.5) * r1); c.lineTo(Math.cos(base + z1 * 0.5 + 0.25) * r2, Math.sin(base + z1 * 0.5 + 0.25) * r2); c.stroke();
+      // raggi: la griglia di Tron arrotolata
+      for (var sp = 0; sp < 16; sp++) {
+        var as = sp / 16 * Math.PI * 2 + Math.PI / 16;
+        c.beginPath(); c.moveTo(Math.cos(as) * R * 0.03, Math.sin(as) * R * 0.03); c.lineTo(Math.cos(as) * R, Math.sin(as) * R);
+        neon(0, 0, "#38e8ff", 5, 1, 0.35);
       }
+      // le due scie delle moto che continuano a spirale dentro il tunnel
+      function scia(col, base) {
+        c.beginPath();
+        for (var u = 0; u <= 1.0001; u += 0.01) {
+          var zz = 1 - u, rr = R * 0.03 / (zz * 0.97 + 0.03), aa = base + u * 7 - t * (2 + 3 * k);
+          if (u) c.lineTo(Math.cos(aa) * rr, Math.sin(aa) * rr); else c.moveTo(Math.cos(aa) * rr, Math.sin(aa) * rr);
+        }
+        neon(0, 0, col, 14, 3, 0.9);
+      }
+      scia("#38e8ff", 0); scia("#ff8a3d", Math.PI);
       c.restore();
-      var g = c.createRadialGradient(cx, cy, 0, cx, cy, R * (0.08 + k * 0.25));
-      g.addColorStop(0, "rgba(255,255,255," + (0.6 + 0.4 * k) + ")"); g.addColorStop(0.4, "rgba(150,120,255,0.35)"); g.addColorStop(1, "rgba(0,0,0,0)");
-      c.fillStyle = g; c.fillRect(0, 0, w, h);
-      c.globalCompositeOperation = "source-over";
-      // orologio all'indietro e anni che scendono fino al 1990
-      var a2 = fase(t, T.tron + 0.15, T.vortice - 0.2), y = Math.round(anno - (anno - ARRIVO) * esci(a2));
-      var fs = Math.round(h * 0.2), sh = (Math.random() - 0.5) * 10 * k;
+      // luce in fondo al tunnel
+      var g = c.createRadialGradient(cx, cy, 0, cx, cy, R * (0.06 + k * 0.22));
+      g.addColorStop(0, "rgba(255,255,255," + (0.3 + 0.35 * k) + ")"); g.addColorStop(0.45, "rgba(120,200,255,0.2)"); g.addColorStop(1, "rgba(0,0,0,0)");
+      c.globalCompositeOperation = "lighter"; c.fillStyle = g; c.fillRect(0, 0, w, h); c.globalCompositeOperation = "source-over";
+      // quadrante sottile che gira all'indietro
       c.save(); c.translate(cx, cy);
-      c.strokeStyle = "rgba(255,255,255,0.75)"; c.lineWidth = Math.max(2, h * 0.006);
-      c.beginPath(); c.arc(0, 0, h * 0.3, 0, Math.PI * 2); c.stroke();
-      for (var m = 0; m < 12; m++) { var am = m / 12 * Math.PI * 2; c.beginPath(); c.moveTo(Math.cos(am) * h * 0.27, Math.sin(am) * h * 0.27); c.lineTo(Math.cos(am) * h * 0.3, Math.sin(am) * h * 0.3); c.stroke(); }
+      c.beginPath(); c.arc(0, 0, h * 0.3, 0, Math.PI * 2); neon(0, 0, "#7ff4ff", 6, 1.2, 0.7);
+      for (var m = 0; m < 12; m++) { var am = m / 12 * Math.PI * 2; c.beginPath(); c.moveTo(Math.cos(am) * h * 0.27, Math.sin(am) * h * 0.27); c.lineTo(Math.cos(am) * h * 0.3, Math.sin(am) * h * 0.3); neon(0, 0, "#7ff4ff", 4, 1.2, 0.7); }
       var ah = -t * 9 * v, am2 = -t * 40 * v;
-      c.lineWidth = Math.max(3, h * 0.012); c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(ah) * h * 0.15, Math.sin(ah) * h * 0.15); c.stroke();
-      c.lineWidth = Math.max(2, h * 0.007); c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(am2) * h * 0.25, Math.sin(am2) * h * 0.25); c.stroke();
+      c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(ah) * h * 0.15, Math.sin(ah) * h * 0.15); neon(0, 0, "#ff8a3d", 8, 2.5, 0.9);
+      c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(am2) * h * 0.25, Math.sin(am2) * h * 0.25); neon(0, 0, "#38e8ff", 6, 1.6, 0.9);
       c.restore();
+      // anni in neon sottile, come l'anno di Tron
+      var a2 = fase(t, T.tron + 0.15, T.vortice - 0.2), y = Math.round(anno - (anno - ARRIVO) * esci(a2));
+      var fs = Math.round(h * 0.22), sh = (Math.random() - 0.5) * 8 * k;
       c.textAlign = "center"; c.textBaseline = "middle";
-      c.font = "900 " + fs + "px 'Arial Black', Impact, Arial, sans-serif";
-      c.lineWidth = fs * 0.08; c.strokeStyle = "#1a0030"; c.strokeText(String(y), cx + sh, cy + sh);
-      c.fillStyle = "#fff"; c.fillText(String(y), cx + sh, cy + sh);
-      // se l'altro Mac non è ancora pronto, il vortice continua e lo dice in piccolo
+      c.font = "300 " + fs + "px -apple-system, 'Helvetica Neue', Arial, sans-serif";
+      c.lineWidth = 14; c.strokeStyle = "rgba(1,3,10,0.8)"; c.strokeText(String(y), cx + sh, cy + sh);
+      c.fillStyle = "rgba(1,3,10,0.85)"; c.fillText(String(y), cx + sh, cy + sh);
+      c.lineWidth = 9; c.strokeStyle = "rgba(0,200,255,0.35)"; c.strokeText(String(y), cx + sh, cy + sh);
+      c.lineWidth = 3; c.strokeStyle = "#e6fdff"; c.strokeText(String(y), cx + sh, cy + sh);
       if (t > T.vortice + 0.6 && !pronto) {
         c.font = "600 " + Math.round(h * 0.025) + "px -apple-system, 'Helvetica Neue', Arial, sans-serif";
-        c.fillStyle = "rgba(255,255,255," + (0.5 + 0.3 * Math.sin(t * 4)) + ")";
+        c.fillStyle = "rgba(191,248,255," + (0.5 + 0.3 * Math.sin(t * 4)) + ")";
         c.fillText(online ? "In attesa di " + (me === 1 ? nome2 : nome1) + "…" : "Caricamento…", cx, h * 0.9);
       }
     }
@@ -419,7 +432,16 @@
       var t = ora;
       dimensiona();
       if (tLampo < 0 && pronto && t >= T.vortice) tLampo = t;            // botto di luce solo con i due Mac pronti
-      if (t < T.tron) disegnaTron(t);
+      if (t < T.tron - 0.55) disegnaTron(t);
+      else if (t < T.tron) {
+        disegnaVortice(t);
+        if (!tr) { tr = document.createElement("canvas"); trc = tr.getContext("2d"); }
+        if (tr.width !== cv.width || tr.height !== cv.height) { tr.width = cv.width; tr.height = cv.height; }
+        var cm = c; c = trc; disegnaTron(t); c = cm;
+        var kk = fase(t, T.tron - 0.55, T.tron), mx = cv.width / 2, my = cv.height * 0.4;
+        c.save(); c.globalAlpha = 1 - kk; c.translate(mx, my); c.rotate(kk * kk * Math.PI * 0.9); c.scale(1 + kk * kk * 2.5, 1 + kk * kk * 2.5);
+        c.drawImage(tr, -mx, -my); c.restore();
+      }
       else if (tLampo < 0 || t < tLampo + 0.12) disegnaVortice(t);
       else {
         var tc = t - tLampo - 0.12;

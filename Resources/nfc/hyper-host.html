@@ -243,7 +243,8 @@
   function avvia() {
     msg.textContent = "";
     try {
-      gioco = window.NFC.crea({ seme: M.seme, p1: M.p1, p2: M.p2, scena: M.scena, modo: M.modo, cpu: M.cpu || null, difficolta: M.difficolta || 2 });
+      gioco = window.NFC.crea({ seme: M.seme, p1: M.p1, p2: M.p2, scena: M.scena, modo: M.modo, cpu: M.cpu || null, difficolta: M.difficolta || 2,
+                                scelta: M.scelta || null });
     } catch (e) { msg.textContent = "Partita non avviata: " + e.message; invia({ t: "log", m: "crea: " + e.message }); return; }
     pronto = true;
     controllaPronti();
