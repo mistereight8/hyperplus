@@ -871,7 +871,7 @@ enum NFCRifiuto {
         web.loadFileURL(dir.appendingPathComponent("hyper-rifiuto.html"), allowingReadAccessTo: dir)
         w.orderFrontRegardless()
         win = w
-        DispatchQueue.main.asyncAfter(deadline: .now() + 7.6) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 7.9) {
             win?.orderOut(nil)
             (win?.contentView as? WKWebView)?.loadHTMLString("", baseURL: nil)
             win = nil
