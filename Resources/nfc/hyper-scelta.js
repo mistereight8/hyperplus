@@ -18,7 +18,7 @@
 (function () {
   "use strict";
   var COL = 8, PRONTI = 40, RUOTA = 185;
-  var COLORI = ["#38e8ff", "#ff8a3d"], LIVELLI = ["FACILE", "NORMALE", "DIFFICILE"];
+  var COLORI = ["#6affef", "#ff9167"], LIVELLI = ["FACILE", "NORMALE", "DIFFICILE"];
 
   function crea(o) {
     var N = o.nfc, tutti = N.personaggi, quanti = tutti.length, righe = Math.ceil(quanti / COL), arene = N.scene;
@@ -103,60 +103,79 @@
     }
 
     // ================================================================== disegno (non tocca mai la logica)
-    var P = window.HyperIntro.pixel, tono = window.HyperIntro.tono, rumore = window.HyperIntro.rumore;
-    var W = 1920, H = 1080, LATO = 94, PASSO = 100, X0 = (W - COL * PASSO + (PASSO - LATO)) / 2, Y0 = 196;
+    // Grafica del gioco: ogni personaggio sta davanti al suo luogo (la sua arena); di quelli bloccati si vede l'ombra.
+    var tono = window.HyperIntro.tono, rumore = window.HyperIntro.rumore;
+    var W = 1920, H = 1080, LW = 138, LH = 136, PX = 150, PY = 146, X0 = 366, Y0 = 118, FONT = "Arial, Helvetica, sans-serif";
+    var ORO = "#ffce42", CREMA = "#fff4d8", FONDO = "#0f0e1c";
     var io = o.cpu ? 0 : (o.me || 1) - 1;                       // i lucchetti sono quelli di chi guarda
-    var ritratti = [], viste = {}, caricati = 0;
-    tutti.forEach(function (p, i) {
-      var im = new Image();
-      im.onload = function () { ritratti[i] = im; caricati++; };
-      im.src = "personaggi/" + p.id + "/ritratto.png";
-    });
-    if (!o.scena) arene.forEach(function (a) { var im = new Image(); im.onload = function () { viste[a.id] = im; }; im.src = "scene/" + a.id + "/anteprima.jpg"; });
-
+    var ritratti = [], viste = {}, grandi = {}, caricati = 0;
+    function immagine(src, fatto) { var im = new Image(); im.onload = function () { fatto(im); }; im.src = src; }
+    tutti.forEach(function (p, i) { immagine("personaggi/" + p.id + "/ritratto.png", function (im) { ritratti[i] = im; caricati++; }); });
+    arene.forEach(function (a) { immagine("scene/" + a.id + "/anteprima.jpg", function (im) { viste[a.id] = im; caricati++; }); });
+    function luogo(i) {                                         // arena di casa del personaggio
+      var n = N.luoghi && N.luoghi[i] && N.luoghi[i][0];
+      for (var j = 0; j < arene.length; j++) if (arene[j].nome === n) return arene[j];
+      return null;
+    }
+    var luoghi = tutti.map(function (p, i) { return luogo(i); });
+    function grande(i) {                                        // la stessa in formato grande, solo quando serve
+      var a = luoghi[i];
+      if (!a) return null;
+      if (!grandi[a.id]) { grandi[a.id] = "attesa"; immagine("scene/" + a.id + "/arena.jpg", function (im) { grandi[a.id] = im; }); }
+      return grandi[a.id] === "attesa" ? viste[a.id] : grandi[a.id];
+    }
     function tela(w, h) { var x = document.createElement("canvas"); x.width = w; x.height = h; return x; }
-
-    // sfondo a bassa risoluzione, come l'apertura: griglia al neon che scorre e orizzonte
-    var lo = tela(480, 270), l = lo.getContext("2d");
-    var fasce = ["#05000f", "#0a0119", "#120428", "#1c0638", "#2a0848", "#3d0b57"];
-    function sfondo(t) {
-      var oy = 172, j, x;
-      for (j = 0; j < fasce.length; j++) { l.fillStyle = fasce[j]; l.fillRect(0, j * 29, 480, 29); }
-      for (j = 0; j < 40; j++) if ((j * 7 + ((t * 3) | 0)) % 11 > 2) { l.fillStyle = j % 4 ? "#7f6cc0" : "#fff"; l.fillRect((j * 97) % 480, (j * 53) % 150, 1, 1); }
-      l.fillStyle = "#0a0016"; l.fillRect(0, oy, 480, 270 - oy);
-      l.fillStyle = "rgba(255,43,214,0.5)";
-      for (j = -14; j <= 14; j++) for (var y = oy; y < 270; y++) l.fillRect(Math.round(240 + j * 8 + j * 52 * (y - oy) / (270 - oy)), y, 1, 1);
-      for (j = 0; j < 11; j++) { var z = (j + (t * 0.8) % 1) / 11; l.fillStyle = "rgba(56,232,255," + (0.2 + z * 0.5) + ")"; l.fillRect(0, Math.round(oy + (270 - oy) * z * z), 480, 1); }
-      l.fillStyle = "#ff2bd6"; l.fillRect(0, oy, 480, 1);
-      for (x = 0; x < 2; x++) {                                 // alone dietro ai due combattenti
-        var g = l.createRadialGradient(x ? 406 : 74, 130, 4, x ? 406 : 74, 130, 90);
-        g.addColorStop(0, x ? "rgba(255,138,61,0.35)" : "rgba(56,232,255,0.35)"); g.addColorStop(1, "rgba(0,0,0,0)");
-        l.fillStyle = g; l.fillRect(x ? 316 : -16, 40, 180, 180);
-      }
+    function copri(c, im, x, y, w, h) {                         // riempie il riquadro senza deformare
+      var k = Math.max(w / im.width, h / im.height), a = w / k, b = h / k;
+      c.drawImage(im, (im.width - a) / 2, (im.height - b) / 2, a, b, x, y, w, h);
+    }
+    function testo(c, t, x, y, corpo, colore, lato, largo, dritto) {
+      c.font = (dritto ? "" : "italic ") + "900 " + corpo + "px " + FONT;
+      var m = largo ? c.measureText(t).width : 0;
+      if (m > largo) c.font = (dritto ? "" : "italic ") + "900 " + Math.max(10, Math.floor(corpo * largo / m)) + "px " + FONT;
+      c.textAlign = lato || "center"; c.textBaseline = "middle"; c.fillStyle = colore; c.fillText(t, x, y);
+    }
+    function titolone(c, t, y, corpo) { testo(c, t, W / 2 + 3, y + 4, corpo, "#a83215", "center", 1100); testo(c, t, W / 2, y, corpo, ORO, "center", 1100); }
+    function aCapo(t, max) {
+      var r = [""];
+      t.split(" ").forEach(function (p) { var u = r[r.length - 1]; if (u && (u + " " + p).length > max) r.push(p); else r[r.length - 1] = u ? u + " " + p : p; });
+      return r;
+    }
+    function lucchetto(c, x, y, k) {
+      c.strokeStyle = CREMA; c.lineWidth = 2 * k; c.beginPath(); c.arc(x, y - 2 * k, 3 * k, Math.PI, 0); c.stroke();
+      c.fillStyle = CREMA; c.fillRect(x - 5 * k, y - 2 * k, 10 * k, 7 * k); c.fillStyle = FONDO; c.fillRect(x - k, y, 2 * k, 3 * k);
     }
 
-    // griglia dei ritratti: si prepara una volta e si ridisegna solo quando arriva un'immagine nuova
-    var griglia = null, grigliaFatta = -1;
-    function lucchetto(c, x, y, k, col) {
-      c.fillStyle = "#000"; c.fillRect(x - 6 * k, y - 8 * k, 12 * k, 16 * k);
-      c.fillStyle = col;
-      c.fillRect(x - 5 * k, y - k, 10 * k, 8 * k); c.fillRect(x - 4 * k, y - 7 * k, 2 * k, 6 * k); c.fillRect(x + 2 * k, y - 7 * k, 2 * k, 6 * k); c.fillRect(x - 3 * k, y - 7 * k, 6 * k, 2 * k);
-      c.fillStyle = "#000"; c.fillRect(x - k, y + k, 2 * k, 4 * k);
-    }
+    // griglia: si prepara una volta e si rifà solo quando arriva un'immagine nuova
+    var griglia = null, grigliaFatta = -1, sagoma = tela(LW * 2, LH * 2), RIS = 2;
     function preparaGriglia() {
-      if (griglia && grigliaFatta === caricati) return;
-      if (!griglia) griglia = tela(COL * PASSO, righe * PASSO);
+      if (griglia && (grigliaFatta === caricati || (caricati < quanti + arene.length && S.tick % 20))) return;
+      if (!griglia) griglia = tela(COL * PX * RIS, righe * PY * RIS);
       grigliaFatta = caricati;
       var c = griglia.getContext("2d");
-      c.clearRect(0, 0, griglia.width, griglia.height);
+      c.setTransform(RIS, 0, 0, RIS, 0, 0);
+      c.clearRect(0, 0, COL * PX, righe * PY);
       for (var i = 0; i < quanti; i++) {
-        var x = (i % COL) * PASSO, y = ((i / COL) | 0) * PASSO, im = ritratti[i], d = N.dati[tutti[i].id];
-        c.fillStyle = "#1b1036"; c.fillRect(x, y, LATO, LATO);
-        c.save(); c.beginPath(); c.rect(x + 3, y + 3, LATO - 6, LATO - 6); c.clip();
-        c.fillStyle = (d && d.col) || "#4a3a80"; c.globalAlpha = 0.35; c.fillRect(x, y, LATO, LATO); c.globalAlpha = 1;
-        if (im) { var q = LATO / im.width; c.imageSmoothingEnabled = true; c.drawImage(im, x, y, LATO, im.height * q); }
-        if (!ammessi[io][i]) { c.fillStyle = "rgba(6,0,18,0.8)"; c.fillRect(x, y, LATO, LATO); lucchetto(c, x + LATO / 2, y + LATO / 2, 2, "#8f83b8"); }
+        var x = (i % COL) * PX, y = ((i / COL) | 0) * PY, im = ritratti[i], v = luoghi[i] && viste[luoghi[i].id], chiuso = !ammessi[io][i];
+        c.save(); c.beginPath(); c.rect(x, y, LW, LH); c.clip();
+        c.fillStyle = "#24203a"; c.fillRect(x, y, LW, LH);
+        if (v) copri(c, v, x, y, LW, LH);
+        c.fillStyle = chiuso ? "rgba(150,140,205,0.5)" : "rgba(12,8,28,0.22)"; c.fillRect(x, y, LW, LH);
+        if (im) {
+          var w = chiuso ? 112 : 197, h = w * im.height / im.width, sx = x + (LW - w) / 2;
+          if (chiuso) {                                         // l'ombra: si intuisce chi è
+            var g = sagoma.getContext("2d");
+            g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, LW * 2, LH * 2);
+            g.setTransform(2, 0, 0, 2, 0, 0); g.drawImage(im, (LW - w) / 2, 4, w, h);
+            g.globalCompositeOperation = "source-atop"; g.fillStyle = "#0b0818"; g.fillRect(0, 0, LW, LH);
+            c.drawImage(sagoma, x, y, LW, LH);
+          } else c.drawImage(im, sx, y + 2, w, h);
+        }
+        c.fillStyle = "rgba(10,8,21,0.92)"; c.fillRect(x, y + LH - 32, LW, 32);
+        testo(c, tutti[i].nome.toUpperCase(), x + LW / 2, y + LH - 15, 16, chiuso ? "#a7a1c4" : CREMA, "center", LW - 10);
+        if (chiuso) lucchetto(c, x + LW - 17, y + 17, 1.7);
         c.restore();
+        c.strokeStyle = chiuso ? "#4a4468" : "#8d7650"; c.lineWidth = 2; c.strokeRect(x + 1, y + 1, LW - 2, LH - 2);
       }
     }
 
@@ -180,41 +199,42 @@
       try { N.figura(t, s, due[i], i); } catch (e) { /* senza figura */ }
       t.restore();
       if (nero) {
-        t.setTransform(1, 0, 0, 1, 0, 0); t.globalCompositeOperation = "source-atop"; t.fillStyle = "#160a2e"; t.fillRect(0, 0, 900, 800);
+        t.setTransform(1, 0, 0, 1, 0, 0); t.globalCompositeOperation = "source-atop"; t.fillStyle = "#0b0818"; t.fillRect(0, 0, 900, 800);
         c.drawImage(ombra, x - 450, y - 760);
       }
     }
 
-    function adatta(testo, voluto, largo) { return Math.max(2, Math.min(voluto, Math.floor(largo / Math.max(1, testo.length * 6)))); }
-    function aCapo(testo, max) {
-      var r = [""];
-      testo.split(" ").forEach(function (p) { var u = r[r.length - 1]; if (u && (u + " " + p).length > max) r.push(p); else r[r.length - 1] = u ? u + " " + p : p; });
-      return r;
+    function fascia(c, i, largo) {                              // luogo del personaggio, sfumato verso il centro
+      var im = grande(S.c[i]), x = i ? W - largo : 0, chiuso = bloccato(i);
+      if (im) copri(c, im, x, 0, largo, H);
+      c.fillStyle = chiuso ? "rgba(34,28,70,0.45)" : "rgba(12,8,28,0.15)"; c.fillRect(x, 0, largo, H);
+      var g = c.createLinearGradient(i ? W - largo : largo, 0, i ? W - largo * 0.45 : largo * 0.45, 0);
+      g.addColorStop(0, "rgba(15,14,28,1)"); g.addColorStop(1, "rgba(15,14,28,0)");
+      c.fillStyle = g; c.fillRect(x - 2, 0, largo + 4, H);
+      g = c.createLinearGradient(0, 640, 0, H); g.addColorStop(0, "rgba(15,14,28,0)"); g.addColorStop(0.5, "rgba(15,14,28,0.92)");
+      c.fillStyle = g; c.fillRect(x, 640, largo, H - 640);
+      g = c.createLinearGradient(0, 0, 0, 200); g.addColorStop(0, "rgba(15,14,28,0.9)"); g.addColorStop(1, "rgba(15,14,28,0)");
+      c.fillStyle = g; c.fillRect(x, 0, largo, 200);
     }
-    function cornice(c, i, colore, spesso, dentro) {
-      var x = X0 + (i % COL) * PASSO + dentro, y = Y0 + ((i / COL) | 0) * PASSO + dentro, w = LATO - dentro * 2;
-      c.fillStyle = colore;
-      c.fillRect(x - spesso, y - spesso, w + spesso * 2, spesso); c.fillRect(x - spesso, y + w, w + spesso * 2, spesso);
-      c.fillRect(x - spesso, y, spesso, w); c.fillRect(x + w, y, spesso, w);
-    }
-    function lato(c, i) {                                       // colonna di un giocatore: figura, nome, mosse
-      var cx = i ? W - 285 : 285, p = tutti[S.c[i]], d = N.dati[p.id], col = COLORI[i], chiuso = !ammessi[i][S.c[i]] && !(i && o.fisso2);
-      var attivo = !(o.cpu && i === 1 && !S.ok[0] && !o.fisso2);
-      var nome = (i ? "2P " : "1P ") + String((o.nomi && o.nomi[i]) || ""), scossa = S.no[i] ? ((S.no[i] >> 1) % 2 ? 10 : -10) : 0;
-      if (!attivo) c.globalAlpha = 0.25;
-      P.scriviOmbra(c, nome, cx, 128, adatta(nome, 5, 480), col, "#000", "centro");
-      figura(c, i, cx + scossa, 742, 1.08, !!S.ok[i] && !chiuso, chiuso);
-      c.fillStyle = "rgba(5,0,18,0.82)"; c.fillRect(cx - 262, 776, 524, 196);
-      c.fillStyle = col; c.fillRect(cx - 262, 776, 524, 4);
-      var t = p.nome, k = adatta(t, 5, 500);
-      P.scriviOmbra(c, t, cx, 796 + (5 - k) * 3, k, "#fff", "#000", "centro");
-      if (chiuso) P.scrivi(c, "BLOCCATO", cx, 868, 5, "#ff3d6e", "centro");
-      else if (d && d.mosse) [["SPEC", 2], ["GIU+SPEC", 3], ["SUPER", 4]].forEach(function (m, j) {
-        P.scrivi(c, m[0], cx - 246, 852 + j * 38, 3, col);
-        var tm = d.mosse[m[1]].nome;
-        P.scrivi(c, tm, cx + 246, 852 + j * 38, adatta(tm, 3, 330), "#fff", "destra");
+    function bloccato(i) { return !ammessi[i][S.c[i]] && !(i && o.fisso2); }
+    function lato(c, i) {                                       // colonna di un giocatore: luogo, figura, nome, mosse
+      var cx = i ? W - 178 : 178, n = S.c[i], p = tutti[n], d = N.dati[p.id], col = COLORI[i], chiuso = bloccato(i);
+      var attivo = !(o.cpu && i === 1 && !S.ok[0] && !o.fisso2), scossa = S.no[i] ? ((S.no[i] >> 1) % 2 ? 10 : -10) : 0;
+      if (!attivo) c.globalAlpha = 0.3;
+      testo(c, i ? "2P" : "1P", cx, 62, 62, col, "center");
+      testo(c, String((o.nomi && o.nomi[i]) || ""), cx, 118, 32, CREMA, "center", 330);
+      figura(c, i, cx + scossa, 740, 0.92, !!S.ok[i] && !chiuso, chiuso);
+      if (S.ok[i] && !(i && o.fisso2 && !S.ok[0])) testo(c, "PRONTO!", cx, 716, 54, Math.floor(S.tick / 8) % 2 ? ORO : "#fff", "center");
+      // targa inclinata come nel menu del gioco
+      c.save(); c.translate(cx, 0); c.transform(1, 0, -0.12, 1, 95, 0);
+      c.fillStyle = "rgba(16,16,30,0.96)"; c.fillRect(-165, 768, 330, 70); c.fillStyle = col; c.fillRect(-165, 836, 330, 6); c.restore();
+      testo(c, p.nome.toUpperCase(), cx, 804, 32, "#fff", "center", 285);
+      testo(c, N.luoghi && N.luoghi[n] ? N.luoghi[n][0] : "", cx, 868, 21, col, "center", 320);
+      if (chiuso) testo(c, "BLOCCATO", cx, 920, 32, "#ff6b5e", "center");
+      else if (d && d.mosse) [["L", 2], ["GIÙ + L", 3], ["SUPER", 4]].forEach(function (m, j) {
+        testo(c, m[0], cx - 160, 908 + j * 32, 18, col, "left");
+        testo(c, d.mosse[m[1]].nome, cx + 160, 908 + j * 32, 20, CREMA, "right", 225);
       });
-      if (S.ok[i] && !(i && o.fisso2 && !S.ok[0])) P.scriviOmbra(c, "PRONTO!", cx, 690, 8, Math.floor(S.tick / 8) % 2 ? "#fff36b" : "#fff", "#14002e", "centro");
       c.globalAlpha = 1;
     }
 
@@ -237,75 +257,72 @@
       }
       prima = ora;
     }
-
+    function comandi(c, righe) {
+      righe.forEach(function (r, j) { testo(c, r, W / 2, H - 42 + j * 28 - (righe.length - 1) * 14, 20, j ? "#a9a3c6" : ORO, "center", 1240); });
+    }
     function disegna(cv) {
       var r = Math.min(2, window.devicePixelRatio || 1), w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r);
       if (w && h && (cv.width !== w || cv.height !== h)) { cv.width = w; cv.height = h; }
-      var c = cv.getContext("2d"), z = Math.min(cv.width / W, cv.height / H), t = S.tick / 60, i;
+      var c = cv.getContext("2d"), z = Math.min(cv.width / W, cv.height / H), i;
       c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
       c.fillStyle = "#000"; c.fillRect(0, 0, cv.width, cv.height);
       c.save();
       c.setTransform(z, 0, 0, z, (cv.width - W * z) / 2, (cv.height - H * z) / 2);
       c.beginPath(); c.rect(0, 0, W, H); c.clip();
-      sfondo(t);
-      c.imageSmoothingEnabled = false; c.drawImage(lo, 0, 0, W, H); c.imageSmoothingEnabled = true;
-      if (S.fase !== 1) { c.fillStyle = "rgba(5,0,18,0.8)"; c.fillRect(0, 984, W, 96); }
-      lato(c, 0); lato(c, 1);
+      c.imageSmoothingEnabled = true;
+      c.fillStyle = FONDO; c.fillRect(0, 0, W, H);
+      fascia(c, 0, 760); fascia(c, 1, 760);
 
       var vista = -1;
       if (S.fase === 0) {
-        var titolo = o.cpu && S.ok[0] && !o.fisso2 ? "SCEGLI L'AVVERSARIO" : "SCEGLI IL COMBATTENTE";
-        P.scriviOmbra(c, titolo, W / 2, 40, 7, "#fff36b", "#ff2d95", "centro");
+        lato(c, 0); lato(c, 1);
+        titolone(c, o.cpu && S.ok[0] && !o.fisso2 ? "SCEGLI L’AVVERSARIO" : "SCEGLI LA TUA NUTRIA", 62, 50);
         if (o.tempo) {
           var sec = Math.ceil(S.tempo / 60);
-          P.scriviOmbra(c, (sec < 10 ? "0" : "") + sec, W / 2, 110, 9, sec <= 5 && Math.floor(S.tick / 10) % 2 ? "#ff3d3d" : "#fff", "#14002e", "centro");
-        } else P.scrivi(c, o.fisso2 ? "LIVELLO BONUS DEL PLOTTER" : "ALLENAMENTO", W / 2, 122, 4, "#c9a8ff", "centro");
+          testo(c, (sec < 10 ? "0" : "") + sec, 1500, 62, 64, sec <= 5 && Math.floor(S.tick / 10) % 2 ? "#ff5a48" : "#fff", "center");
+        }
         preparaGriglia();
-        c.drawImage(griglia, X0, Y0);
+        c.drawImage(griglia, X0, Y0, COL * PX, righe * PY);
         // cursori: se sono sulla stessa casella il secondo sta dentro il primo
-        var stessa = S.c[0] === S.c[1];
         for (i = 1; i >= 0; i--) {
           if (i === 1 && (o.fisso2 || (o.cpu && !S.ok[0]))) continue;
-          var acceso = S.ok[i] || Math.floor(S.tick / 8) % 2, dentro = stessa && i === 1 ? 9 : 0;
-          cornice(c, S.c[i], acceso ? COLORI[i] : "#fff", 7, dentro);
-          var ex = X0 + (S.c[i] % COL) * PASSO + (i ? LATO - 34 : 0), ey = Y0 + ((S.c[i] / COL) | 0) * PASSO + (i ? LATO - 22 : 0);
-          c.fillStyle = COLORI[i]; c.fillRect(ex, ey, 34, 22); P.scrivi(c, i ? "2P" : "1P", ex + 17, ey + 4, 2, "#14002e", "centro");
+          var dentro = i === 1 && S.c[0] === S.c[1] ? 8 : 0, x = X0 + (S.c[i] % COL) * PX, y = Y0 + ((S.c[i] / COL) | 0) * PY;
+          c.strokeStyle = S.ok[i] || Math.floor(S.tick / 8) % 2 ? COLORI[i] : "#fff"; c.lineWidth = 7;
+          c.strokeRect(x + dentro, y + dentro, LW - dentro * 2, LH - dentro * 2);
+          c.fillStyle = COLORI[i]; c.fillRect(i ? x + LW - 42 : x, y + (i ? LH - 58 : 0), 42, 26);
+          testo(c, i ? "2P" : "1P", (i ? x + LW - 42 : x) + 21, y + (i ? LH - 58 : 0) + 14, 20, FONDO, "center");
         }
-        // come si sblocca il personaggio sotto il proprio cursore, e tasti
-        var mio = o.cpu ? (S.ok[0] ? 1 : 0) : io, sotto = tutti[S.c[mio]].id;
-        if (!ammessi[mio][S.c[mio]]) aCapo("SI SBLOCCA COSI': " + ((o.come && o.come[sotto]) || "sfidando i colleghi"), 44).slice(0, 3).forEach(function (riga, j) {
-          P.scriviOmbra(c, riga, W / 2, 826 + j * 30, 3, "#ffb347", "#000", "centro");
-        });
-        P.scrivi(c, "FRECCE MUOVI    J O INVIO CONFERMA    L A CASO    SPAZIO INDIETRO", W / 2, 1002, 3, "#c9bfff", "centro");
-        P.scrivi(c, "IN COMBATTIMENTO: J PUGNO    K CALCIO    L SPECIALE    SPAZIO PARATA", W / 2, 1040, 3, "#8f83d0", "centro");
+        // come si sblocca il personaggio sotto il proprio cursore, altrimenti i tasti
+        var mio = o.cpu ? (S.ok[0] ? 1 : 0) : io, sotto = tutti[S.c[mio]];
+        if (!ammessi[mio][S.c[mio]]) comandi(c, [sotto.nome.toUpperCase() + " SI SBLOCCA COSÌ", (o.come && o.come[sotto.id]) || "sfidando i colleghi"]);
+        else comandi(c, ["FRECCE muovi   •   J o INVIO conferma   •   L a caso   •   SPAZIO indietro", "In combattimento:  J pugno   •   K calcio   •   L speciale   •   SPAZIO parata"]);
       } else if (S.fase === 3) {
-        P.scriviOmbra(c, "LIVELLO DELLA CPU", W / 2, 40, 7, "#fff36b", "#ff2d95", "centro");
+        lato(c, 0); lato(c, 1);
+        titolone(c, "LIVELLO DELLA CPU", 200, 64);
         for (i = 0; i < 3; i++) {
-          var qui = S.liv === i + 1, yb = 300 + i * 130, tinta = ["#39ff6a", "#fff36b", "#ff3d3d"][i];
-          c.fillStyle = qui ? tinta : "rgba(20,8,44,0.9)"; c.fillRect(W / 2 - 330, yb, 660, 100);
-          c.fillStyle = qui && Math.floor(S.tick / 8) % 2 ? "#fff" : tinta;
-          c.fillRect(W / 2 - 330, yb, 660, 5); c.fillRect(W / 2 - 330, yb + 95, 660, 5); c.fillRect(W / 2 - 330, yb, 5, 100); c.fillRect(W / 2 + 325, yb, 5, 100);
-          P.scrivi(c, LIVELLI[i], W / 2, yb + 27, 7, qui ? "#14002e" : tinta, "centro");
+          var qui = S.liv === i + 1, yb = 320 + i * 126, tinta = ["#7df08c", ORO, "#ff6b5e"][i];
+          c.save(); c.transform(1, 0, -0.12, 1, W / 2 + 6, yb);
+          c.fillStyle = qui ? tinta : "rgba(16,16,30,0.94)"; c.fillRect(-290, 0, 580, 100);
+          c.fillStyle = qui ? "#fff" : tinta; c.fillRect(-290, 94, 580, 6); c.restore();
+          testo(c, LIVELLI[i], W / 2, yb + 50, 48, qui ? "#191020" : CREMA, "center");
         }
         var premio = o.cpu && !o.fisso2 && indice("nfc32") >= 0 && !ammessi[0][indice("nfc32")] && o.come && o.come.nfc32;
-        if (premio) aCapo("CICCIO NEGA: " + premio, 44).slice(0, 3).forEach(function (riga, j) { P.scriviOmbra(c, riga, W / 2, 720 + j * 30, 3, "#ffb347", "#000", "centro"); });
-        P.scrivi(c, "FRECCE CAMBIA    J O INVIO CONFERMA    SPAZIO INDIETRO", W / 2, 1020, 3, "#c9bfff", "centro");
+        if (premio) aCapo("Ciccio Nèga: " + premio, 60).forEach(function (riga, j) { testo(c, riga, W / 2, 742 + j * 34, 26, ORO, "center", 900); });
+        comandi(c, ["FRECCE cambia   •   J o INVIO conferma   •   SPAZIO indietro"]);
       } else {
         // ruota delle arene: rallenta e si ferma su quella estratta
         var a = o.scena ? null : arene[S.arena], giri = 30, q = Math.min(1, S.att / 140), pos = Math.floor(giri * (1 - Math.pow(1 - q, 3)) + 0.0001);
-        P.scriviOmbra(c, "ARENA", W / 2, 40, 7, "#fff36b", "#ff2d95", "centro");
+        lato(c, 0); lato(c, 1);
+        titolone(c, "ARENA", 130, 72);
         if (a) {
           vista = (S.arena - giri + pos + arene.length * 2) % arene.length;
-          var v = arene[vista], im = viste[v.id], fermo = pos >= giri, x = 540, y = 210, ww = 840, hh = 472;
-          c.fillStyle = fermo && Math.floor(S.tick / 6) % 2 ? "#fff36b" : "#ff2d95"; c.fillRect(x - 8, y - 8, ww + 16, hh + 16);
-          c.fillStyle = "#0b0420"; c.fillRect(x, y, ww, hh);
-          if (im) c.drawImage(im, x, y, ww, hh);
-          P.scriviOmbra(c, v.nome, W / 2, 716, adatta(v.nome, 6, 820), "#fff", "#14002e", "centro");
+          var v = arene[vista], im = viste[v.id], fermo = pos >= giri;
+          c.fillStyle = fermo && Math.floor(S.tick / 6) % 2 ? "#fff" : ORO; c.fillRect(472, 222, 976, 552);
+          c.fillStyle = "#0b0420"; c.fillRect(480, 230, 960, 536);
+          if (im) c.drawImage(im, 480, 230, 960, 536);
+          testo(c, v.nome.toUpperCase(), W / 2, 836, 52, CREMA, "center", 940);
         }
       }
-      // righe leggere da sala giochi
-      c.fillStyle = "rgba(0,0,0,0.12)";
-      for (i = 0; i < H; i += 6) c.fillRect(0, i, W, 2);
       c.restore();
       suoni(vista);
     }

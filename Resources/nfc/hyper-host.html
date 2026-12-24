@@ -320,8 +320,9 @@
 
   // --------------------------------------------------------------- qualità: si adatta al Mac
   // più di 2560x1440 punti non si vedono meglio (la grafica è a risoluzione minore); se il Mac non regge i 50
-  // fotogrammi al secondo la risoluzione scende da sola, un gradino alla volta
-  var dprVero = window.devicePixelRatio || 1, qualita = 1, tempi = [], ultimoGiro = 0;
+  // fotogrammi al secondo la risoluzione scende da sola, un gradino alla volta; se non serve (il collo di bottiglia è
+  // altrove) si torna indietro e si resta lì: inutile sgranare la grafica per niente
+  var dprVero = window.devicePixelRatio || 1, qualita = 1, tempi = [], ultimoGiro = 0, tempoPrima = 0, basta = false;
   function imposta() {
     var area = Math.max(1, cv.clientWidth * cv.clientHeight), r = Math.min(dprVero, 2, Math.sqrt(3700000 / area)) * qualita;
     try { window.devicePixelRatio = Math.max(0.4, Math.round(r * 100) / 100); } catch (e) { /* resta quella dello schermo */ }
@@ -333,8 +334,13 @@
     tempi.push(d);
     if (tempi.length < 90) return;
     tempi.sort(function (a, b) { return a - b; });
-    if (tempi[45] > 21 && qualita > 0.45) { qualita *= 0.75; imposta(); invia({ t: "log", m: "qualità ridotta a " + qualita.toFixed(2) + " (" + tempi[45].toFixed(0) + " ms a fotogramma)" }); }
+    var medio = tempi[45], nota = "";
     tempi = [];
+    if (tempoPrima && medio > tempoPrima * 0.85) { qualita /= 0.75; basta = true; nota = "ridurre non serve, qualità di nuovo a "; }
+    else if (!basta && medio > 21 && qualita > 0.6) { tempoPrima = medio; qualita *= 0.75; nota = "qualità ridotta a "; }
+    else tempoPrima = 0;
+    if (basta) tempoPrima = 0;
+    if (nota) { imposta(); invia({ t: "log", m: nota + qualita.toFixed(2) + " (" + medio.toFixed(0) + " ms a fotogramma)" }); }
   }
 
   // --------------------------------------------------------------- ciclo: logica a 60 passi al secondo, disegno a ogni fotogramma
