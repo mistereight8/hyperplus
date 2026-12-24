@@ -52,6 +52,17 @@
       x += 6 * k;
     }
   }
+  function celle(s, x, y, k, allinea) {          // posizioni dei "pixel" di una scritta
+    s = pulisci(s);
+    if (allinea === "centro") x -= larghezza(s, k) / 2;
+    var out = [];
+    for (var i = 0; i < s.length; i++) {
+      var g = G[s[i]] || G[" "];
+      for (var p = 0; p < 35; p++) if (g[p] === "#") out.push([Math.round(x + (p % 5) * k), Math.round(y + ((p / 5) | 0) * k), i, p]);
+      x += 6 * k;
+    }
+    return out;
+  }
   function scriviOmbra(c, s, x, y, k, col, ombra, allinea) { scrivi(c, s, x + k, y + k, k, ombra, allinea); scrivi(c, s, x, y, k, col, allinea); }
 
   // ------------------------------------------------------------------ suoni sintetizzati (facoltativi)
@@ -96,7 +107,11 @@
       tono(2100, 0.5, "sine", 0.04, 1.1); tono(1200, 0.3, "square", 0.025, 1.65, 2400); rumore(0.7, 0.04, 1.95, 2600);
     },
     via: function () { tono(523, 0.12, "square", 0.07); tono(659, 0.12, "square", 0.07, 0.12); tono(784, 0.12, "square", 0.07, 0.24); tono(1046, 0.5, "square", 0.08, 0.36); },
-    spegni: function () { tono(1500, 0.35, "sine", 0.05, 0, 40); }
+    sangue: function () {
+      tono(70, 0.6, "sine", 0.22, 0, 32); rumore(0.45, 0.12, 0, 320);
+      for (var i = 0; i < 7; i++) rumore(0.06, 0.07, 0.12 + i * 0.07 + Math.random() * 0.04, 1200 + Math.random() * 2400);
+      rumore(0.9, 0.05, 0.35, 180);
+    }
   };
 
   // ------------------------------------------------------------------ utilità
@@ -387,8 +402,66 @@
         l.fillStyle = "rgba(10,0,24,0.88)"; l.fillRect(0, 112 - 22 * aperta, W, 44 * aperta);     // fascia da cabinato
         l.fillStyle = "#ff2d95"; l.fillRect(0, 112 - 22 * aperta, W, 2); l.fillRect(0, 110 + 22 * aperta, W, 2);
         if (kv < 0.5) scriviOmbra(l, "PRONTI?", W / 2, 98, 4, "#fff", "#14002e", "centro");
-        else if (Math.floor(t * 10) % 2 === 0 || kv > 0.9) scriviOmbra(l, "COMBATTETE!", W / 2, 98, 4, "#fff36b", "#ff2d95", "centro");
+        else if (kv < SANGUE) { if (Math.floor(t * 10) % 2 === 0 || kv > 0.9) scriviOmbra(l, "COMBATTETE!", W / 2, 98, 4, "#fff36b", "#ff2d95", "centro"); }
+        else sangue(kv - SANGUE);
       }
+    }
+
+    // ---------------- la scritta diventa sangue: cola, si sgretola, lo schermo va al nero
+    var SANGUE = 1.35, DURATA_SANGUE = 1.9, pezzi = null, gocce = null, schizzi = null;
+    function preparaSangue() {
+      var K = 4, cel = celle("COMBATTETE!", W / 2, 98, K, "centro"), mappa = {};
+      for (var i = 0; i < cel.length; i++) mappa[cel[i][0] + "," + cel[i][1]] = 1;
+      pezzi = []; gocce = []; schizzi = [];
+      for (i = 0; i < cel.length; i++) {
+        var x = cel[i][0], y = cel[i][1];
+        pezzi.push({ x: x, y: y, via: 0.45 + (x - 90) / 300 * 0.45 + Math.random() * 0.2,      // si stacca da sinistra a destra
+          vx: (Math.random() - 0.5) * 60, vy: -20 - Math.random() * 70, r: Math.random() });
+        if (!mappa[x + "," + (y + K)] && Math.random() < 0.55)                            // sotto non c'è altro: cola
+          gocce.push({ x: x + 1 + Math.floor(Math.random() * 2), y: y + K, da: Math.random() * 0.3, v: 26 + Math.random() * 60, max: 18 + Math.random() * 90, w: Math.random() < 0.35 ? 2 : 1 });
+      }
+      for (i = 0; i < 46; i++) {                                                            // schizzi
+        var p = cel[Math.floor(Math.random() * cel.length)];
+        schizzi.push({ x: p[0], y: p[1], vx: (Math.random() - 0.5) * 420, vy: -60 - Math.random() * 220, da: 0.4 + Math.random() * 0.35, s: Math.random() < 0.3 ? 2 : 1 });
+      }
+    }
+    function sangue(k) {
+      if (!pezzi) preparaSangue();
+      if (k > 0.05) suona("sangue");
+      var G2 = 620;
+      // la scena sparisce nel buio
+      l.fillStyle = "rgba(0,0,0," + (0.93 * fase(k, 0.15, 0.9)) + ")"; l.fillRect(0, 0, W, H);
+      if (k < 0.12) { l.fillStyle = "rgba(255,0,20," + (0.35 * (1 - k / 0.12)) + ")"; l.fillRect(0, 0, W, H); }   // lampo rosso
+      var rosso = fase(k, 0, 0.3);
+      // colate (attaccate alle lettere finché non si staccano)
+      for (var i = 0; i < gocce.length; i++) {
+        var g = gocce[i], dt = k - g.da; if (dt <= 0) continue;
+        var len = Math.min(g.max, g.v * Math.pow(dt, 1.25));
+        l.fillStyle = "#7a000c"; l.fillRect(g.x, g.y, g.w, Math.round(len));
+        l.fillStyle = "#c4001a"; l.fillRect(g.x - (g.w > 1 ? 0 : 0), g.y + Math.round(len), g.w + 1, 2);
+      }
+      // pezzi delle lettere
+      for (i = 0; i < pezzi.length; i++) {
+        var p = pezzi[i], x = p.x, y = p.y, a = 1;
+        var col = rosso < 1 ? (rosso < 0.5 ? "#ff6a3d" : "#e0001e") : (p.r < 0.25 ? "#ff2a3a" : p.r < 0.7 ? "#b00012" : "#7a000c");
+        if (k > p.via) {
+          var d = k - p.via;
+          x += p.vx * d; y += p.vy * d + 0.5 * G2 * d * d;
+          a = Math.max(0, 1 - d / 1.1);
+          if (y > H) continue;
+        }
+        l.globalAlpha = a; l.fillStyle = col; l.fillRect(Math.round(x), Math.round(y), 4, 4);
+        if (k <= p.via) { l.fillStyle = "rgba(255,255,255,0.25)"; l.fillRect(Math.round(x), Math.round(y), 1, 1); }
+      }
+      l.globalAlpha = 1;
+      for (i = 0; i < schizzi.length; i++) {
+        var sz = schizzi[i], ds = k - sz.da; if (ds <= 0) continue;
+        var sx = sz.x + sz.vx * ds, sy = sz.y + sz.vy * ds + 0.5 * G2 * ds * ds;
+        if (sy > H) continue;
+        l.fillStyle = ds < 0.15 ? "#ff2a3a" : "#9a0010"; l.fillRect(Math.round(sx), Math.round(sy), sz.s, sz.s);
+      }
+      // ultimo istante: nero pieno
+      if (k > DURATA_SANGUE - 0.35) { l.fillStyle = "rgba(0,0,0," + fase(k, DURATA_SANGUE - 0.35, DURATA_SANGUE) + ")"; l.fillRect(0, 0, W, H); }
     }
 
     // ---------------- effetto tubo catodico e spegnimento
@@ -424,11 +497,9 @@
       else {
         if (t < T.lampo + 0.05) suona("lampo");
         if (t < T.titolo) disegnaTitolo(t); else disegnaVS(t);
-        var sp = tVia > 0 ? t - tVia - 1.6 : -1;
-        if (sp > 0) suona("spegni");
-        mostraLo(sp > 0 ? sp : 0);
+        mostraLo(0);
         if (t < T.lampo + 0.35) { c.fillStyle = "rgba(255,255,255," + (1 - fase(t, T.vortice, T.lampo + 0.35)) + ")"; c.fillRect(0, 0, cv.width, cv.height); }
-        if (sp > 1.0) { finito = true; c.clearRect(0, 0, cv.width, cv.height); if (o.fine) o.fine(); return; }
+        if (tVia > 0 && t - tVia > SANGUE + DURATA_SANGUE) { finito = true; c.fillStyle = "#000"; c.fillRect(0, 0, cv.width, cv.height); if (o.fine) o.fine(); return; }
       }
       requestAnimationFrame(giro);
     }
