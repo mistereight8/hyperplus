@@ -150,15 +150,15 @@
 
     // ---------------- 1: Tron, nell'anno di oggi
     // percorso laterale delle due moto (curve a 90 gradi), in unità di mondo; si incontrano al centro alla fine
-    var CURVE1 = [[0, -5], [0.75, -5], [0.9, -2], [1.55, -2], [1.7, -3.6], [2.25, -3.6], [2.75, 0]];
-    var CURVE2 = [[0, 5], [0.55, 5], [0.7, 2.6], [1.35, 2.6], [1.5, 4.2], [2.1, 4.2], [2.75, 0]];
+    var CURVE1 = [[0, -3.4], [0.75, -3.4], [0.85, -1.2], [1.55, -1.2], [1.65, -2.6], [2.25, -2.6], [2.75, 0]];
+    var CURVE2 = [[0, 3.4], [0.55, 3.4], [0.65, 1.7], [1.35, 1.7], [1.45, 3.0], [2.1, 3.0], [2.75, 0]];
     function lato(cur, t) {
       if (t <= cur[0][0]) return cur[0][1];
       for (var j = 1; j < cur.length; j++) if (t <= cur[j][0]) { var a = cur[j - 1], b = cur[j]; return a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]); }
       return cur[cur.length - 1][1];
     }
     function disegnaTron(t) {
-      var w = cv.width, h = cv.height, cx = w / 2, oriz = h * 0.42, f = h * 0.9, camH = 1.6, vel = 9;
+      var w = cv.width, h = cv.height, cx = w / 2, oriz = h * 0.36, f = h * 1.25, camH = 2.4, vel = 9, AV = 4.2;
       suona("tron");
       if ((t > 0.75 && t < 0.8) || (t > 1.55 && t < 1.6)) suona("curva");
       c.fillStyle = "#01030a"; c.fillRect(0, 0, w, h);
@@ -169,24 +169,33 @@
       function px(X, Z) { var z = Z - zc; return z <= 0.2 ? null : [cx + X / z * f * 0.5, oriz + camH / z * f * 0.5, z]; }
       // pavimento a griglia
       c.lineWidth = 1;
-      for (var gx = -24; gx <= 24; gx += 2) {
-        var a = px(gx, zc + 0.6), b = px(gx, zc + 80);
-        c.strokeStyle = "rgba(0,200,255,0.28)"; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
+      c.globalCompositeOperation = "lighter";
+      for (var gx = -30; gx <= 30; gx += 1.5) {
+        var a = px(gx, zc + 0.6), b = px(gx, zc + 90);
+        c.strokeStyle = "rgba(0,170,255,0.18)"; c.lineWidth = 4; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
+        c.strokeStyle = "rgba(90,220,255,0.55)"; c.lineWidth = 1; c.stroke();
       }
-      var primo = Math.ceil(zc / 2) * 2;
-      for (var gz = primo; gz < zc + 80; gz += 2) {
-        var p = px(-24, gz), q = px(24, gz); if (!p) continue;
-        var al = Math.max(0.05, 0.5 - (gz - zc) / 90);
-        c.strokeStyle = "rgba(0,200,255," + al + ")"; c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke();
+      var primo = Math.ceil(zc / 1.5) * 1.5;
+      for (var gz = primo; gz < zc + 90; gz += 1.5) {
+        var p = px(-30, gz), q = px(30, gz); if (!p) continue;
+        var al = Math.max(0.04, 0.75 - (gz - zc) / 60);
+        c.strokeStyle = "rgba(0,170,255," + (al * 0.3) + ")"; c.lineWidth = 4; c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke();
+        c.strokeStyle = "rgba(90,220,255," + al + ")"; c.lineWidth = 1; c.stroke();
       }
+      c.globalCompositeOperation = "source-over";
+      // montagne al neon all'orizzonte
+      c.strokeStyle = "rgba(0,220,255,0.8)"; c.lineWidth = 2; c.beginPath();
+      var mt = [0, 0, 0.06, -0.05, 0.11, -0.02, 0.18, -0.09, 0.26, -0.03, 0.33, -0.07, 0.4, -0.01, 0.6, -0.01, 0.67, -0.08, 0.74, -0.03, 0.82, -0.1, 0.89, -0.04, 0.95, -0.06, 1, 0];
+      for (var mi = 0; mi < mt.length; mi += 2) { var mx = mt[mi] * w, my = oriz + mt[mi + 1] * h; if (mi) c.lineTo(mx, my); else c.moveTo(mx, my); }
+      c.stroke();
       c.fillStyle = "rgba(0,220,255,0.9)"; c.fillRect(0, oriz - 1, w, 2);               // orizzonte
       // scie (muri di luce) e moto
       function moto(cur, colore, chiaro, nome) {
         var pts = [], tt;
-        for (tt = Math.max(0, t - 2.2); tt <= t; tt += 0.02) { var P = px(lato(cur, tt), tt * vel + 6); if (P) pts.push(P); }
-        var testa = px(lato(cur, t), t * vel + 6); if (testa) pts.push(testa);
+        for (tt = Math.max(0, t - 2.2); tt <= t; tt += 0.02) { var P = px(lato(cur, tt), tt * vel + AV); if (P) pts.push(P); }
+        var testa = px(lato(cur, t), t * vel + AV); if (testa) pts.push(testa);
         if (pts.length < 2) return;
-        var hW = 0.9;                                              // altezza del muro
+        var hW = 0.75;                                             // altezza del muro
         c.globalCompositeOperation = "lighter";
         c.fillStyle = colore.replace("A", "0.22");
         c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
@@ -197,7 +206,7 @@
         c.beginPath(); for (j = 0; j < pts.length; j++) { var y = pts[j][1] - hW / pts[j][2] * f * 0.5; if (j) c.lineTo(pts[j][0], y); else c.moveTo(pts[j][0], y); } c.stroke();
         c.strokeStyle = chiaro; c.lineWidth = 2; c.stroke();
         // la moto: punta luminosa
-        var hd = pts[pts.length - 1], s = Math.max(3, 1.1 / hd[2] * f * 0.5);
+        var hd = pts[pts.length - 1], s = Math.max(4, 0.7 / hd[2] * f * 0.5);
         var g = c.createRadialGradient(hd[0], hd[1] - s * 0.5, 0, hd[0], hd[1] - s * 0.5, s * 3);
         g.addColorStop(0, "#fff"); g.addColorStop(0.3, chiaro); g.addColorStop(1, "rgba(0,0,0,0)");
         c.fillStyle = g; c.beginPath(); c.arc(hd[0], hd[1] - s * 0.5, s * 3, 0, Math.PI * 2); c.fill();
@@ -217,7 +226,7 @@
       var k = fase(t, 2.7, T.tron);
       if (k > 0) {
         suona("incontro");
-        var P0 = px(0, t * vel + 6) || [cx, oriz + 20], r = k * k * Math.max(w, h) * 0.9;
+        var P0 = px(0, t * vel + AV) || [cx, oriz + 20], r = k * k * Math.max(w, h) * 0.9;
         c.globalCompositeOperation = "lighter";
         var gg = c.createRadialGradient(P0[0], P0[1], 0, P0[0], P0[1], Math.max(4, r));
         gg.addColorStop(0, "rgba(255,255,255,1)"); gg.addColorStop(0.5, "rgba(180,120,255," + (0.6 * k) + ")"); gg.addColorStop(1, "rgba(0,0,0,0)");
@@ -321,6 +330,7 @@
       if (tc < SANGUE_DA) { if (tc > 0.12 && (Math.floor(tc * 10) % 2 === 0 || tc > 0.55)) scriviOmbra(l, "COMBATTETE!", W / 2, 98, 4, "#fff36b", "#ff2d95", "centro"); }
       else sangue(tc - SANGUE_DA);
     }
+    var pezzi = null, gocce = null, schizzi = null;
     function preparaSangue() {
       var K = 4, cel = celle("COMBATTETE!", W / 2, 98, K, "centro"), mappa = {};
       for (var i = 0; i < cel.length; i++) mappa[cel[i][0] + "," + cel[i][1]] = 1;
@@ -395,6 +405,15 @@
 
     function giro(ts) {
       if (finito) return;
+      try { passo(ts); } catch (e) {                                   // qualsiasi problema: si chiude e parte la partita
+        finito = true;
+        try { c.fillStyle = "#000"; c.fillRect(0, 0, cv.width, cv.height); } catch (e2) { /* */ }
+        if (o.fine) o.fine();
+        return;
+      }
+      if (!finito) requestAnimationFrame(giro);
+    }
+    function passo(ts) {
       if (!t0) t0 = ts;
       ora = (ts - t0) / 1000 + salto;
       var t = ora;
@@ -411,7 +430,6 @@
         if (tc > SANGUE_DA + DURATA_SANGUE) { finito = true; c.fillStyle = "#000"; c.fillRect(0, 0, cv.width, cv.height); if (o.fine) o.fine(); return; }
       }
       if (tLampo >= 0 && t >= tLampo && t < tLampo + 0.12) { c.fillStyle = "rgba(255,255,255," + fase(t, tLampo, tLampo + 0.12) + ")"; c.fillRect(0, 0, cv.width, cv.height); }
-      requestAnimationFrame(giro);
     }
     requestAnimationFrame(giro);
 
