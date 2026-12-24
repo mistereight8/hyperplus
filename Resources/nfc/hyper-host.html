@@ -49,7 +49,15 @@
   addEventListener("keydown", function (e) {
     if (MAPPA[e.code]) { premuti |= MAPPA[e.code]; e.preventDefault(); }
     if (e.code === "Escape") invia({ t: "chiudi" });
+    musica();
   });
+  // colonna sonora del gioco (facoltativa): parte al primo tasto, perché il browser vuole un gesto dell'utente
+  var musicaPartita = false;
+  function musica() {
+    if (musicaPartita || !window.NFC || !window.NFC.musica) return;
+    musicaPartita = true;
+    try { window.NFC.musica.volume(0.35); window.NFC.musica.suona("lotta"); } catch (e) { /* senza musica */ }
+  }
   addEventListener("keyup", function (e) { if (MAPPA[e.code]) premuti &= ~MAPPA[e.code]; });
   addEventListener("blur", function () { premuti = 0; });
   var leggi = function () { return premuti; };                       // le prove automatiche la sostituiscono
@@ -160,9 +168,22 @@
     s.onerror = function () { msg.textContent = "Manca un file del gioco: " + SCRIPTS[i]; invia({ t: "log", m: "manca " + SCRIPTS[i] }); };
     document.body.appendChild(s);
   }
+  // il gioco può caricare le immagini in modo asincrono (window.NFC.pronto): si aspetta al massimo 20 s,
+  // poi si parte comunque (la logica non dipende dalle immagini)
   function parti() {
     if (!window.NFC || !window.NFC.crea) { msg.textContent = "Il gioco non si è caricato."; return; }
-    gioco = window.NFC.crea({ seme: M.seme, p1: M.p1, p2: M.p2, scena: M.scena, modo: M.modo, cpu: M.cpu || null });
+    var fatto = false, via = function () { if (!fatto) { fatto = true; avvia(); } };
+    msg.textContent = "Caricamento…";
+    if (window.NFC.pronto && window.NFC.pronto.then) {
+      window.NFC.pronto.then(via, function (e) { invia({ t: "log", m: "immagini: " + e }); via(); });
+      setTimeout(via, 20000);
+    } else via();
+  }
+  function avvia() {
+    msg.textContent = "";
+    try {
+      gioco = window.NFC.crea({ seme: M.seme, p1: M.p1, p2: M.p2, scena: M.scena, modo: M.modo, cpu: M.cpu || null, difficolta: M.difficolta || 2 });
+    } catch (e) { msg.textContent = "Partita non avviata: " + e.message; invia({ t: "log", m: "crea: " + e.message }); return; }
     pronto = true;
     if (M.online) {
       var t = setInterval(function () { if (suoPronto) { clearInterval(t); return; } rete({ t: "pronto" }); }, 250);
