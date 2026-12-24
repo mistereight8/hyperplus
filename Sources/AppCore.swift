@@ -48,7 +48,7 @@ final class AppCore {
     /// Numero di build di questa copia di Hyper+
     static let build: Int = Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
     /// Funzioni annunciate agli altri Mac nel saluto: chi non le dichiara non riceve quei messaggi.
-    static let caps = ["voce", "onda", "foto", "lancio"]
+    static let caps = ["voce", "onda", "foto", "lancio", "nfc"]
     func peerCan(_ id: String, _ cap: String) -> Bool { return store.peers[id]?.caps?.contains(cap) ?? false }
     static let versionText: String = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
     /// Conversazione visibile in primo piano (per non segnare come "non letto")
@@ -2054,6 +2054,7 @@ final class AppCore {
         if h.type == "announce" { Interfono.shared.receiveAnnounce(h); return }   // annuncio registrato: niente storico
         if h.type == "waveloop" { Onda.shared.receiveLoop(h); return }            // inaugurazione
         if h.type == "toss" { DispatchQueue.main.async { Lancio.receive(h) }; return }   // pallina o aeroplanino lanciati
+        if h.type == "nfc" { DispatchQueue.main.async { NFCCenter.shared.receive(h) }; return }   // sfide a Nutria Fight Club
         if h.type == "bcur" || h.type == "bpres" { Pinboard.shared.receive(h); return }   // cursori: niente salvataggio   // niente salvataggio né ridisegno completo
         switch h.type {
         case "hello":

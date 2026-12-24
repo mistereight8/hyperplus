@@ -451,6 +451,22 @@ final class Gesti {
         core.systemLine("🪙  Hai regalato un gettone a " + name + (reason.isEmpty ? "" : ": \u{201C}" + reason + "\u{201D}"), in: c)
     }
 
+    /// Gettone pagato senza domande (Nutria Fight Club: chi perde paga chi vince). Falso se non ne restano questa settimana.
+    @discardableResult
+    func payToken(_ peer: String, reason: String) -> Bool {
+        guard peer != core.myId, leftThisWeek > 0 else { return false }
+        tokens.given[Gesti.weekKey(), default: 0] += 1
+        save()
+        var h = header("token")
+        h.msgId = UUID().uuidString
+        h.text = reason
+        h.date = Date()
+        let c = ConvRef(kind: .direct, id: peer)
+        h.conv = c
+        core.queueExtra(h, to: peer, conv: c)
+        return true
+    }
+
     private func receiveToken(_ h: WireHeader) {
         guard let id = h.msgId, !tokens.received.contains(where: { $0.id == id }) else { return }   // invio ritentato
         let g = TokenGift(id: id, from: h.fromId, name: h.fromName, date: h.date ?? Date(), reason: h.text)

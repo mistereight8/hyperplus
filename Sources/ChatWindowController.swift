@@ -703,6 +703,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             m.items.last?.image = HPIcon.five.image()
             add(m, "Regala un gettone…  (\(Gesti.shared.leftThisWeek) questa settimana)", #selector(tokenPeer(_:)), c.id)
             m.items.last?.image = HPIcon.coin.image()
+            if NFCGame.installed {
+                add(m, "Sfida a Nutria Fight Club…", #selector(nfcPeer(_:)), c.id)
+            }
             m.addItem(.separator())
             add(m, "Dimentica questo computer", #selector(forgetPeer(_:)), c.id)
         case .all:
@@ -1499,6 +1502,13 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             Ricorrenze.greetIfNeeded(on: content)
             return
         }
+        // Nutria Fight Club: /sfida nella conversazione con un collega, /sfida da solo altrove = allenamento col computer
+        if cmd == "/sfida" || cmd == "/nfc" || cmd == "/allenamento" {
+            input.stringValue = ""
+            if cmd != "/allenamento", current.kind == .direct, current.id != core.myId { NFCCenter.shared.challenge(current.id) }
+            else { NFCCenter.shared.training() }
+            return
+        }
         // lancio: pallina di carta (o aeroplanino) verso la scrivania del collega, nella direzione vera della pianta
         if cmd == "/lancia" || cmd.hasPrefix("/lancia ") {
             input.stringValue = ""
@@ -1995,6 +2005,10 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
     @objc private func fivePeer(_ sender: NSMenuItem) {
         if let id = sender.representedObject as? String { Gesti.shared.highFive(id) }
+    }
+
+    @objc private func nfcPeer(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? String { NFCCenter.shared.challenge(id) }
     }
 
     @objc private func tokenPeer(_ sender: NSMenuItem) {

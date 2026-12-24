@@ -41,6 +41,7 @@
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_hyperplus._tcp</string>
+		<string>_hpnfc._udp</string>
 	</array>
 </dict>
 </plist>

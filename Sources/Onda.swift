@@ -1966,6 +1966,7 @@ private final class PlanView: NSView {
             item("Scrivi a " + name, #selector(openChat(_:)), nil)
             item("Chiama su Hyper+", #selector(ringPeer(_:)), nil)
             item("Lancia una pallina di carta", #selector(tossPeer(_:)), nil)
+            if NFCGame.installed { item("Sfida a Nutria Fight Club…", #selector(nfcPeer(_:)), nil) }
         }
         if !int.isEmpty { item("Copia l'interno " + int, #selector(copyInterno(_:)), nil) }
         item(int.isEmpty ? "Imposta l'interno telefonico…" : "Cambia l'interno…", #selector(editInterno(_:)), nil)
@@ -1997,6 +1998,10 @@ private final class PlanView: NSView {
     @objc private func ringPeer(_ it: NSMenuItem) {
         guard let id = it.representedObject as? String else { return }
         AppCore.shared.ring(ConvRef(kind: .direct, id: id))
+    }
+    @objc private func nfcPeer(_ it: NSMenuItem) {
+        guard let id = it.representedObject as? String else { return }
+        NFCCenter.shared.challenge(id)
     }
     @objc private func tossPeer(_ it: NSMenuItem) {
         guard let id = it.representedObject as? String else { return }

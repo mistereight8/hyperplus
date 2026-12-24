@@ -150,6 +150,7 @@ struct WireHeader: Codable {
     var boardImage: String? = nil  // file: immagine della Pinboard
     var live: String? = nil        // file: pacchetto di un Live Message
     var caps: [String]? = nil      // hello: funzioni che questo Hyper+ sa gestire ("voce")
+    var nfc: [String: String]? = nil // Nutria Fight Club: sfida, risposta, annullo ("op", "match", …)
 }
 
 /// Invio in attesa (destinatario offline o errore temporaneo).

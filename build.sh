@@ -41,6 +41,8 @@ done
 shopt -u nullglob
 # Easter egg: il gioco "Cantiere"
 cp Resources/cantiere.html "$APPDIR/Contents/Resources/"
+# Nutria Fight Club: pagina ospite di Hyper+ e file del gioco (cartella intera)
+if [ -d Resources/nfc ]; then rm -rf "$APPDIR/Contents/Resources/nfc"; cp -R Resources/nfc "$APPDIR/Contents/Resources/nfc"; fi
 
 if [ -f Resources/AppIcon.png ]; then
   ICONSET="$OUT/AppIcon.iconset"
