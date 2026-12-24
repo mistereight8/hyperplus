@@ -641,6 +641,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         }
         menu.addItem(action("Gettoni: \(Gesti.shared.leftThisWeek) da regalare · \(Gesti.shared.receivedThisMonth) ricevuti nel mese",
                             #selector(showTokens), key: "").hp(.coin))
+        if NFCGame.installed { menu.addItem(NFCCenter.shared.menuItem()) }
         let king = Gesti.shared.kingLine
         if !king.isEmpty { menu.addItem(action(king.replacingOccurrences(of: "👑", with: "").trimmingCharacters(in: .whitespaces), #selector(showTokens), key: "").hp(.crown)) }
 

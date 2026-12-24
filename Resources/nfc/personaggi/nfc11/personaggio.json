@@ -1,0 +1,42 @@
+{
+  "id": "nfc11",
+  "nome": "Rino Sardèa",
+  "num": 10,
+  "col": "#65e4eb",
+  "key": "fish",
+  "h": 86,
+  "v": 12,
+  "segreto": false,
+  "sottotitolo": "Morso del molo",
+  "frasi": [
+    "Morso del molo!",
+    "Sardina a razzo!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Sardina a razzo",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Morso",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Morso del molo",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 10,
+  "build": 0.88,
+  "angle": -0.12,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

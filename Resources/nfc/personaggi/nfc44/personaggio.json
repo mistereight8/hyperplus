@@ -1,0 +1,42 @@
+{
+  "id": "nfc44",
+  "nome": "Flavia Tressalonga",
+  "num": 43,
+  "col": "#cc8cff",
+  "key": "braid",
+  "h": 106,
+  "v": 12,
+  "segreto": true,
+  "sottotitolo": "Vortice nero",
+  "frasi": [
+    "Un nodo e via!",
+    "Un nodo e via!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Schiocco di treccia",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Nodo alla caviglia",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Giro di treccia",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 43,
+  "build": 1.21,
+  "angle": 0.29,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

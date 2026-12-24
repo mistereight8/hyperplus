@@ -86,6 +86,7 @@ jobs:
           ls -la /tmp/check
           codesign --verify --deep --strict "/tmp/check/Hyper+.app"
           test -x "/tmp/check/Hyper+.app/Contents/MacOS/Hyperplus"
+          python3 tools/nfc/controlla.py "/tmp/check/Hyper+.app/Contents/Resources/nfc"
           echo "zip OK"
 
       - name: Pubblica come release (download diretto)

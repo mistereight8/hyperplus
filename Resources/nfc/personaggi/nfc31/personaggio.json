@@ -1,0 +1,42 @@
+{
+  "id": "nfc31",
+  "nome": "Plotterone",
+  "num": 30,
+  "col": "#8aeafd",
+  "key": "paper",
+  "h": 118,
+  "v": 8,
+  "segreto": true,
+  "sottotitolo": "Stampa infinita",
+  "frasi": [
+    "Stampa infinita!",
+    "Rullo!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Rullo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Carta continua",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Stampa infinita",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 30,
+  "build": 1.19,
+  "angle": 0.01,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

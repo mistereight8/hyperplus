@@ -1,0 +1,42 @@
+{
+  "id": "nfc13",
+  "nome": "Sandro Briscola",
+  "num": 12,
+  "col": "#ffe576",
+  "key": "card",
+  "h": 87,
+  "v": 9,
+  "segreto": false,
+  "sottotitolo": "Asso di bastoni",
+  "frasi": [
+    "Asso di bastoni!",
+    "Tre di coppe!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Tre di coppe",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Taglio del mazzo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Asso di bastoni",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 12,
+  "build": 0.91,
+  "angle": 0.16,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

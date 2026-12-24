@@ -19,7 +19,7 @@
     A: ".###.#...##...#######...##...##...#", B: "####.#...##...#####.#...##...#####.", C: ".###.#...##....#....#....#...#.###.",
     D: "####.#...##...##...##...##...#####.", E: "######....#....####.#....#....#####", F: "######....#....####.#....#....#....",
     G: ".###.#...##....#.####...##...#.####", H: "#...##...##...#######...##...##...#", I: ".###...#....#....#....#....#...###.",
-    J: "..###...#....#....#....##..#..##...", K: "#...##..#.#.#..##...#.#..#..#.#...#", L: "#....#....#....#....#....#....#####",
+    J: "....#....#....#....##...##...#.###.", K: "#...##..#.#.#..##...#.#..#..#.#...#", L: "#....#....#....#....#....#....#####",
     M: "#...###.###.#.##.#.##...##...##...#", N: "#...##...###..##.#.##..###...##...#", O: ".###.#...##...##...##...##...#.###.",
     P: "####.#...##...#####.#....#....#....", Q: ".###.#...##...##...##.#.##..#..##.#", R: "####.#...##...#####.#.#..#..#.#...#",
     S: ".#####....#.....###.....#....#####.", T: "#####..#....#....#....#....#....#..", U: "#...##...##...##...##...##...#.###.",
@@ -67,8 +67,9 @@
   function scriviOmbra(c, s, x, y, k, col, ombra, allinea) { scrivi(c, s, x + k, y + k, k, ombra, allinea); scrivi(c, s, x, y, k, col, allinea); }
 
   // ------------------------------------------------------------------ suoni sintetizzati (facoltativi)
-  var AC = null;
+  var AC = null, zittiti = false;
   function audio() {
+    if (zittiti) return null;
     if (AC) return AC;
     try { var K = window.AudioContext || window.webkitAudioContext; AC = new K(); } catch (e) { AC = null; }
     return AC;
@@ -457,11 +458,12 @@
 
     return {
       pronti: function () { pronto = true; },
+      ferma: function () { finito = true; },                     // la partita non si fa più: basta disegnare
       ritardo: function () { /* non mostrato */ },
       salta: function () { if (ora < T.vortice - 0.5) salto += (T.vortice - 0.5) - ora; },     // un tasto: dritti agli ultimi anni
       finita: function () { return finito; }
     };
   }
 
-  window.HyperIntro = { avvia: avvia, pixel: { scrivi: scrivi, scriviOmbra: scriviOmbra, larghezza: larghezza }, tono: tono, rumore: rumore };
+  window.HyperIntro = { avvia: avvia, pixel: { scrivi: scrivi, scriviOmbra: scriviOmbra, larghezza: larghezza }, tono: tono, rumore: rumore, zitto: function (b) { zittiti = !!b; } };
 })();

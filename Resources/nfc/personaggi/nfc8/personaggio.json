@@ -1,0 +1,42 @@
+{
+  "id": "nfc8",
+  "nome": "Lino Ciodo",
+  "num": 7,
+  "col": "#6adaff",
+  "key": "nail",
+  "h": 111,
+  "v": 12,
+  "segreto": false,
+  "sottotitolo": "Calcio chilometrico",
+  "frasi": [
+    "Calcio chilometrico!",
+    "Calcio a forbice!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio a forbice",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Scivolata",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio chilometrico",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 7,
+  "build": 0.85,
+  "angle": -0.29,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

@@ -1,0 +1,42 @@
+{
+  "id": "nfc41",
+  "nome": "Leti Bibitona",
+  "num": 40,
+  "col": "#ff86ca",
+  "key": "drop",
+  "h": 96,
+  "v": 10,
+  "segreto": true,
+  "sottotitolo": "Diluvio rosa",
+  "frasi": [
+    "No sta sporcarme el vestìo!",
+    "No sta sporcarme el vestìo!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Getto a pressione",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Borracciata",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Diluvio rosa",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 40,
+  "build": 1.31,
+  "angle": 0.16,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

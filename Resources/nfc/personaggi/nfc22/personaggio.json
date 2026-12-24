@@ -1,0 +1,42 @@
+{
+  "id": "nfc22",
+  "nome": "Eva Cotoea",
+  "num": 21,
+  "col": "#ff5045",
+  "key": "skirt",
+  "h": 97,
+  "v": 12,
+  "segreto": false,
+  "sottotitolo": "Vortice scarlatto",
+  "frasi": [
+    "Vortice scarlatto!",
+    "Ruota di gonna!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Ruota di gonna",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Piroetta",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Vortice scarlatto",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 21,
+  "build": 0.89,
+  "angle": -0.29,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

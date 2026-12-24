@@ -5,7 +5,7 @@ import Cocoa
 // seguono tema, epoche e cianografia. Generate da tools/hp-icons.py insieme a quelle dell'app del telefono (hp-icons.js).
 
 enum HPIcon: String, CaseIterable {
-    case chat, perme, send, pratiche, todo, radar, windows, phone, star, handoff, coin, crown, bell, mic, megaphone, scales, person, group, knock, five, update, folder, compose, plusi, tools, plan, transfer
+    case chat, perme, send, pratiche, todo, radar, windows, phone, star, handoff, coin, crown, bell, mic, megaphone, scales, person, group, knock, five, update, folder, compose, plusi, tools, plan, transfer, game
 
     /// Disegna l'icona nel riquadro dato (anche in viste capovolte).
     func draw(in r: NSRect, flipped: Bool, ink: NSColor, accent: NSColor = Style.accent) {
@@ -103,6 +103,12 @@ enum HPIcon: String, CaseIterable {
             stroke(poly([(7.0, 9.0), (13.0, 9.0)], close: false), ink, 0.85, dashed: false)
             stroke(poly([(7.0, 13.0), (12.8, 13.0)], close: false), acc, 1.1, dashed: false)
             stroke(poly([(10.8, 11.0), (12.8, 13.0), (10.8, 15.0)], close: false), acc, 1.1, dashed: false)
+        case .game:
+            rect(2.2, 5.5, 15.6, 9.5, 4.2, fill: false, ink, 1.0)
+            stroke(poly([(6.6, 8.2), (6.6, 12.4)], close: false), ink, 1.0, dashed: false)
+            stroke(poly([(4.5, 10.3), (8.7, 10.3)], close: false), ink, 1.0, dashed: false)
+            circle(12.2, 11.6, 1.05, fill: true, acc, 1.0)
+            circle(14.8, 8.9, 1.05, fill: true, acc, 1.0)
         case .coin:
             circle(10.0, 10.0, 7.2, fill: false, ink, 1.0)
             circle(10.0, 10.0, 5.0, fill: false, ink, 0.75)

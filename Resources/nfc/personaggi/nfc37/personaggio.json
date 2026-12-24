@@ -1,0 +1,42 @@
+{
+  "id": "nfc37",
+  "nome": "Giorgio El Costruttor",
+  "num": 36,
+  "col": "#ffc761",
+  "key": "tri",
+  "h": 111,
+  "v": 9,
+  "segreto": true,
+  "sottotitolo": "Variante in corso",
+  "frasi": [
+    "Variante approvata!",
+    "Variante approvata!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Tavola tecnica",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Demolizione",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Variante in corso",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 36,
+  "build": 1.42,
+  "angle": 0.29,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

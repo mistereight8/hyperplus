@@ -1,0 +1,42 @@
+{
+  "id": "nfc29",
+  "nome": "Don Piero",
+  "num": 28,
+  "col": "#ffda6b",
+  "key": "bell",
+  "h": 103,
+  "v": 8,
+  "segreto": false,
+  "sottotitolo": "Campane a festa",
+  "frasi": [
+    "Campane a festa!",
+    "Rintocco!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Rintocco",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Campanata",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Campane a festa",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 28,
+  "build": 0.98,
+  "angle": -0.29,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

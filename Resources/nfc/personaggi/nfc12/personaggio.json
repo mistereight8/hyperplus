@@ -1,0 +1,42 @@
+{
+  "id": "nfc12",
+  "nome": "Poldo Panza",
+  "num": 11,
+  "col": "#ff9a44",
+  "key": "meat",
+  "h": 96,
+  "v": 7,
+  "segreto": false,
+  "sottotitolo": "Panciata reale",
+  "frasi": [
+    "Ghe xe posto par el dolce?",
+    "Ghe xe posto par el dolce?"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Panciata",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calpestata",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Panciata reale",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 11,
+  "build": 1.23,
+  "angle": 0.09,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

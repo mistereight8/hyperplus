@@ -1,0 +1,2 @@
+// Vittorie in partite contro la CPU. Valori modificabili nell'ordine degli slot 31–48.
+NFC.soglie = [21, 15, 23, 26, 30, 3, 5, 7, 9, 10, 11, 13, 16, 18, 20, 22, 24, 27];

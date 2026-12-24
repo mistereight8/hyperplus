@@ -8,8 +8,8 @@
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: default;
     font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; -webkit-user-select: none; user-select: none; }
   canvas { display: block; width: 100vw; height: 100vh; }
-  #msg { position: fixed; left: 0; right: 0; bottom: 18px; text-align: center; color: #fff; font-size: 14px;
-    text-shadow: 0 1px 3px #000; pointer-events: none; }
+  #msg { position: fixed; left: 0; right: 0; bottom: 18px; text-align: center; color: #fff; font-size: 14px; z-index: 12;
+    text-shadow: 0 1px 3px #000, 0 0 8px #000; pointer-events: none; }
   #msg b { color: #ffb347; }
   #intro { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 10; background: #000; }
   #sigla { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 11; background: #000; object-fit: contain; display: none; }
@@ -21,14 +21,17 @@
 <canvas id="intro"></canvas>
 <video id="sigla" playsinline preload="none"></video>
 <script src="hyper-intro.js"></script>
+<script src="hyper-scelta.js"></script>
 <script>
 /* Ospite di Hyper+ per Nutria Fight Club (questo file è di Hyper+, non del gioco).
- * Carica il gioco (window.NFC), legge la tastiera e fa avanzare la partita a passi sincronizzati:
+ * Sequenza: animazione di apertura -> sigla -> scelta dei personaggi (hyper-scelta.js) -> incontro (window.NFC).
+ * Da soli contro il computer l'apertura non c'è (collega due Mac) e nella scelta si decide anche il livello.
+ * Legge la tastiera e fa avanzare scelta e incontro a passi sincronizzati:
  * - ogni Mac applica i propri comandi con RITARDO fotogrammi di ritardo, così quelli dell'altro arrivano in tempo;
  * - i comandi viaggiano con gli ultimi 8 fotogrammi ripetuti: se un pacchetto si perde, il successivo lo copre;
- * - la partita avanza solo quando ha i comandi di tutti e due per quel fotogramma (stesso risultato sui due Mac);
+ * - si avanza solo quando ci sono i comandi di tutti e due per quel fotogramma (stesso risultato sui due Mac);
  * - ogni 2 secondi i due Mac confrontano un'impronta dello stato; se differiscono, il giocatore 1 manda il suo stato
- *   e il giocatore 2 si riallinea e rigioca i fotogrammi successivi.
+ *   (a pezzi: un pacchetto non può superare i 1500 byte circa) e il giocatore 2 si riallinea e rigioca il resto.
  * Da Hyper+ arrivano: window.NFC_MATCH (impostazioni) e window.NFC_SCRIPTS (file del gioco da caricare).
  * Verso Hyper+: window.webkit.messageHandlers.nfc.postMessage({...}). Da Hyper+: NFCHost.recv({...}).
  * JavaScript ES2017 (Safari di macOS Mojave).
@@ -36,96 +39,181 @@
 (function () {
   "use strict";
   var M = window.NFC_MATCH || { seme: 7, p1: { personaggio: "01-nane", nome: "Tu" }, p2: { personaggio: "01-nane", nome: "Computer" },
-    scena: "01-restera", modo: "partita", cpu: 2, me: 1, online: false, ritardo: 2 };
-  var SCRIPTS = window.NFC_SCRIPTS || ["motore.js"];
+    modo: "partita", cpu: 2, me: 1, online: false, scelta: {} };
+  var SCRIPTS = window.NFC_SCRIPTS || [];
   var RIT = M.online ? (M.ritardo || 2) : 0, PASSO_MS = 1000 / 60, IMPRONTA_OGNI = 120;
   var cv = document.getElementById("c"), msg = document.getElementById("msg");
 
   function invia(o) {
     try { window.webkit.messageHandlers.nfc.postMessage(o); } catch (e) { if (window.NFC_TEST_SEND) window.NFC_TEST_SEND(o); }
   }
-  function rete(o) { if (M.online) invia({ t: "rete", d: o }); }
+  function spedisci(o) { if (M.online) invia({ t: "rete", d: o }); }
+  var numeroGrande = 0;
+  function rete(o) {                                   // i messaggi lunghi (stato della partita) partono a pezzi
+    if (o.t !== "stato") return spedisci(o);
+    var t = JSON.stringify(o), q = Math.ceil(t.length / 700); numeroGrande++;
+    for (var i = 0; i < q; i++) spedisci({ t: "pz", n: numeroGrande, i: i, q: q, d: t.substr(i * 700, 700) });
+  }
 
   // --------------------------------------------------------------- tastiera -> bit
-  var BIT = { SX: 1, DX: 2, SU: 4, GIU: 8, PUGNO: 16, CALCIO: 32, SPECIALE: 64, PARATA: 128 };
   var MAPPA = { ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, ArrowUp: 4, KeyW: 4, ArrowDown: 8, KeyS: 8,
-    KeyJ: 16, KeyK: 32, KeyL: 64, Space: 128, KeyI: 128 };
-  var premuti = 0;
+    KeyJ: 16, Enter: 16, NumpadEnter: 16, KeyK: 32, KeyL: 64, Space: 128, KeyI: 128 };
+  var premuti = 0, escT = 0, muto = !!M.muto;
   addEventListener("keydown", function (e) {
-    if (MAPPA[e.code]) { premuti |= MAPPA[e.code]; e.preventDefault(); }
-    if (e.code === "Escape") invia({ t: "chiudi" });
-    else if (siglaInCorso) saltaSigla();
-    else if (!introFinita && intro) intro.salta();
-    if (introFinita) musica();
+    if (e.metaKey || e.ctrlKey) return;                // le scorciatoie del Mac restano del Mac
+    if (e.code === "Escape") { e.preventDefault(); if (!e.repeat) esc(); return; }
+    if (e.repeat && !MAPPA[e.code]) return;
+    if (MAPPA[e.code]) e.preventDefault();
+    if (e.code === "KeyM") return zittisci(!muto);
+    if (siglaInCorso) { if (!e.repeat) saltaSigla(); return; }
+    if (!introFinita) { if (intro && !e.repeat) intro.salta(); return; }
+    if (finita && !M.online && gioco && e.code === "Enter" && !e.repeat) return ancora();
+    if (MAPPA[e.code]) premuti |= MAPPA[e.code];
+    musica();
   });
-  // colonna sonora del gioco (facoltativa): parte al primo tasto, perché il browser vuole un gesto dell'utente
-  var musicaPartita = false;
-  function musica() {
-    if (musicaPartita || !window.NFC || !window.NFC.musica) return;
-    musicaPartita = true;
-    try { window.NFC.musica.volume(0.35); window.NFC.musica.suona("lotta"); } catch (e) { /* senza musica */ }
-  }
   addEventListener("keyup", function (e) { if (MAPPA[e.code]) premuti &= ~MAPPA[e.code]; });
   addEventListener("blur", function () { premuti = 0; });
-  var leggi = function () { return premuti; };                       // le prove automatiche la sostituiscono
+  var leggi = function () { return premuti; };         // le prove automatiche la sostituiscono
+
+  // Esc salta apertura e sigla; a incontro in corso va premuto due volte, perché chi si ritira perde il gettone
+  function esc() {
+    if (siglaInCorso) return saltaSigla();
+    if (!introFinita && !finita) { if (intro) intro.salta(); return; }
+    if (finita || !M.online || Date.now() - escT < 3000) return invia({ t: "chiudi" });
+    escT = Date.now();
+    avviso(incontro() ? "Premi di nuovo <b>Esc</b> per ritirarti: perdi il gettone." : "Premi di nuovo <b>Esc</b> per annullare la sfida.", 3000);
+  }
+  var avvisoFino = 0;
+  function avviso(html, ms) { msg.innerHTML = html; avvisoFino = Date.now() + ms; }
+
+  // --------------------------------------------------------------- musica del gioco ed effetti dei colpi
+  var tono = window.HyperIntro ? window.HyperIntro.tono : function () {}, rumore = window.HyperIntro ? window.HyperIntro.rumore : function () {};
+  function zittisci(b) {
+    muto = b;
+    if (window.HyperIntro && window.HyperIntro.zitto) window.HyperIntro.zitto(b);
+    if (window.NFC && window.NFC.musica) window.NFC.musica.muta(b);
+    siglaEl.muted = b;
+    if (introFinita) avviso(b ? "Audio spento: <b>M</b> per riaccenderlo." : "Audio acceso.", 1500);
+  }
+  function musica() {                                  // "menu" durante la scelta, "lotta" durante l'incontro
+    if (!introFinita || !window.NFC || !window.NFC.musica || !gioco) return;
+    try { window.NFC.musica.muta(muto); window.NFC.musica.volume(0.35); window.NFC.musica.suona(incontro() ? "lotta" : "menu"); } catch (e) { /* senza musica */ }
+  }
+  var EFFETTI = {
+    fendente: function () { rumore(0.07, 0.035, 0, 2600); },
+    salto: function () { tono(260, 0.12, "square", 0.025, 0, 520); },
+    terra: function () { rumore(0.06, 0.04, 0, 240); },
+    getto: function () { tono(720, 0.16, "sawtooth", 0.035, 0, 240); },
+    parata: function () { tono(1150, 0.05, "square", 0.035); rumore(0.05, 0.05, 0, 3600); },
+    colpo: function () { rumore(0.11, 0.13, 0, 700); tono(170, 0.12, "square", 0.07, 0, 60); },
+    botto: function () { rumore(0.45, 0.17, 0, 260); tono(95, 0.45, "sine", 0.2, 0, 32); },
+    "super": function () { tono(220, 0.45, "sawtooth", 0.05, 0, 980); tono(330, 0.45, "square", 0.03, 0.05, 1320); },
+    ko: function () { rumore(0.6, 0.18, 0, 320); tono(330, 0.8, "square", 0.08, 0, 45); },
+    gong: function () { tono(196, 1.1, "sine", 0.16); tono(293, 0.9, "sine", 0.08); tono(587, 0.5, "sine", 0.04); }
+  };
+  function effetti() {
+    if (!gioco || !gioco.suoni) return;
+    var fatti = {}, l = gioco.suoni();
+    for (var i = 0; i < l.length; i++) if (EFFETTI[l[i]] && !fatti[l[i]]) { fatti[l[i]] = 1; EFFETTI[l[i]](); }
+  }
+
+  // --------------------------------------------------------------- partita = scelta dei personaggi + incontro
+  // stesso comportamento del gioco (passo, disegna, stato, carica, finita): per la rete è una cosa sola
+  function creaPartita() {
+    var N = window.NFC, scelta = null, lotta = null, chi = null, plotter = M.modo === "bonus-plotter";
+    function apri(p1, p2, scena, livello) {
+      chi = [p1, p2, scena, livello];
+      lotta = N.crea({ seme: M.seme, p1: { personaggio: p1, nome: M.p1.nome }, p2: { personaggio: p2, nome: M.p2.nome }, scena: scena,
+        modo: M.modo || "partita", cpu: M.cpu || null, difficolta: livello });
+    }
+    if (M.scelta && window.HyperScelta)
+      scelta = window.HyperScelta.crea({ nfc: N, seme: M.seme, me: M.me, cpu: M.online ? null : 2, nomi: [M.p1.nome, plotter ? "" : M.p2.nome],
+        elenco1: M.scelta.p1, elenco2: M.scelta.p2, iniziale1: M.p1.personaggio, iniziale2: M.p2.personaggio,
+        fisso2: plotter ? "nfc31" : null, scena: plotter ? "c27" : null, tempo: M.online ? 1200 : 0, livello: M.difficolta || 2, come: M.come });
+    else apri(M.p1.personaggio, M.p2.personaggio, M.scena || "01-restera", M.difficolta || 2);
+    return {
+      incontro: function () { return !!lotta; },
+      chi: function () { return chi; },
+      passo: function (a, b) {
+        if (lotta) return lotta.passo(a, b);
+        scelta.passo(a, b);
+        var r = scelta.finita();
+        if (r) apri(r.p1, r.p2, r.scena, r.livello);
+      },
+      disegna: function (c) { (lotta || scelta).disegna(c); },
+      suoni: function () { return lotta && lotta.suoni ? lotta.suoni() : []; },
+      stato: function () { return lotta ? { l: chi, s: lotta.stato() } : { c: scelta.stato() }; },
+      carica: function (x) {
+        if (x.l) { if (!lotta || chi.join() !== x.l.join()) apri(x.l[0], x.l[1], x.l[2], x.l[3]); lotta.carica(x.s); }
+        else { lotta = null; chi = null; scelta.carica(x.c); }
+      },
+      finita: function () { return lotta ? lotta.finita() : null; }
+    };
+  }
 
   // --------------------------------------------------------------- stato della partita in rete
-  var gioco = null, f = 0, mie = {}, sue = {}, impronte = {}, istantanee = {}, sueImpronte = {};
-  var pronto = !M.online, suoPronto = !M.online, finita = false, fermo = 0, ultimoArrivo = Date.now(), riallineamenti = 0;
+  var gioco = null, f = 0, mie = {}, sue = {}, impronte = {}, istantanee = {}, sueImpronte = {}, pezzi = {};
+  var pronto = !M.online, suoPronto = !M.online, finita = false, fermo = 0, ultimoArrivo = Date.now(), riallineamenti = 0, iniziata = false;
+  function incontro() { return !!(gioco && gioco.incontro()); }
+  function annunciaInizio() {                          // da qui in poi chi esce si ritira
+    if (iniziata || !incontro()) return;
+    iniziata = true;
+    var q = gioco.chi();
+    invia({ t: "inizio", p1: q[0], p2: q[1], scena: q[2], livello: q[3] });
+    musica();
+  }
 
-  // --------------------------------------------------------------- animazione di apertura (viaggio nel tempo fino al 1991)
-  // la partita parte solo quando l'animazione è finita; intanto i due Mac si collegano e si misura il ritardo
-  var introCv = document.getElementById("intro"), introFinita = false, intro = null, pingTimer = null;
-  // dopo l'animazione la sigla del gioco (se c'è il file); un tasto o un clic la saltano
-  var SIGLE = window.NFC_SIGLA ? [window.NFC_SIGLA] : ["demo/Sile.mp4", "Sile.mp4"], SIGLA = SIGLE[0], siglaEl = document.getElementById("sigla"), siglaInCorso = false, siglaSaltata = false;
+  // --------------------------------------------------------------- animazione di apertura e sigla
+  // la partita parte solo quando sono finite; intanto i due Mac si collegano
+  var introCv = document.getElementById("intro"), introFinita = false, intro = null;
+  var SIGLE = window.NFC_SIGLA ? [window.NFC_SIGLA] : ["demo/Sile.mp4", "Sile.mp4"], siglaEl = document.getElementById("sigla"), siglaInCorso = false, siglaSaltata = false;
+  siglaEl.muted = muto; siglaEl.volume = 0.6;
   function dopoIntro() {
     introCv.style.display = "none";
-    if (!SIGLA || M.sigla === false || siglaSaltata) return fineIntro();
+    if (M.sigla === false || siglaSaltata || finita) return fineIntro();
     siglaInCorso = true;
     siglaEl.style.display = "block";
     var prova = 0;
     siglaEl.onended = fineSigla; siglaEl.onclick = saltaSigla;
-    siglaEl.onerror = function () {                 // la sigla può stare in demo/ o nella cartella principale
+    siglaEl.onerror = function () {                    // la sigla può stare in demo/ o nella cartella principale
       prova++;
       if (prova < SIGLE.length) { siglaEl.src = SIGLE[prova]; var q = siglaEl.play(); if (q && q.catch) q.catch(function () {}); }
       else fineSigla();
     };
-    siglaEl.src = SIGLA;
+    siglaEl.src = SIGLE[0];
     var p = siglaEl.play();
-    if (p && p.catch) p.catch(function () { siglaEl.muted = true; siglaEl.play().catch(fineSigla); });
-    setTimeout(function () { if (siglaInCorso && siglaEl.readyState === 0) fineSigla(); }, 4000);   // file assente o illeggibile
+    if (p && p.catch) p.catch(function () { if (siglaInCorso) { siglaEl.muted = true; var q = siglaEl.play(); if (q && q.catch) q.catch(function () {}); } });
+    setTimeout(function () { if (siglaInCorso && siglaEl.readyState === 0) fineSigla(); }, 4000);     // file assente o illeggibile
+    setTimeout(fineSigla, 40000);                                                                     // non resta mai bloccata
   }
-  function saltaSigla() {                      // chi salta la sigla la salta anche all'altro: si parte insieme
-    if (M.online) rete({ t: "saltasigla" });
+  function saltaSigla() {                              // chi salta la sigla la salta anche all'altro: si parte insieme
+    for (var i = 0; i < 6; i++) setTimeout(function () { rete({ t: "saltasigla" }); }, i * 60);        // ripetuto: un pacchetto si può perdere
     fineSigla();
   }
   function fineSigla() {
     if (!siglaInCorso) return;
     siglaInCorso = false;
+    siglaEl.onerror = null;
     try { siglaEl.pause(); } catch (e) { /* */ }
     siglaEl.style.display = "none"; siglaEl.removeAttribute("src");
     fineIntro();
   }
   function fineIntro() {
     introFinita = true;
-    if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+    if (intro && intro.ferma) intro.ferma();
     introCv.style.display = "none";
     musica();
   }
+  if (muto && window.HyperIntro && window.HyperIntro.zitto) window.HyperIntro.zitto(true);
   try {
-    if (window.HyperIntro) intro = window.HyperIntro.avvia({ canvas: introCv, p1: M.p1, p2: M.p2, me: M.me, online: !!M.online,
-      difficolta: M.difficolta, fine: dopoIntro,
-      personaggio: function (id) {
-        var l = (window.NFC && window.NFC.personaggi) || [];
-        for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i].nome;
-        return "";
-      } });
+    if (window.HyperIntro && M.online && M.apertura !== false) intro = window.HyperIntro.avvia({ canvas: introCv, p1: M.p1, p2: M.p2, me: M.me, online: !!M.online, fine: dopoIntro });
   } catch (e) { intro = null; }
-  if (!intro) fineIntro();
+  if (!intro) dopoIntro();
   function controllaPronti() { if (intro && pronto && suoPronto) intro.pronti(); }
-  if (M.online) pingTimer = setInterval(function () { rete({ t: "ping", n: Date.now() }); }, 500);
+  if (M.online) setInterval(function () { if (!finita) rete({ t: "ping" }); }, 500);      // "ci sono", anche mentre si carica
 
-  function impronta(s) {     // FNV-1a sullo stato in testo
+  // --------------------------------------------------------------- passi sincronizzati
+  function impronta(s) {                               // FNV-1a sullo stato in testo
     var t = JSON.stringify(s), h = 2166136261;
     for (var i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
     return h;
@@ -135,7 +223,7 @@
     for (var k = fino - 7; k <= fino; k++) b.push(mie[k] === undefined ? -1 : mie[k]);
     rete({ t: "i", f: fino, b: b });
   }
-  function comandiPer(k) {          // [p1, p2] per il fotogramma k, o null se manca qualcosa
+  function comandiPer(k) {                             // [p1, p2] per il fotogramma k, o null se manca qualcosa
     var a = k < RIT ? 0 : mie[k], b = !M.online || k < RIT ? 0 : sue[k];
     if (a === undefined || b === undefined) return null;
     return M.me === 1 ? [a, b] : [b, a];
@@ -147,6 +235,8 @@
     if (!c) { fermo++; if (fermo % 6 === 0) mandaComandi(); return false; }
     fermo = 0;
     gioco.passo(c[0], c[1]);
+    effetti();
+    annunciaInizio();
     if (f % IMPRONTA_OGNI === 0) {
       var s = gioco.stato(), h = impronta(s);
       impronte[f] = h;
@@ -157,8 +247,23 @@
     }
     f++;
     var r = gioco.finita();
-    if (r && !finita) { finita = true; invia({ t: "fine", r: r, f: f }); }
+    if (r && !finita) { finita = true; fineIncontro(r); }
     return true;
+  }
+  function fineIncontro(r) {
+    invia({ t: "fine", r: r, f: f, chi: gioco.chi() });
+    if (!M.online) { setTimeout(function () { if (finita) avviso("<b>Invio</b> per giocare ancora, <b>Esc</b> per chiudere.", 600000); }, 1500); return; }
+    // gli ultimi comandi restano in viaggio per un po': l'altro Mac deve arrivare allo stesso ultimo fotogramma
+    var n = 0, t = setInterval(function () { mandaComandi(); if (++n > 20) clearInterval(t); }, 50);
+    setTimeout(function () { avviso("<b>Esc</b> per chiudere.", 600000); }, 2500);
+  }
+  function ancora() {                                  // da soli contro il computer: di nuovo dalla scelta
+    var q = gioco.chi();
+    M.seme = 1 + Math.floor(Math.random() * 2000000000);
+    M.p1.personaggio = q[0]; M.p2.personaggio = q[1]; M.difficolta = q[3];
+    gioco = creaPartita();
+    f = 0; mie = {}; impronte = {}; istantanee = {}; premuti = 0; iniziata = false; finita = false; avvisoFino = 0; msg.innerHTML = "";
+    musica();
   }
   function controlla(k) {
     if (impronte[k] === undefined || sueImpronte[k] === undefined) return;
@@ -167,12 +272,15 @@
       if (M.me === 2) rete({ t: "chiedi", f: k });
     }
   }
-  function riallinea(k, s) {         // giocatore 2: carica lo stato del giocatore 1 e rigioca fino a dove era
+  function riallinea(k, s) {                           // giocatore 2: carica lo stato del giocatore 1 e rigioca fino a dove era
+    if (finita || k >= f || impronte[k] === undefined || impronte[k] === sueImpronte[k]) return;
     var fin = f;
     gioco.carica(s);
     for (var j = k + 1; j < fin; j++) { var c = comandiPer(j); if (!c) break; gioco.passo(c[0], c[1]); }
     impronte[k] = sueImpronte[k];
+    Object.keys(impronte).forEach(function (x) { if (+x > k) delete impronte[x]; });
     riallineamenti++;
+    annunciaInizio();
     invia({ t: "log", m: "riallineato dal fotogramma " + k });
   }
   function pulisci(k) {
@@ -180,84 +288,121 @@
     [mie, sue, impronte, sueImpronte, istantanee].forEach(function (o) { Object.keys(o).forEach(function (x) { if (+x < vecchio) delete o[x]; }); });
   }
 
+  function ricevi(o) {
+    if (o.t === "i") {
+      for (var j = 0; j < o.b.length; j++) { var k = o.f - (o.b.length - 1) + j; if (o.b[j] >= 0 && sue[k] === undefined) sue[k] = o.b[j]; }
+    } else if (o.t === "pz") {                         // pezzo di un messaggio lungo
+      var p = pezzi[o.n] || (pezzi = {}, pezzi[o.n] = { q: 0, d: [] });
+      if (p.d[o.i] === undefined) { p.d[o.i] = o.d; p.q++; }
+      if (p.q === o.q) { delete pezzi[o.n]; try { ricevi(JSON.parse(p.d.join(""))); } catch (e) { /* si richiede al prossimo controllo */ } }
+    }
+    else if (o.t === "h") { sueImpronte[o.f] = o.h; controlla(o.f); }
+    else if (o.t === "pronto") { suoPronto = true; if (!o.eco) rete({ t: "pronto", eco: 1 }); controllaPronti(); }
+    else if (o.t === "saltasigla") { siglaSaltata = true; fineSigla(); }
+    else if (o.t === "chiedi" && M.me === 1 && istantanee[o.f]) rete({ t: "stato", f: o.f, s: istantanee[o.f] });
+    else if (o.t === "stato" && M.me === 2) riallinea(o.f, o.s);
+    else if (o.t === "esce" && !finita) {
+      finita = true;
+      if (o.prima && !iniziata) { avviso("<b>" + pulito(nomeAltro()) + "</b> è uscito prima dell'incontro: nessun gettone.", 600000); invia({ t: "annullata" }); }
+      else { avviso("<b>" + pulito(nomeAltro()) + "</b> si è ritirato: hai vinto.", 600000); invia({ t: "ritirato" }); }
+      if (!introFinita) { siglaSaltata = true; siglaInCorso ? fineSigla() : fineIntro(); }
+    }
+  }
   window.NFCHost = {
-    recv: function (o) {
-      ultimoArrivo = Date.now();
-      if (o.t === "i") {
-        for (var j = 0; j < o.b.length; j++) { var k = o.f - (o.b.length - 1) + j; if (o.b[j] >= 0 && sue[k] === undefined) sue[k] = o.b[j]; }
-      } else if (o.t === "h") { sueImpronte[o.f] = o.h; controlla(o.f); }
-      else if (o.t === "pronto") { suoPronto = true; if (!o.eco) rete({ t: "pronto", eco: 1 }); controllaPronti(); }
-      else if (o.t === "ping") rete({ t: "pong", n: o.n });
-      else if (o.t === "saltasigla") { siglaSaltata = true; fineSigla(); }
-      else if (o.t === "pong") { if (intro) intro.ritardo(Date.now() - o.n); }
-      else if (o.t === "chiedi" && M.me === 1 && istantanee[o.f]) rete({ t: "stato", f: o.f, s: istantanee[o.f] });
-      else if (o.t === "stato" && M.me === 2) riallinea(o.f, o.s);
-      else if (o.t === "esce" && !finita) { msg.innerHTML = "<b>" + nomeAltro() + "</b> si è ritirato: hai vinto."; finita = true; invia({ t: "ritirato" }); }
-    },
+    recv: function (o) { ultimoArrivo = Date.now(); ricevi(o); },
     leggi: function (fn) { leggi = fn; },
-    _altera: function (fn) { var s = gioco.stato(); fn(s); gioco.carica(s); },   // solo per le prove automatiche
-    info: function () { return { f: f, finita: finita, riallineamenti: riallineamenti, impronte: impronte, stato: gioco && gioco.stato() }; }
+    _altera: function (fn) { var s = gioco.stato(); fn(s); gioco.carica(s); },          // solo per le prove automatiche
+    info: function () { return { f: f, finita: finita, intro: introFinita, sigla: siglaInCorso, incontro: incontro(), chi: gioco && gioco.chi(),
+      riallineamenti: riallineamenti, impronte: impronte, qualita: window.devicePixelRatio, tela: [cv.width, cv.height], stato: gioco && gioco.stato() }; }
   };
   function nomeAltro() { return (M.me === 1 ? M.p2 : M.p1).nome; }
+  function pulito(s) { return String(s).replace(/[&<>"]/g, function (x) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[x]; }); }
+
+  // --------------------------------------------------------------- qualità: si adatta al Mac
+  // più di 2560x1440 punti non si vedono meglio (la grafica è a risoluzione minore); se il Mac non regge i 50
+  // fotogrammi al secondo la risoluzione scende da sola, un gradino alla volta
+  var dprVero = window.devicePixelRatio || 1, qualita = 1, tempi = [], ultimoGiro = 0;
+  function imposta() {
+    var area = Math.max(1, cv.clientWidth * cv.clientHeight), r = Math.min(dprVero, 2, Math.sqrt(3700000 / area)) * qualita;
+    try { window.devicePixelRatio = Math.max(0.4, Math.round(r * 100) / 100); } catch (e) { /* resta quella dello schermo */ }
+  }
+  addEventListener("resize", imposta);
+  function misura(ts) {
+    var d = ts - ultimoGiro; ultimoGiro = ts;
+    if (!introFinita || finita || d <= 0 || d > 200) return;
+    tempi.push(d);
+    if (tempi.length < 90) return;
+    tempi.sort(function (a, b) { return a - b; });
+    if (tempi[45] > 21 && qualita > 0.45) { qualita *= 0.75; imposta(); invia({ t: "log", m: "qualità ridotta a " + qualita.toFixed(2) + " (" + tempi[45].toFixed(0) + " ms a fotogramma)" }); }
+    tempi = [];
+  }
 
   // --------------------------------------------------------------- ciclo: logica a 60 passi al secondo, disegno a ogni fotogramma
-  var ultimo = 0, accum = 0;
-  function ciclo(ts) {
-    if (!ultimo) ultimo = ts;
-    accum += Math.min(250, ts - ultimo); ultimo = ts;
+  var ultimo = 0, accum = 0, ultimoCiclo = 0;
+  function passi(ora, massimo, tetto) {
+    if (!ultimo) ultimo = ora;
+    accum += Math.min(tetto, ora - ultimo); ultimo = ora;
     var n = 0;
-    // se resta indietro rispetto all'altro recupera fino a 4 passi per fotogramma
-    while (accum >= PASSO_MS && n < 4) { if (!avanza()) { accum = Math.min(accum, PASSO_MS); break; } accum -= PASSO_MS; n++; }
-    if (gioco) gioco.disegna(cv);
+    while (accum >= PASSO_MS && n < massimo) { if (!avanza()) { accum = Math.min(accum, PASSO_MS); break; } accum -= PASSO_MS; n++; }
+  }
+  function ciclo(ts) {
+    ultimoCiclo = Date.now();
+    misura(ts);
+    passi(performance.now(), 4, 250);                  // se resta indietro rispetto all'altro recupera fino a 4 passi per volta
+    if (gioco && introFinita) gioco.disegna(cv);
     stato();
     requestAnimationFrame(ciclo);
   }
+  // finestra ridotta a icona o coperta: il disegno si ferma, ma la partita deve andare avanti (altrimenti si evita di perdere)
+  setInterval(function () { if (gioco && ultimoCiclo && Date.now() - ultimoCiclo > 400) { passi(performance.now(), 150, 2500); stato(); } }, 200);
   function stato() {
-    if (finita) return;
-    if (!introFinita) {                       // durante l'animazione parla lei; resta il controllo della rete
-      msg.innerHTML = "";
-      if (M.online && suoPronto && Date.now() - ultimoArrivo > 5000) { invia({ t: "perso" }); finita = true; }
-      return;
+    if (finita || Date.now() < avvisoFino) return;
+    var testo = "";
+    if (M.online && Date.now() - ultimoArrivo > (suoPronto ? 6000 : 30000)) {
+      finita = true; invia({ t: "perso" });
+      if (!introFinita) { siglaSaltata = true; siglaInCorso ? fineSigla() : fineIntro(); }
+      return avviso((suoPronto ? "Collegamento con <b>" + pulito(nomeAltro()) + "</b> perso" : "Non riesco a collegarmi al Mac di <b>" + pulito(nomeAltro()) + "</b>") +
+        ": partita annullata, nessun gettone.", 600000);
     }
-    if (!suoPronto) { msg.innerHTML = "In attesa di <b>" + nomeAltro() + "</b>…"; return; }
-    if (M.online && Date.now() - ultimoArrivo > 5000) {
-      msg.innerHTML = "Collegamento con <b>" + nomeAltro() + "</b> perso.";
-      invia({ t: "perso" }); finita = true; return;
-    }
-    msg.innerHTML = fermo > 30 ? "Rete lenta, attendo <b>" + nomeAltro() + "</b>…" : "";
+    if (introFinita && !suoPronto) testo = "In attesa di <b>" + pulito(nomeAltro()) + "</b>…";
+    else if (introFinita && fermo > 30) testo = f < 5 ? "<b>" + pulito(nomeAltro()) + "</b> sta arrivando…" : "Rete lenta, attendo <b>" + pulito(nomeAltro()) + "</b>…";
+    if (msg.innerHTML !== testo) msg.innerHTML = testo;
   }
 
   // --------------------------------------------------------------- avvio
+  function guasto(testo, dettaglio) {                  // il gioco non parte: lo si dice e la sfida si annulla
+    finita = true;
+    invia({ t: "log", m: testo + " " + (dettaglio || "") }); invia({ t: "perso" });
+    introCv.style.display = "none"; siglaEl.style.display = "none"; introFinita = true;
+    avviso(testo, 600000);
+  }
   function caricaScript(i) {
     if (i >= SCRIPTS.length) return parti();
     var s = document.createElement("script"); s.src = SCRIPTS[i];
     s.onload = function () { caricaScript(i + 1); };
-    s.onerror = function () { msg.textContent = "Manca un file del gioco: " + SCRIPTS[i]; invia({ t: "log", m: "manca " + SCRIPTS[i] }); };
+    s.onerror = function () { guasto("Manca un file del gioco: " + SCRIPTS[i]); };
     document.body.appendChild(s);
   }
-  // il gioco può caricare le immagini in modo asincrono (window.NFC.pronto): si aspetta al massimo 20 s,
+  // il gioco carica le immagini in modo asincrono (window.NFC.pronto): si aspetta al massimo 20 s,
   // poi si parte comunque (la logica non dipende dalle immagini)
   function parti() {
-    if (!window.NFC || !window.NFC.crea) { msg.textContent = "Il gioco non si è caricato."; return; }
+    if (!window.NFC || !window.NFC.crea) return guasto("Il gioco non si è caricato.");
     var fatto = false, via = function () { if (!fatto) { fatto = true; avvia(); } };
-    msg.textContent = "Caricamento…";
     if (window.NFC.pronto && window.NFC.pronto.then) {
       window.NFC.pronto.then(via, function (e) { invia({ t: "log", m: "immagini: " + e }); via(); });
       setTimeout(via, 20000);
     } else via();
   }
   function avvia() {
-    msg.textContent = "";
-    try {
-      gioco = window.NFC.crea({ seme: M.seme, p1: M.p1, p2: M.p2, scena: M.scena, modo: M.modo, cpu: M.cpu || null, difficolta: M.difficolta || 2,
-                                scelta: M.scelta || null });
-    } catch (e) { msg.textContent = "Partita non avviata: " + e.message; invia({ t: "log", m: "crea: " + e.message }); return; }
+    imposta();
+    try { gioco = creaPartita(); } catch (e) { return guasto("Partita non avviata: " + e.message); }
     pronto = true;
     controllaPronti();
     if (M.online) {
       var t = setInterval(function () { if (suoPronto) { clearInterval(t); return; } rete({ t: "pronto" }); }, 250);
       rete({ t: "pronto" });
     }
+    if (introFinita) musica();
     invia({ t: "caricato" });
     requestAnimationFrame(ciclo);
   }

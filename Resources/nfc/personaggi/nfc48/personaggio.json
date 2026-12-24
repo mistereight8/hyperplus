@@ -1,0 +1,42 @@
+{
+  "id": "nfc48",
+  "nome": "Sergio Taleggio",
+  "num": 47,
+  "col": "#ffe575",
+  "key": "cheese",
+  "h": 109,
+  "v": 9,
+  "segreto": true,
+  "sottotitolo": "Stagionatura estrema",
+  "frasi": [
+    "Stagionatura perfetta!",
+    "Stagionatura perfetta!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Colata filante",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Taleggiata",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Stagionatura estrema",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 47,
+  "build": 1.23,
+  "angle": 0.16,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

@@ -1,0 +1,149 @@
+// Prova di Nutria Fight Club su un Mac vero, senza il resto di Hyper+: due finestre WebKit con i file locali, collegate
+// dal collegamento Bonjour/UDP dell'app (NFCLink), giocano da sole una partita intera. Alla fine i due lati devono avere
+// lo stesso risultato. Controlla anche la sigla, il riquadro della sfida e lo scherzo per chi rifiuta.
+//
+//   swiftc -O -swift-version 5 Sources/NFCLink.swift tools/nfc/prova/main.swift -o /tmp/prova-nfc && /tmp/prova-nfc Resources/nfc
+import Cocoa
+import WebKit
+
+setbuf(stdout, nil)
+let dir = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "Resources/nfc", isDirectory: true).standardizedFileURL
+let nato = Date()
+func di(_ s: String) { print(String(format: "[%5.1f] ", Date().timeIntervalSince(nato)) + s) }
+func json(_ o: Any) -> String { return (try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys])).flatMap { String(data: $0, encoding: .utf8) } ?? "{}" }
+func fra(_ s: Double, _ f: @escaping () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + s, execute: f) }
+var errori: [String] = []
+
+final class Pagina: NSObject, WKScriptMessageHandler {
+    let web: WKWebView, win: NSWindow, nome: String
+    var ricevi: ([String: Any]) -> Void = { _ in }
+    init(_ nome: String, _ file: String, _ frame: NSRect, _ script: String) {
+        self.nome = nome
+        let conf = WKWebViewConfiguration()
+        conf.mediaTypesRequiringUserActionForPlayback = []
+        let sorveglia = "window.__q=0;(function g(){window.__q++;requestAnimationFrame(g)})();window.onerror=function(m,u,l){webkit.messageHandlers.nfc.postMessage({t:'errore',m:m+' '+String(u).split('/').pop()+':'+l})};"
+        conf.userContentController.addUserScript(WKUserScript(source: sorveglia + script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        web = WKWebView(frame: NSRect(origin: .zero, size: frame.size), configuration: conf)
+        win = NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
+        super.init()
+        for n in ["nfc", "nfcInvito"] { conf.userContentController.add(self, name: n) }
+        win.isReleasedWhenClosed = false
+        win.contentView = web
+        win.orderFrontRegardless()
+        web.loadFileURL(dir.appendingPathComponent(file), allowingReadAccessTo: dir)
+    }
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+        guard let o = m.body as? [String: Any] else { return }
+        if o["t"] as? String == "errore" { errori.append(nome + " " + (o["m"] as? String ?? "")); di("ERRORE " + errori.last!) }
+        ricevi(o)
+    }
+    func js(_ s: String, _ f: @escaping (Any?) -> Void = { _ in }) { web.evaluateJavaScript(s) { r, _ in f(r) } }
+    func foto(_ n: String) {
+        let c = WKSnapshotConfiguration(); c.snapshotWidth = 480
+        web.takeSnapshot(with: c) { img, e in
+            guard let t = img?.tiffRepresentation, let b = NSBitmapImageRep(data: t), let d = b.representation(using: .jpeg, properties: [.compressionFactor: 0.45]) else {
+                di("foto " + n + " non riuscita: " + String(describing: e)); return }
+            var s = Substring(d.base64EncodedString())
+            while !s.isEmpty { print("IMG:" + n + ":" + s.prefix(4000)); s = s.dropFirst(4000) }
+        }
+    }
+}
+
+// ---- 1. solo il collegamento: 300 messaggi avanti e indietro
+var collegato = false
+func provaCollegamento(_ poi: @escaping () -> Void) {
+    let a = NFCLink(), b = NFCLink(), id = "prova" + String(UInt32.random(in: 0...UInt32.max), radix: 16)
+    var tornati = 0, tempi: [Double] = [], finito = false
+    b.onMessage = { o in b.send(["eco": o["n"] ?? 0, "t": o["t"] ?? 0]) }
+    a.onMessage = { o in if let t = o["t"] as? Double { tornati += 1; tempi.append((Date().timeIntervalSince1970 - t) * 1000) } }
+    a.onFail = { di("collegamento, lato 1: " + $0) }; b.onFail = { di("collegamento, lato 2: " + $0) }
+    b.listen(id); a.connect(id)
+    var n = 0
+    let t = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { t in
+        n += 1; a.send(["n": n, "t": Date().timeIntervalSince1970])
+        if (tornati >= 300 || n > 1000) && !finito {
+            finito = true; t.invalidate(); collegato = tornati >= 100; tempi.sort()
+            di("collegamento Bonjour/UDP: \(collegato ? "OK" : "NON RIUSCITO"), \(tornati) risposte su \(n)" + (tempi.isEmpty ? "" : String(format: ", andata e ritorno %.1f ms", tempi[tempi.count / 2])))
+            a.close(); b.close(); poi()
+        }
+    }
+    RunLoop.main.add(t, forMode: .common)
+}
+
+// ---- 2. partita intera
+let bot = """
+(function () { var m = window.NFC_MATCH, sd = 1000 + m.me * 77, c = 0, n = 0, q = 0;
+function r() { sd ^= sd << 13; sd ^= sd >>> 17; sd ^= sd << 5; return sd >>> 0; }
+window.__bot = function () { q++; var i = NFCHost.info(); if (!i.incontro) { var s = i.stato && i.stato.c; if (!s || s.fase || q % 24 > 5) return 0; var g = Math.floor(q / 24); return m.me === 1 ? (g < 5 ? 2 : g === 5 ? 8 : g === 9 ? 16 : 0) : (g === 1 ? 8 : g === 2 ? 1 : g === 8 ? 16 : 0); }
+  if (n-- > 0) return c; n = 4 + r() % 12; var k = r() % 100; return c = k < 34 ? (m.me === 1 ? 2 : 1) : k < 55 ? 16 : k < 72 ? 32 : k < 82 ? 64 : k < 88 ? 80 : k < 95 ? 128 : 4; };
+var t = setInterval(function () { if (window.NFCHost) { clearInterval(t); NFCHost.leggi(window.__bot); } }, 20); })();
+"""
+var pagine: [Pagina] = [], fine: [Int: String] = [:]
+func partita(_ poi: @escaping () -> Void) {
+    let script = ((try? String(contentsOf: dir.appendingPathComponent("hyper-scripts.txt"), encoding: .utf8)) ?? "").split(separator: "\n").map(String.init).filter { !$0.hasPrefix("#") }
+    let nomi = ((try? FileManager.default.contentsOfDirectory(atPath: dir.appendingPathComponent("personaggi").path)) ?? []).filter { !$0.hasPrefix(".") }.sorted()
+    di("personaggi \(nomi.count), script \(script.count)")
+    let id = "partita" + String(UInt32.random(in: 0...UInt32.max), radix: 16), links = [NFCLink(), NFCLink()]
+    var visto: Set<String> = [], chiuso = false
+    for me in [1, 2] {
+        let m: [String: Any] = ["seme": 20261225, "me": me, "online": true, "ritardo": 2, "modo": "partita", "scelta": ["p1": nomi, "p2": nomi],
+                                "p1": ["personaggio": "nfc46", "nome": "Giulio"], "p2": ["personaggio": "nfc44", "nome": "Flavia"]]
+        let p = Pagina("P\(me)", "hyper-host.html", NSRect(x: me == 1 ? 20 : 680, y: 200, width: 640, height: 360),
+                       "window.NFC_MATCH=\(json(m));window.NFC_SCRIPTS=\(json(script));" + bot)
+        pagine.append(p)
+        p.ricevi = { o in
+            switch o["t"] as? String {
+            case "rete":
+                guard let d = o["d"] as? [String: Any] else { return }
+                if collegato { links[me - 1].send(d) } else { pagine[2 - me].js("window.NFCHost&&NFCHost.recv(\(json(d)))") }
+            case "fine": fine[me] = json([o["r"] ?? 0, o["f"] ?? 0, o["chi"] ?? 0]); di("P\(me) fine " + fine[me]!)
+            case "errore": break
+            default: di("P\(me) " + json(o))
+            }
+        }
+        links[me - 1].onMessage = { d in p.js("window.NFCHost&&NFCHost.recv(\(json(d)))") }
+        links[me - 1].onFail = { di("P\(me) collegamento: " + $0) }
+    }
+    if collegato { links[1].listen(id); links[0].connect(id) }
+    var q0: [Int] = [0, 0], t0 = Date()
+    let t = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { t in
+        if fine.count == 2 || Date().timeIntervalSince(nato) > 420 {
+            if chiuso { return }; chiuso = true; t.invalidate()
+            pagine[0].js("window.__q") { q in di(String(format: "fotogrammi al secondo nell'incontro: %.0f", Double((q as? Int ?? 0) - q0[0]) / max(1, Date().timeIntervalSince(t0)))) }
+            fra(1.5) { links.forEach { $0.close() }; pagine.forEach { $0.win.close() }; poi() }
+            return
+        }
+        pagine[0].js("(function(){var i=window.NFCHost&&NFCHost.info(),v=document.getElementById('sigla');return i?{f:i.f,intro:i.intro,sigla:i.sigla,inc:i.incontro,fase:i.stato&&i.stato.c?i.stato.c.fase:-1,video:v.currentTime,vw:v.videoWidth,ria:i.riallineamenti,tela:i.tela.join('x'),q:window.__q}:null})()") { r in
+            guard let i = r as? [String: Any] else { return }
+            func una(_ k: String, _ f: () -> Void) { if visto.insert(k).inserted { f() } }
+            let f = i["f"] as? Int ?? 0
+            if i["sigla"] as? Bool == true, (i["video"] as? Double ?? 0) > 2 {
+                una("sigla") { di("sigla: video \(i["vw"] ?? 0) punti, a \(i["video"] ?? 0) s"); pagine[0].foto("sigla")
+                    fra(0.6) { pagine[0].js("window.dispatchEvent(new KeyboardEvent('keydown',{code:'Space'}))") } }
+            } else if i["intro"] as? Bool != true { una("intro") { fra(5) { pagine[0].foto("apertura") } } }
+            if i["intro"] as? Bool == true, i["fase"] as? Int == 0, f > 40 { una("scelta") { di("scelta dei personaggi, tela \(i["tela"] ?? "")"); pagine[0].foto("scelta") } }
+            if i["inc"] as? Bool == true { una("incontro") { q0[0] = i["q"] as? Int ?? 0; t0 = Date(); fra(7) { pagine[0].foto("incontro") } } }
+        }
+    }
+    RunLoop.main.add(t, forMode: .common)
+}
+
+// ---- 3. le altre due pagine
+func resto(_ poi: @escaping () -> Void) {
+    let a = Pagina("invito", "hyper-invito.html", NSRect(x: 20, y: 200, width: 520, height: 324), "window.INVITO={modo:'invito',da:'Flavia',palio:1,secondi:40};")
+    let b = Pagina("rifiuto", "hyper-rifiuto.html", NSRect(x: 560, y: 200, width: 640, height: 360), "window.RIFIUTO={da:'Flavia'};")
+    pagine += [a, b]
+    fra(3.5) { a.foto("invito"); b.foto("rifiuto") }
+    fra(6) { poi() }
+}
+
+let app = NSApplication.shared
+app.setActivationPolicy(.regular)
+app.activate(ignoringOtherApps: true)
+di(ProcessInfo.processInfo.operatingSystemVersionString + ", " + dir.path)
+provaCollegamento { partita { resto {
+    let uguali = fine.count == 2 && fine[1] == fine[2]
+    di("RISULTATO: collegamento \(collegato ? "OK" : "NO"), partita \(uguali ? "OK, identica sui due lati" : "NON OK"), errori \(errori.count)")
+    exit(uguali && errori.isEmpty ? 0 : 1)
+} } }
+app.run()

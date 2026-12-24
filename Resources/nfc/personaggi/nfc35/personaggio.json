@@ -1,0 +1,42 @@
+{
+  "id": "nfc35",
+  "nome": "La Gran Nutria del Sile",
+  "num": 34,
+  "col": "#67ffd5",
+  "key": "wave",
+  "h": 121,
+  "v": 8,
+  "segreto": true,
+  "sottotitolo": "Piena millenaria",
+  "frasi": [
+    "Piena millenaria!",
+    "Onda di risorgiva!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Onda di risorgiva",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Argine rotto",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Piena millenaria",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 34,
+  "build": 1.17,
+  "angle": -0.23,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

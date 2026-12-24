@@ -1,0 +1,42 @@
+{
+  "id": "nfc4",
+  "nome": "Gianni Peoco",
+  "num": 3,
+  "col": "#ffdc55",
+  "key": "coin",
+  "h": 82,
+  "v": 11,
+  "segreto": false,
+  "sottotitolo": "Pioggia di schei",
+  "frasi": [
+    "Ogni scheo conta!",
+    "Ogni scheo conta!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Spiccioli",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Scippo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Pioggia di schei",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 3,
+  "build": 0.8,
+  "angle": -0.12,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

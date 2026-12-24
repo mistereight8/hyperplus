@@ -1,0 +1,42 @@
+{
+  "id": "nfc43",
+  "nome": "Albi Pissèt de Fero",
+  "num": 42,
+  "col": "#e1f0ff",
+  "key": "chain",
+  "h": 104,
+  "v": 9,
+  "segreto": true,
+  "sottotitolo": "Pissèt infrangibile",
+  "frasi": [
+    "Pissèt infrangibile!",
+    "Pizzettata!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Pizzettata",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Gancio di barba",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Pissèt infrangibile",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 42,
+  "build": 1.41,
+  "angle": -0.29,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

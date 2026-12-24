@@ -1,0 +1,42 @@
+{
+  "id": "nfc27",
+  "nome": "Gino Volata",
+  "num": 26,
+  "col": "#ffda44",
+  "key": "wheel",
+  "h": 108,
+  "v": 13,
+  "segreto": false,
+  "sottotitolo": "Scatto sulla Restera",
+  "frasi": [
+    "Scia libera!",
+    "Scia libera!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Ruota libera",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Sprint",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Scatto sulla Restera",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 26,
+  "build": 0.82,
+  "angle": 0.16,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

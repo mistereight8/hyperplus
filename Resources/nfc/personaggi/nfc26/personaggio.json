@@ -1,0 +1,42 @@
+{
+  "id": "nfc26",
+  "nome": "DJ Pantegana",
+  "num": 25,
+  "col": "#f06bff",
+  "key": "disc",
+  "h": 91,
+  "v": 11,
+  "segreto": false,
+  "sottotitolo": "Bassi profondi",
+  "frasi": [
+    "Bassi profondi!",
+    "Scratch!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Scratch",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Doppio piatto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Bassi profondi",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 25,
+  "build": 0.95,
+  "angle": 0.09,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

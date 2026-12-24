@@ -1,0 +1,42 @@
+{
+  "id": "nfc3",
+  "nome": "Tony Bareta",
+  "num": 2,
+  "col": "#ffa744",
+  "key": "cap",
+  "h": 92,
+  "v": 10,
+  "segreto": false,
+  "sottotitolo": "Testata di quartiere",
+  "frasi": [
+    "Testata di quartiere!",
+    "Berretto volante!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Berretto volante",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Testa dura",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Testata di quartiere",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 2,
+  "build": 1.1,
+  "angle": 0.01,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

@@ -1,0 +1,42 @@
+{
+  "id": "nfc25",
+  "nome": "Gigi Tamarro",
+  "num": 24,
+  "col": "#ff6555",
+  "key": "wave",
+  "h": 103,
+  "v": 10,
+  "segreto": false,
+  "sottotitolo": "Scarico libero",
+  "frasi": [
+    "Scarico libero!",
+    "Subwoofer!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Subwoofer",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Sgommata",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Scarico libero",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 24,
+  "build": 1.05,
+  "angle": -0.12,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

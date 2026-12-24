@@ -1,0 +1,42 @@
+{
+  "id": "nfc20",
+  "nome": "Betta Greza",
+  "num": 19,
+  "col": "#ff4faf",
+  "key": "wind",
+  "h": 105,
+  "v": 11,
+  "segreto": false,
+  "sottotitolo": "Ciclone cotonatura",
+  "frasi": [
+    "Te sistemo mi!",
+    "Te sistemo mi!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Colpo di phon",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Piega a caldo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Ciclone cotonatura",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 19,
+  "build": 0.92,
+  "angle": 0.16,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

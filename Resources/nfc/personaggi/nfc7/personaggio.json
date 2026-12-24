@@ -1,0 +1,42 @@
+{
+  "id": "nfc7",
+  "nome": "Renzo Barufa",
+  "num": 6,
+  "col": "#ff5731",
+  "key": "fist",
+  "h": 104,
+  "v": 10,
+  "segreto": false,
+  "sottotitolo": "Rissa al bancone",
+  "frasi": [
+    "Rissa al bancone!",
+    "Uno due!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Uno due",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Gomitata",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Rissa al bancone",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 6,
+  "build": 1.15,
+  "angle": -0.23,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

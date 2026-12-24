@@ -1,0 +1,42 @@
+{
+  "id": "nfc46",
+  "nome": "Giulio Sbregacasse",
+  "num": 45,
+  "col": "#ffbe44",
+  "key": "wave",
+  "h": 102,
+  "v": 10,
+  "segreto": true,
+  "sottotitolo": "Distorsione totale",
+  "frasi": [
+    "Ancora un giro!",
+    "Ancora un giro!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Pedale Boss a ritorno",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Chitarrata",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Distorsione totale",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 45,
+  "build": 1.37,
+  "angle": -0.12,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

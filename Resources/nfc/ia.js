@@ -1,0 +1,69 @@
+/* La CPU non legge gli input dell'altro giocatore. Memoria e seme fanno parte
+   dello stato, così anche una replica senza grafica produce gli stessi comandi. */
+(function (N) {
+  "use strict";
+  function estrai(s, limite) {
+    s.seme = (Math.imul(s.seme, 1664525) + 1013904223) >>> 0;
+    return s.seme % limite;
+  }
+  N.decidi = function (s, i) {
+    const a = s.giocatori[i],
+      b = s.giocatori[1 - i],
+      l = s.difficolta;
+    const ai = s.ia,
+      avanti = a.verso > 0 ? 2 : 1;
+    if (
+      l >= 2 &&
+      ai.attesa > 0 &&
+      a.azione < 0 &&
+      !a.stordito &&
+      !a.y &&
+      s.proiettili.some((p) => p.da !== i && !p.hit && Math.abs(p.x - a.x) < 210) &&
+      estrai(s, 100) < l * 12
+    ) {
+      ai.tieni = 128;
+      ai.attesa = 7;
+    }
+    if (
+      l === 3 &&
+      ai.attesa > 0 &&
+      a.azione < 0 &&
+      !a.stordito &&
+      !a.y &&
+      b.azione >= 0 &&
+      b.t >= 3 &&
+      b.t <= 6 &&
+      Math.abs(a.x - b.x) < 422 &&
+      estrai(s, 100) < 32
+    ) {
+      ai.tieni = b.pose === 1 ? 136 : 128;
+      ai.attesa = 8;
+    }
+    if (ai.attesa > 0) {
+      ai.attesa--;
+      return ai.tieni;
+    }
+    const distanza = Math.abs(b.x - a.x);
+    ai.attesa = [0, 22, 12, 6][l] + estrai(s, 6);
+    ai.tieni = 0;
+    const scelta = estrai(s, 100);
+    const pericolo =
+      (b.azione >= 0 && distanza < 560) ||
+      s.proiettili.some(function (p) {
+        return p.da !== i && Math.abs(p.x - a.x) < 450;
+      });
+    if (a.azione === 0 && a.preso && l > 1) return 32;
+    if (pericolo && scelta < l * 22) return (ai.tieni = b.pose === 1 && l > 1 ? 136 : 128);
+    if (scelta < 26 - l * 7) return 0;
+    if (a.super === 100 && distanza < 405 && scelta > 23) return scelta > 64 ? 80 : scelta > 43 ? 72 : 64;
+    if (l > 1 && b.difesa && distanza < 320 && scelta > 62) return 40;
+    if (distanza > 365) {
+      if (a.super === 100 && scelta > 76) return N.tempi[a.id][2].lancio ? 64 : 72;
+      ai.tieni = avanti;
+      return avanti | (scelta < 24 ? 4 : 0);
+    }
+    if (distanza > 285 && scelta < 55) return (ai.tieni = avanti);
+    if (a.super === 100 && scelta > 78) return N.tempi[a.id][2].lancio ? 72 : 64;
+    return scelta > 43 ? 32 : 16;
+  };
+})((window.NFC = window.NFC || {}));

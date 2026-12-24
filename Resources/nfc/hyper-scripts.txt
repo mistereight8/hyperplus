@@ -1,0 +1,19 @@
+# File del gioco nell'ordine di caricamento (scritto da tools/nfc/importa.py)
+dati.js
+curve.js
+ia.js
+motore.js
+personaggi.js
+scene.js
+interfaccia.js
+cast.js
+sblocchi.js
+luoghi.js
+duello.js
+stili.js
+costume.js
+treviso.js
+fondali.js
+taratura.js
+hyper.js
+musica.js

@@ -1,0 +1,42 @@
+{
+  "id": "nfc36",
+  "nome": "Bistecca Cricetone",
+  "num": 35,
+  "col": "#fff8e5",
+  "key": "cotton",
+  "h": 83,
+  "v": 9,
+  "segreto": true,
+  "sottotitolo": "Valanga di ovatta",
+  "frasi": [
+    "Basta un fià de coton.",
+    "Basta un fià de coton."
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Sputacotone",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Guance gonfie",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Valanga di ovatta",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 35,
+  "build": 1.55,
+  "angle": -0.29,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

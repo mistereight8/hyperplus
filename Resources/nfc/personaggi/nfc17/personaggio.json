@@ -1,0 +1,42 @@
+{
+  "id": "nfc17",
+  "nome": "Silvano S-ciopo",
+  "num": 16,
+  "col": "#bce34a",
+  "key": "leaf",
+  "h": 101,
+  "v": 10,
+  "segreto": false,
+  "sottotitolo": "Battuta nel bosco",
+  "frasi": [
+    "Battuta nel bosco!",
+    "Richiamo!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Richiamo",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Trappola",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Battuta nel bosco",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 16,
+  "build": 0.96,
+  "angle": 0.01,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

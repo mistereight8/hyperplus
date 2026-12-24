@@ -1,0 +1,42 @@
+{
+  "id": "nfc16",
+  "nome": "Dino Badìl",
+  "num": 15,
+  "col": "#ff975d",
+  "key": "rock",
+  "h": 97,
+  "v": 8,
+  "segreto": false,
+  "sottotitolo": "Terremoto",
+  "frasi": [
+    "Terremoto!",
+    "Badilata!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Badilata",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Faglia",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Terremoto",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 15,
+  "build": 1.14,
+  "angle": 0.29,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

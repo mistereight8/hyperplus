@@ -1,0 +1,1120 @@
+(function (N) {
+  "use strict";
+  const table = `Tony Bareta|Berretto volante|Testa dura|Testata di quartiere|cap|da|ffa744|10|95
+Gianni Peoco|Spiccioli|Scippo|Pioggia di schei|coin|pt|ffdc55|11|92
+Franco Ganassa|Catenata|Spallata|Diretto del gradasso|chain|ld|ff673e|9|103
+Gino Sgnapa|Goccia di fuoco|Sbandata|Giro di grappa|drop|sd|a6e352|9|94
+Renzo Barufa|Uno due|Gomitata|Rissa al bancone|fist|fd|ff5731|10|99
+Lino Ciodo|Calcio a forbice|Scivolata|Calcio chilometrico|nail|la|6adaff|12|109
+Mario Ombreta|Schizzo di vino|Risucchio|Onda di rosso|drop|wt|fc527c|8|99
+Piero Scarsèo|Carta truccata|Passo falso|Asso nella manica|card|st|ffcc7c|10|101
+Rino Sardèa|Sardina a razzo|Morso|Morso del molo|fish|pd|65e4eb|12|87
+Poldo Panza|Panciata|Calpestata|Panciata reale|meat|hg|ff9a44|7|104
+Sandro Briscola|Tre di coppe|Taglio del mazzo|Asso di bastoni|card|pl|ffe576|9|92
+Walter Flipper|Sfera cromata|Tilt|Multiball|ball|sl|aadaff|10|102
+Tano Forcon|Affondo|Rastrellata|Raccolto furioso|fork|lt|ffca63|8|106
+Dino Badìl|Badilata|Faglia|Terremoto|rock|hg|ff975d|8|97
+Silvano S-ciopo|Richiamo|Trappola|Battuta nel bosco|leaf|pt|bce34a|10|102
+Aldo Trator|Copertone|Marcia bassa|Aratura totale|tire|gd|ffc24d|7|105
+Gina Sberla|Manrovescio|Schiaffo doppio|Cinque dita|fist|hf|ff685d|9|102
+Betta Greza|Colpo di phon|Piega a caldo|Ciclone cotonatura|wind|wf|ff4faf|11|100
+Nonna Bisi|Bastonata|Scippo inverso|Borsettata finale|bag|lt|ec94ff|9|81
+Eva Cotoea|Ruota di gonna|Piroetta|Vortice scarlatto|skirt|fd|ff5045|12|96
+Mamma Polenta|Polenta calda|Mestolata|Paiolo bollente|drop|sh|ffca24|8|100
+Peocina Magnaschei|Ducati|Borsa o vita|Ballo in maschera|coin|pt|ec95ff|10|101
+Gigi Tamarro|Subwoofer|Sgommata|Scarico libero|wave|wd|ff6555|10|100
+DJ Pantegana|Scratch|Doppio piatto|Bassi profondi|disc|pf|f06bff|11|97
+Gino Volata|Ruota libera|Sprint|Scatto sulla Restera|wheel|gd|ffda44|13|100
+Tina Sbarbatea|Squadra volante|Sezione|Prospettiva a fuga|tri|wl|66f7ff|10|98
+Don Piero|Rintocco|Campanata|Campane a festa|bell|wh|ffda6b|8|100
+El Parón|Fatture|Valigetta|Fatturato record|card|ph|67ffa7|9|103
+Plotterone|Rullo|Carta continua|Stampa infinita|paper|lt|8aeafd|8|110
+Ciccio Nèga|Ciambella|Tuffo|Alta marea|ring|sd|4ecfff|9|99
+Il Fantasma del Sile|Nebbia|Remata|Risucchio del Sile|mist|sl|78ffef|11|104
+Babbo Nutria|Pacco sorpresa|Sacco pieno|Slavina di regali|gift|sh|ff4646|8|105
+La Gran Nutria del Sile|Onda di risorgiva|Argine rotto|Piena millenaria|wave|wg|67ffd5|8|119
+Bistecca Cricetone|Sputacotone|Guance gonfie|Valanga di ovatta|cotton|ps|fff8e5|9|88
+Giorgio El Costruttor|Tavola tecnica|Demolizione|Variante in corso|tri|wh|ffc761|9|105
+Cesare Smanetton|Glitch|Mouse a frusta|Schermata blu|pixel|pl|589bff|10|99
+Gizem Calìgo|Nebbia del Sile|Spira del tubo|Calìgo assoluto|mist|st|75ffe3|11|97
+Ambra Piantapicheti|Raggio laser|Treppiedata|Esproprio immediato|laser|wl|ff5053|10|96
+Leti Bibitona|Getto a pressione|Borracciata|Diluvio rosa|drop|wh|ff86ca|10|99
+Ale Scotadéo|Tè bollente|Teierata|Infusione infernale|steam|sf|ff9960|10|94
+Albi Pissèt de Fero|Pizzettata|Gancio di barba|Pissèt infrangibile|chain|lt|e1f0ff|9|99
+Flavia Tressalonga|Frustata|Nodo|Vortice nero|braid|lt|cc8cff|12|103
+Jack Spaccaossi|Pallonata|Mischia|Placcaggio Spaccaossi|rugby|wd|62ffc2|11|109
+Giulio Sbregacasse|Pedale Boss a ritorno|Chitarrata|Distorsione totale|wave|wl|ffbe44|10|102
+Liming Sbregavento|Raffica de raviòi|Ventaglio|Tempesta di seta|bao|pf|ff7954|12|96
+Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|9|105`.split("\n"),
+    old = N.figura,
+    ready = [N.pronto],
+    PI = Math.PI;
+  const extra = {
+    3: "Ogni scheo conta!",
+    11: "Ghe xe posto par el dolce?",
+    18: "Varda che man!",
+    19: "Te sistemo mi!",
+    20: "Varda che te vedo.",
+    22: "La polenta xe pronta!",
+    26: "Scia libera!",
+    35: "Basta un fià de coton.",
+    36: "Variante approvata!",
+    37: "Speta che riavìo!",
+    38: "Sparìo nel calìgo.",
+    39: "Misura due volte.",
+    40: "No sta sporcarme el vestìo!",
+    41: "Vuto un tè?",
+    43: "Un nodo e via!",
+    44: "Meta!",
+    45: "Ancora un giro!",
+    46: "Atu fame, ceo?",
+    47: "Stagionatura perfetta!"
+  };
+  const canvas = (w, h) => {
+    let a = document.createElement("canvas");
+    a.width = w;
+    a.height = h;
+    return a;
+  };
+  function stroke(c, co, w, ...p) {
+    c.beginPath();
+    c.strokeStyle = co;
+    c.lineWidth = w;
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    c.moveTo(p[0], p[1]);
+    for (let j = 2; j < p.length; j += 2) c.lineTo(p[j], p[j + 1]);
+    c.stroke();
+  }
+  function oval(c, x, y, w, h, col, br, l) {
+    c.beginPath();
+    c.ellipse(x, y, w, h, 0, 0, 2 * PI);
+    if (col) {
+      c.fillStyle = col;
+      c.fill();
+    }
+    if (br) {
+      c.strokeStyle = br;
+      c.lineWidth = l || 2;
+      c.stroke();
+    }
+  }
+  const ink = "#241529",
+    white = "#fff9df";
+  function paintShot(c, d, t, j, superhit) {
+    const key = d.key,
+      col = d.col;
+    c.save();
+    c.scale(superhit ? 1.68 : 1, superhit ? 1.68 : 1);
+    c.globalCompositeOperation = "lighter";
+    let grad = c.createRadialGradient(0, 0, 1, 0, 0, 99);
+    grad.addColorStop(0, col);
+    grad.addColorStop(1, col + "00");
+    oval(c, 0, 0, 100, 100, grad);
+    for (let i = 0; i < 5; i++) {
+      let z = Math.sin(t * 0.2 + i) * 52;
+      stroke(c, col + "85", 5, -90 - i * 18, z, 0, z * 0.6);
+    }
+    c.globalCompositeOperation = "source-over";
+    const line = (...a) => stroke(c, ...a),
+      O = (...a) => oval(c, ...a);
+    c.rotate(
+      [
+        "wave",
+        "laser",
+        "wind",
+        "mist",
+        "steam",
+        "pixel",
+        "cotton",
+        "drop",
+        "bao",
+        "cheese",
+        "fish",
+        "rugby",
+        "paper"
+      ].includes(key)
+        ? 0.13 * Math.sin(t * 0.3)
+        : t * 0.14
+    );
+    if (key === "fist" || key === "bag" || key === "meat") {
+      c.drawImage(N.immagini["02-bepi"].parti[8], -73, -53, 144, 108);
+    } else if (key === "chain" || key === "braid" || key === "nail" || key === "fork") {
+      for (let a = -3; a < 4; a++)
+        O(a * 16, 14 * Math.sin(a * 0.75 + t * 0.25), 15, 11, key === "braid" ? ink : "#586174", col, 4);
+    } else if (key === "leaf" || key === "skirt") {
+      for (let z = 0; z < 7; z++) {
+        c.rotate(0.898);
+        O(0, 33, 13, 35, col, white, 2);
+      }
+      O(0, 0, 15, 15, "#ffcc37");
+    } else if (key === "rock") {
+      c.drawImage(N.immagini["02-bepi"].extra[4], -105, -56, 210, 112);
+    } else if (key === "bell") {
+      c.fillStyle = col;
+      c.beginPath();
+      c.moveTo(-44, 22);
+      c.lineTo(-33, -30);
+      c.quadraticCurveTo(0, -68, 33, -30);
+      c.lineTo(44, 22);
+      c.fill();
+      O(0, 23, 50, 14, ink, col, 5);
+      O(0, 36, 10, 10, col);
+    } else if (key === "drop") {
+      O(0, 0, 61, 34, col, white, 3);
+      O(-17, -11, 23, 6, "#fffc");
+      for (let a = 0; a < 4; a++) O(-68 - a * 16, 23 * Math.sin(t * 0.27 + a), 10, 7, col);
+    } else if (key === "wave" || key === "wind") {
+      for (let a = 0; a < 4; a++) {
+        c.beginPath();
+        c.arc(-95 + a * 31, 0, 68, -1.28, 1.28);
+        c.strokeStyle = a === 3 ? white : col;
+        c.lineWidth = 9;
+        c.stroke();
+      }
+    } else if (key === "laser") {
+      line(col, 23, -185, 0, 55, 0);
+      line("white", 7, -185, 0, 55, 0);
+    } else if (key === "tri") {
+      line(ink, 23, -39, -47, -39, 46, 51, 46, -39, -47);
+      line(col, 15, -39, -47, -39, 46, 51, 46, -39, -47);
+    } else if (key === "pixel") {
+      for (let i = 0; i < 22; i++) {
+        c.fillStyle = i % 3 ? col : white;
+        c.fillRect(50 * Math.sin(t * 0.09 + i * 7), 48 * Math.cos(i * 2), 14, 14);
+      }
+    } else if (key === "card" || key === "gift" || key === "paper") {
+      c.fillStyle = white;
+      c.fillRect(-33, -45, 66, 90);
+      c.strokeStyle = ink;
+      c.lineWidth = 4;
+      c.strokeRect(-33, -45, 66, 90);
+      if (key === "gift") {
+        line(col, 16, 0, -45, 0, 45);
+        line(col, 16, -33, 0, 33, 0);
+      } else {
+        c.fillStyle = "#ba222e";
+        c.font = "bold 50px serif";
+        c.fillText(key === "card" ? "♦" : "≡", -15, 16);
+      }
+    } else if (key === "bao") {
+      O(0, 0, 48, j % 2 ? 25 : 42, white, "#b76d32", 4);
+      for (let a = -2; a <= 2; a++) line("#db9a57", 4, a * 16, -17, a * 8, -25 - (j % 2 ? 0 : 15));
+      if (!(j % 2)) O(0, -35, 13, 7, "#c67b42");
+    } else if (key === "mist" || key === "steam" || key === "cotton") {
+      for (let i = 0; i < 9; i++)
+        O(
+          Math.sin(i * 7 + t * 0.05) * 38,
+          Math.cos(i * 7 + t * 0.05) * 33,
+          34,
+          31,
+          i % 2 ? white : col + "ca"
+        );
+      O(0, 0, 44, 44, white);
+    } else if (key === "cheese") {
+      c.fillStyle = "#cb692f";
+      c.fillRect(-50, -34, 105, 70);
+      c.fillStyle = "#ffdc73";
+      c.fillRect(-45, -18, 95, 52);
+      for (let x of [-21, 6, 30]) O(x, 7 + (x % 14), 7, 6, "#d68a37");
+    } else if (key === "rugby" || key === "fish") {
+      O(0, 0, 67, 33, key === "rugby" ? "#963c21" : col, ink, 5);
+      line(white, 4, -22, 0, 22, 0);
+      if (key === "fish") {
+        O(44, -6, 6, 6, ink);
+        line(col, 12, -49, 0, -82, -20, -82, 20, -49, 0);
+      } else for (let i = -2; i <= 2; i++) line(white, 3, 8 * i, -7, 8 * i, 7);
+    } else if (["ring", "wheel", "tire", "disc", "coin", "ball"].includes(key)) {
+      O(
+        0,
+        0,
+        48,
+        key === "coin" ? 38 : 48,
+        key === "coin" ? col : key === "disc" ? ink : null,
+        key === "ring" ? "#ff5847" : ink,
+        16
+      );
+      O(0, 0, 41, 41, null, white, 4);
+      for (let i = 0; i < 8; i++) {
+        c.rotate(PI / 4);
+        line(white, 3, 0, 0, 0, 39);
+      }
+      O(0, 0, 13, 13, col, ink);
+    } else if (key === "cap") {
+      O(0, 0, 52, 35, "#8b6647", ink, 4);
+      line(ink, 16, -45, 17, 70, 17);
+    } else {
+      O(0, 0, 50, 42, col, white, 4);
+      O(20, -16, 12, 9, "#fff9");
+    }
+    c.restore();
+  }
+  N.sparo = paintShot;
+  function data(i, row) {
+    let [nome, prima, seconda, supernome, key, style, hex, v, h] = row.split("|"),
+      id = "nfc" + (i + 1),
+      col = "#" + hex;
+    function attack(kind, k) {
+      let m = { kind, attive: [[10, 17]], fine: 39, r: 390, danno: 122, stop: 19, spinta: 48 };
+      if ("pswg".includes(kind))
+        Object.assign(m, {
+          lancio: kind === "p" ? 24 : kind === "s" ? 15 : kind === "g" ? 19 : 28,
+          attive:
+            kind === "p"
+              ? [
+                  [11, 12],
+                  [19, 20],
+                  [27, 28]
+                ]
+              : [[15, 16]],
+          fine: kind === "p" ? 55 : 46,
+          danno: kind === "p" ? 42 : 108,
+          spinta: 22,
+          stop: kind === "p" ? 11 : 20
+        });
+      if (kind === "f")
+        Object.assign(m, {
+          attive: [
+            [7, 11],
+            [13, 17],
+            [20, 24]
+          ],
+          fine: 40,
+          r: 353,
+          danno: 46,
+          spinta: 15,
+          stop: 12
+        });
+      if (kind === "t") Object.assign(m, { r: 502, stop: 31, spinta: -86, danno: 89, fine: 49 });
+      if (kind === "l") Object.assign(m, { r: 530, attive: [[14, 21]], fine: 49, danno: 128 });
+      if (kind === "h")
+        Object.assign(m, { r: 376, attive: [[17, 26]], fine: 53, spinta: 117, danno: 181, stop: 30 });
+      if (kind === "d" || kind === "a")
+        Object.assign(m, { r: 292, attive: [[10, 31]], fine: 53, spinta: 120, danno: 144, stop: 28 });
+      if (k === 4) {
+        m.fine = 67;
+        m.danno = kind === "p" ? 83 : kind === "f" ? 104 : 322;
+        m.stop = kind === "p" ? 12 : kind === "f" ? 15 : 36;
+        m.spinta = "pf".includes(kind) ? 19 : 151;
+        m.attive =
+          kind === "p"
+            ? [
+                [12, 13],
+                [21, 22],
+                [30, 31],
+                [39, 40]
+              ]
+            : kind === "f"
+              ? [
+                  [8, 14],
+                  [18, 24],
+                  [29, 36]
+                ]
+              : kind === "d"
+                ? [[9, 44]]
+                : [[19, 31]];
+        if (!m.lancio) m.r = kind === "d" ? 386 : 645;
+      }
+      return m;
+    }
+    let sup = [2, 6, 11, 17, 44].includes(i)
+      ? "d"
+      : [5, 12, 13, 30, 35, 37, 40, 43, 46].includes(i)
+        ? "p"
+        : [7, 18, 19, 21, 42].includes(i)
+          ? "f"
+          : [15, 25, 31, 34, 47].includes(i)
+            ? "g"
+            : "w";
+    let ms = (N.tempi[id] = [
+      { attive: [[5, 11]], fine: 31 - v, r: 318, danno: 106 - 3 * v, spinta: 13, stop: 18 },
+      { attive: [[9, 17]], fine: 43 - v, r: 390, danno: 146 - 4 * v, spinta: 37, stop: 22 },
+      attack(style[0], 2),
+      attack(style[1], 3),
+      attack(sup, 4)
+    ]);
+    // Profili ordinati come il roster. Velocità proiettile o portata, durata di recupero, quota o spinta, firma della super.
+    const profiles = [
+      [425, 42, 106, "ariete"],
+      [29, 51, 175, "ventaglio"],
+      [488, 47, 51, "ariete"],
+      [16, 45, 224, "arco"],
+      [371, 38, 12, "ariete"],
+      [553, 52, 38, "scia"],
+      [22, 43, 244, "onda"],
+      [17, 48, 215, "ventaglio"],
+      [28, 49, 146, "arco"],
+      [393, 53, 158, "ariete"],
+      [27, 53, 172, "ventaglio"],
+      [19, 47, 252, "rimbalzo"],
+      [567, 54, 68, "scia"],
+      [410, 55, 124, "sisma"],
+      [23, 50, 181, "ventaglio"],
+      [21, 49, 93, "ariete"],
+      [350, 49, 121, "ritmo"],
+      [30, 49, 245, "raffica"],
+      [491, 46, 36, "ritmo"],
+      [399, 43, 17, "rapida"],
+      [15, 42, 186, "arco"],
+      [29, 52, 203, "ventaglio"],
+      [31, 44, 176, "onda"],
+      [26, 51, 203, "rimbalzo"],
+      [28, 46, 124, "ariete"],
+      [32, 45, 255, "scia"],
+      [21, 55, 193, "onda"],
+      [27, 52, 174, "ventaglio"],
+      [570, 55, 48, "raffica"],
+      [16, 48, 203, "rimbalzo"],
+      [18, 55, 178, "onda"],
+      [17, 48, 248, "arco"],
+      [28, 51, 212, "sisma"],
+      [20, 57, 226, "raffica"],
+      [27, 46, 254, "scia"],
+      [32, 53, 212, "ventaglio"],
+      [18, 42, 247, "onda"],
+      [44, 51, 241, "scia"],
+      [32, 43, 185, "raffica"],
+      [17, 45, 210, "arco"],
+      [530, 49, 42, "ritmo"],
+      [590, 52, 29, "ventaglio"],
+      [33, 49, 225, "ariete"],
+      [29, 44, 242, "onda"],
+      [25, 49, 224, "raffica"],
+      [17, 43, 88, "sisma"]
+    ];
+    let [power, recovery, height, signature] = profiles[i - 2],
+      spec = ms[2],
+      ult = ms[4];
+    spec.fine = recovery;
+    if (spec.lancio) {
+      spec.lancio = power;
+      spec.quota = height;
+    } else {
+      spec.r = power;
+      spec.spinta = height;
+    }
+    if (i === 2) {
+      spec.kind = "w";
+      spec.lancio = 25;
+      spec.quota = 246;
+      spec.attive = [[12, 13]];
+      spec.danno = 98;
+    }
+    if (i === 35 || i === 43 || i === 38) ms[3].stop = 38;
+    if (i === 44) ms[3].spinta = 181;
+    if (i === 39) spec.stop = 11;
+    if (i === 34) {
+      spec.spinta = 143;
+      spec.danno = 148;
+    }
+    if (i === 7) {
+      ms[1].r = 437;
+      ms[1].danno = 119;
+    }
+    if (i === 40 || i === 41 || i === 47) ms[3].spinta = 132;
+    if (ult.lancio) {
+      ult.lancio = Math.min(43, 16 + Math.floor((power * 53) / 100));
+      ult.quota = height;
+      if (signature === "ventaglio" || signature === "raffica") {
+        ult.kind = "p";
+        ult.lancio = 21 + (+v - 7);
+        ult.attive = [
+          [11, 12],
+          [18, 19],
+          [25, 26],
+          [32, 33]
+        ];
+        ult.danno = 84;
+        ult.spinta = 21;
+        ult.stop = 10;
+      }
+      if (signature === "arco") {
+        ult.kind = "s";
+        ult.lancio = 23;
+        ult.danno = 315;
+        ult.spinta = 162;
+      }
+      if (signature === "rimbalzo") {
+        ult.kind = "g";
+        ult.lancio = 31;
+        ult.attive = [
+          [11, 12],
+          [27, 28]
+        ];
+        ult.spinta = 55;
+        ult.danno = 164;
+      }
+      if (signature === "onda") {
+        ult.kind = "w";
+        ult.quota = 166;
+        ult.spinta = 194;
+      }
+      if (signature === "sisma") {
+        ult.kind = "g";
+        ult.lancio = 23;
+        ult.spinta = 155;
+      }
+      if (signature === "scia") {
+        ult.lancio = i === 39 ? 52 : 39;
+      }
+    }
+    if (ult.kind === "d") {
+      ult.spinta = 100 + Number(h);
+      ult.r = 320 + +v * 4;
+    }
+    if (ult.kind === "f") {
+      ult.r = 468;
+      ult.spinta = 24;
+    }
+
+    let d = (N.dati[id] = {
+      id,
+      nome,
+      num: i,
+      col,
+      key,
+      h: +h,
+      v: +v,
+      segreto: i >= 30,
+      sottotitolo: supernome,
+      frasi: [extra[i] || supernome + "!", extra[i] || prima + "!"],
+      mosse: ["Diretto", "Calcio", prima, seconda, supernome].map((nome, k) => ({
+        nome,
+        tipo: ms[k].lancio ? "proiettile" : "contatto"
+      }))
+    });
+    let set = (N.immagini[id] = { posa: new Image(), parti: [], extra: {} });
+    ready.push(
+      new Promise((ok, no) => {
+        let im = set.posa;
+        im.onload = () => {
+          let face = (set.parti[1] = canvas(162, 147));
+          face
+            .getContext("2d")
+            .drawImage(
+              im,
+              im.width * 0.15,
+              im.height * 0.012,
+              im.width * 0.75,
+              im.height * 0.38,
+              0,
+              0,
+              162,
+              147
+            );
+          ok();
+        };
+        im.onerror = () => no(Error("Immagine " + i));
+        im.src = "personaggi/" + id + "/parti/posa.png";
+      })
+    );
+  }
+  table.forEach((r, j) => data(j + 2, r));
+  N.pronto = Promise.all(ready);
+  function net(c, h, w = 1) {
+    c.save();
+    c.translate(0, -h / 2);
+    c.scale(w, 1);
+    const rx = 146,
+      ry = h * 0.515;
+    oval(c, 0, 0, rx, ry, null, "#543019", 8);
+    oval(c, 0, 0, rx, ry, null, "#f9c76b", 4);
+    for (let k = 0; k < 24; k++) {
+      let a = (k * PI) / 12;
+      oval(c, rx * Math.cos(a), ry * Math.sin(a), 5, 5, "#ffe195", "#5f3721", 2);
+    }
+
+    c.beginPath();
+    c.ellipse(0, 0, rx, ry, 0, 0, 7);
+    c.clip();
+    c.fillStyle = "#37202533";
+    c.fillRect(-rx, -ry, 2 * rx, 2 * ry);
+    for (let sign of [1, -1])
+      for (let j = -11; j <= 11; j++) {
+        c.beginPath();
+        c.moveTo(-rx, j * 52 - sign * 145);
+        c.quadraticCurveTo(0, j * 52 + 65, rx, j * 52 + sign * 145);
+        for (let k of [6, 3]) {
+          c.lineWidth = k;
+          c.strokeStyle = k === 6 ? "#382118" : "#ffdf90";
+          c.stroke();
+        }
+      }
+    for (let y of [-0.72, -0.25, 0.35, 0.8]) {
+      let x = rx * Math.sqrt(1 - y * y);
+      c.beginPath();
+      c.moveTo(-x, y * ry);
+      c.quadraticCurveTo(0, y * ry + 49, x, y * ry);
+      c.strokeStyle = "#f2b663";
+      c.lineWidth = 9;
+      c.stroke();
+    }
+    c.restore();
+  }
+  N.mesh = (c, g) => {
+    c.save();
+    c.scale(1 / 0.411, 1 / 0.411);
+    net(c, 550, 1.32 + 0.03 * Math.cos(g.rete * 0.6) + Math.max(0, g.rete - 47) * 0.012);
+    c.restore();
+  };
+  const clamp = (x) => Math.max(0, Math.min(x, 1));
+  function part(c, im, x, y, w, h, ax, ay, rot, dx, dy) {
+    c.save();
+    c.translate(ax + dx, ay + dy);
+    c.rotate(rot);
+    c.drawImage(
+      im,
+      (x * im.width) / 144,
+      (y * im.height) / 256,
+      (w * im.width) / 144,
+      (h * im.height) / 256,
+      x - ax,
+      y - ay,
+      w,
+      h
+    );
+    c.restore();
+  }
+  const maniche = (
+    "L392e2b Cfff1d2 Cac2921 C597144 N000000 L204896 Cfff3de Lcd9250 " +
+    "C273a75 Ce88524 Cffe3b4 C495583 Cb62c20 Cffefca C686135 C263959 " +
+    "N000000 Cc08436 Lf3d9b3 Cffe6ca Cffedbc L673080 Cbb2420 Lce3772 " +
+    "Cf8c132 Cffedd5 L292335 L252533 L696974 N000000 L56c7c1 Lb42c22 " +
+    "L77662b C233263 L484146 L242124 L137981 Cfff5e0 Ldd5986 C385593 " +
+    "C283876 L28222b C21563e C221e22 Cae1523 C282533"
+  ).split(" ");
+  function closeUp(c, d, mode, t, pulse, def, hop, bend) {
+    let i = d.num,
+      reach = mode === "l" || mode === "t",
+      scale = d.h / 100,
+      x = def ? 119 : hop ? 97 : 112 + (pulse * (reach ? 110 : 59)) / scale,
+      y = def ? 69 : hop ? 92 + hop * 59 : 119 + bend - pulse * 21;
+    c.save();
+    if (reach && pulse > 0.12) {
+      let whip = [38, 42, 43, 37, 4].includes(i);
+      if (whip) {
+        for (let w of [13, 8, 4]) {
+          c.beginPath();
+          c.moveTo(86, 113 + bend);
+          c.bezierCurveTo(112, 143, 165, 95 + 67 * Math.sin(t * 0.28), x, y);
+          c.lineWidth = w;
+          c.strokeStyle =
+            w === 13 ? ink : w === 8 ? (i === 43 ? "#35263a" : d.col) : i === 43 ? "#957e87" : white;
+          if (w === 4) c.setLineDash([2, 7]);
+          c.stroke();
+          c.setLineDash([]);
+        }
+      } else if (i === 45) {
+        c.save();
+        c.translate(x - 54, y + 7);
+        c.rotate(-0.65 + 0.55 * pulse);
+        stroke(c, ink, 11, -107, 0, 45, 0);
+        stroke(c, "#eca75b", 7, -107, 0, 45, 0);
+        oval(c, 45, 0, 32, 25, "#171522", "#ffd88a", 2);
+        oval(c, 20, -13, 19, 11, "#171522");
+        oval(c, 33, 0, 18, 14, white);
+        c.restore();
+      } else {
+        stroke(c, ink, 12, 55, 127, x, 99);
+        stroke(c, i === 46 ? "#cb1e38" : "#d69854", 8, 55, 127, x, 99);
+        stroke(c, "#ffe2aa", 2, 55, 125, x, 97);
+        if (i === 14 || i === 39)
+          for (let j = -1; j <= 1; j++)
+            stroke(c, "#dbe7ed", 4, x - 12, 99, x + 10, 99 + 11 * j, x + 34, 99 + 11 * j);
+        if (i === 46) {
+          c.fillStyle = "#d01c37";
+          c.beginPath();
+          c.moveTo(x, 99);
+          c.arc(x, 99, 54, -2.3, 0.35);
+          c.fill();
+          for (let k = -2.3; k < 0.4; k += 0.28)
+            stroke(c, "#ffd370", 1, x, 99, x + 52 * Math.cos(k), 99 + 52 * Math.sin(k));
+        }
+      }
+    } else {
+      let elbowX = 109 + 24 * pulse,
+        elbowY = 128 + bend - 23 * pulse + hop * 10;
+      // Colore della stoffa e lunghezza della manica in ordine di roster.
+      const tessuto = maniche[i - 2];
+      const lungo = tessuto[0] === "L";
+      const tinta = "#" + tessuto.slice(1);
+      const segment = (ax, ay, bx, by, avambraccio) => {
+        c.save();
+        c.translate(ax, ay);
+        c.rotate(Math.atan2(by - ay, bx - ax));
+        const l = Math.hypot(bx - ax, by - ay),
+          r = avambraccio ? 12 : 14;
+        if (!lungo) {
+          c.save();
+          c.rotate(-PI / 2);
+          const fur = N.immagini["02-bepi"].parti[4];
+          c.drawImage(fur, 0, 0, fur.width, fur.height * 0.74, -r, -12, r * 2, l + 20);
+          c.restore();
+        }
+        if (lungo || (!avambraccio && tessuto[0] === "C")) {
+          const w = lungo ? l : l * 0.62;
+          const grad = c.createLinearGradient(0, -r, 0, r);
+          grad.addColorStop(0, "#1b1420");
+          grad.addColorStop(0.12, tinta);
+          grad.addColorStop(0.64, tinta);
+          grad.addColorStop(1, "#211821");
+          c.beginPath();
+          c.moveTo(0, -r);
+          c.lineTo(w, -r * 0.91);
+          c.lineTo(w, r * 0.91);
+          c.lineTo(0, r);
+          c.arc(0, 0, r, PI / 2, PI * 1.5);
+          c.closePath();
+          c.fillStyle = grad;
+          c.fill();
+          c.strokeStyle = "#251826";
+          c.lineWidth = 1.3;
+          c.stroke();
+          c.save();
+          c.clip();
+          if (i === 36) {
+            const stoffa = N.immagini.nfc37.posa;
+            c.drawImage(
+              stoffa,
+              stoffa.width * 0.237,
+              stoffa.height * 0.37,
+              stoffa.width * 0.12,
+              stoffa.height * 0.095,
+              -r,
+              -r,
+              w + r,
+              r * 2
+            );
+          }
+          stroke(c, "#ffe9bd77", 1.8, -7, -r + 4, w - 2, -r + 3);
+          for (let k = 0; k < 3; k++) stroke(c, "#100d1855", 1.7, w * 0.3 + k * 4, 9, w * 0.15 + k * 4, 1);
+          if (i === 44 || i === 26) stroke(c, "#faf4e5", 5, w * 0.55, -r, w * 0.55, r);
+          stroke(c, "#190e19", 2, w - 3, -r, w - 3, r);
+          if (avambraccio && [9, 28, 29, 36, 40].includes(i)) {
+            c.fillStyle = "#ffeed7";
+            c.fillRect(w - 7, -r, 7, 2 * r);
+            for (let j = 0; j < 3; j++) oval(c, w - 12 - j * 5, 7, 1.9, 1.9, "#ebbc6a", "#35201a", 0.9);
+          }
+          c.restore();
+        }
+        c.restore();
+      };
+      c.globalAlpha *= def || hop ? 1 : Math.min(1, pulse * 3);
+      if (lungo || def) segment(96, 103 + bend, elbowX, elbowY, false);
+      else {
+        elbowX = 112;
+        elbowY = 100 + bend;
+      }
+      segment(elbowX, elbowY, x - 10, y, true);
+      c.drawImage(N.immagini["01-nane"].parti[8], x - 21, y - 18, 43, 34);
+    }
+    if (pulse > 0.35) {
+      c.beginPath();
+      c.arc(x - 11, y, 29, -1.2, 1.1);
+      c.strokeStyle = d.col;
+      c.lineWidth = 4;
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  N.figura = function (c, s, g, n) {
+    let d = N.dati[g.id],
+      i = d.num;
+    if (i < 2 || !i) return old(c, s, g, n);
+    let im = N.immagini[g.id].posa,
+      t = g.t,
+      k = g.azione,
+      m = N.tempi[g.id][k],
+      q = s.tick,
+      walk = g.andatura > 0 && !g.y,
+      ph = (g.passi * PI) / 120,
+      pulse = 0,
+      kind = m && m.kind,
+      superhit = k === 4,
+      ko = !g.vita && ["esito", "fine"].includes(s.fase) ? clamp((121 - s.attesa) / 45) : 0;
+    const smooth = (x) => x * x * (3 - 2 * x),
+      gait = g.andatura / 6,
+      duck = g.piega / 6,
+      guard = g.guardia / 6,
+      hit = g.colpito / 11,
+      air = clamp(g.y / 64);
+    if (m)
+      for (let f of m.attive) {
+        let pre = Math.min(f[0], k === 0 ? 5 : k === 1 ? 8 : 10),
+          post = Math.max(1, Math.min(m.fine - f[1] + 1, k === 0 ? 7 : 11));
+        pulse = Math.max(
+          pulse,
+          smooth(clamp((t - f[0] + pre) / pre)) * smooth(clamp((f[1] - 1 + post - t) / post))
+        );
+      }
+    let wind = m ? Math.sin(PI * clamp(t / m.attive[0][0])) : 0,
+      weight = d.peso,
+      recoil = hit * (0.19 + 0.013 * (3 - weight));
+    let kick = k === 1 || kind === "a" || (i === 7 && k >= 2),
+      rush = kind === "d",
+      jab = !kick && k >= 0 && !m.lancio && !rush ? pulse : 0,
+      hop = i === 44 && s.fase === "round" ? Math.abs(Math.sin(q * 0.21)) : 0,
+      lean =
+        [43, 46].includes(i) && k >= 2
+          ? 0
+          : -recoil -
+            guard * 0.09 +
+            jab * (0.25 + d.angle * 0.21) +
+            (rush ? 0.39 : 0) * pulse +
+            (m && m.lancio ? (kind === "g" ? 0.39 : kind === "s" ? -0.1 : 0.19) : 0) * pulse -
+            0.13 * wind +
+            (k === 1 ? -0.14 * pulse : 0) +
+            0.055 * air +
+            (k < 0 ? d.angle * 0.13 : 0);
+    if (k >= 2 && i !== 43 && i !== 46) {
+      if (kind === "g" || kind === "h") lean += 0.13 * wind - 0.15 * pulse;
+      if (kind === "s") lean += 0.19 * wind - 0.22 * pulse;
+      if (kind === "t") lean -= 0.3 * clamp((t - m.attive[0][1]) / 6) * clamp((m.fine - t) / 8);
+      if (i === 44 && rush) lean += 0.18 * pulse;
+      if (i === 45 && k === 2) lean += 0.19 * Math.sin(t * 0.16);
+      if (i === 35 && k === 2) lean -= 0.22 * pulse;
+    }
+    // Ginocchio in anticipo e rientro raccolto. L'estensione coincide col contatto.
+    const finestra = kick ? m.attive[0] : null;
+    const alza = kick
+      ? smooth(clamp(t / Math.max(1, finestra[0] - 3))) *
+        smooth(clamp((m.fine - t) / Math.max(1, m.fine - finestra[1] - 3)))
+      : 0;
+    const distendi = kick
+      ? smooth(clamp((t - finestra[0] + 4) / 4)) * smooth(clamp((finestra[1] + 5 - t) / 6))
+      : 0;
+    const raccogli = alza * (1 - distendi);
+    if (kick) lean = -0.08 * alza - 0.12 * distendi + 0.05 * raccogli;
+    if (g.ballo) lean += g.ballo;
+    let size = (2.1 * d.h) / 100,
+      bend =
+        39 * duck +
+        8 * guard +
+        8 * wind +
+        10 * Math.sin((g.atterra * PI) / 6) +
+        5 * hit +
+        (walk ? (4 + weight * 0.45) * gait * Math.abs(Math.cos(ph)) : 0) +
+        hop * 22 +
+        (rush ? 15 * pulse : kind === "g" ? 17 * pulse : kind === "s" ? -6 * pulse : 0) +
+        Math.sin(q * 0.075 + i) * 2;
+    c.save();
+    c.translate(g.x, N.terra);
+    oval(c, 0, 1, 154, 22, "#11081388");
+    c.translate(0, -g.y);
+    c.scale(g.verso * size * d.build, size);
+    if (ko) {
+      c.translate(40 * ko, -53 * ko);
+      c.rotate(-1.53 * ko);
+    }
+    if (i === 32) c.globalAlpha = 0.88;
+    if (g.id === s.giocatori[1 - n].id && n === 1) im = N.specchio(g.id, im);
+    if (superhit) {
+      for (let j = 0; j < 4; j++) oval(c, 0, -110, 86 + j * 10, 124 + j * 8, null, d.col + "9a", 1.6);
+    }
+    let tail = Math.sin(q * 0.055 + i) * 12;
+    if (i < 35) {
+      c.beginPath();
+      c.moveTo(-19, -99 + bend);
+      c.bezierCurveTo(-160, -65, -84, -7 + tail, -149, -22 + tail);
+      c.lineCap = "round";
+      c.lineWidth = 8;
+      c.strokeStyle = "#401e21";
+      c.stroke();
+      c.lineWidth = 5;
+      c.strokeStyle = "#b96d52";
+      c.stroke();
+    }
+    c.translate(-72, -249);
+    const peso = kick ? -9 * alza + 5 * distendi : 0;
+    if (kick) bend += 3 * raccogli - 3 * distendi;
+
+    // Poldo ha solo 41 unità fra cavallo e pavimento. Mantieni spazio per la scarpa.
+    const poldoBasso = i === 11 && duck > 0;
+    if (poldoBasso) {
+      bend = Math.min(bend, 12);
+      lean += duck * 0.075;
+    }
+    const skirt = [20, 21, 22, 23, 28, 32, 41, 46].includes(i),
+      split = i === 39 ? 70 : i === 40 ? 80 : 73;
+    const hip = skirt ? 207 : i === 11 ? 208 : i === 17 || i === 34 ? 197 : 183;
+    for (let f of [1, 0]) {
+      let x = f ? split : 0,
+        w = f ? 144 - split : split,
+        bone = f ? 104 : 31,
+        F = ph + PI * f,
+        swing = walk ? Math.sin(F) : 0,
+        step = walk ? -Math.cos(F) * g.passoDir * (25 - weight) * gait : 0,
+        rise = walk ? Math.pow(Math.max(0, swing), 2) * (21 - weight) * gait : 0;
+      if (g.y) {
+        rise = air * (f ? 26 + g.vy * 0.31 : 16 - g.vy * 0.23);
+        step = air * (f ? 16 : -12);
+      }
+      if (kick && f) continue;
+      if (kick) {
+        step = 0;
+        rise = g.y ? air * 14 : 0;
+      }
+      // Trasforma ogni sezione a partire dalla stessa matrice del busto.
+      // L'apertura del passo cresce solo sotto il cavallo. Le scarpe restano rigide.
+      const alto = 146,
+        fondo = 231,
+        dx = 72 + peso - 9 * hit - 5 * wind;
+      function punto(y) {
+        const u = clamp((y - alto) / (fondo - alto)),
+          v = smooth(clamp((y - hip) / (fondo - hip)));
+        const rot = lean * (1 - smooth(u)),
+          spinta = Math.max(0, bend + rise * v) * 0.28 * Math.sin(PI * u);
+        return [
+          dx + (72 - dx) * u + step * v + spinta - (y - 154) * Math.sin(rot),
+          154 + (y - 154) * Math.cos(rot) + bend * (1 - u) - Math.min(rise, (fondo - hip) * 0.43) * v,
+          rot
+        ];
+      }
+      for (let y = alto; y < 256;) {
+        const h = y >= fondo ? 256 - y : Math.min(6, fondo - y, y < hip ? hip - y : 6),
+          [ax, ay, r] = punto(y),
+          [bx, by] = punto(y + h);
+        if (!kick && y < hip) {
+          if (!f) {
+            y += h;
+            continue;
+          }
+          x = 0;
+          w = 144;
+        } else {
+          x = f ? split : 0;
+          w = f ? 144 - split : split;
+        }
+        c.save();
+        c.transform(Math.cos(r), Math.sin(r), (bx - ax) / h, (by - ay) / h, ax, ay);
+        const over = Math.min(256 - y, h + 1.3 + Math.abs(r) * 6);
+        c.drawImage(
+          im,
+          (x * im.width) / 144,
+          (y * im.height) / 256,
+          (w * im.width) / 144,
+          (over * im.height) / 256,
+          x - 72,
+          0,
+          w,
+          over
+        );
+        c.restore();
+        y += h;
+      }
+    }
+    // Il bacino resta solidale al busto fino alla biforcazione dei pantaloni.
+    c.save();
+    c.translate(72 + peso - 9 * hit - 5 * wind, 154 + bend);
+    c.rotate(lean);
+    if (poldoBasso) {
+      c.translate(0, 54);
+      c.scale(1, 1 - duck * 0.115);
+      c.translate(0, -54);
+    }
+    c.translate(-72, -154);
+    // Giorgio avanza con il pugno che stringe la squadra. Si separa la mano originale
+    // lungo il bordo della giacca, prima di traslarla con lo stesso accessorio.
+    const squadra = i === 36 && k === 0;
+    const contorno = () => {
+      c.moveTo(107, 93);
+      c.lineTo(113, 64);
+      c.lineTo(136, 22);
+      c.lineTo(144, 22);
+      c.lineTo(144, 152);
+      c.lineTo(110, 152);
+      c.lineTo(110, 137);
+      c.lineTo(105, 115);
+      c.lineTo(109, 112);
+      c.closePath();
+    };
+    if (squadra) {
+      c.save();
+      c.beginPath();
+      c.rect(-2, -2, 150, 260);
+      contorno();
+      c.clip("evenodd");
+    }
+    const end = kick ? hip + 8 : 151;
+    c.drawImage(im, 0, 0, im.width, (end * im.height) / 256, 0, 0, 144, end);
+    if (squadra) {
+      c.restore();
+      const dx = 32 * jab,
+        dy = (g.pose === 1 ? 10 : g.pose === 2 ? 14 : -11) * jab;
+      if (jab > 0) {
+        c.save();
+        c.translate(103, 129);
+        c.rotate(Math.atan2(dy, dx + 8));
+        const l = Math.hypot(dx + 8, dy);
+        c.beginPath();
+        c.rect(-3, -13, l + 9, 26);
+        c.clip();
+        c.drawImage(
+          im,
+          im.width * 0.236,
+          im.height * 0.37,
+          im.width * 0.123,
+          im.height * 0.103,
+          -4,
+          -14,
+          l + 13,
+          28
+        );
+        stroke(c, "#b0977c", 1, 0, -12, l, -12);
+        stroke(c, "#241b1e", 2, 0, 12, l, 12);
+        for (let j = 0; j < 3; j++) oval(c, l - 7 - j * 4, 7, 1.5, 1.5, "#dbac56");
+        c.restore();
+      }
+      c.save();
+      c.translate(dx, dy);
+      c.beginPath();
+      contorno();
+      c.clip();
+      c.drawImage(im, 0, 0, 144, 256);
+      c.restore();
+    }
+    c.restore();
+    if (kick) {
+      // Fasce tangenti alla curva dell'anca. Nessuna porzione di cintura ruota col piede.
+      const pivot = i === 11 ? 112 : 105,
+        low = g.pose === 1,
+        fly = g.pose === 2;
+      const theta = distendi * (low ? (i === 11 ? 1.62 : 1.32) : fly ? 1.35 : 1.62 + d.angle * 0.24);
+      let px =
+          72 + peso - 9 * hit - 5 * wind + (pivot - 72) * Math.cos(lean) - (hip - 154) * Math.sin(lean),
+        py = 154 + bend + (pivot - 72) * Math.sin(lean) + (hip - 154) * Math.cos(lean);
+      // Raccordo dell'anca sovrapposto sotto la coscia.
+      c.save();
+      c.beginPath();
+      c.ellipse(px - 5, py + 1, 26, 21, 0, 0, PI * 2);
+      c.clip();
+      c.drawImage(
+        im,
+        ((pivot - 22) * im.width) / 144,
+        ((hip - 10) * im.height) / 256,
+        (36 * im.width) / 144,
+        (20 * im.height) / 256,
+        px - 31,
+        py - 20,
+        55,
+        43
+      );
+      c.restore();
+      for (let y = hip; y < 256; y += 1) {
+        const h = Math.min(1, 256 - y),
+          u = (y - hip) / (256 - hip);
+        const angle =
+          lean * (1 - u) -
+          theta * (0.46 + 0.54 * Math.min(1, u * 1.95)) -
+          raccogli *
+            (u < 0.44 ? 0.45 * Math.sin((PI * u) / 0.44) : -0.25 * Math.sin((PI * (u - 0.44)) / 0.56));
+        const scale =
+          (poldoBasso ? 1 - (1 - distendi) * 0.18 : 1) *
+          (1 + (0.24 + (hip - 183) * 0.011) * distendi) *
+          (1 - bend * 0.008 * (1 - distendi) - 0.22 * raccogli);
+        const dx = -Math.sin(angle) * scale,
+          dy = Math.cos(angle) * scale;
+        c.save();
+        c.transform(Math.cos(angle), Math.sin(angle), dx, dy, px, py);
+        const hh = Math.min(256 - y, h + 1.6 * alza + 0.6);
+        const inner = split + distendi * Math.max(0, 1 - u * 2.7) * 16;
+        c.drawImage(
+          im,
+          (inner * im.width) / 144,
+          (y * im.height) / 256,
+          ((144 - inner) * im.width) / 144,
+          (hh * im.height) / 256,
+          inner - pivot,
+          0,
+          144 - inner,
+          hh
+        );
+        c.restore();
+        px += dx * h;
+        py += dy * h;
+      }
+    }
+    if (guard) {
+      c.save();
+      c.globalAlpha = guard;
+      c.translate(0, duck * 52);
+      oval(c, 134, 135, 22, 88 - duck * 20, "#65cefa44", "#aff7ff", 2);
+      c.restore();
+    }
+    if (k >= 2 && m.lancio && pulse > 0.06 && i !== 46 && i !== 45 && i !== 43 && i !== 39) {
+      c.save();
+      c.translate(128, kind === "g" ? 208 : kind === "s" ? 68 : i === 35 ? 69 : 126);
+      c.scale(0.27 * pulse, 0.27 * pulse);
+      c.globalAlpha = pulse;
+      paintShot(c, d, t, 0, false);
+      c.restore();
+    }
+    if (
+      !(i === 36 && k === 0) &&
+      !([43, 46].includes(i) && k >= 2) &&
+      (jab > 0.02 || g.difesa || hop) &&
+      !(i === 43 && k >= 2)
+    ) {
+      c.save();
+      c.translate(62, 105 + bend);
+      c.rotate(jab * (g.pose === 2 ? 0.27 : g.pose === 1 ? 0.18 : d.angle * 0.24));
+      c.translate(-62, -105 - bend);
+      closeUp(c, d, kind, t, jab, g.difesa, hop, bend);
+      c.restore();
+    }
+    if (kick && pulse > 0.3) {
+      c.beginPath();
+      c.arc(107, 178, 68, -0.8, 1.2);
+      c.strokeStyle = d.col + "cd";
+      c.lineWidth = 5;
+      c.stroke();
+    }
+    if (g.inv) {
+      c.strokeStyle = "#fff1ac";
+      c.lineWidth = 3;
+      c.beginPath();
+      c.arc(74, 141, 87, 0, (Math.PI * 2 * g.inv) / 24);
+      c.stroke();
+    }
+    if (g.colpito > 6) {
+      c.globalAlpha = 0.4;
+      oval(c, 83, 76, 44, 38, "#ffdf9c");
+    }
+    c.restore();
+    if (g.rete) {
+      c.save();
+      c.translate(g.x, N.terra - g.y);
+      const tension = Math.min(1, g.rete / 8);
+      if (g.rete < 9) c.globalAlpha = tension;
+      net(
+        c,
+        247 * size,
+        (0.98 + 0.03 * Math.cos(g.rete * 0.55) + Math.max(0, g.rete - 49) * 0.022) * (size / 2.1)
+      );
+      c.restore();
+    }
+    if (pulse > 0.12 && rush) {
+      c.save();
+      c.translate(g.x, N.terra - g.y - 195);
+      c.scale(g.verso, 1);
+      c.globalAlpha = pulse;
+      for (let u = 0; u < 9; u++) {
+        let x = -175 - 75 * Math.cos(13 * u + q * 0.51);
+        stroke(c, d.col, 4 + (u % 3), x, 28 * u - 100, x - 103 - u * 13, 28 * u - 88);
+      }
+      c.restore();
+    }
+    if (i === 46 && k === 2 && t < 35) {
+      c.save();
+      c.fillStyle = white;
+      c.font = "italic 900 36px Arial";
+      c.textAlign = "center";
+      c.strokeStyle = ink;
+      c.lineWidth = 9;
+      c.strokeText("Atu fame, ceo?", g.x, 309);
+      c.fillText("Atu fame, ceo?", g.x, 309);
+      c.restore();
+    }
+  };
+})(window.NFC);

@@ -1,0 +1,42 @@
+{
+  "id": "nfc34",
+  "nome": "Babbo Nutria",
+  "num": 33,
+  "col": "#ff4646",
+  "key": "gift",
+  "h": 99,
+  "v": 8,
+  "segreto": true,
+  "sottotitolo": "Slavina di regali",
+  "frasi": [
+    "Slavina di regali!",
+    "Pacco sorpresa!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Pacco sorpresa",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Sacco pieno",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Slavina di regali",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 33,
+  "build": 1.25,
+  "angle": 0.16,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

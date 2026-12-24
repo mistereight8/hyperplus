@@ -22,6 +22,7 @@
   "use strict";
   var R = window.RIFIUTO || { da: "Flavia" };
   var P = window.HyperIntro.pixel, tono = window.HyperIntro.tono, rumore = window.HyperIntro.rumore;
+  if (R.muto) window.HyperIntro.zitto(true);
   var cv = document.getElementById("cv"), c = cv.getContext("2d");
   var W = 320, H = 180;                                         // pixel grossi
   var lo = document.createElement("canvas"); lo.width = W; lo.height = H;

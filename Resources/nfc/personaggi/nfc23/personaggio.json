@@ -1,0 +1,42 @@
+{
+  "id": "nfc23",
+  "nome": "Mamma Polenta",
+  "num": 22,
+  "col": "#ffca24",
+  "key": "drop",
+  "h": 89,
+  "v": 8,
+  "segreto": false,
+  "sottotitolo": "Paiolo bollente",
+  "frasi": [
+    "La polenta xe pronta!",
+    "La polenta xe pronta!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Polenta calda",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Mestolata",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Paiolo bollente",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 22,
+  "build": 1.17,
+  "angle": 0.29,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

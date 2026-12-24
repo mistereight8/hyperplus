@@ -1,0 +1,42 @@
+{
+  "id": "nfc9",
+  "nome": "Mario Ombreta",
+  "num": 8,
+  "col": "#fc527c",
+  "key": "drop",
+  "h": 97,
+  "v": 8,
+  "segreto": false,
+  "sottotitolo": "Onda di rosso",
+  "frasi": [
+    "Onda di rosso!",
+    "Schizzo di vino!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Schizzo di vino",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Risucchio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Onda di rosso",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 8,
+  "build": 1.08,
+  "angle": 0.29,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

@@ -1,0 +1,42 @@
+{
+  "id": "nfc6",
+  "nome": "Gino Sgnapa",
+  "num": 5,
+  "col": "#a6e352",
+  "key": "drop",
+  "h": 89,
+  "v": 9,
+  "segreto": false,
+  "sottotitolo": "Giro di grappa",
+  "frasi": [
+    "Giro di grappa!",
+    "Goccia di fuoco!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Goccia di fuoco",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Sbandata",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Giro di grappa",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 5,
+  "build": 1.05,
+  "angle": 0.16,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

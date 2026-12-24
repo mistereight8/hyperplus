@@ -1,0 +1,42 @@
+{
+  "id": "nfc33",
+  "nome": "Il Fantasma del Sile",
+  "num": 32,
+  "col": "#78ffef",
+  "key": "mist",
+  "h": 111,
+  "v": 11,
+  "segreto": true,
+  "sottotitolo": "Risucchio del Sile",
+  "frasi": [
+    "Risucchio del Sile!",
+    "Nebbia!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Nebbia",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Remata",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Risucchio del Sile",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 32,
+  "build": 0.87,
+  "angle": 0.09,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

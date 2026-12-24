@@ -18,13 +18,17 @@
 <script>
 (function () {
   "use strict";
-  var I = window.INVITO || { modo: "invito", da: "Flavia", palio: 1, secondi: 40, personaggi: [{ id: "01-nane", nome: "Nane del Sile" }], scelto: "01-nane" };
+  var I = window.INVITO || { modo: "invito", da: "Flavia", palio: 1, secondi: 40 };
   var P = window.HyperIntro.pixel, tono = window.HyperIntro.tono, rumore = window.HyperIntro.rumore;
+  if (I.muto) window.HyperIntro.zitto(true);
   var cv = document.getElementById("cv"), c = cv.getContext("2d");
   var W = 260, H = 162;                                        // schermo a pixel, ingrandito
   var lo = document.createElement("canvas"); lo.width = W; lo.height = H;
   var l = lo.getContext("2d");
   var sel = 0;                                                 // 0 = SI, 1 = NO
+  // il riquadro compare mentre si sta lavorando: per un attimo ignora clic e tasti, così non si accetta per sbaglio
+  var GUARDIA = 900, nato = performance.now();
+  function presto() { return performance.now() - nato < GUARDIA; }
   var t0 = performance.now(), fatto = false, stelle = [];
   for (var i = 0; i < 40; i++) stelle.push([Math.random() * W, Math.random() * H, Math.random()]);
   var zone = [];                                               // aree cliccabili, in coordinate del lo-res
@@ -82,7 +86,7 @@
       bottone("NO", W / 2 + 34, 108, sel === 1, "#ff3d3d", function () { sel = 1; scegli(); });
       // conto alla rovescia da cabinato
       P.scriviOmbra(l, (rest < 10 ? "0" : "") + rest, W - 8, 8, 2, rest <= 10 && lamp ? "#ff3d3d" : "#fff", "#000", "destra");
-      P.scrivi(l, "FRECCE E INVIO, OPPURE CLIC", W / 2, H - 13, 1, "#6c5ca8", "centro");
+      P.scrivi(l, "CLICCA SI O NO", W / 2, H - 13, 1, "#6c5ca8", "centro");
     }
     // a schermo, con le righe del tubo catodico
     var cw = Math.max(1, cv.clientWidth), ch = Math.max(1, cv.clientHeight);
@@ -102,8 +106,8 @@
     manda({ t: "scelta", ok: sel === 0 });
   }
   addEventListener("keydown", function (e) {
-    if (fatto) return;
-    if (I.modo === "attesa") { if (e.code === "Escape" || e.code === "Enter") { fatto = true; manda({ t: "annulla" }); } return; }
+    if (fatto || e.repeat || presto() || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (I.modo === "attesa") { if (e.code === "Escape") { fatto = true; manda({ t: "annulla" }); } return; }
     if (e.code === "ArrowUp" || e.code === "ArrowDown" || e.code === "ArrowLeft" || e.code === "ArrowRight") { sel = 1 - sel; blip(); }
     else if (e.code === "Enter" || e.code === "Space") scegli();
     else if (e.code === "KeyS") { sel = 0; scegli(); }
@@ -111,7 +115,7 @@
     e.preventDefault();
   });
   cv.addEventListener("mousedown", function (e) {
-    if (fatto || !disegna.scala) return;
+    if (fatto || presto() || !disegna.scala) return;
     var k = disegna.scala[0], x = (e.clientX - disegna.scala[1]) / k, y = (e.clientY - disegna.scala[2]) / k;
     for (var j = 0; j < zone.length; j++) { var z = zone[j]; if (x >= z[0] && x <= z[0] + z[2] && y >= z[1] && y <= z[1] + z[3]) { z[4](); return; } }
   });

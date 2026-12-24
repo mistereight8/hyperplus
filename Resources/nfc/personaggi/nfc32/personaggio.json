@@ -1,0 +1,42 @@
+{
+  "id": "nfc32",
+  "nome": "Ciccio Nèga",
+  "num": 31,
+  "col": "#4ecfff",
+  "key": "ring",
+  "h": 95,
+  "v": 9,
+  "segreto": true,
+  "sottotitolo": "Alta marea",
+  "frasi": [
+    "Alta marea!",
+    "Ciambella!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Ciambella",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Tuffo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Alta marea",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 31,
+  "build": 1.05,
+  "angle": -0.12,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

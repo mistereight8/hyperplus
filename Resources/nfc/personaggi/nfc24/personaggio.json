@@ -1,0 +1,42 @@
+{
+  "id": "nfc24",
+  "nome": "Peocina Magnaschei",
+  "num": 23,
+  "col": "#ec95ff",
+  "key": "coin",
+  "h": 106,
+  "v": 10,
+  "segreto": false,
+  "sottotitolo": "Ballo in maschera",
+  "frasi": [
+    "Ballo in maschera!",
+    "Ducati!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Ducati",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Borsa o vita",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Ballo in maschera",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 23,
+  "build": 0.88,
+  "angle": 0.01,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

@@ -1,0 +1,42 @@
+{
+  "id": "nfc14",
+  "nome": "Walter Flipper",
+  "num": 13,
+  "col": "#aadaff",
+  "key": "ball",
+  "h": 99,
+  "v": 10,
+  "segreto": false,
+  "sottotitolo": "Multiball",
+  "frasi": [
+    "Multiball!",
+    "Sfera cromata!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Sfera cromata",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Tilt",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Multiball",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 13,
+  "build": 0.94,
+  "angle": -0.23,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

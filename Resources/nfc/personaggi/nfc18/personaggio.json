@@ -1,0 +1,42 @@
+{
+  "id": "nfc18",
+  "nome": "Aldo Trator",
+  "num": 17,
+  "col": "#ffc24d",
+  "key": "tire",
+  "h": 110,
+  "v": 7,
+  "segreto": false,
+  "sottotitolo": "Aratura totale",
+  "frasi": [
+    "Aratura totale!",
+    "Copertone!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Copertone",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Marcia bassa",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Aratura totale",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 17,
+  "build": 1.15,
+  "angle": -0.12,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

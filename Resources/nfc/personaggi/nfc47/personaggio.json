@@ -1,0 +1,42 @@
+{
+  "id": "nfc47",
+  "nome": "Liming Sbregavento",
+  "num": 46,
+  "col": "#ff7954",
+  "key": "bao",
+  "h": 93,
+  "v": 12,
+  "segreto": true,
+  "sottotitolo": "Tempesta di seta",
+  "frasi": [
+    "Atu fame, ceo?",
+    "Atu fame, ceo?"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Baozi e jiaozi",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Ventaglio di ritorno",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Danza dei due ventagli",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 46,
+  "build": 1.28,
+  "angle": 0.09,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

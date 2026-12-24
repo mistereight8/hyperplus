@@ -1,0 +1,42 @@
+{
+  "id": "nfc5",
+  "nome": "Franco Ganassa",
+  "num": 4,
+  "col": "#ff673e",
+  "key": "chain",
+  "h": 109,
+  "v": 9,
+  "segreto": false,
+  "sottotitolo": "Diretto del gradasso",
+  "frasi": [
+    "Diretto del gradasso!",
+    "Catenata!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Catenata",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Spallata",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Diretto del gradasso",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 4,
+  "build": 1.11,
+  "angle": 0.09,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

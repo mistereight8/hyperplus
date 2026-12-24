@@ -1,0 +1,271 @@
+{
+  "id": "01-nane",
+  "nome": "Nane del Sile",
+  "sottotitolo": "il pescatore",
+  "segreto": false,
+  "colori": [
+    "#ffc332",
+    "#10243c",
+    "#696839"
+  ],
+  "stile": "medio",
+  "mosse": [
+    {
+      "nome": "Pugno di prua",
+      "tipo": "pugno",
+      "parte": "08-pugno-vicino",
+      "descrizione": "Lascia il remo con la mano vicina. Scatta con un diretto corto e torna in presa.",
+      "extra": ""
+    },
+    {
+      "nome": "Calcio di sponda",
+      "tipo": "calcio",
+      "parte": "15-piede-vicino",
+      "descrizione": "Trasferisce il peso sullo stivale lontano. Distende la gamba vicina verso il fianco e rientra in appoggio.",
+      "extra": ""
+    },
+    {
+      "nome": "Lancio della rete",
+      "tipo": "proiettile",
+      "parte": "09-mano-aperta-vicina",
+      "descrizione": "Apre la mano e scaglia la rete. Le maglie bloccano il rivale mentre Nane riprende il remo.",
+      "extra": "extra/rete-aperta.png"
+    },
+    {
+      "nome": "Remata a mulinello",
+      "tipo": "speciale",
+      "parte": "18-oggetto",
+      "descrizione": "Porta il remo indietro e lo gira due volte. Richiama la pala e si rimette in guardia.",
+      "extra": ""
+    },
+    {
+      "nome": "Piena del Sile",
+      "tipo": "super",
+      "parte": "18-oggetto",
+      "descrizione": "Solleva il remo e lo cala di colpo. Una grande onda percorre lo schermo mentre Nane si raddrizza.",
+      "extra": "extra/onda.png"
+    }
+  ],
+  "frasi": [
+    "Te sì cascà in rete!",
+    "El Sile no perdona."
+  ],
+  "articolazioni": {
+    "01-testa-riposo": {
+      "attacco": [
+        163,
+        348
+      ],
+      "punta": [
+        335,
+        225
+      ]
+    },
+    "02-testa-urlo": {
+      "attacco": [
+        163,
+        350
+      ],
+      "punta": [
+        330,
+        225
+      ]
+    },
+    "03-busto": {
+      "collo": [
+        362,
+        155
+      ],
+      "spalla_vicina": [
+        194,
+        210
+      ],
+      "spalla_lontana": [
+        526,
+        210
+      ],
+      "anca_vicina": [
+        243,
+        578
+      ],
+      "anca_lontana": [
+        464,
+        578
+      ],
+      "coda": [
+        109,
+        558
+      ]
+    },
+    "04-braccio-vicino": {
+      "attacco": [
+        141,
+        74
+      ],
+      "punta": [
+        97,
+        287
+      ]
+    },
+    "05-braccio-lontano": {
+      "attacco": [
+        134,
+        74
+      ],
+      "punta": [
+        98,
+        278
+      ]
+    },
+    "06-avambraccio-vicino": {
+      "attacco": [
+        77,
+        64
+      ],
+      "punta": [
+        126,
+        259
+      ]
+    },
+    "07-avambraccio-lontano": {
+      "attacco": [
+        78,
+        66
+      ],
+      "punta": [
+        128,
+        255
+      ]
+    },
+    "08-pugno-vicino": {
+      "attacco": [
+        42,
+        71
+      ],
+      "punta": [
+        135,
+        80
+      ]
+    },
+    "09-mano-aperta-vicina": {
+      "attacco": [
+        46,
+        116
+      ],
+      "punta": [
+        232,
+        95
+      ]
+    },
+    "10-pugno-lontano": {
+      "attacco": [
+        41,
+        122
+      ],
+      "punta": [
+        102,
+        64
+      ]
+    },
+    "18-oggetto": {
+      "attacco": [
+        235,
+        77
+      ],
+      "punta": [
+        1195,
+        77
+      ]
+    },
+    "11-coscia-vicina": {
+      "attacco": [
+        132,
+        70
+      ],
+      "punta": [
+        161,
+        304
+      ]
+    },
+    "12-coscia-lontana": {
+      "attacco": [
+        132,
+        72
+      ],
+      "punta": [
+        168,
+        300
+      ]
+    },
+    "13-gamba-vicina": {
+      "attacco": [
+        93,
+        42
+      ],
+      "punta": [
+        75,
+        250
+      ]
+    },
+    "14-gamba-lontana": {
+      "attacco": [
+        86,
+        42
+      ],
+      "punta": [
+        76,
+        250
+      ]
+    },
+    "15-piede-vicino": {
+      "attacco": [
+        76,
+        51
+      ],
+      "punta": [
+        239,
+        130
+      ]
+    },
+    "16-piede-lontano": {
+      "attacco": [
+        71,
+        53
+      ],
+      "punta": [
+        242,
+        127
+      ]
+    },
+    "17a-coda-base": {
+      "attacco": [
+        19,
+        66
+      ],
+      "punta": [
+        195,
+        52
+      ]
+    },
+    "17b-coda-centro": {
+      "attacco": [
+        18,
+        50
+      ],
+      "punta": [
+        181,
+        36
+      ]
+    },
+    "17c-coda-punta": {
+      "attacco": [
+        16,
+        34
+      ],
+      "punta": [
+        182,
+        6
+      ]
+    }
+  }
+}

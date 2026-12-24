@@ -1,0 +1,42 @@
+{
+  "id": "nfc28",
+  "nome": "Tina Sbarbatea",
+  "num": 27,
+  "col": "#66f7ff",
+  "key": "tri",
+  "h": 94,
+  "v": 10,
+  "segreto": false,
+  "sottotitolo": "Prospettiva a fuga",
+  "frasi": [
+    "Prospettiva a fuga!",
+    "Squadra volante!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Squadra volante",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Sezione",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Prospettiva a fuga",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 27,
+  "build": 0.83,
+  "angle": -0.23,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

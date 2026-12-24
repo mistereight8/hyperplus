@@ -1,0 +1,26 @@
+name: Prova Nutria Fight Club
+
+# Partita vera su Mac Intel e Apple Silicon: WebKit con i file locali, collegamento Bonjour e UDP dell'app.
+on:
+  push:
+    branches: [connect-spike]
+    paths: ['Resources/nfc/**', 'Sources/NFCLink.swift', 'tools/nfc/prova/**', '.github/workflows/prova-nfc.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prova:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compila la prova
+        run: swiftc -O -swift-version 5 Sources/NFCLink.swift tools/nfc/prova/main.swift -o /tmp/prova-nfc
+      - name: Partita tra due finestre
+        run: /tmp/prova-nfc "$PWD/Resources/nfc"

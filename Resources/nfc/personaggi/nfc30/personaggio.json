@@ -1,0 +1,42 @@
+{
+  "id": "nfc30",
+  "nome": "El Parón",
+  "num": 29,
+  "col": "#67ffa7",
+  "key": "card",
+  "h": 105,
+  "v": 9,
+  "segreto": false,
+  "sottotitolo": "Fatturato record",
+  "frasi": [
+    "Fatturato record!",
+    "Fatture!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Fatture",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Valigetta",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Fatturato record",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 29,
+  "build": 1.12,
+  "angle": 0.29,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

@@ -1,0 +1,42 @@
+{
+  "id": "nfc10",
+  "nome": "Piero Scarsèo",
+  "num": 9,
+  "col": "#ffcc7c",
+  "key": "card",
+  "h": 102,
+  "v": 10,
+  "segreto": false,
+  "sottotitolo": "Asso nella manica",
+  "frasi": [
+    "Asso nella manica!",
+    "Carta truccata!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Carta truccata",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Passo falso",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Asso nella manica",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 9,
+  "build": 0.92,
+  "angle": 0.01,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

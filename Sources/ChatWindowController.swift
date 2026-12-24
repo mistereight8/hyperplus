@@ -1504,13 +1504,14 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             Ricorrenze.greetIfNeeded(on: content)
             return
         }
-        // Nutria Fight Club: /sfida nella conversazione con un collega, /sfida da solo altrove = allenamento col computer
-        if cmd == "/sfida" || cmd == "/nfc" || cmd == "/allenamento" || cmd == "/plotter" || cmd == "/collezione" {
+        // Nutria Fight Club: /sfida con un collega sfida lui, altrove fa scegliere tra colleghi e CPU; /cpu = da soli
+        if NFCGame.installed, cmd == "/sfida" || cmd == "/nfc" || cmd == "/cpu" || cmd == "/allenamento" || cmd == "/plotter" || cmd == "/collezione" {
             input.stringValue = ""
             if cmd == "/collezione" { NFCCenter.shared.showCollection() }
             else if cmd == "/plotter" { NFCCenter.shared.training(plotter: true) }
-            else if cmd != "/allenamento", current.kind == .direct, current.id != core.myId { NFCCenter.shared.challenge(current.id) }
-            else { NFCCenter.shared.training() }
+            else if cmd == "/cpu" || cmd == "/allenamento" { NFCCenter.shared.training() }
+            else if current.kind == .direct, current.id != core.myId { NFCCenter.shared.challenge(current.id) }
+            else { NFCCenter.shared.menu().popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil) }
             return
         }
         // lancio: pallina di carta (o aeroplanino) verso la scrivania del collega, nella direzione vera della pianta

@@ -1,0 +1,42 @@
+{
+  "id": "nfc38",
+  "nome": "Cesare Smanetton",
+  "num": 37,
+  "col": "#589bff",
+  "key": "pixel",
+  "h": 96,
+  "v": 10,
+  "segreto": true,
+  "sottotitolo": "Schermata blu",
+  "frasi": [
+    "Speta che riavìo!",
+    "Speta che riavìo!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Glitch",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Mouse a frusta",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Schermata blu",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 37,
+  "build": 1.37,
+  "angle": 0.01,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

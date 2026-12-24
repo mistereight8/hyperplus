@@ -1,0 +1,42 @@
+{
+  "id": "nfc39",
+  "nome": "Gizem Calìgo",
+  "num": 38,
+  "col": "#75ffe3",
+  "key": "mist",
+  "h": 91,
+  "v": 11,
+  "segreto": true,
+  "sottotitolo": "Calìgo assoluto",
+  "frasi": [
+    "Sparìo nel calìgo.",
+    "Sparìo nel calìgo."
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Nebbia del Sile",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Spira del tubo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calìgo assoluto",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 38,
+  "build": 1.35,
+  "angle": -0.12,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}
