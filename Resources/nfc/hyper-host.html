@@ -77,17 +77,23 @@
   // la partita parte solo quando l'animazione è finita; intanto i due Mac si collegano e si misura il ritardo
   var introCv = document.getElementById("intro"), introFinita = false, intro = null, pingTimer = null;
   // dopo l'animazione la sigla del gioco (se c'è il file); un tasto o un clic la saltano
-  var SIGLA = window.NFC_SIGLA || "Sile.mp4", siglaEl = document.getElementById("sigla"), siglaInCorso = false, siglaSaltata = false;
+  var SIGLE = window.NFC_SIGLA ? [window.NFC_SIGLA] : ["demo/Sile.mp4", "Sile.mp4"], SIGLA = SIGLE[0], siglaEl = document.getElementById("sigla"), siglaInCorso = false, siglaSaltata = false;
   function dopoIntro() {
     introCv.style.display = "none";
     if (!SIGLA || M.sigla === false || siglaSaltata) return fineIntro();
     siglaInCorso = true;
     siglaEl.style.display = "block";
-    siglaEl.onended = fineSigla; siglaEl.onerror = fineSigla; siglaEl.onclick = saltaSigla;
+    var prova = 0;
+    siglaEl.onended = fineSigla; siglaEl.onclick = saltaSigla;
+    siglaEl.onerror = function () {                 // la sigla può stare in demo/ o nella cartella principale
+      prova++;
+      if (prova < SIGLE.length) { siglaEl.src = SIGLE[prova]; var q = siglaEl.play(); if (q && q.catch) q.catch(function () {}); }
+      else fineSigla();
+    };
     siglaEl.src = SIGLA;
     var p = siglaEl.play();
     if (p && p.catch) p.catch(function () { siglaEl.muted = true; siglaEl.play().catch(fineSigla); });
-    setTimeout(function () { if (siglaInCorso && siglaEl.readyState === 0) fineSigla(); }, 3000);   // file assente o illeggibile
+    setTimeout(function () { if (siglaInCorso && siglaEl.readyState === 0) fineSigla(); }, 4000);   // file assente o illeggibile
   }
   function saltaSigla() {                      // chi salta la sigla la salta anche all'altro: si parte insieme
     if (M.online) rete({ t: "saltasigla" });

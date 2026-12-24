@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>Nutria Fight Club - sfida rifiutata</title>
-<!-- Scherzo per chi rifiuta una sfida (file di Hyper+), nello stesso stile dell'apertura del gioco:
-     lo schermo si guasta, si accende un monitor da sala giochi del 1990 (tramonto synthwave, griglia al neon,
-     pixel e righe del tubo catodico); una mucca gigante entra, muggisce "YOU ARE A LOSER!", alza la coda e
-     sgancia una cacca gigante con gli occhiali; pioggia di cacchette, GAME OVER, trombetta triste; poi il
-     televisore si spegne e torna la scrivania. Circa 7 secondi, su una finestra trasparente che lascia passare
-     i clic. Hyper+ inietta window.RIFIUTO = { da: "Flavia" }. -->
+<!-- Scherzo per chi rifiuta una sfida (file di Hyper+), nello stile dell'apertura del gioco.
+     Lo schermo si guasta e si accende un monitor da sala giochi del 1990. Allarme da boss ("!! ATTENZIONE !!"),
+     la Mucca del Giudizio piomba dall'alto (occhiali da sole e catena d'oro) con la sua barra di energia,
+     muggisce "YOU ARE A LOSER!", alza la coda e sgancia una cacca gigante; poi piovono cacche finché lo schermo
+     è pieno, CONTINUE? con il conto alla rovescia, e il televisore si spegne. Tutto a pixel quadrati.
+     Finestra trasparente che lascia passare i clic. Hyper+ inietta window.RIFIUTO = { da: "Flavia" }. -->
 <style>
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
   canvas { display: block; width: 100vw; height: 100vh; }
@@ -23,212 +23,298 @@
   var R = window.RIFIUTO || { da: "Flavia" };
   var P = window.HyperIntro.pixel, tono = window.HyperIntro.tono, rumore = window.HyperIntro.rumore;
   var cv = document.getElementById("cv"), c = cv.getContext("2d");
-  var W = 480, H = 270;                                         // schermo del 1990, ingrandito a pixel
+  var W = 320, H = 180;                                         // pixel grossi
   var lo = document.createElement("canvas"); lo.width = W; lo.height = H;
   var l = lo.getContext("2d");
   var t0 = performance.now(), ultimoT = 0, i;
-  var T = { glitch: 0.45, accendi: 0.75, spegni: 6.6, fine: 7.25 };
+  var GLITCH = 0.45, ACCENDI = 0.75, SPEGNI = 0.65;
+  var tremito = 0;                                               // scossa dello schermo (in pixel del 1990)
 
-  // ---------------------------------------------------------------- disegni a pixel
-  function cacca(w, h, gigante) {
+  // ---------------------------------------------------------------- sprite a quadretti (solo rettangoli interi)
+  function sprite(w, h, fn) {
     var x = document.createElement("canvas"); x.width = w; x.height = h;
-    var g = x.getContext("2d"), cx = w / 2, s = w / 64;
-    function el(px, py, rx, ry, col) { g.fillStyle = col; g.beginPath(); g.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2); g.fill(); }
-    var lv = [[48, 28, 11], [34, 21, 10], [22, 14, 8]];
-    for (var j = 0; j < lv.length; j++) el(cx, lv[j][0] * s, lv[j][1] * s + 1.5, lv[j][2] * s + 1.5, "#2a1505");
-    g.strokeStyle = "#2a1505"; g.lineWidth = 7 * s + 3; g.lineCap = "round";
-    g.beginPath(); g.moveTo(cx, 16 * s); g.quadraticCurveTo(cx + 2 * s, 6 * s, cx + 7 * s, 4 * s); g.stroke();
-    for (j = 0; j < lv.length; j++) { el(cx, lv[j][0] * s, lv[j][1] * s, lv[j][2] * s, "#7a4a1e"); el(cx + 3 * s, (lv[j][0] + 3) * s, lv[j][1] * s * 0.85, lv[j][2] * s * 0.55, "#5e3815"); }
-    g.strokeStyle = "#7a4a1e"; g.lineWidth = 7 * s;
-    g.beginPath(); g.moveTo(cx, 16 * s); g.quadraticCurveTo(cx + 2 * s, 6 * s, cx + 7 * s, 4 * s); g.stroke();
-    for (j = 0; j < lv.length; j++) el(cx - lv[j][1] * s * 0.35, (lv[j][0] - lv[j][2] * 0.35) * s, lv[j][1] * s * 0.32, lv[j][2] * s * 0.28, "#a8682e");
-    if (gigante) {
-      g.fillStyle = "#0c0c0c";
-      g.fillRect(cx - 15 * s, 29 * s, 13 * s, 7 * s); g.fillRect(cx + 2 * s, 29 * s, 13 * s, 7 * s); g.fillRect(cx - 17 * s, 29 * s, 34 * s, 2 * s);
-      g.fillStyle = "#38e8ff"; g.fillRect(cx - 13 * s, 30.5 * s, 3 * s, 1.5 * s); g.fillStyle = "#ff2bd6"; g.fillRect(cx + 4 * s, 30.5 * s, 3 * s, 1.5 * s);
-      g.fillStyle = "#1a0b02"; g.fillRect(cx - 11 * s, 44 * s, 22 * s, 2.5 * s); g.fillRect(cx - 13 * s, 42 * s, 2.5 * s, 3 * s); g.fillRect(cx + 10.5 * s, 42 * s, 2.5 * s, 3 * s);
-      g.fillStyle = "#e0303a"; g.fillRect(cx + 2 * s, 46 * s, 6 * s, 5 * s); g.fillStyle = "#ff7a85"; g.fillRect(cx + 3 * s, 46.5 * s, 2 * s, 2 * s);
-    } else {
-      g.fillStyle = "#fff"; g.fillRect(cx - 9 * s, 31 * s, 6 * s, 6 * s); g.fillRect(cx + 3 * s, 31 * s, 6 * s, 6 * s);
-      g.fillStyle = "#000"; g.fillRect(cx - 6 * s, 33 * s, 3 * s, 3 * s); g.fillRect(cx + 6 * s, 33 * s, 3 * s, 3 * s);
-      g.fillStyle = "#1a0b02"; g.fillRect(cx - 7 * s, 44 * s, 14 * s, 2.5 * s);
-    }
-    return x;
-  }
-  var grande = cacca(64, 60, true), piccole = [cacca(14, 13, false), cacca(18, 17, false), cacca(22, 21, false)];
-
-  function mucca(passo, bocca, coda) {                          // di profilo, rivolta a destra
-    var x = document.createElement("canvas"); x.width = 76; x.height = 50;
     var g = x.getContext("2d");
-    function r(a, b, w, h, col) { g.fillStyle = col; g.fillRect(a, b, w, h); }
-    function el(a, b, rx, ry, col) { g.fillStyle = col; g.beginPath(); g.ellipse(a, b, rx, ry, 0, 0, Math.PI * 2); g.fill(); }
-    var K = "#14061f", Wc = "#f4f4f4", Pk = "#f3a0b0";
-    g.strokeStyle = K; g.lineWidth = 3; g.beginPath(); g.moveTo(11, 14);
-    if (coda) g.lineTo(3, 2); else g.lineTo(5, 26);
-    g.stroke(); el(coda ? 3 : 5, coda ? 3 : 27, 2.5, 3, K);
-    var z = [[15, passo], [22, -passo], [47, -passo], [54, passo]];
-    for (var j = 0; j < z.length; j++) { var dy = Math.round(z[j][1] * 2); r(z[j][0] - 1, 31, 7, 13 + dy, K); r(z[j][0], 31, 5, 11 + dy, Wc); r(z[j][0], 41 + dy, 5, 3, "#5a4636"); }
-    el(34, 22, 25, 12, K); el(34, 22, 23.5, 10.5, Wc);
-    el(24, 18, 6, 4, K); el(40, 26, 7, 4.5, K); el(47, 15, 4, 3, K); el(30, 28, 3, 2, K);
-    el(31, 33, 5, 2.5, Pk);
-    el(62, 14, 10, 9, K); el(62, 14, 8.5, 7.5, Wc);
-    r(66, 3, 3, 5, "#d9c49a"); r(57, 3, 3, 5, "#d9c49a");
-    el(54, 10, 4, 2.5, K); el(54, 10, 3, 1.6, Pk);
-    el(70, 18, 6, 5, K); el(70, 18, 5, 4, Pk);
-    r(71, 16, 2, 2, "#b0506a"); r(68, 16, 2, 2, "#b0506a");
-    r(62, 10, 3, 3, K); r(63, 10, 1, 1, "#fff");
-    if (bocca) { el(70, 23, 4, 2.5, K); el(70, 23, 2.5, 1.2, "#e0303a"); }
+    fn(function (a, b, ww, hh, col) { g.fillStyle = col; g.fillRect(a, b, ww, hh); }, function (a, b) { g.clearRect(a, b, 1, 1); });
     return x;
   }
+  var K = "#120818", BIANCO = "#f2f2f2", GRIGIO = "#bdbdd0", ROSA = "#ff8fb1", ROSA2 = "#d0587e", CORNO = "#ffe9a8", CORNO2 = "#c9a860";
+  var ORO = "#ffd23a", ORO2 = "#b8860b", ZOCCOLO = "#4a3426", AZZ = "#38e8ff", MAG = "#ff2bd6";
 
-  // ---------------------------------------------------------------- sfondo synthwave (come l'arrivo nel 1990)
+  function mucca(passo, bocca, coda) {                          // di profilo, rivolta a destra, 50 x 36
+    return sprite(50, 36, function (r, vuoto) {
+      // coda
+      var cd = coda ? [[4, 10], [3, 9], [3, 8], [2, 7], [2, 6], [2, 5]] : [[4, 11], [3, 12], [3, 13], [2, 14], [2, 15], [2, 16], [2, 17]];
+      for (var j = 0; j < cd.length; j++) r(cd[j][0], cd[j][1], 1, 1, K);
+      if (coda) r(1, 2, 3, 3, K); else r(1, 18, 3, 3, K);
+      // zampe (due alla volta quando cammina)
+      var zx = [8, 13, 26, 31];
+      for (j = 0; j < 4; j++) {
+        var su = passo === 1 ? (j % 2 === 0 ? 1 : 0) : passo === 2 ? (j % 2 === 1 ? 1 : 0) : 0;
+        r(zx[j] - 1, 24, 5, 9 - su, K); r(zx[j], 24, 3, 6 - su, BIANCO); r(zx[j], 30 - su, 3, 2, ZOCCOLO);
+      }
+      // corpo
+      r(5, 9, 30, 17, K); vuoto(5, 9); vuoto(34, 9); vuoto(5, 25); vuoto(34, 25);
+      r(6, 10, 28, 15, BIANCO); r(6, 22, 28, 3, GRIGIO);
+      r(9, 11, 6, 4, K); r(10, 15, 3, 1, K); r(19, 15, 7, 5, K); r(21, 20, 4, 1, K); r(28, 11, 4, 3, K); r(13, 20, 3, 2, K);
+      r(16, 25, 7, 3, K); r(17, 25, 5, 2, ROSA); r(17, 27, 1, 1, ROSA); r(21, 27, 1, 1, ROSA);
+      // orecchio e corna
+      r(29, 5, 4, 3, K); r(30, 6, 2, 1, ROSA);
+      r(33, 0, 4, 4, K); r(34, 0, 2, 3, CORNO); r(35, 2, 1, 1, CORNO2);
+      r(41, 0, 4, 4, K); r(42, 0, 2, 3, CORNO); r(43, 2, 1, 1, CORNO2);
+      // testa
+      r(32, 3, 15, bocca ? 19 : 17, K); vuoto(32, 3); vuoto(46, 3);
+      r(33, 4, 13, 9, BIANCO); r(33, 4, 4, 3, K);
+      r(35, 13, 11, 6, ROSA); r(37, 15, 2, 1, ROSA2); r(42, 15, 2, 1, ROSA2); r(35, 18, 11, 1, ROSA2);
+      if (bocca) { r(36, 19, 9, 2, K); r(38, 19, 5, 1, "#e0303a"); }
+      // occhiali da sole
+      r(33, 8, 14, 3, K); r(35, 8, 1, 1, AZZ); r(42, 8, 1, 1, MAG); r(39, 10, 1, 1, BIANCO);
+      // catena d'oro con medaglione
+      for (j = 0; j < 12; j++) r(31 + j, 20 + (j > 2 && j < 9 ? 1 : 0), 1, 1, j % 2 ? ORO : ORO2);
+      r(36, 21, 4, 4, K); r(37, 22, 2, 2, ORO);
+    });
+  }
+  var MARRONE = "#7a4a1e", MARRONE2 = "#4e2c10", MARRONE3 = "#a8682e", SCURO = "#2a1505";
+  function caccaGrande() {                                       // 30 x 28
+    return sprite(30, 28, function (r, vuoto) {
+      r(2, 19, 26, 8, SCURO); r(5, 12, 20, 8, SCURO); r(9, 6, 12, 7, SCURO); r(13, 2, 6, 5, SCURO); r(17, 0, 5, 3, SCURO);
+      [[2, 19], [27, 19], [2, 26], [27, 26], [5, 12], [24, 12], [9, 6], [20, 6], [13, 2], [21, 0]].forEach(function (p) { vuoto(p[0], p[1]); });
+      r(3, 20, 24, 6, MARRONE); r(6, 13, 18, 6, MARRONE); r(10, 7, 10, 5, MARRONE); r(14, 3, 4, 4, MARRONE); r(18, 1, 3, 1, MARRONE);
+      r(3, 24, 24, 2, MARRONE2); r(6, 18, 18, 1, MARRONE2); r(10, 11, 10, 1, MARRONE2);
+      r(4, 20, 3, 2, MARRONE3); r(7, 13, 3, 1, MARRONE3); r(11, 7, 2, 2, MARRONE3); r(15, 3, 1, 2, MARRONE3);
+      r(7, 13, 16, 3, K); r(9, 13, 1, 1, AZZ); r(18, 13, 1, 1, MAG);              // occhiali
+      r(9, 21, 12, 1, K); r(8, 20, 1, 1, K); r(21, 20, 1, 1, K);                 // ghigno
+      r(15, 22, 3, 2, "#e0303a"); r(15, 22, 1, 1, "#ff7a85");
+    });
+  }
+  function caccaPiccola(v) {                                    // 12 x 11
+    return sprite(12, 11, function (r, vuoto) {
+      r(1, 7, 10, 4, SCURO); r(2, 4, 8, 4, SCURO); r(4, 1, 4, 4, SCURO); r(6, 0, 2, 1, SCURO);
+      [[1, 7], [10, 7], [1, 10], [10, 10], [2, 4], [9, 4]].forEach(function (p) { vuoto(p[0], p[1]); });
+      r(2, 8, 8, 2, MARRONE); r(3, 5, 6, 2, MARRONE); r(5, 2, 2, 2, MARRONE);
+      r(2, 8, 2, 1, MARRONE3); r(3, 5, 1, 1, MARRONE3);
+      if (v === 0) { r(3, 5, 2, 2, BIANCO); r(7, 5, 2, 2, BIANCO); r(4, 6, 1, 1, K); r(8, 6, 1, 1, K); r(4, 9, 4, 1, K); }
+      else if (v === 1) { r(3, 6, 2, 1, K); r(7, 6, 2, 1, K); r(4, 9, 4, 1, K); r(6, 9, 1, 1, "#e0303a"); }
+      else { r(3, 5, 2, 2, BIANCO); r(7, 5, 2, 2, BIANCO); r(3, 6, 1, 1, K); r(7, 6, 1, 1, K); r(5, 9, 2, 1, K); }
+    });
+  }
+  var MUCCA = [mucca(0, false, false), mucca(1, false, false), mucca(2, false, false), mucca(0, true, false), mucca(0, false, true)];
+  var GRANDE = caccaGrande(), PICCOLE = [caccaPiccola(0), caccaPiccola(1), caccaPiccola(2)];
+
+  // ---------------------------------------------------------------- sfondo synthwave a 320 x 180
   var stelle = [];
-  for (i = 0; i < 70; i++) stelle.push([Math.random() * W, Math.random() * H * 0.55, Math.random()]);
-  function cielo(t, scuro) {
-    var g = l.createLinearGradient(0, 0, 0, H * 0.62);
-    g.addColorStop(0, "#12002b"); g.addColorStop(0.55, "#5a0a6b"); g.addColorStop(0.85, "#ff3d7f"); g.addColorStop(1, "#ffb347");
-    l.fillStyle = g; l.fillRect(0, 0, W, H);
-    for (var j = 0; j < stelle.length; j++) { var s = stelle[j]; if ((Math.sin(t * 3 + s[2] * 20) + 1) * 0.5 > 0.3) { l.fillStyle = s[2] > 0.7 ? "#fff" : "#b9a6ff"; l.fillRect(s[0] | 0, s[1] | 0, 1, 1); } }
-    var sx = W / 2, sy = H * 0.6, sr = 54;
-    var gs = l.createLinearGradient(0, sy - sr, 0, sy); gs.addColorStop(0, "#fff36b"); gs.addColorStop(1, "#ff2d95"); l.fillStyle = gs;
+  for (i = 0; i < 50; i++) stelle.push([Math.floor(Math.random() * W), Math.floor(Math.random() * H * 0.5), Math.random()]);
+  function cielo(t) {
+    var oy = Math.round(H * 0.62);
+    var bande = ["#12002b", "#1f0340", "#33075a", "#4d0a6a", "#6e0f72", "#97206f", "#c42f73", "#ff3d7f", "#ff6f6a", "#ffb347"];
+    var hb = Math.ceil(oy / bande.length);
+    for (var j = 0; j < bande.length; j++) { l.fillStyle = bande[j]; l.fillRect(0, j * hb, W, hb); }  // cielo a fasce, niente sfumature
+    for (j = 0; j < stelle.length; j++) { var s = stelle[j]; if ((Math.sin(t * 3 + s[2] * 20) + 1) * 0.5 > 0.35) { l.fillStyle = s[2] > 0.7 ? "#fff" : "#b9a6ff"; l.fillRect(s[0], s[1], 1, 1); } }
+    var sx = W / 2, sy = oy - 2, sr = 34;
     for (var yy = -sr; yy < 0; yy++) {
-      if (yy > -sr * 0.55 && ((yy + 200 + Math.floor(t * 8)) % 7) < 2 + Math.floor((yy + sr) / 14)) continue;
-      var half = Math.sqrt(sr * sr - yy * yy); l.fillRect(Math.round(sx - half), sy + yy, Math.round(half * 2), 1);
+      if (yy > -sr * 0.55 && ((yy + 200 + Math.floor(t * 8)) % 6) < 1 + Math.floor((yy + sr) / 10)) continue;
+      var half = Math.floor(Math.sqrt(sr * sr - yy * yy));
+      l.fillStyle = yy < -sr * 0.6 ? "#fff36b" : yy < -sr * 0.3 ? "#ffb347" : "#ff2d95";
+      l.fillRect(sx - half, sy + yy, half * 2, 1);
     }
-    l.fillStyle = "#1b0533"; l.beginPath(); l.moveTo(0, H * 0.62);
-    var pk = [0, 0.56, 0.07, 0.5, 0.15, 0.57, 0.24, 0.47, 0.33, 0.58, 0.41, 0.52, 0.5, 0.6, 0.6, 0.5, 0.7, 0.56, 0.79, 0.46, 0.88, 0.55, 1, 0.5];
-    for (var p = 0; p < pk.length; p += 2) l.lineTo(pk[p] * W, pk[p + 1] * H + 4);
-    l.lineTo(W, H * 0.62); l.fill();
-    var oy = H * 0.62; l.fillStyle = "#0a0016"; l.fillRect(0, oy, W, H - oy);
-    l.strokeStyle = "#ff2bd6"; l.lineWidth = 1;
-    for (var q = -14; q <= 14; q++) { l.beginPath(); l.moveTo(W / 2 + q * 8, oy); l.lineTo(W / 2 + q * 60, H); l.stroke(); }
+    l.fillStyle = "#1b0533";
+    var monti = [0, 8, 6, 14, 11, 9, 16, 4, 21, 12, 26, 7, 31, 15, 38, 15, 44, 6, 49, 12, 55, 3, 60, 11, 66, 8, 70, 13];
+    for (j = 0; j < monti.length - 2; j += 2) {                  // montagne a gradini
+      var x0 = Math.floor(monti[j] / 70 * W), x1 = Math.floor(monti[j + 2] / 70 * W);
+      for (var xx = x0; xx < x1; xx++) { var hh = Math.round(monti[j + 1] + (monti[j + 3] - monti[j + 1]) * (xx - x0) / Math.max(1, x1 - x0)); l.fillRect(xx, oy - 16 + hh, 1, 16 - hh); }
+    }
+    l.fillStyle = "#0a0016"; l.fillRect(0, oy, W, H - oy);
+    l.fillStyle = MAG;
+    for (var q = -12; q <= 12; q++) {                            // griglia: linee a scalini
+      var xa = W / 2 + q * 6, xb = W / 2 + q * 44;
+      for (var y2 = oy; y2 < H; y2++) l.fillRect(Math.round(xa + (xb - xa) * (y2 - oy) / (H - oy)), y2, 1, 1);
+    }
     var sc = (t * 0.9) % 1;
-    for (var rr = 0; rr < 12; rr++) { var zz = (rr + sc) / 12, yl = oy + (H - oy) * zz * zz; l.strokeStyle = "rgba(0,240,255," + (0.3 + zz * 0.7) + ")"; l.beginPath(); l.moveTo(0, Math.round(yl) + 0.5); l.lineTo(W, Math.round(yl) + 0.5); l.stroke(); }
-    if (scuro) { l.fillStyle = "rgba(5,0,15," + scuro + ")"; l.fillRect(0, 0, W, H); }
+    for (var rr = 0; rr < 10; rr++) { var zz = (rr + sc) / 10, yl = Math.round(oy + (H - oy) * zz * zz); l.fillStyle = zz > 0.45 ? AZZ : "#1d8fb0"; l.fillRect(0, yl, W, 1); }
   }
 
   // ---------------------------------------------------------------- suoni
-  var suonati = {};
-  function una(k, f) { if (!suonati[k]) { suonati[k] = 1; f(); } }
-  function glitch() { rumore(0.4, 0.07, 0, 3000); tono(90, 0.35, "sawtooth", 0.05); }
-  function accensione() { tono(60, 0.3, "sine", 0.12, 0, 120); rumore(0.2, 0.04, 0.05, 6000); }
-  function muggito() { tono(190, 1.0, "sawtooth", 0.09, 0, 120); tono(196, 1.0, "square", 0.03, 0, 118); tono(140, 0.5, "sawtooth", 0.05, 0.6, 95); }
-  function plop() { tono(160, 0.25, "sine", 0.18, 0, 50); rumore(0.3, 0.08, 0, 400); }
-  function trombetta() { var n = [[392, 0], [370, 0.42], [349, 0.84], [330, 1.26]]; for (var j = 0; j < n.length; j++) tono(n[j][0], j === 3 ? 1.2 : 0.38, "square", 0.06, n[j][1], j === 3 ? 300 : n[j][0] * 0.97); }
-  function splat() { rumore(0.06, 0.04, 0, 500 + Math.random() * 500); }
-  function spegnimento() { tono(1500, 0.35, "sine", 0.05, 0, 40); }
+  var fatti = {};
+  function una(k, f) { if (!fatti[k]) { fatti[k] = 1; f(); } }
+  var S = {
+    glitch: function () { rumore(0.4, 0.07, 0, 3000); tono(90, 0.35, "sawtooth", 0.05); },
+    accendi: function () { tono(60, 0.3, "sine", 0.12, 0, 120); rumore(0.2, 0.04, 0.05, 6000); },
+    allarme: function () { for (var j = 0; j < 3; j++) { tono(880, 0.13, "square", 0.06, j * 0.3); tono(660, 0.13, "square", 0.06, j * 0.3 + 0.15); } },
+    tonfo: function () { tono(70, 0.5, "sine", 0.25, 0, 30); rumore(0.35, 0.12, 0, 250); },
+    barra: function () { for (var j = 0; j < 10; j++) tono(400 + j * 60, 0.04, "square", 0.04, j * 0.045); },
+    muggito: function () { tono(190, 1.0, "sawtooth", 0.09, 0, 120); tono(196, 1.0, "square", 0.03, 0, 118); tono(140, 0.5, "sawtooth", 0.05, 0.6, 95); },
+    sberla: function () { rumore(0.25, 0.1, 0, 500); tono(110, 0.3, "square", 0.08, 0, 55); },
+    plop: function () { tono(160, 0.25, "sine", 0.18, 0, 50); rumore(0.3, 0.08, 0, 400); },
+    trombetta: function () { var n = [[392, 0], [370, 0.42], [349, 0.84], [330, 1.26]]; for (var j = 0; j < n.length; j++) tono(n[j][0], j === 3 ? 1.2 : 0.38, "square", 0.06, n[j][1], j === 3 ? 300 : n[j][0] * 0.97); },
+    tic: function () { tono(1200, 0.05, "square", 0.05); },
+    spegni: function () { tono(1500, 0.35, "sine", 0.05, 0, 40); }
+  };
+  function splat() { rumore(0.05, 0.035, 0, 500 + Math.random() * 600); }
 
-  // ---------------------------------------------------------------- pioggia di cacchette (a pixel) con mucchi
-  var gocce = [], mucchi = {}, prodotte = 0, ultimoSplat = 0, plopT = -1;
-  function nuova() {
-    var sp = piccole[Math.floor(Math.random() * piccole.length)];
-    gocce.push({ sp: sp, x: Math.random() * W, y: -sp.height - Math.random() * 60, vy: 40 + Math.random() * 90, vx: (Math.random() - 0.5) * 16, ferma: false, rimb: 0 });
+  // ---------------------------------------------------------------- pioggia fino a riempire lo schermo
+  var COL = 8, NCOL = Math.ceil(W / COL) + 1, colonne = [], gocce = [], ultimoSplat = 0, pieno = -1;
+  for (i = 0; i < NCOL; i++) colonne.push(0);
+  function piove(t, k, dt) {
+    if (k > 0 && pieno < 0) {
+      var n = Math.min(40, 2 + Math.floor(k * 12));
+      for (var j = 0; j < n; j++) {
+        var libere = [];
+        for (var q = 0; q < NCOL; q++) if (colonne[q] < H + 24) libere.push(q);
+        if (!libere.length) break;
+        var cc = libere[Math.floor(Math.random() * libere.length)];
+        gocce.push({ s: PICCOLE[Math.floor(Math.random() * 3)], c: cc, x: cc * COL - 1 + Math.floor(Math.random() * 3), y: -12 - Math.floor(Math.random() * 30), vy: 90 + Math.random() * 90, ferma: false });
+      }
+    }
+    var tutte = true;
+    for (var a = 0; a < NCOL; a++) if (colonne[a] < H + 24) { tutte = false; break; }
+    if (tutte && pieno < 0) pieno = t;
+    for (var b = 0; b < gocce.length; b++) {
+      var d = gocce[b];
+      if (!d.ferma) {
+        d.vy += 520 * dt; d.y += d.vy * dt;
+        var fondo = H - colonne[d.c];
+        if (d.y + 11 >= fondo) { d.y = fondo - 11; d.ferma = true; colonne[d.c] += 6; if (t - ultimoSplat > 0.04) { splat(); ultimoSplat = t; } }
+      }
+      l.drawImage(d.s, Math.round(d.x), Math.round(d.y));
+    }
   }
 
+  // ---------------------------------------------------------------- la scena
+  var polvere = [], muccaY = -40, terra = 172, plopT = -1, tonfoT = -1, fineT = -1;
+  function fascia(y, h, col) { l.fillStyle = col; l.fillRect(0, y, W, h); }
   function scena(t, dt) {
-    var k = t - T.accendi;
-    cielo(t, 0.3);
-    // mucca: entra, si ferma, muggisce, alza la coda
-    var cw = 152, ch = 100, terra = 246, fermaX = 196;
-    var entra = Math.max(0, Math.min(1, (k - 0.1) / 0.9)), mx = -cw + (fermaX + cw) * (1 - Math.pow(1 - entra, 2)), my = terra - ch;
-    var cammina = entra < 1 ? Math.sin(t * 22) : 0, muggisce = k > 1.05 && k < 1.95, alza = k > 2.0 && k < 2.8;
-    if (muggisce) una("mu", muggito);
-    var salto = muggisce ? Math.round(Math.abs(Math.sin(t * 18)) * 3) : 0;
+    var k = t - ACCENDI;
+    cielo(t);
+    // 1. allarme da boss
+    if (k < 1.05) {
+      una("allarme", S.allarme);
+      var on = Math.floor(k * 6) % 2 === 0;
+      for (var x = -20; x < W + 20; x += 12) {                    // fasce a strisce rosse e nere che scorrono
+        var off = Math.floor(k * 40) % 12;
+        l.fillStyle = "#ff1a3c"; l.fillRect(x + off, 10, 6, 10); l.fillRect(x - off, H - 20, 6, 10);
+      }
+      fascia(8, 1, "#ff1a3c"); fascia(21, 1, "#ff1a3c"); fascia(H - 22, 1, "#ff1a3c"); fascia(H - 9, 1, "#ff1a3c");
+      fascia(62, 54, "rgba(20,0,10,0.85)");
+      if (on) P.scriviOmbra(l, "!! ATTENZIONE !!", W / 2, 70, 3, "#ff3d3d", "#000", "centro");
+      P.scriviOmbra(l, "FIFONE RILEVATO", W / 2, 98, 2, "#fff36b", "#000", "centro");
+      return;
+    }
+    // 2. la Mucca del Giudizio piomba dall'alto
+    var kc = k - 1.05, mh = 36 * 3, mw = 50 * 3, mx = 150;
+    var my = Math.min(terra - mh, -mh + kc * kc * 900);
+    if (my >= terra - mh && tonfoT < 0) {
+      tonfoT = t; una("tonfo", S.tonfo); tremito = 6;
+      for (var j = 0; j < 26; j++) polvere.push({ x: mx + 20 + Math.random() * 110, y: terra - 2, vx: (Math.random() - 0.5) * 160, vy: -30 - Math.random() * 60, v: 1 });
+    }
+    var muggisce = k > 2.15 && k < 3.0, alza = k > 3.05 && k < 3.8;
+    var fr = muggisce ? MUCCA[3] : alza ? MUCCA[4] : MUCCA[0];
+    var salto = muggisce ? (Math.floor(t * 12) % 2) * 2 : 0;
+    if (muggisce) una("mu", S.muggito);
     l.imageSmoothingEnabled = false;
-    l.drawImage(mucca(cammina, muggisce, alza), Math.round(mx), my - salto, cw, ch);
+    l.drawImage(fr, mx, Math.round(my) - salto, mw, mh);
     if (muggisce) {
-      var bx = Math.round(mx + 122), by = my - 18, tb = "MUUUU!", bw = P.larghezza(tb, 1) + 8;
-      l.fillStyle = "#fff"; l.fillRect(bx, by, bw, 13); l.fillRect(bx + 2, by + 13, 3, 3); l.fillRect(bx, by + 16, 2, 2);
-      P.scrivi(l, tb, bx + 4, by + 3, 1, "#14061f");
+      var bx = mx + 136, by = Math.round(my) - 6, tb = "MUUU!", bw = P.larghezza(tb, 1) + 6;
+      l.fillStyle = "#fff"; l.fillRect(bx, by, bw, 11); l.fillRect(bx + 1, by + 11, 2, 2); l.fillRect(bx - 1, by + 13, 2, 1);
+      P.scrivi(l, tb, bx + 3, by + 2, 1, K);
     }
-    // cacca gigante: cade da dietro la mucca e rimbalza
-    var gw = 96, gh = 90, base = terra - gh, rx = mx + 8;
-    if (k > 2.15) {
-      var dc = k - 2.15, gx = Math.round(rx - gw * 0.8), y = (my + 30) + 0.5 * 900 * dc * dc;
-      if (y >= base) {
-        if (plopT < 0) { plopT = t; plop(); }
-        var d = t - plopT, molla = Math.exp(-d * 6) * Math.cos(d * 22), sq = 1 + 0.25 * molla;
-        l.drawImage(grande, Math.round(gx - (gw * sq - gw) / 2), Math.round(base + gh - gh / sq), Math.round(gw * sq), Math.round(gh / sq));
-      } else {
-        var cresce = Math.min(1, dc / 0.3), gg = gh * (0.3 + 0.7 * cresce);
-        l.drawImage(grande, Math.round(gx + (gw - gw * gg / gh) / 2), Math.round(y), Math.round(gw * gg / gh), Math.round(gg));
+    // polvere a pixel
+    for (j = 0; j < polvere.length; j++) {
+      var pp = polvere[j]; pp.vy += 200 * dt; pp.x += pp.vx * dt; pp.y += pp.vy * dt;
+      if (pp.y < terra) { l.fillStyle = j % 3 ? "#d8c8ff" : "#8f7fb8"; l.fillRect(Math.round(pp.x), Math.round(pp.y), 2, 2); }
+    }
+    // barra di energia del boss
+    if (tonfoT > 0) {
+      var kb = Math.min(1, (t - tonfoT - 0.1) / 0.5);
+      if (kb > 0) {
+        una("barra", S.barra);
+        P.scriviOmbra(l, "LA MUCCA DEL GIUDIZIO", 40, 3, 1, "#fff", "#000");
+        l.fillStyle = "#000"; l.fillRect(39, 11, 242, 8); l.fillStyle = "#fff"; l.fillRect(40, 12, 240, 6); l.fillStyle = "#300"; l.fillRect(41, 13, 238, 4);
+        var piena = Math.round(238 * kb);
+        for (var s2 = 0; s2 < piena; s2 += 4) { l.fillStyle = s2 < 160 ? "#ffd23a" : "#ff8a3d"; l.fillRect(41 + s2, 13, Math.min(3, piena - s2), 4); }
+        P.scrivi(l, "BOSS", 283, 12, 1, "#ff3d3d");
       }
     }
-    // pioggia
-    var quante = Math.floor(Math.max(0, Math.min(1, (k - 2.6) / 2.6)) * 130);
-    while (prodotte < quante) { nuova(); prodotte++; }
-    for (var j = 0; j < gocce.length; j++) {
-      var o = gocce[j], dw = o.sp.width, dh = o.sp.height;
-      if (!o.ferma) {
-        o.vy += 380 * dt; o.y += o.vy * dt; o.x += o.vx * dt;
-        var b = Math.floor(o.x / 12), fondo = H - (mucchi[b] || 0);
-        if (o.y + dh >= fondo) {
-          o.y = fondo - dh;
-          if (o.rimb < 1 && o.vy > 80) { o.vy = -o.vy * 0.35; o.rimb++; if (t - ultimoSplat > 0.05) { splat(); ultimoSplat = t; } }
-          else { o.ferma = true; mucchi[b] = (mucchi[b] || 0) + dh * 0.5; }
-        }
-      }
-      l.drawImage(o.sp, Math.round(o.x - dw / 2), Math.round(o.y));
+    // 3. YOU ARE A LOSER!
+    if (k > 2.2) {
+      if (k < 2.25) { una("sberla", S.sberla); tremito = Math.max(tremito, 4); }
+      var ks = Math.max(2, Math.round(5 - (k - 2.2) * 18)), lamp = Math.floor(t * 8) % 2;
+      fascia(23, 22, "rgba(10,0,24,0.7)");
+      P.scriviOmbra(l, "YOU ARE A LOSER!", W / 2, 27 - (ks - 2) * 3, ks, lamp ? "#fff36b" : "#ff3d3d", "#14002e", "centro");
     }
-    // scritte da cabinato
-    if (k > 1.15) {
-      var ks = Math.max(3, Math.round(6 - (k - 1.15) * 20)), lamp = Math.floor(t * 8) % 2;
-      P.scriviOmbra(l, "YOU ARE A LOSER!", W / 2, 14 - (ks - 3) * 3, ks, lamp ? "#fff36b" : "#ff3d3d", "#14002e", "centro");
+    // 4. la cacca gigante
+    var gw = 30 * 3, gh = 28 * 3, base = terra - gh;
+    if (k > 3.25) {
+      var dc = k - 3.25, gx = mx - gw + 8, gy = Math.min(base, Math.round(my) + 30 - gh / 2 + 0.5 * 700 * dc * dc);
+      if (gy >= base && plopT < 0) { plopT = t; una("plop", S.plop); tremito = Math.max(tremito, 5); }
+      var sch = plopT > 0 ? Math.max(0, Math.round(4 * Math.exp(-(t - plopT) * 7) * Math.cos((t - plopT) * 24))) : 0;
+      l.drawImage(GRANDE, gx - sch, Math.round(gy) + sch, gw + sch * 2, gh - sch);
     }
-    if (k > 2.6) { una("tr", trombetta); P.scriviOmbra(l, "GAME OVER", W / 2, 44, 2, "#fff", "#ff2d95", "centro"); }
-    if (k > 2.9) P.scriviOmbra(l, "HAI RIFIUTATO LA SFIDA DI " + String(R.da || "").slice(0, 14), W / 2, 64, 1, "#38e8ff", "#000", "centro");
-    if (k > 3.5 && Math.floor(t * 2.5) % 2) P.scriviOmbra(l, "INSERISCI GETTONE PER CONTINUARE", W / 2, 78, 1, "#fff36b", "#000", "centro");
+    // 5. pioggia fino a riempire tutto
+    piove(t, k - 3.7, dt);
+    if (k > 3.9) { una("tromba", S.trombetta); fascia(47, 26, "rgba(10,0,24,0.75)"); P.scriviOmbra(l, "GAME OVER", W / 2, 50, 2, "#fff", "#ff2d95", "centro");
+      P.scriviOmbra(l, "HAI RIFIUTATO LA SFIDA DI " + String(R.da || "").slice(0, 12), W / 2, 65, 1, AZZ, "#000", "centro"); }
+    // 6. CONTINUE? sullo schermo pieno
+    if (pieno > 0) {
+      var kn = t - pieno, n = Math.max(0, 9 - Math.floor(kn / 0.22));
+      if (Math.floor(kn / 0.22) !== scena.ultimoTic) { scena.ultimoTic = Math.floor(kn / 0.22); S.tic(); }
+      fascia(H / 2 - 22, 44, "rgba(0,0,0,0.85)");
+      P.scriviOmbra(l, "CONTINUE?", W / 2, H / 2 - 17, 2, "#fff36b", "#ff2d95", "centro");
+      P.scriviOmbra(l, String(n), W / 2, H / 2 + 1, 2, n <= 3 ? "#ff3d3d" : "#fff", "#000", "centro");
+      if (n === 0 && fineT < 0) fineT = t + 0.35;
+    }
   }
 
-  // ---------------------------------------------------------------- monitor a tubo catodico sullo schermo vero
+  // ---------------------------------------------------------------- monitor a tubo sullo schermo vero
   function mostra(sy, sx) {
     var w = cv.width, h = cv.height, s = Math.min(w / W, h / H), dw = W * s, dh = H * s;
+    var ox = 0, oy = 0;
+    if (tremito > 0.5) { ox = Math.round((Math.random() - 0.5) * tremito) * s; oy = Math.round((Math.random() - 0.5) * tremito) * s; }
     c.fillStyle = "#000"; c.fillRect(0, 0, w, h);
     c.imageSmoothingEnabled = false;
-    c.save(); c.translate(w / 2, h / 2); c.scale(sx, sy); c.drawImage(lo, -dw / 2, -dh / 2, dw, dh); c.restore();
+    c.save(); c.translate(w / 2 + ox, h / 2 + oy); c.scale(sx, sy); c.drawImage(lo, -dw / 2, -dh / 2, dw, dh); c.restore();
     if (sy >= 1 && sx >= 1) {
-      var x = (w - dw) / 2, y = (h - dh) / 2, passo = Math.max(2, Math.round(s));
-      c.fillStyle = "rgba(0,0,0,0.22)";
+      var x = (w - dw) / 2, y = (h - dh) / 2, passo = Math.max(2, Math.round(s / 2));
+      c.fillStyle = "rgba(0,0,0,0.25)";
       for (var yy = y; yy < y + dh; yy += passo * 2) c.fillRect(x, yy, dw, passo);
-      var g = c.createRadialGradient(w / 2, h / 2, Math.min(dw, dh) * 0.35, w / 2, h / 2, Math.max(dw, dh) * 0.75);
-      g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,0.65)");
+      var g = c.createRadialGradient(w / 2, h / 2, Math.min(dw, dh) * 0.4, w / 2, h / 2, Math.max(dw, dh) * 0.75);
+      g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,0.6)");
       c.fillStyle = g; c.fillRect(x, y, dw, dh);
     }
   }
 
   function disegna() {
     var t = (performance.now() - t0) / 1000, dt = Math.min(0.05, t - ultimoT); ultimoT = t;
+    tremito = Math.max(0, tremito - dt * 14);
     if (cv.width !== innerWidth || cv.height !== innerHeight) { cv.width = innerWidth; cv.height = innerHeight; }
     var w = cv.width, h = cv.height;
     c.clearRect(0, 0, w, h);
-    if (t < T.glitch) {                                          // lo schermo vero si guasta
-      una("gl", glitch);
-      var kk = t / T.glitch, n = 6 + Math.floor(kk * 30);
+    if (t > 12) return;                                          // sicurezza
+    if (t < GLITCH) {                                            // lo schermo vero si guasta
+      una("glitch", S.glitch);
+      var kk = t / GLITCH, n = 6 + Math.floor(kk * 30);
       for (var j = 0; j < n; j++) {
         var y = Math.random() * h, bh = 3 + Math.random() * h * 0.05 * kk;
         c.fillStyle = ["rgba(0,240,255,0.5)", "rgba(255,43,214,0.5)", "rgba(255,255,255,0.35)", "rgba(0,0,0,0.6)"][j % 4];
         c.fillRect((Math.random() - 0.5) * w * 0.2, y, w * (0.3 + Math.random() * 0.9), bh);
       }
       c.fillStyle = "rgba(0,0,0," + (kk * 0.6) + ")"; c.fillRect(0, 0, w, h);
-    } else if (t < T.accendi) {                                  // il monitor si accende: riga che si apre
-      una("ac", accensione);
+    } else if (t < ACCENDI) {                                    // il monitor si accende
+      una("accendi", S.accendi);
       scena(t, dt);
-      var a = (t - T.glitch) / (T.accendi - T.glitch);
+      var a = (t - GLITCH) / (ACCENDI - GLITCH);
       mostra(Math.max(0.01, a * a), 1);
       c.fillStyle = "rgba(255,255,255," + (1 - a) + ")"; c.fillRect(0, h / 2 - 2, w, 4);
-    } else if (t < T.spegni) {
+    } else if (fineT < 0 || t < fineT) {
       scena(t, dt);
       mostra(1, 1);
-      if (t < T.accendi + 0.15) { c.fillStyle = "rgba(255,255,255," + (1 - (t - T.accendi) / 0.15) * 0.5 + ")"; c.fillRect(0, 0, w, h); }
-    } else if (t < T.fine) {                                     // si spegne: riga, punto, scrivania
-      una("sp", spegnimento);
+    } else if (t < fineT + SPEGNI) {                             // si spegne: riga, punto, scrivania
+      una("spegni", S.spegni);
       scena(t, dt);
-      var e = (t - T.spegni) / (T.fine - T.spegni);
+      var e = (t - fineT) / SPEGNI;
       var sy = Math.max(0.004, 1 - Math.min(1, e / 0.55)), sx = e > 0.55 ? Math.max(0, 1 - (e - 0.55) / 0.35) : 1;
       if (e < 0.9) mostra(sy, sx);
       if (e > 0.75) c.clearRect(0, 0, w, h);
       if (e > 0.5 && e < 0.92) { c.fillStyle = "rgba(255,255,255,0.9)"; var lw = w * sx * 0.9; c.fillRect(w / 2 - lw / 2, h / 2 - 2, lw, 4); }
-    } else return;                                               // fine: finestra trasparente
+    } else return;                                               // fine
     requestAnimationFrame(disegna);
   }
   requestAnimationFrame(disegna);
