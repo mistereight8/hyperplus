@@ -676,7 +676,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         menu.addItem(.separator())
         menu.addItem(action("Nuovo gruppo…", #selector(newGroup), key: "").hp(.group))
         menu.addItem(action("Pianta dello studio…", #selector(showPianta), key: "").hp(.plan))
-        menu.addItem(action("Rinomina questo computer…", #selector(rename), key: ""))
+        menu.addItem(action("Il tuo nome e ruolo…", #selector(rename), key: ""))
         menu.addItem(action("Reset di questo Mac…", #selector(resetMac), key: ""))
         if !StartGuard.skipped.isEmpty {
             menu.addItem(action("Riprova i passaggi saltati all'avvio (" + StartGuard.skipped.joined(separator: ", ") + ")…", #selector(retrySkipped), key: ""))
@@ -933,10 +933,22 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
     }
 
     @objc private func rename() {
-        let v = NSView(frame: NSRect(x: 0, y: 0, width: 330, height: 108))
-        let f = NSTextField(frame: NSRect(x: 0, y: 82, width: 280, height: 24))
-        f.stringValue = core.myName
-        v.addSubview(f)
+        let v = NSView(frame: NSRect(x: 0, y: 0, width: 330, height: 186))
+        let st = core.store.settings
+        func field(_ label: String, _ value: String, _ y: CGFloat, _ hint: String) -> NSTextField {
+            let l = NSTextField(labelWithString: label)
+            l.frame = NSRect(x: 0, y: y + 3, width: 88, height: 18)
+            v.addSubview(l)
+            let f = NSTextField(frame: NSRect(x: 90, y: y, width: 230, height: 24))
+            f.stringValue = value
+            f.placeholderString = hint
+            v.addSubview(f)
+            return f
+        }
+        // chi non ha mai indicato nome e cognome: il nome attuale va tutto nel campo Nome
+        let f = field("Nome", st.nome ?? core.myName, 160, "es. Davide")
+        let fc = field("Cognome", st.cognome ?? "", 130, "es. Perini")
+        let fk = field("Soprannome", st.nick ?? "", 100, "facoltativo, es. Bistecca")
         let dip = NSButton(radioButtonWithTitle: "Dipendente", target: nil, action: nil)
         dip.frame = NSRect(x: 0, y: 52, width: 280, height: 20)
         let col = NSButton(radioButtonWithTitle: "Collaboratore esterno", target: nil, action: nil)
@@ -953,16 +965,15 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         v.addSubview(col)
         v.addSubview(tit)
         let a = NSAlert()
-        a.messageText = "Rinomina questo computer"
-        a.informativeText = "Il nome è quello che vedranno gli altri (es. \"Giulio\" o \"Marco – Ufficio tecnico\")."
+        a.messageText = "Il tuo nome"
+        a.informativeText = "Gli altri vedranno il soprannome, se lo indichi, altrimenti il nome. Nome e cognome servono per i resoconti e per riconoscerti senza confusione."
         a.addButton(withTitle: "Salva")
         a.addButton(withTitle: "Annulla")
         a.accessoryView = v
         a.window.initialFirstResponder = f
         NSApp.activate(ignoringOtherApps: true)
         guard a.runModal() == .alertFirstButtonReturn else { return }
-        let n = f.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !n.isEmpty && n != core.myName { core.rename(n) }
+        core.setIdentity(nome: f.stringValue, cognome: fc.stringValue, nick: fk.stringValue)
         if dip.state == .on { core.setRole("dipendente") }
         if col.state == .on { core.setRole("collaboratore") }
         if tit.state == .on { core.setRole("titolare") }
@@ -972,7 +983,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
     private func askRole() -> Bool {
         let a = NSAlert()
         a.messageText = "Sei dipendente, collaboratore esterno o titolare?"
-        a.informativeText = "Serve a distinguere i dipendenti dagli esterni nel registro accessi. Il titolare (o il Mac della sala riunioni) non timbra. Si può cambiare da \"Rinomina questo computer…\"."
+        a.informativeText = "Serve a distinguere i dipendenti dagli esterni nel registro accessi. Il titolare (o il Mac della sala riunioni) non timbra. Si può cambiare da \"Il tuo nome e ruolo…\"."
         a.addButton(withTitle: "Dipendente")
         a.addButton(withTitle: "Collaboratore esterno")
         a.addButton(withTitle: "Titolare")

@@ -230,7 +230,7 @@ final class Gesti {
                 lastKnockSent[peer] = Date()
                 Connect.shared.forward(c, id: UUID().uuidString, kind: "knock", date: Date())
                 GestureCard(image: faceImage(peer, name: core.peerName(peer)), title: "Toc toc",
-                            subtitle: "Hai bussato sul telefono di " + core.firstName(core.peerName(peer)), seconds: 2.5).show()
+                            subtitle: "Hai bussato sul telefono di " + core.displayName(peer), seconds: 2.5).show()
                 return
             }
             core.alert(core.peerName(peer) + " non è in rete: la bussata arriva solo a chi ha il Mac acceso o il telefono collegato.")
@@ -240,7 +240,7 @@ final class Gesti {
         lastKnockSent[peer] = Date()
         core.net.send(to: peer, header: header("knock"), fileURL: nil, label: "") { _ in }
         let c = GestureCard(image: faceImage(peer, name: core.peerName(peer)), title: "Toc toc",
-                            subtitle: "Hai bussato alla scrivania di " + core.firstName(core.peerName(peer)), seconds: 2.5)
+                            subtitle: "Hai bussato alla scrivania di " + core.displayName(peer), seconds: 2.5)
         c.show()
     }
 
@@ -299,7 +299,7 @@ final class Gesti {
         h.msgId = id
         h.text = "up"
         core.net.send(to: peer, header: h, fileURL: nil, label: "") { _ in }
-        let name = core.firstName(core.peerName(peer))
+        let name = core.displayName(peer)
         let c = GestureCard(image: faceImage(peer, name: core.peerName(peer)), title: "✋  Mano alzata…",
                             subtitle: "Aspetti che " + name + " ricambi (10 secondi)", seconds: 12)
         c.onExpire = { [weak self] in
@@ -349,6 +349,8 @@ final class Gesti {
         return String(format: "%04d-%02d", c.year ?? 0, c.month ?? 0)
     }
 
+    /// Gettoni regalati in tutto (tutte le settimane registrate).
+    var givenTotal: Int { return tokens.given.values.reduce(0, +) }
     var leftThisWeek: Int { return max(0, Gesti.perWeek - (tokens.given[Gesti.weekKey()] ?? 0)) }
 
     var receivedThisMonth: Int { return received(in: Gesti.monthKey()) }
@@ -396,7 +398,7 @@ final class Gesti {
         let m = Gesti.previousMonthKey()
         let k = kings(month: m)
         guard !k.isEmpty else { return "" }
-        let names = k.map { $0 == core.myId ? "tu" : core.firstName(core.peerName($0)) }
+        let names = k.map { $0 == core.myId ? "tu" : core.displayName($0) }
         return "👑  Re di " + Gesti.monthName(m) + ": " + AppCore.listText(names) + " (\(count(k[0], month: m)))"
     }
 
@@ -410,7 +412,7 @@ final class Gesti {
         guard !k.isEmpty else { return }
         let n = count(k[0], month: m)
         let me = k.contains(core.myId)
-        let others = k.filter { $0 != core.myId }.map { core.firstName(core.peerName($0)) }
+        let others = k.filter { $0 != core.myId }.map { core.displayName($0) }
         let who = me ? (others.isEmpty ? "Sei tu" : "Sei tu, insieme a " + AppCore.listText(others))
                      : AppCore.listText(others)
         let card = GestureCard(image: nil, title: "👑  Re di " + Gesti.monthName(m) + ": " + who,
@@ -426,7 +428,7 @@ final class Gesti {
             core.alert("Hai già regalato i tuoi \(Gesti.perWeek) gettoni di questa settimana. Lunedì arrivano quelli nuovi.")
             return
         }
-        let name = core.firstName(core.peerName(peer))
+        let name = core.displayName(peer)
         let a = NSAlert()
         a.messageText = "🪙  Un gettone a " + name
         a.informativeText = "Per cosa? (facoltativo, lo vede solo " + name + ")\nTe ne restano \(leftThisWeek - 1) questa settimana. È solo un gioco: non vale niente, se non un grazie."

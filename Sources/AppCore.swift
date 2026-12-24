@@ -173,7 +173,7 @@ final class AppCore {
         if let l = lastRingSent, Date().timeIntervalSince(l) < 5 { return }
         lastRingSent = Date()
         for p in targets {
-            let others = targets.filter { $0 != p }.map { firstName(peerName($0)) }
+            let others = targets.filter { $0 != p }.map { displayName($0) }
             let c = ConvRef(kind: .direct, id: p)
             let online = net.isOnline(p)
             var item = ChatItem(id: UUID().uuidString, date: Date(), fromId: myId, fromName: myName,
@@ -196,6 +196,39 @@ final class AppCore {
             }
         }
         changed()
+    }
+
+    /// Nome da mostrare per questo Mac: soprannome se indicato, altrimenti il nome.
+    var myShort: String {
+        let s = store.settings
+        if let n = s.nick?.trimmingCharacters(in: .whitespaces), !n.isEmpty { return n }
+        if let n = s.nome?.trimmingCharacters(in: .whitespaces), !n.isEmpty { return n }
+        return firstName(myName)
+    }
+
+    /// Nome da mostrare per un collega: il suo soprannome (o nome) indicato in Hyper+; per i Mac con versioni vecchie
+    /// la prima parola del nome. Nome e cognome restano in peerName (resoconti, registri, elenchi di scelta).
+    func displayName(_ id: String, fallback: String? = nil) -> String {
+        if id == myId { return myShort }
+        if let p = store.peers[id] {
+            if let s = p.short?.trimmingCharacters(in: .whitespaces), !s.isEmpty { return s }
+            return firstName(p.name)
+        }
+        if let f = fallback, !f.isEmpty { return firstName(f) }
+        return displayName(id)
+    }
+
+    /// Nome, cognome e soprannome (myName diventa "Nome Cognome").
+    func setIdentity(nome: String, cognome: String, nick: String) {
+        let t = { (s: String) in s.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let n = t(nome), c = t(cognome), k = t(nick)
+        guard !n.isEmpty else { return }
+        store.settings.nome = n
+        store.settings.cognome = c.isEmpty ? nil : c
+        store.settings.nick = k.isEmpty ? nil : k
+        let full = c.isEmpty ? n : n + " " + c
+        if full != myName { rename(full) }
+        else { for id in net.onlineIds { sendHello(to: id) }; changed() }
     }
 
     func firstName(_ n: String) -> String {
@@ -612,7 +645,7 @@ final class AppCore {
         switch c.kind {
         case .all: return "Tutti"
         case .group: return store.groups[c.id]?.name ?? "Gruppo"
-        case .direct: return peerName(c.id)
+        case .direct: return displayName(c.id)
         }
     }
 
@@ -622,7 +655,7 @@ final class AppCore {
             return "\(net.onlineIds.count) computer in rete ora"
         case .group:
             guard let g = store.groups[c.id] else { return "" }
-            let names = g.members.map { $0 == myId ? "tu" : peerName($0) }
+            let names = g.members.map { $0 == myId ? "tu" : displayName($0) }
             return names.joined(separator: ", ")
         case .direct:
             return net.isOnline(c.id) ? "in rete" : "non in rete: i messaggi restano in coda"
@@ -678,6 +711,7 @@ final class AppCore {
         h.birthday = store.settings.birthday ?? ""
         h.admin = PresenzeAdmin.shared.isAdmin ? true : nil
         h.caps = AppCore.caps
+        h.short = myShort
         if let d = try? Data(contentsOf: avatarURL(myId)) {
             h.avatar = d
             h.avatarHash = AppCore.fnv(d)
@@ -1593,7 +1627,7 @@ final class AppCore {
         for p in who {
             deliver(QueuedSend(id: UUID().uuidString, peerId: p, header: h, filePath: nil, convKey: c.key, itemId: ""))
         }
-        let names = who.map { firstName(peerName($0)) }
+        let names = who.map { displayName($0) }
         GestureCard(image: nil, title: "Sollecito mandato", subtitle: AppCore.listText(names), seconds: 3).show()
     }
 
@@ -2041,6 +2075,7 @@ final class AppCore {
             p.ver = h.ver
             p.admin = h.admin
             p.caps = h.caps
+            p.short = h.short
             if let v = h.ver { checkNewer(v, from: h.fromName) }
             applyAvatar(h, to: &p)
         }
@@ -2286,7 +2321,7 @@ final class AppCore {
         let t = text.lowercased()
         let full = myName.lowercased()
         let first = full.components(separatedBy: .whitespaces).first ?? full
-        for n in Set([full, first, "tutti"]) where !n.isEmpty {
+        for n in Set([full, first, myShort.lowercased(), "tutti"]) where !n.isEmpty {
             // tutte le occorrenze, non solo la prima ("@Marianna e @Maria": punto 08)
             var from = t.startIndex
             while let r = t.range(of: "@" + n, range: from..<t.endIndex) {
@@ -2382,7 +2417,7 @@ final class AppCore {
     /// Nomi da proporre dopo "@": prima i membri della conversazione.
     func mentionCandidates(for c: ConvRef) -> [String] {
         let ids = recipients(for: c)
-        var names = ids.map { peerName($0) }
+        var names = ids.map { displayName($0) }
         if c.kind != .direct { names.append("tutti") }
         return names
     }
@@ -2418,7 +2453,7 @@ final class AppCore {
         guard let r = item.readBy, !r.isEmpty else { return nil }
         if item.total <= 1 { return "Letto" }
         if r.count >= item.total { return "Letto da tutti" }
-        let names = r.map { peerName($0).components(separatedBy: .whitespaces).first ?? "" }
+        let names = r.map { displayName($0) }
         return "Letto da " + names.joined(separator: ", ")
     }
 
@@ -2471,8 +2506,8 @@ final class AppCore {
         let c = ConvRef(kind: .group, id: g.id)
         var lines: [String] = []
         if let o = old {
-            let added = g.members.filter { !o.members.contains($0) }.map { $0 == myId ? "te" : firstName(peerName($0)) }
-            let removed = o.members.filter { !g.members.contains($0) }.map { firstName(peerName($0)) }
+            let added = g.members.filter { !o.members.contains($0) }.map { $0 == myId ? "te" : displayName($0) }
+            let removed = o.members.filter { !g.members.contains($0) }.map { displayName($0) }
             let subj = who == "Hai" ? "Hai" : who + " ha"
             if !added.isEmpty { lines.append(subj + " aggiunto " + AppCore.listText(added)) }
             if !removed.isEmpty { lines.append(AppCore.listText(removed) + (removed.count == 1 ? " non fa più parte del gruppo" : " non fanno più parte del gruppo")) }
@@ -2509,7 +2544,7 @@ final class AppCore {
         store.groups[g.id] = g
         if let o = old { groupNote(g, old: o, by: "Hai") } else {
             var item = ChatItem(id: UUID().uuidString, date: Date(), fromId: "", fromName: myName,
-                                text: "Hai creato il gruppo con " + AppCore.listText(g.members.filter { $0 != myId }.map { firstName(peerName($0)) }),
+                                text: "Hai creato il gruppo con " + AppCore.listText(g.members.filter { $0 != myId }.map { displayName($0) }),
                                 fileName: nil, filePath: nil, fileSize: nil, outgoing: false)
             item.system = true
             append(item, to: ConvRef(kind: .group, id: g.id))

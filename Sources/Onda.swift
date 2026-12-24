@@ -1811,9 +1811,9 @@ private final class PlanView: NSView {
 
     func reload() {
         let core = AppCore.shared
-        var list = [Dot(id: core.myId, name: core.myName, pos: Pianta.position(core.myId))]
+        var list = [Dot(id: core.myId, name: core.myShort, pos: Pianta.position(core.myId))]
         for p in core.store.peers.values where p.id != core.myId {
-            list.append(Dot(id: p.id, name: p.name, pos: Pianta.position(p.id)))
+            list.append(Dot(id: p.id, name: core.displayName(p.id), pos: Pianta.position(p.id)))
         }
         dots = list.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         needsDisplay = true
@@ -1970,6 +1970,7 @@ private final class PlanView: NSView {
         }
         if !int.isEmpty { item("Copia l'interno " + int, #selector(copyInterno(_:)), nil) }
         item(int.isEmpty ? "Imposta l'interno telefonico…" : "Cambia l'interno…", #selector(editInterno(_:)), nil)
+        if NFCGame.installed && PresenzeAdmin.shared.isAdmin { item("Personaggio di Nutria Fight Club…", #selector(assignNFC(_:)), nil) }
         m.addItem(.separator())
         let zh = NSMenuItem(title: "Zona", action: nil, keyEquivalent: "")
         zh.isEnabled = false
@@ -1999,6 +2000,31 @@ private final class PlanView: NSView {
         guard let id = it.representedObject as? String else { return }
         AppCore.shared.ring(ConvRef(kind: .direct, id: id))
     }
+    /// Solo amministratore: collega il personaggio di Nutria Fight Club a questo collega (o lascia l'abbinamento automatico).
+    @objc private func assignNFC(_ it: NSMenuItem) {
+        guard let id = it.representedObject as? String else { return }
+        let core = AppCore.shared
+        let name = id == core.myId ? core.myName : core.peerName(id)
+        let chars = NFCGame.characters().filter { c in NFCUnlocks.colleagues.contains(where: { $0.id == c.id }) }
+        let man = NFCUnlocks.manual[id], cur = NFCUnlocks.characterOf(id)
+        let a = NSAlert()
+        a.messageText = "Personaggio di " + name
+        a.informativeText = "Il collega lo usa da subito; gli altri lo sbloccano battendolo in una sfida."
+        let p = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 280, height: 26), pullsDown: false)
+        let autoName = man == nil ? cur.flatMap { c in chars.first(where: { $0.id == c })?.name } : nil
+        p.addItem(withTitle: "Automatico dal nome" + (autoName.map { " (" + $0 + ")" } ?? " (nessuno)")); p.lastItem?.representedObject = ""
+        p.addItem(withTitle: "Nessun personaggio"); p.lastItem?.representedObject = "-"
+        p.menu?.addItem(.separator())
+        for c in chars { p.addItem(withTitle: c.name); p.lastItem?.representedObject = c.id }
+        if let m = man, let i = p.itemArray.firstIndex(where: { ($0.representedObject as? String) == m }) { p.selectItem(at: i) }
+        a.accessoryView = p
+        a.addButton(withTitle: "OK")
+        a.addButton(withTitle: "Annulla")
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        let v = (p.selectedItem?.representedObject as? String) ?? ""
+        NFCUnlocks.assign(id, v.isEmpty ? nil : v)
+    }
+
     @objc private func nfcPeer(_ it: NSMenuItem) {
         guard let id = it.representedObject as? String else { return }
         NFCCenter.shared.challenge(id)

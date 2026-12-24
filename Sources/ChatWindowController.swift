@@ -677,7 +677,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         switch c.kind {
         case .direct:
             guard who != c.id, who != core.myId else { return }
-            let name = [core.myName, core.peerName(c.id), core.peerName(who)].map { core.firstName($0) }.joined(separator: ", ")
+            let name = [core.myShort, core.displayName(c.id), core.displayName(who)].joined(separator: ", ")
             let id = core.groupFromDirect(c.id, adding: [who], name: name)
             select(ConvRef(kind: .group, id: id))
         case .group:
@@ -776,7 +776,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             let p = NSMutableParagraphStyle()
             p.paragraphSpacing = 4
             let bar = NSMutableAttributedString()
-            bar.append(Style.label("THREAD  ·  " + (root.outgoing ? "tuo messaggio" : root.fromName) + "     ", size: 10.5, color: Style.muted, spacing: 1.0, medium: true))
+            bar.append(Style.label("THREAD  ·  " + (root.outgoing ? "tuo messaggio" : core.displayName(root.fromId, fallback: root.fromName)) + "     ", size: 10.5, color: Style.muted, spacing: 1.0, medium: true))
             bar.append(NSAttributedString(string: "← Torna alla chat", attributes: [
                 .font: Style.font(11.5, medium: true), .foregroundColor: Style.accent, .link: "back|"]))
             bar.append(NSAttributedString(string: "\n"))
@@ -993,7 +993,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     private func metaText() -> String {
         let typing = Typing.shared.people(in: current.key)
         if !typing.isEmpty {
-            let names = typing.map { core.firstName(core.peerName($0)) }
+            let names = typing.map { core.displayName($0) }
             return "✎  " + AppCore.listText(names) + (names.count == 1 ? " sta scrivendo…" : " stanno scrivendo…")
         }
         // trasferimenti in corso di questa conversazione: "⇅ pianta.dwg → Marco  45% · 38 MB/s · 2 min"
@@ -1077,11 +1077,11 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         }
         if Style.colorMode {
             let ci = it.outgoing ? core.myColor : core.store.peers[it.fromId]?.color
-            headLine.append(Style.label(it.outgoing ? "Tu" : it.fromName, size: 11, color: Style.personColor(ci), spacing: 0.4, medium: true))
+            headLine.append(Style.label(it.outgoing ? "Tu" : core.displayName(it.fromId, fallback: it.fromName), size: 11, color: Style.personColor(ci), spacing: 0.4, medium: true))
             headLine.append(Style.label("  —  " + timeFormatter.string(from: it.date) + (it.pinned == true ? "  ·  📌" : "") + (it.rocket == true ? "  ·  🚀" : ""),
                                         size: 11, color: Style.muted, spacing: 0.4))
         } else {
-            headLine.append(Style.label((it.outgoing ? "Tu" : it.fromName) + "  —  " + timeFormatter.string(from: it.date)
+            headLine.append(Style.label((it.outgoing ? "Tu" : core.displayName(it.fromId, fallback: it.fromName)) + "  —  " + timeFormatter.string(from: it.date)
                                         + (it.pinned == true ? "  ·  📌" : "") + (it.rocket == true ? "  ·  🚀" : ""), size: 11, color: Style.muted, spacing: 0.4))
         }
         headLine.append(NSAttributedString(string: "\n"))
@@ -1219,7 +1219,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                     out.append(NSAttributedString(string: "✓ Ricevuto\n", attributes: [
                         .font: Style.font(11.5, medium: true), .foregroundColor: Style.muted, .paragraphStyle: ip]))
                 } else {
-                    out.append(NSAttributedString(string: it.fromName + " chiede conferma  ·  ", attributes: [
+                    out.append(NSAttributedString(string: core.displayName(it.fromId, fallback: it.fromName) + " chiede conferma  ·  ", attributes: [
                         .font: Style.font(11.5), .foregroundColor: Style.muted, .paragraphStyle: ip]))
                     out.append(NSAttributedString(string: "✓ Ricevuto\n", attributes: [
                         .font: Style.font(11.5, medium: true), .foregroundColor: Style.accent, .link: "ack|" + it.id, .paragraphStyle: ip,
@@ -1228,7 +1228,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             }
             if it.outgoing, let w = it.editSeenBy, !w.isEmpty {
                 // id di chi ha confermato (le versioni vecchie salvavano il nome)
-                let names = w.map { core.store.peers[$0] != nil ? core.firstName(core.peerName($0)) : core.firstName($0) }
+                let names = w.map { core.store.peers[$0] != nil ? core.displayName($0) : core.firstName($0) }
                 out.append(NSAttributedString(string: "Modifica vista da " + AppCore.listText(names) + "\n", attributes: [
                     .font: Style.font(11), .foregroundColor: Style.muted, .paragraphStyle: ip]))
             }
@@ -1425,7 +1425,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             let s = NSMutableAttributedString()
             // chiamate, righe di servizio ed eliminati: niente solleciti
             let nudgeable = it.deleted != true && it.system != true && !(it.text?.hasPrefix("🔔") ?? false)
-            let missingNames = nudgeable ? core.missing(for: it, in: current).map { core.firstName(core.peerName($0)) } : []
+            let missingNames = nudgeable ? core.missing(for: it, in: current).map { core.displayName($0) } : []
             let nudgeLink = { (label: String) in
                 let a = NSMutableAttributedString(attributedString: Style.label("  ·  " + label, size: 10.5, color: Style.accent, spacing: 0.4, medium: true))
                 a.addAttributes([.link: "nudge|" + it.id, .toolTip: "Manda un sollecito a chi manca"], range: NSRange(location: 5, length: a.length - 5))
@@ -1503,9 +1503,11 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             return
         }
         // Nutria Fight Club: /sfida nella conversazione con un collega, /sfida da solo altrove = allenamento col computer
-        if cmd == "/sfida" || cmd == "/nfc" || cmd == "/allenamento" {
+        if cmd == "/sfida" || cmd == "/nfc" || cmd == "/allenamento" || cmd == "/plotter" || cmd == "/collezione" {
             input.stringValue = ""
-            if cmd != "/allenamento", current.kind == .direct, current.id != core.myId { NFCCenter.shared.challenge(current.id) }
+            if cmd == "/collezione" { NFCCenter.shared.showCollection() }
+            else if cmd == "/plotter" { NFCCenter.shared.training(plotter: true) }
+            else if cmd != "/allenamento", current.kind == .direct, current.id != core.myId { NFCCenter.shared.challenge(current.id) }
             else { NFCCenter.shared.training() }
             return
         }
@@ -1689,7 +1691,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             core.addToGroup(g.id, r.people)
         case .direct:
             let other = current.id
-            let base = [core.firstName(core.myName), core.firstName(core.peerName(other))]
+            let base = [core.firstName(core.myName), core.displayName(other)]
             guard let r = Dialogs.pickPeople(title: "Aggiungi persone a questa chat",
                                              message: "Si crea un gruppo con te, " + core.peerName(other) + " e chi scegli. Il nome si può cambiare.",
                                              ok: "Crea gruppo", exclude: [other, core.myId], name: base.joined(separator: ", ")) else { return }

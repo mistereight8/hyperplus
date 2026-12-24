@@ -134,7 +134,7 @@ final class Handoff {
         h.conv = c
         h.handoff = n
         core.queueExtra(h, to: to, conv: c)
-        core.systemLine("📋  Hai lasciato le consegne a " + core.firstName(core.peerName(to))
+        core.systemLine("📋  Hai lasciato le consegne a " + core.displayName(to)
                         + " (\(list.count) attività" + (urls.isEmpty ? "" : ", \(urls.count) file: lo stato di consegna è sotto ciascun file") + ")", in: c)
     }
 

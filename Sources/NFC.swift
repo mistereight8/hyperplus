@@ -251,7 +251,7 @@ final class NFCCenter {
     // --- lanciare una sfida
 
     func challenge(_ peer: String) {
-        let name = core.firstName(core.peerName(peer))
+        let name = core.displayName(peer)
         guard NFCGame.installed else { core.alert("Nutria Fight Club non è ancora installato in questa versione di Hyper+."); return }
         guard peer != core.myId else { return }
         guard core.net.isOnline(peer) else { core.alert(name + " non è collegato in questo momento."); return }
@@ -261,7 +261,7 @@ final class NFCCenter {
             core.alert("Per sfidare serve un gettone da mettere in palio, e quelli di questa settimana li hai già regalati. Lunedì arrivano quelli nuovi.")
             return
         }
-        let chars = NFCGame.characters().filter { !$0.secret }, scenes = NFCGame.scenes()
+        let chars = NFCUnlocks.available(), scenes = NFCGame.scenes()
         let a = NSAlert()
         a.messageText = "Sfida " + name + " a Nutria Fight Club"
         a.informativeText = "In palio un gettone a testa: chi perde ne regala uno a chi vince. Al meglio di 3 round."
@@ -305,7 +305,7 @@ final class NFCCenter {
 
     func receive(_ h: WireHeader) {
         guard let f = h.nfc, let op = f["op"], let id = f["match"] else { return }
-        let name = core.firstName(h.fromName)
+        let name = core.displayName(h.fromId, fallback: h.fromName)
         switch op {
         case "invito":
             if busy || incoming[id] != nil { send(h.fromId, "occupato", ["match": id]); return }
@@ -316,7 +316,7 @@ final class NFCCenter {
             guard let o = outgoing, o.id == id, o.peer == h.fromId else { return }
             o.panel.close(); outgoing = nil
             start(id: id, peer: h.fromId, me: 1, seme: o.seme, scena: o.scena,
-                  p1: (o.pers, core.myName), p2: (f["pers"] ?? "01-nane", h.fromName))
+                  p1: (o.pers, core.myShort), p2: (f["pers"] ?? "01-nane", core.displayName(h.fromId, fallback: h.fromName)))
         case "rifiuta", "occupato", "senzagettoni":
             guard let o = outgoing, o.id == id else { return }
             o.panel.close(); outgoing = nil
@@ -329,14 +329,14 @@ final class NFCCenter {
     }
 
     private func showInvite(_ h: WireHeader, id: String, f: [String: String]) {
-        let name = core.firstName(h.fromName)
+        let name = core.displayName(h.fromId, fallback: h.fromName)
         guard Gesti.shared.leftThisWeek > 0 else {
             send(h.fromId, "senzagettoni", ["match": id])
             GestureCard(image: nil, title: name + " ti ha sfidato a Nutria Fight Club",
                         subtitle: "Ma non hai più gettoni da mettere in palio questa settimana.", seconds: 8).show()
             return
         }
-        let chars = NFCGame.characters().filter { !$0.secret }
+        let chars = NFCUnlocks.available()
         let panel = NFCPanel(title: name + " ti sfida a Nutria Fight Club!",
                              text: "In palio un gettone a testa. Scegli con chi combatti:", buttons: ["Accetta", "Rifiuta"], seconds: 40,
                              choices: chars.map { ($0.id, $0.name) }, selected: NFCGame.lastCharacter)
@@ -350,7 +350,7 @@ final class NFCCenter {
                 NFCGame.lastCharacter = pers
                 self.send(h.fromId, "accetta", ["match": id, "pers": pers])
                 self.start(id: id, peer: h.fromId, me: 2, seme: Int(f["seme"] ?? "") ?? 1, scena: f["scena"] ?? "01-restera",
-                           p1: (f["pers"] ?? "01-nane", h.fromName), p2: (pers, self.core.myName))
+                           p1: (f["pers"] ?? "01-nane", self.core.displayName(h.fromId, fallback: h.fromName)), p2: (pers, self.core.myShort))
             } else {
                 self.send(h.fromId, "rifiuta", ["match": id])
             }
@@ -368,9 +368,9 @@ final class NFCCenter {
         let l = NFCLink()
         link = l
         let cfg: [String: Any] = ["seme": seme, "scena": scena, "modo": "partita", "me": me, "online": true, "ritardo": 2,
-                                  "p1": ["personaggio": p1.0, "nome": core.firstName(p1.1)],
-                                  "p2": ["personaggio": p2.0, "nome": core.firstName(p2.1)]]
-        let w = NFCWindowController(match: cfg, title: "Nutria Fight Club — " + core.firstName(p1.1) + " contro " + core.firstName(p2.1))
+                                  "p1": ["personaggio": p1.0, "nome": p1.1],
+                                  "p2": ["personaggio": p2.0, "nome": p2.1]]
+        let w = NFCWindowController(match: cfg, title: "Nutria Fight Club — " + p1.1 + " contro " + p2.1)
         gameWin = w
         l.onMessage = { [weak w] o in w?.deliver(o) }
         l.onFail = { [weak self] why in DispatchQueue.main.async { self?.abort(why) } }
@@ -380,20 +380,83 @@ final class NFCCenter {
         w.show()
     }
 
-    /// Partita di allenamento contro il computer, solo su questo Mac.
-    func training() {
+    /// Partita di allenamento contro il computer, solo su questo Mac (anche il livello bonus del plotter).
+    func training(plotter: Bool = false) {
         guard NFCGame.installed else { core.alert("Nutria Fight Club non è ancora installato in questa versione di Hyper+."); return }
         if let w = gameWin { w.show(); return }
-        let pers = NFCGame.lastCharacter
-        let cfg: [String: Any] = ["seme": Int.random(in: 1...2_000_000_000), "scena": NFCGame.scenes().first?.id ?? "01-restera",
-                                  "modo": "partita", "me": 1, "online": false, "cpu": 2,
-                                  "p1": ["personaggio": pers, "nome": core.firstName(core.myName)],
-                                  "p2": ["personaggio": NFCGame.characters().first?.id ?? pers, "nome": "Computer"]]
-        let w = NFCWindowController(match: cfg, title: "Nutria Fight Club — allenamento")
+        let mine = NFCUnlocks.available(), all = NFCGame.characters(), scenes = NFCGame.scenes()
+        let a = NSAlert()
+        a.messageText = plotter ? "Nutria Fight Club — livello bonus del plotter" : "Nutria Fight Club — allenamento"
+        a.informativeText = plotter ? "Batti Plotterone per sbloccarlo." : "Contro il computer, solo su questo Mac. Le vittorie a livello difficile contano per gli sblocchi."
+        let v = NSView(frame: NSRect(x: 0, y: 0, width: 320, height: plotter ? 62 : 126))
+        func row(_ label: String, _ y: CGFloat) -> NSPopUpButton {
+            let l = NSTextField(labelWithString: label); l.frame = NSRect(x: 0, y: y + 4, width: 100, height: 18); v.addSubview(l)
+            let p = NSPopUpButton(frame: NSRect(x: 100, y: y, width: 220, height: 26), pullsDown: false); v.addSubview(p); return p
+        }
+        let pc = row("Combatti con", plotter ? 34 : 98)
+        for c in mine { pc.addItem(withTitle: c.name); pc.lastItem?.representedObject = c.id }
+        if let i = mine.firstIndex(where: { $0.id == NFCGame.lastCharacter }) { pc.selectItem(at: i) }
+        let pd = row("Livello", plotter ? 2 : 66)
+        for (i, t) in ["Facile", "Normale", "Difficile"].enumerated() { pd.addItem(withTitle: t); pd.lastItem?.tag = i + 1 }
+        pd.selectItem(at: 1)
+        var po: NSPopUpButton?, ps: NSPopUpButton?
+        if !plotter {
+            let o = row("Contro", 34)
+            for c in all where !c.secret || mine.contains(where: { $0.id == c.id }) { o.addItem(withTitle: c.name); o.lastItem?.representedObject = c.id }
+            o.selectItem(at: Int.random(in: 0..<max(1, o.numberOfItems)))
+            let sc = row("Dove", 2)
+            for x in scenes { sc.addItem(withTitle: x.name); sc.lastItem?.representedObject = x.id }
+            sc.selectItem(at: Int.random(in: 0..<max(1, sc.numberOfItems)))
+            po = o; ps = sc
+        }
+        a.accessoryView = v
+        a.addButton(withTitle: "Gioca")
+        a.addButton(withTitle: "Annulla")
+        if !plotter { a.addButton(withTitle: "Collezione…") }
+        NSApp.activate(ignoringOtherApps: true)
+        let resp = a.runModal()
+        if resp == .alertThirdButtonReturn { showCollection(); return }
+        guard resp == .alertFirstButtonReturn else { return }
+        let pers = (pc.selectedItem?.representedObject as? String) ?? NFCGame.lastCharacter
+        NFCGame.lastCharacter = pers
+        let level = pd.selectedItem?.tag ?? 2
+        let opp = plotter ? NFCUnlocks.plotterone : ((po?.selectedItem?.representedObject as? String) ?? pers)
+        let cfg: [String: Any] = ["seme": Int.random(in: 1...2_000_000_000),
+                                  "scena": (ps?.selectedItem?.representedObject as? String) ?? scenes.first?.id ?? "01-restera",
+                                  "modo": plotter ? "bonus-plotter" : "partita", "me": 1, "online": false, "cpu": 2, "difficolta": level,
+                                  "p1": ["personaggio": pers, "nome": core.myShort],
+                                  "p2": ["personaggio": opp, "nome": "Computer"]]
+        let w = NFCWindowController(match: cfg, title: a.messageText)
         gameWin = w
-        w.onMessage = { [weak w] o in if (o["t"] as? String) == "chiudi" { w?.close() } }
+        w.onMessage = { [weak w] o in
+            switch o["t"] as? String {
+            case "chiudi": w?.close()
+            case "fine":
+                guard let r = o["r"] as? [String: Any], (r["vincitore"] as? Int) == 1 else { return }
+                let suffered = ((r["danni"] as? [String: Any])?["p2"] as? Int) ?? -1
+                NFCUnlocks.update { p in
+                    if plotter { p.plotter = true }
+                    else if level == 3 { p.cpuHard += 1 }
+                    if suffered == 0 && level >= 2 { p.perfect += 1 }
+                }
+            default: break
+            }
+        }
         w.onClose = { [weak self] in self?.gameWin = nil }
         w.show()
+    }
+
+    /// Elenco dei personaggi: sbloccati e come si sbloccano gli altri.
+    func showCollection() {
+        let u = NFCUnlocks.unlocked()
+        let all = NFCGame.characters()
+        let locked = all.filter { !u.contains($0.id) }
+        var t = "Sbloccati: \(all.count - locked.count) su \(all.count).\n\n"
+        if !locked.isEmpty {
+            t += "Da sbloccare:\n" + locked.map { "· " + $0.name + " — " + NFCUnlocks.howTo($0.id) }.joined(separator: "\n")
+        }
+        NFCUnlocks.publish(u)
+        core.alert(t)
     }
 
     private func fromGame(_ o: [String: Any]) {
@@ -404,7 +467,7 @@ final class NFCCenter {
         case "ritirato":
             guard var m = match, !m.over else { return }
             m.over = true; match = m
-            let peerName = core.firstName(core.peerName(m.peer))
+            let peerName = core.displayName(m.peer)
             core.systemLine("Nutria Fight Club: " + peerName + " si è ritirato. Il gettone in palio è tuo.", in: ConvRef(kind: .direct, id: m.peer))
         case "chiudi": gameWin?.close()
         case "log": if let m = o["m"] as? String { NSLog("Hyper+ NFC: %@", m) }
@@ -418,15 +481,23 @@ final class NFCCenter {
         let winner = (r["vincitore"] as? Int) ?? 0
         let rounds = (r["round"] as? [[String: Any]]) ?? []
         let w1 = rounds.filter { ($0["vincitore"] as? Int) == 1 }.count, w2 = rounds.filter { ($0["vincitore"] as? Int) == 2 }.count
-        let peerName = core.firstName(core.peerName(m.peer))
+        let peerName = core.displayName(m.peer)
         let c = ConvRef(kind: .direct, id: m.peer)
         let mine = m.me == 1 ? w1 : w2, theirs = m.me == 1 ? w2 : w1
+        let dmg = r["danni"] as? [String: Any]
+        let theirDamage = (dmg?[m.me == 1 ? "p2" : "p1"] as? Int) ?? -1
         if winner == 0 {
             core.systemLine("Nutria Fight Club: pareggio con " + peerName + " (\(mine)–\(theirs)).", in: c)
         } else if winner == m.me {
             core.systemLine("Nutria Fight Club: hai battuto " + peerName + " \(mine)–\(theirs). Il gettone in palio è tuo.", in: c)
+            let peer = m.peer
+            NFCUnlocks.update { p in
+                if !p.beaten.contains(peer) { p.beaten.append(peer) }
+                if theirDamage == 0 { p.perfect += 1 }
+            }
         } else {
             let paid = Gesti.shared.payToken(m.peer, reason: "Nutria Fight Club, \(theirs)–\(mine) per te")
+            if paid { NFCUnlocks.update { $0.paidInGame += 1 } }
             core.systemLine("Nutria Fight Club: " + peerName + " ti ha battuto \(theirs)–\(mine)." + (paid ? " Gli hai dato un gettone." : ""), in: c)
         }
     }
@@ -436,8 +507,9 @@ final class NFCCenter {
         if !m.over {
             // chi chiude a partita in corso si ritira: perde e paga il gettone
             link?.send(["t": "esce"])
-            let peerName = core.firstName(core.peerName(m.peer))
+            let peerName = core.displayName(m.peer)
             let paid = Gesti.shared.payToken(m.peer, reason: "Nutria Fight Club, ritirato")
+            if paid { NFCUnlocks.update { $0.paidInGame += 1 } }
             core.systemLine("Nutria Fight Club: ti sei ritirato contro " + peerName + "." + (paid ? " Gli hai dato un gettone." : ""),
                             in: ConvRef(kind: .direct, id: m.peer))
         }
@@ -531,5 +603,173 @@ final class NFCPanel: NSObject {
     func close() {
         timer?.invalidate(); timer = nil
         panel.orderOut(nil)
+    }
+}
+
+// MARK: - Sblocchi dei personaggi
+
+/// Chi può usare quale personaggio.
+/// - Personaggi liberi: quelli non segreti del gioco.
+/// - Personaggi dei colleghi: ognuno ha il proprio da subito; quello di un collega si sblocca battendolo in una sfida
+///   giocata fino in fondo. Il collegamento personaggio → collega è automatico dal nome in Hyper+ quando non ci sono
+///   dubbi; altrimenti lo assegna a mano l'amministratore dal menu del pallino in pianta.
+/// - Bonus: Plotterone (si batte nel livello bonus del plotter), Ciccio Nèga (10 vittorie contro il computer al livello
+///   difficile), Il Fantasma del Sile (una vittoria senza subire danni), Babbo Nutria (10 gettoni regalati, esclusi
+///   quelli pagati perdendo le sfide), La Gran Nutria del Sile (5 colleghi diversi battuti).
+/// I progressi sono di questo Mac; l'elenco degli sbloccati è pubblicato per tutti (collezione).
+enum NFCUnlocks {
+    static let col = "nfc"
+
+    /// Personaggi dei colleghi e nomi con cui si riconoscono (minuscolo, senza accenti; nome completo o di battesimo/soprannome).
+    static let colleagues: [(id: String, names: [String])] = [
+        ("nfc36", ["davide perini", "bistecca", "davide"]),
+        ("nfc37", ["giorgio"]),
+        ("nfc38", ["alberto dal bo", "cesare"]),
+        ("nfc39", ["gizem"]),
+        ("nfc40", ["ambra"]),
+        ("nfc41", ["letizia", "leti"]),
+        ("nfc42", ["alessandra", "ale"]),
+        ("nfc43", ["alberto", "albi"]),
+        ("nfc44", ["flavia"]),
+        ("nfc45", ["giacomo", "jack"]),
+        ("nfc46", ["giulio"]),
+        ("nfc47", ["liming"]),
+        ("nfc48", ["sergio"]),
+    ]
+    static let plotterone = "nfc31", ciccio = "nfc32", fantasma = "nfc33", babbo = "nfc34", granNutria = "nfc35"
+    static let cpuWinsNeeded = 10, giftsNeeded = 10, colleaguesNeeded = 5
+
+    // --- progressi di questo Mac
+
+    struct Progress: Codable {
+        var beaten: [String] = []      // id dei Mac dei colleghi battuti in sfida
+        var perfect = 0                // vittorie senza subire danni
+        var cpuHard = 0                // vittorie contro il computer al livello difficile
+        var plotter = false            // Plotterone battuto nel livello bonus
+        var paidInGame = 0             // gettoni pagati perdendo le sfide (non contano come regali)
+    }
+    static var progress: Progress {
+        get {
+            guard let d = UserDefaults.standard.data(forKey: "hp.nfc.progressi"),
+                  let p = try? JSONDecoder().decode(Progress.self, from: d) else { return Progress() }
+            return p
+        }
+        set {
+            if let d = try? JSONEncoder().encode(newValue) { UserDefaults.standard.set(d, forKey: "hp.nfc.progressi") }
+        }
+    }
+
+    // --- personaggio di ciascun collega
+
+    static func norm(_ s: String) -> String {
+        return s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "it_IT"))
+            .lowercased().split(whereSeparator: { $0 == " " || $0 == "\t" }).joined(separator: " ")
+    }
+
+    /// Assegnazioni manuali: id Mac → personaggio ("-" = nessuno).
+    static var manual: [String: String] {
+        var out: [String: String] = [:]
+        for r in SharedDB.shared.records(col, deleted: false) where r.id == "nfc-assegna" {
+            for (k, v) in r.f where !k.hasPrefix("_") && !v.v.isEmpty { out[k] = v.v }
+        }
+        return out
+    }
+    static func assign(_ peer: String, _ charId: String?) {
+        SharedDB.shared.set("nfc-assegna", col: col, ["_team": "tutti", peer: charId ?? ""])
+    }
+
+    /// Mappa completa id Mac → personaggio: prima le assegnazioni manuali, poi quelle automatiche senza ambiguità.
+    static func characterMap() -> [String: String] {
+        let core = AppCore.shared
+        let man = manual
+        var result: [String: String] = [:]
+        for (k, v) in man where v != "-" { result[k] = v }
+        let taken = Set(result.values)
+        var claims: [String: [String]] = [:]       // personaggio → Mac che lo reclamano in automatico
+        var ids = Array(core.store.peers.keys)
+        if !ids.contains(core.myId) { ids.append(core.myId) }
+        for id in ids where man[id] == nil {
+            let full = norm(id == core.myId ? core.myName : core.peerName(id))
+            guard !full.isEmpty else { continue }
+            let first = String(full.split(separator: " ").first ?? "")
+            let short = norm(core.displayName(id))
+            // prima nome e cognome, poi soprannome, poi solo nome (es. "Alberto Dal Bo" o "Cesare" → Cesare Smanetton, non Albi)
+            var pick: String? = nil
+            for key in [full, short, first] where pick == nil && !key.isEmpty {
+                pick = colleagues.first(where: { $0.names.contains(key) })?.id
+            }
+            if let p = pick, !taken.contains(p) { claims[p, default: []].append(id) }
+        }
+        for (p, who) in claims where who.count == 1 { result[who[0]] = p }
+        return result
+    }
+    static func characterOf(_ peer: String) -> String? { return characterMap()[peer] }
+
+    // --- personaggi disponibili per questo Mac
+
+    static func giftsGiven() -> Int { return max(0, Gesti.shared.givenTotal - progress.paidInGame) }
+
+    static func unlocked() -> Set<String> {
+        let p = progress, map = characterMap()
+        var s = Set(NFCGame.characters().filter { !$0.secret }.map { $0.id })
+        if let mine = map[AppCore.shared.myId] { s.insert(mine) }
+        for b in p.beaten { if let c = map[b] { s.insert(c) } }
+        if p.plotter { s.insert(plotterone) }
+        if p.cpuHard >= cpuWinsNeeded { s.insert(ciccio) }
+        if p.perfect >= 1 { s.insert(fantasma) }
+        if giftsGiven() >= giftsNeeded { s.insert(babbo) }
+        if Set(p.beaten).count >= colleaguesNeeded { s.insert(granNutria) }
+        return s
+    }
+
+    /// Personaggi selezionabili, nell'ordine del gioco.
+    static func available() -> [(id: String, name: String, secret: Bool)] {
+        let u = unlocked()
+        return NFCGame.characters().filter { u.contains($0.id) }
+    }
+
+    /// Come si sblocca un personaggio (per l'elenco della collezione).
+    static func howTo(_ id: String) -> String {
+        if let c = colleagues.first(where: { $0.id == id }) {
+            let map = characterMap()
+            if let who = map.first(where: { $0.value == c.id })?.key {
+                return "batti " + AppCore.shared.displayName(who) + " in una sfida"
+            }
+            return "batti il collega in una sfida (personaggio non ancora assegnato)"
+        }
+        let p = progress
+        switch id {
+        case plotterone: return "battilo nel livello bonus del plotter"
+        case ciccio: return "vinci \(cpuWinsNeeded) partite contro il computer a livello difficile (\(min(p.cpuHard, cpuWinsNeeded))/\(cpuWinsNeeded))"
+        case fantasma: return "vinci una partita senza subire danni"
+        case babbo: return "regala \(giftsNeeded) gettoni (\(min(giftsGiven(), giftsNeeded))/\(giftsNeeded))"
+        case granNutria: return "batti \(colleaguesNeeded) colleghi diversi (\(min(Set(p.beaten).count, colleaguesNeeded))/\(colleaguesNeeded))"
+        default: return "segreto"
+        }
+    }
+
+    // --- aggiornamento dopo le partite
+
+    /// Applica una modifica ai progressi e annuncia i personaggi appena sbloccati.
+    static func update(_ change: (inout Progress) -> Void) {
+        let before = unlocked()
+        var p = progress
+        change(&p)
+        progress = p
+        let now = unlocked()
+        publish(now)
+        let names = NFCGame.characters().filter { now.contains($0.id) && !before.contains($0.id) }.map { $0.name }
+        for (i, n) in names.enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5 + Double(i) * 3.5) {
+                GestureCard(image: nil, title: "Nutria Fight Club: personaggio sbloccato!", subtitle: n, seconds: 6).show()
+                if AppCore.shared.soundsOn { NSSound(named: "Glass")?.play() }
+            }
+        }
+    }
+
+    /// Collezione visibile a tutti: personaggi sbloccati da questo Mac.
+    static func publish(_ u: Set<String>? = nil) {
+        let list = (u ?? unlocked()).sorted().joined(separator: ",")
+        SharedDB.shared.set("nfc-" + AppCore.shared.myId, col: col, ["_team": "tutti", "sbloccati": list])
     }
 }

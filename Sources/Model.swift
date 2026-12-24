@@ -13,6 +13,7 @@ struct Peer: Codable {
     var ver: Int? = nil       // numero di build di Hyper+
     var admin: Bool? = nil    // Mac abilitato al resoconto presenze
     var caps: [String]? = nil // funzioni che il suo Hyper+ sa gestire (per esempio "voce": interfono e annunci)
+    var short: String? = nil  // nome da mostrare: soprannome se indicato, altrimenti il nome (nil = Hyper+ vecchio)
 }
 
 enum ConvKind: String, Codable {
@@ -150,6 +151,7 @@ struct WireHeader: Codable {
     var boardImage: String? = nil  // file: immagine della Pinboard
     var live: String? = nil        // file: pacchetto di un Live Message
     var caps: [String]? = nil      // hello: funzioni che questo Hyper+ sa gestire ("voce")
+    var short: String? = nil       // hello: nome da mostrare (soprannome o nome); fromName resta nome e cognome
     var nfc: [String: String]? = nil // Nutria Fight Club: sfida, risposta, annullo ("op", "match", …)
 }
 
@@ -176,6 +178,9 @@ struct Settings: Codable {
     var colorIndex: Int? = nil
     var rings: Bool? = nil   // nil = chiamate vocali attive
     var birthday: String? = nil   // "MM-dd", senza anno
+    var nome: String? = nil       // nome, cognome e soprannome indicati da chi usa il Mac (myName = nome e cognome)
+    var cognome: String? = nil
+    var nick: String? = nil
     var teams: [String]? = nil    // società di cui fa parte (nil = quella del logo)
     var calendar: String? = nil   // calendario in cui scrivere le scadenze (solo sul Mac incaricato)
     var folderMigrated: Bool? = nil

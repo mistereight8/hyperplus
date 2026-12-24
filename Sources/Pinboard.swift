@@ -226,7 +226,7 @@ final class PinboardWindow: NSObject, NSWindowDelegate {
         Pinboard.shared.onCursor = { [weak self] id, p in
             guard let self = self else { return }
             let peer = AppCore.shared.store.peers[id]
-            self.board.cursors[id] = (p, AppCore.shared.firstName(AppCore.shared.peerName(id)), Style.personColor(peer?.color ?? 0), Date())
+            self.board.cursors[id] = (p, AppCore.shared.displayName(id), Style.personColor(peer?.color ?? 0), Date())
         }
         NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .pinboardChanged, object: nil)
         // all'apertura si mostra la zona con gli elementi
