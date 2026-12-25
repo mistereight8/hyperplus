@@ -651,17 +651,17 @@
     });
     c.restore();
   };
-  // Scia di un pugno: strisce affusolate dietro la mano.
+  // Scia di un pugno: due strisce sopra e sotto il braccio. Sul braccio niente, o sembra di vetro.
   R.strisce = (c, x, y, lunga, alfa, colore) => {
     if (alfa < 0.05) return;
     c.save();
-    [[0, 15, 1, 0.5], [-17, 6, 0.74, 0.42], [16, 7, 0.82, 0.42]].forEach(([dy, h, k, a], j) => {
+    [[-27, 5, 0.8, 0.5, "#ffffff"], [-34, 4, 0.5, 0.6, colore], [25, 5, 0.88, 0.5, "#ffffff"], [32, 4, 0.55, 0.6, colore]].forEach(([dy, h, k, a, tinta]) => {
       c.globalAlpha = alfa * a;
-      c.fillStyle = j ? "#ffffff" : colore;
+      c.fillStyle = tinta;
       c.beginPath();
-      c.moveTo(x - lunga * k, y + dy * 0.5);
+      c.moveTo(x - lunga * k, y + dy);
       c.quadraticCurveTo(x - lunga * 0.3, y + dy - h, x + 3, y + dy);
-      c.quadraticCurveTo(x - lunga * 0.3, y + dy + h, x - lunga * k, y + dy * 0.5);
+      c.quadraticCurveTo(x - lunga * 0.3, y + dy + h, x - lunga * k, y + dy);
       c.fill();
     });
     c.restore();
