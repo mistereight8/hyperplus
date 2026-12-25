@@ -978,14 +978,14 @@
           },
           righe = dividi(0, quante),
           corpo = quante === 3 ? 42 : 52,
-          passo = quante === 3 ? 45 : 56;
-        righe.forEach((riga, j) => testo(c, riga, 1034 - 5 * j, [618, 592, 572][quante - 1] + passo * j, corpo, "#fff4d8", "left", 850, clamp((eta - 16 - 5 * j) / 8)));
+          passo = quante === 3 ? 43 : 56;
+        righe.forEach((riga, j) => testo(c, riga, 1034 - 5 * j, [618, 592, 581][quante - 1] + passo * j, corpo, "#fff4d8", "left", 850, clamp((eta - 16 - 5 * j) / 8)));
         const perso = s.giocatori[2 - v];
         c.beginPath();
         c.arc(1110, 700, 0, 0, 7);
         const con = M.steso[2 - v],
           ko = s.round.length && s.round[s.round.length - 1].ko;
-        testo(c, N.dati[perso.id].nome + (ko && con ? ": K.O. con " + con : " battuto"), 1018, quante === 3 ? 720 : 712, 32, N.dati[g.id].col || "#ffbf39", "left", 860, clamp((eta - 30) / 8));
+        testo(c, N.dati[perso.id].nome + (ko && con ? ": K.O. con " + con : " battuto"), 1018, quante === 3 ? 724 : 712, 32, N.dati[g.id].col || "#ffbf39", "left", 860, clamp((eta - 30) / 8));
       } else {
         testo(c, "PAREGGIO", 960, 408, 130, "#ffd34a", "center", 1400);
         testo(c, "Nessun vincitore   " + s.punti.join(" – "), 960, 530, 52, "#ffffff", "center", 1180);
