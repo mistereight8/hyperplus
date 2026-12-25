@@ -2002,17 +2002,26 @@
       c.ellipse(x - 34, y, 86, 6, 0, 0, 7);
       c.fill();
       c.lineCap = "round";
-      for (let j = 0; j < 7; j++) {
-        const px = x + (j - 3) * 40,
-          h = 70 + 110 * caso(j);
-        [[17, "#6a3208"], [11, "#ffbe2e"], [3.5, "#fff0a8"]].forEach(([w, q], z) => {
-          c.lineWidth = w;
-          c.strokeStyle = q;
+      // formaggio che si tira: larghi in basso, sottili dove restano attaccati alle gambe
+      for (let j = 0; j < 6; j++) {
+        const px = x + (j - 2.5) * 50 + 14 * (caso(j) - 0.5),
+          tx = x + (j - 2.5) * 30 + 5 * Math.sin(t * 0.2 + j),
+          h = 46 + 74 * caso(j * 2 + 1);
+        [[7, "#6a3208"], [0, "#ffbe2e"]].forEach(([g2, q]) => {
+          c.fillStyle = q;
           c.beginPath();
-          c.moveTo(px - z, y - h);
-          c.quadraticCurveTo(px + 9 * Math.sin(t * 0.2 + j), y - h * 0.4, px + 6 * (j - 3), y + 4);
-          c.stroke();
+          c.moveTo(px - 30 - g2, y + 6);
+          c.quadraticCurveTo(px - 7 - g2, y - 4, tx - 5 - g2, y - h - g2);
+          c.quadraticCurveTo(tx, y - h - 9 - g2, tx + 5 + g2, y - h - g2);
+          c.quadraticCurveTo(px + 7 + g2, y - 4, px + 30 + g2, y + 6);
+          c.fill();
         });
+        c.strokeStyle = "#fff0a8";
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(tx - 1, y - h + 6);
+        c.quadraticCurveTo(px - 3, y - 8, px - 14, y + 1);
+        c.stroke();
       }
       c.restore();
       ogg(c, "fuso", t / 4, x - 8, y - 350, 92, 0.1 * Math.sin(t * 0.2), a);
