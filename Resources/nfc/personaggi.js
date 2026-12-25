@@ -155,7 +155,7 @@
     c.fillStyle = "rgba(15,9,16,.39)";
     c.beginPath();
     c.ellipse(0, 0, 192 - g.y * 0.19, 27, 0, 0, 2 * PI);
-    c.fill();
+    if (!g.senzaOmbra) c.fill();
     c.translate(0, -g.y * (1 - caduta));
     c.scale(g.verso * 0.411, 0.411);
     if (ko) {

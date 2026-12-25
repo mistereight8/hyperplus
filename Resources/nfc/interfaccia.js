@@ -249,9 +249,65 @@
       }
       c.restore();
     }
-    const fronte = s.giocatori[0].azione >= 0 || s.giocatori[0].y ? 0 : 1;
-    N.figura(c, s, s.giocatori[1 - fronte], 1 - fronte);
-    N.figura(c, s, s.giocatori[fronte], fronte);
+    const lancio = s.lancio;
+    const fronte = lancio ? 1-lancio.i : s.giocatori[0].azione >= 0 || s.giocatori[0].y ? 0 : 1;
+    function mostra(n) {
+      const g = s.giocatori[n];
+      const rialzo = s.fase === "lotta" && g.rialzo;
+      if (!lancio && !g.tenta && !rialzo) return N.figura(c,s,g,n);
+      const preso = lancio && n !== lancio.i;
+      const u = lancio ? Math.max(0,lancio.t-10)/24 : 0;
+      const curva = v => v*v*(3-2*v);
+      const piega = rialzo ? curva(Math.min(1,rialzo/17)) : 0;
+      const rotazione = preso ? -lancio.verso * 1.5*Math.PI*curva(u) :
+        rialzo ? -g.latoCaduta*Math.PI/2*piega :
+        g.verso * (g.tenta ? 0.045*(6-g.tenta) : 0.16 - Math.sin(Math.PI*u)*0.46);
+      const corpo = Object.assign({},g,{senzaOmbra:true});
+      if (preso) corpo.verso=-lancio.verso;
+      if (rialzo && rialzo>3) corpo.verso=g.latoCaduta;
+      if (preso || rialzo) {
+        corpo.piega=Math.round(preso ? 5*Math.sin(Math.PI*u) : 4*piega);
+        corpo.colpito=0;
+      }
+      c.save();
+      const centro = preso || rialzo ? 210 : 20;
+      const y=N.terra-g.y-centro;
+      const discesa = preso ? curva(Math.max(0,(u-0.8)*5)) : piega;
+      c.translate(g.x,y+discesa*28);
+      c.rotate(rotazione);
+      if (rialzo && g.latoCaduta!==g.verso && rialzo<=6)
+        c.scale(0.55+0.45*Math.abs(rialzo-3)/3,1);
+      if (lancio && !preso && lancio.dir!==lancio.verso)
+        c.scale(0.62+0.38*Math.min(1,Math.abs(lancio.t-22)/4),1);
+      c.translate(-g.x,-y);
+      N.figura(c,s,corpo,n);
+      c.restore();
+    }
+    for (const g of s.giocatori) {
+      if (!lancio && !g.tenta && !(g.rialzo && s.fase === "lotta")) continue;
+      c.save();
+      c.fillStyle="rgba(16,7,18,.33)";
+      c.beginPath();
+      c.ellipse(g.x,N.terra,160-g.y*0.16,22,0,0,Math.PI*2);
+      c.fill();
+      c.restore();
+    }
+    mostra(1-fronte);
+    mostra(fronte);
+    if (lancio) {
+      const g=s.giocatori[1-lancio.i];
+      c.save();
+      c.textAlign="center";
+      c.font="italic bold 34px sans-serif";
+      c.lineWidth=7;
+      c.strokeStyle="#170e23";
+      c.fillStyle=lancio.t<=10?"#7af5ff":"#ffdc77";
+      const titolo=lancio.t<=10?"LIBERATI!  P + K":lancio.dir===lancio.verso?"LANCIO!":"ROVESCIATA!";
+      const x=Math.min(1670,Math.max(250,g.x));
+      c.strokeText(titolo,x,194);
+      c.fillText(titolo,x,194);
+      c.restore();
+    }
     N.intreccio(c, s);
     effetti(c, s);
     if (cine) {

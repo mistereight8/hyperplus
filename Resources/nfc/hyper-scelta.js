@@ -317,7 +317,7 @@
         // come si sblocca il personaggio sotto il proprio cursore, altrimenti i tasti
         var mio = o.cpu ? (S.ok[0] ? 1 : 0) : io, sotto = tutti[S.c[mio]];
         if (!ammessi[mio][S.c[mio]]) comandi(c, [sotto.nome.toUpperCase() + " SI SBLOCCA COSÌ", (o.come && o.come[sotto.id]) || "sfidando i colleghi"]);
-        else comandi(c, ["FRECCE muovi   •   J o INVIO conferma   •   L a caso   •   SPAZIO indietro", "In combattimento:  J pugno   •   K calcio   •   L speciale   •   SPAZIO parata"]);
+        else comandi(c, ["FRECCE muovi   •   J o INVIO conferma   •   L a caso   •   SPAZIO indietro", "In combattimento:  J pugno   •   K calcio   •   J+K presa   •   L speciale   •   SPAZIO parata"]);
       } else if (S.fase === 3) {
         lato(c, 0); lato(c, 1);
         titolone(c, "LIVELLO DELLA CPU", 200, 64);

@@ -63,6 +63,7 @@
       t: 0,
       finestra: -1,
       preso: false,
+      rialzo: 0, latoCaduta: 0, tenta: 0, inverso: false,
       stordito: 0,
       rete: 0,
       difesa: 0,
@@ -138,6 +139,7 @@
       s.ia = { attesa: 0, tieni: 0 };
       s.effetti = [];
       s.proiettili = [];
+      s.lancio = null;
       s.tempo = durata;
       s.gelo = 0;
       s.scossa = 0;
@@ -153,6 +155,96 @@
       if (s.scossa) s.scossa--;
     }
     // I fronti di pressione restano in memoria anche durante la pausa d'impatto.
+    // P+K. I due fronti possono arrivare a distanza di due tick.
+    function preparaPresa(g, c) {
+      const bordo = c & ~g.ultimo;
+      if ((c & 48) !== 48 || !(bordo & 48) || (c & 68) || g.y || g.vy ||
+          g.stordito || g.rete || g.nodo || g.inv || g.tenta || g.difesa > 1 ||
+          (g.azione >= 0 && (g.azione > 1 || g.t > 2))) return false;
+      g.azione = -1;
+      g.t = g.scade = g.difesa = g.guardia = 0;
+      g.ultimo = c;
+      g.tenta = 5;
+      g.inverso = !!(c & (g.verso > 0 ? 1 : 2));
+      return true;
+    }
+    function libera() {
+      s.giocatori.forEach(g => {
+        g.tenta = g.scade = g.piega = 0;
+        g.stordito = 10;
+        g.inv = 15;
+        g.x = limite(g.x - g.verso * 83,210,1710);
+      });
+      s.lancio = null;
+      s.suoni.push("parata");
+      effetto("blocco",Math.floor((s.giocatori[0].x+s.giocatori[1].x)/2),234,1,14);
+    }
+    function aggancia() {
+      const coppia = s.giocatori;
+      for (let i=0;i<2;i++) {
+        const a=coppia[i], b=coppia[1-i];
+        if (!a.tenta) continue;
+        if (a.stordito || !a.vita) { a.tenta=0; continue; }
+        if (--a.tenta) continue;
+        const ruolo=N.dati[a.id].ruolo;
+        if (Math.abs(a.x-b.x) > (ruolo==="presa"?298:275) || b.y || b.vy ||
+            !b.vita || b.inv || b.stordito || b.rete || b.nodo) {
+          a.stordito=19;
+          a.atterra=6;
+          continue;
+        }
+        if (b.tenta) { libera(); return; }
+        const verso=a.x<b.x?1:-1;
+        s.lancio={i,t:0,dir:a.inverso?-verso:verso,verso,x:a.x,dx:b.x-a.x,
+          alto:ruolo==="potenza"?350:ruolo==="mobile"?290:235};
+        coppia.forEach(g=>{
+          g.azione=-1;
+          g.connesso=null;
+          g.preso=g.basso=false;
+          g.t=g.serie=g.tenta=g.piega=g.combo=g.catena=g.scade=g.difesa=g.guardia=g.andatura=g.vx=0;
+        });
+        a.verso=verso;
+        b.verso=-verso;
+        return;
+      }
+    }
+    function proietta(c) {
+      const p=s.lancio, a=s.giocatori[p.i], b=s.giocatori[1-p.i];
+      const input=c[1-p.i];
+      const uscita=(input&48)===48 && (input & ~b.ultimo & 48) && !(input&64);
+      a.ultimo=c[p.i];
+      b.ultimo=input;
+      const t=++p.t;
+      if (t<=10 && uscita) { libera(); return; }
+      const u=limite(t-10,0,24), d=p.dir;
+      const partenza=p.verso*158;
+      const arrivo=limite(p.x+d*475,210,1710);
+      const base=limite(arrivo-d*310,210,1710);
+      const centro=d>0?Math.min(p.x,base):Math.max(p.x,base);
+      a.x=p.x+Math.floor((centro-p.x)*u/24);
+      a.piega=t<=10?3:u<10?5:u<18?0:4;
+      b.x=t<=10?p.x+p.dx+Math.floor((partenza-p.dx)*t/10):
+        p.x+partenza+Math.floor((arrivo-p.x-partenza)*u/24);
+      b.y=Math.floor(4*p.alto*u*(24-u)/576);
+      if (u>=12) { a.verso=d; b.verso=-d; }
+      if (t===11) s.suoni.push("fendente");
+      if (u<24) return;
+      const danno=Math.min(b.vita,d===p.verso?130:120);
+      b.vita-=danno;
+      s.danni[p.i?"p2":"p1"]+=danno;
+      b.rialzo=24;
+      b.latoCaduta=-p.verso;
+      b.stordito=24;
+      b.inv=30;
+      b.colpito=11;
+      a.stordito=12;
+      a.piega=0;
+      s.gelo=6;
+      s.scossa=12;
+      s.suoni.push("botto");
+      effetto("colpo",b.x,60,d,18);
+      s.lancio=null;
+    }
     function leggi(g, c) {
       const tasti = c & ~g.ultimo;
       g.ultimo = c;
@@ -178,6 +270,7 @@
       if (g.catena > 0 && --g.catena === 0) g.combo = 0;
       if (g.colpito > 0) g.colpito--;
       if (g.atterra) g.atterra--;
+      if (g.rialzo) g.rialzo--;
       if (g.inv) g.inv--;
       if (g.respiro && !--g.respiro) g.serie = 0;
       if (g.nodo) g.nodo--;
@@ -191,6 +284,7 @@
         g.t = 0;
         g.preso = false;
       }
+      if (g.tenta) { g.piega=2; g.andatura=0; return; }
       if (g.stordito > 0) {
         g.stordito--;
       } else {
@@ -556,7 +650,16 @@
       const c = [c1 & 255, c2 & 255];
       if (s.cpu && !s.gelo) c[s.cpu - 1] = N.decidi(s, s.cpu - 1);
       else if (s.cpu) c[s.cpu - 1] = s.giocatori[s.cpu - 1].ultimo;
-      s.giocatori.forEach((g, i) => leggi(g, c[i]));
+      if (s.lancio) {
+        animaEffetti();
+        proietta(c);
+        if (!s.lancio && !allenamento && s.giocatori.some(g=>!g.vita)) esito();
+        return;
+      }
+      s.giocatori.forEach((g, i) => {
+        if (g.tenta) g.ultimo=c[i];
+        else if (s.gelo || !preparaPresa(g,c[i])) leggi(g,c[i]);
+      });
       if (s.gelo) {
         s.gelo--;
         return;
@@ -567,6 +670,7 @@
       N.trascina(s);
       separa();
       attacchi();
+      if (allenamento || s.tempo>1) aggancia();
       if (s.modo === "allenamento") {
         s.giocatori.forEach((g) => {
           if (!g.vita || (!g.stordito && g.vita < 1000)) g.vita = 1000;

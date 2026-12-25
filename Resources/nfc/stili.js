@@ -181,7 +181,7 @@
   // Le figure laterali hanno accessori separati durante l'azione.
   if (N.pronto)
     N.pronto = N.pronto.then(() => {
-      for (let i of [43, 46]) {
+      for (let i of [43]) {
         let d = N.immagini[ids[i]],
           a = document.createElement("canvas");
         a.width = 256;
@@ -288,7 +288,7 @@
     for (let z = -6; z < 9; z += 5) line(c, z === 4 ? "#ffd88a" : "#c88421", 5, z, -12, z, 12);
     c.restore();
   }
-  function treccia(c, g, b, s, front) {
+  function treccia(c, g, b, s, front, radice) {
     let k = g.azione,
       t = g.t,
       active = k >= 2,
@@ -317,8 +317,8 @@
       x = 242;
       y = 250;
     }
-    let rootX = -89,
-      rootY = 410 + g.y - g.piega * 14;
+    let rootX = radice ? radice[0] : -89,
+      rootY = radice ? radice[1] : 410 + g.y - g.piega * 14;
     c.save();
     c.translate(g.x, N.terra);
     c.scale(g.verso, -1);
@@ -353,6 +353,7 @@
     } else capelli(c, pts);
     c.restore();
   }
+  N.disegnaTreccia = treccia;
   N.intreccio = (c, s) => {
     s.giocatori.forEach((g, n) => {
       if (id(g) === 43 && (g.connesso != null || (s.fase === "gioia" && s.win === n)))
@@ -411,7 +412,7 @@
     let i = id(g),
       k = g.azione,
       t = g.t;
-    if (i === 43) treccia(c, g, b, s);
+
     if (i === 46) {
       c.save();
       c.translate(g.x, N.terra - g.y + (g.basso ? 95 : 0));
@@ -441,7 +442,7 @@
           }
           if (k === 4) fan(c, 4, -262, 2.1 - 0.78 * Math.cos(t * 0.32), 151, 1.08);
         } else fan(c, 131, -272, -1, 118, 0.95);
-      } else fan(c, 130, -271, -1.08, 115, 0.91);
+      }
       if (k === 2) {
         for (let z of [-1, 1])
           line(c, "#ffca75", 7, -5, -268, 168, -307 + z * (9 + 6 * Math.cos(t * 0.56)));

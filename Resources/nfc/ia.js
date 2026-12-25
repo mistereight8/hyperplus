@@ -12,6 +12,11 @@
       l = s.difficolta;
     const ai = s.ia,
       avanti = a.verso > 0 ? 2 : 1;
+    if (s.lancio) {
+      if (s.lancio.i !== i && s.lancio.t === 10-l*2 &&
+          estrai(s,100)<[0,8,24,44][l]) return 48;
+      return 0;
+    }
     if (
       l >= 2 &&
       ai.attesa > 0 &&
@@ -47,6 +52,9 @@
     ai.attesa = [0, 22, 12, 6][l] + estrai(s, 6);
     ai.tieni = 0;
     const scelta = estrai(s, 100);
+    if (distanza<=270 && !a.y && !b.y && !a.stordito && a.azione<0 &&
+        !b.stordito && scelta < (b.difesa ? 18*l : 5*l))
+      return 48 | (a.x<410?1:a.x>1510?2:avanti);
     const pericolo =
       (b.azione >= 0 && distanza < 560) ||
       s.proiettili.some(function (p) {

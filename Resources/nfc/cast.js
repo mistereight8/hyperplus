@@ -577,11 +577,11 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
   }
   const maniche = (
     "L392e2b Cfff1d2 Cac2921 C597144 N000000 L204896 Cfff3de Lcd9250 " +
-    "C273a75 Ce88524 Cffe3b4 C495583 Cb62c20 Cffefca C686135 C263959 " +
+    "C273a75 Ce88524 Cffe3b4 C495583 Cb62c20 Cffefca N000000 C263959 " +
     "N000000 Cc08436 Lf3d9b3 Cffe6ca Cffedbc L673080 Cbb2420 Lce3772 " +
     "Cf8c132 Cffedd5 L292335 L252533 L696974 N000000 L56c7c1 Lb42c22 " +
     "L77662b C233263 L484146 L242124 L137981 Cfff5e0 Ldd5986 C385593 " +
-    "C283876 L28222b C21563e C221e22 Cae1523 C282533"
+    "C283876 L28222b C165737 C221e22 Cae1523 C282533"
   ).split(" ");
   function closeUp(c, d, mode, t, pulse, def, hop, bend) {
     let i = d.num,
@@ -652,7 +652,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
           c.restore();
         }
         if (lungo || (!avambraccio && tessuto[0] === "C")) {
-          const w = lungo ? l : l * 0.62;
+          const w = lungo ? l : l * 0.87;
           const grad = c.createLinearGradient(0, -r, 0, r);
           grad.addColorStop(0, "#1b1420");
           grad.addColorStop(0.12, tinta);
@@ -700,7 +700,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
         c.restore();
       };
       c.globalAlpha *= def || hop ? 1 : Math.min(1, pulse * 3);
-      if (lungo || def) segment(96, 103 + bend, elbowX, elbowY, false);
+      if (tessuto[0] !== "N" || def) segment(96, 103 + bend, elbowX, elbowY, false);
       else {
         elbowX = 112;
         elbowY = 100 + bend;
@@ -718,6 +718,35 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     c.restore();
   }
 
+  // Coordinate in pixel delle pose sorgente. Ogni ritaglio resta rigido.
+  // Il punto di presa è l'asse della rotazione della mano.
+  const accessori = {
+    nfc45: [204,137, "M194 103 L206 102 210 77 256 77 256 172 209 172 197 160 204 143 191 123Z"],
+    nfc47: [200,144, "M160 112 L181 73 202 63 256 63 256 152 189 163 181 148 161 142Z"],
+    nfc40: [191,128, "M186 92 L195 33 256 33 256 320 209 320 204 158 183 209 170 200 191 144 179 143 182 121 190 109Z"],
+    nfc16: [181,175, "M164 121 L224 121 224 196 195 214 183 289 204 292 196 357 169 384 122 384 121 291 153 285 175 205 160 169Z"],
+    nfc21: [183,201, "M159 164 L224 164 224 384 184 384 188 221 158 215Z"],
+    nfc18: [176,187, "M133 199 L146 175 165 174 174 157 224 164 224 341 202 341 184 300 151 263Z"],
+    nfc28: [164,188, "M136 148 L224 73 224 212 150 219 141 189 158 172Z"],
+    nfc38: [222,140, "M212 140 L256 115 256 224 216 224 218 162Z"],
+    nfc39: [177,151, "M177 148 L191 118 186 20 256 20 256 210 185 202 165 163Z"],
+    nfc41: [175,129, "M167 111 L181 87 189 82 204 16 256 16 256 188 178 188 178 145 156 144Z"]
+  };
+  const partiRigide = new WeakMap();
+  function separa(im, spec) {
+    if (partiRigide.has(im)) return partiRigide.get(im);
+    const corpo = canvas(im.width, im.height), pezzo = canvas(im.width, im.height);
+    const maschera = new Path2D(spec[2]);
+    const a = corpo.getContext("2d"), b = pezzo.getContext("2d");
+    a.drawImage(im,0,0);
+    a.globalCompositeOperation = "destination-out";
+    a.fill(maschera);
+    b.clip(maschera);
+    b.drawImage(im,0,0);
+    const parti = {corpo, pezzo};
+    partiRigide.set(im,parti);
+    return parti;
+  }
   N.figura = function (c, s, g, n) {
     let d = N.dati[g.id],
       i = d.num;
@@ -786,6 +815,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       : 0;
     const raccogli = alza * (1 - distendi);
     if (kick) lean = -0.08 * alza - 0.12 * distendi + 0.05 * raccogli;
+    if (i === 39) lean *= 0.42;
     if (g.ballo) lean += g.ballo;
     let size = (2.1 * d.h) / 100,
       bend =
@@ -800,7 +830,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
         Math.sin(q * 0.075 + i) * 2;
     c.save();
     c.translate(g.x, N.terra);
-    oval(c, 0, 1, 154, 22, "#11081388");
+    if (!g.senzaOmbra) oval(c, 0, 1, 154, 22, "#11081388");
     c.translate(0, -g.y);
     c.scale(g.verso * size * d.build, size);
     if (ko) {
@@ -809,6 +839,10 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     }
     if (i === 32) c.globalAlpha = 0.88;
     if (g.id === s.giocatori[1 - n].id && n === 1) im = N.specchio(g.id, im);
+    const spec = accessori[g.id];
+    const parti = spec && separa(im, spec);
+    if (parti) im = parti.corpo;
+    const presa = [44,46,39,15,20,17,27,40].includes(i);
     if (superhit) {
       for (let j = 0; j < 4; j++) oval(c, 0, -110, 86 + j * 10, 124 + j * 8, null, d.col + "9a", 1.6);
     }
@@ -826,7 +860,20 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       c.stroke();
     }
     c.translate(-72, -249);
-    const peso = kick ? -9 * alza + 5 * distendi : 0;
+    // Numeri di selezione (1..48). La presa illustrata contiene già la mano.
+    // Evitare il braccio generico anche nella transizione dalla guardia.
+    const occupato = [4,6,9,11,13,14,15,16,18,20,21,23,24,25,26,27,28,29,
+      30,31,32,33,34,37,38,39,40,41,42,45,46,47,48].includes(i+1);
+    const affondo = occupato && !presa && i !== 36 && k === 0;
+    const peso = kick ? -9 * alza + 5 * distendi :
+      affondo ? (i === 38 ? 42 : i === 45 ? 34 : 38)*jab - 6*wind : 0;
+    if (affondo) {
+      // Mantieni vassoi e recipienti più vicini alla verticale.
+      lean *= [8,22,38,41,47].includes(i) ? 0.32 : 0.67;
+      bend += jab*(g.pose === 1 ? 8 : g.pose === 2 ? 12 : -5);
+    }
+    if (i===39 && k===0) lean *= 0.45;
+    if (duck && [20,21,22,23,28,32,41].includes(i)) bend=Math.min(bend,22);
     if (kick) bend += 3 * raccogli - 3 * distendi;
 
     // Poldo ha solo 41 unità fra cavallo e pavimento. Mantieni spazio per la scarpa.
@@ -835,9 +882,22 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       bend = Math.min(bend, 12);
       lean += duck * 0.075;
     }
+    // Radice sulla nuca nella stessa trasformazione del busto, prima del corpo.
+    if (i === 43 && N.disegnaTreccia) {
+      const rx = 49-72, ry = 66-154;
+      const x = peso-9*hit-5*wind + rx*Math.cos(lean)-ry*Math.sin(lean);
+      const y = 154+bend-249 + rx*Math.sin(lean)+ry*Math.cos(lean);
+      c.save();
+      c.translate(72,249);
+      c.scale(1/(size*d.build),-1/size);
+      c.scale(g.verso,-1);
+      c.translate(-g.x,-N.terra+g.y);
+      N.disegnaTreccia(c,g,s.giocatori[1-n],s,false,[x*size*d.build,g.y-y*size]);
+      c.restore();
+    }
     const skirt = [20, 21, 22, 23, 28, 32, 41, 46].includes(i),
-      split = i === 39 ? 70 : i === 40 ? 80 : 73;
-    const hip = skirt ? 207 : i === 11 ? 208 : i === 17 || i === 34 ? 197 : 183;
+      split = i === 46 ? 88 : i === 39 ? 70 : i === 40 ? 80 : 73;
+    const hip = i === 46 ? 177 : skirt ? 207 : i === 11 ? 208 : i === 17 || i === 34 ? 197 : 183;
     for (let f of [1, 0]) {
       let x = f ? split : 0,
         w = f ? 144 - split : split,
@@ -938,6 +998,65 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     }
     const end = kick ? hip + 8 : 151;
     c.drawImage(im, 0, 0, im.width, (end * im.height) / 256, 0, 0, 144, end);
+    if (parti) {
+      const px = spec[0] * 144 / im.width, py = spec[1] * 256 / im.height;
+      const attacco = k === 0 ? jab : i === 40 ? pulse*(k>=2 ? 0.8 : 0) : 0;
+      const spinta = presa ? attacco * (i === 39 ? 24 : 38) : 0;
+      const salita = attacco * (g.pose === 1 ? 12 : g.pose === 2 ? 17 : -9);
+      c.save();
+      if (i === 39) {
+        // La stazione si appoggia sul terreno anche durante il calcio.
+        c.translate(px,py);
+        c.rotate(-lean);
+        c.translate(-px,-py);
+      }
+      if (spinta > 0) {
+        const a = px-13, b = py+3;
+        stroke(c, "#351c1a", 21, a,b,px+spinta,py+salita);
+        stroke(c, i===40?"#d85482":"#b56b38", 18,a,b,px+spinta,py+salita);
+        stroke(c, i===40?"#ffacc4":"#e7a061", 4,a,b-5,px+spinta,py+salita-5);
+      }
+      if (spinta > 0) {
+        c.save();
+        c.translate(px-13, py+3);
+        c.rotate(Math.atan2(salita-3,spinta+13));
+        const l = Math.hypot(salita-3,spinta+13);
+        c.beginPath();
+        c.rect(-2,-9,l+3,18);
+        c.clip();
+        if (i === 40) {
+          c.drawImage(im,105,143,39,22,-2,-10,l+5,20);
+          stroke(c,"#ffdfb6",1.3,l-8,-8,l-8,8);
+          for (let j=0;j<3;j++) oval(c,l-12-j*4,5,1.3,1.3,"#fbd491");
+        } else {
+          const fur = N.immagini["02-bepi"].parti[4];
+          c.rotate(-PI/2);
+          c.drawImage(fur,0,0,fur.width,fur.height*.74,-11,-4,22,l+10);
+        }
+        c.restore();
+      }
+      if (i === 44 && spinta>0) {
+        // Manica da rugby, fascia bianca fino al bordo esterno del bicipite.
+        c.save();
+        c.translate(px-16,py+4);
+        c.rotate(Math.atan2(salita-4,spinta+16));
+        const l=(spinta+16)*0.63;
+        stroke(c,"#11241e",27,0,0,l,0);
+        stroke(c,"#17513a",24,0,0,l,0);
+        c.beginPath();
+        c.rect(-3,-11,l+5,22);
+        c.clip();
+        c.drawImage(im,61,97,37,33,-4,-12,l+7,24);
+        stroke(c,"#fff4d7",3,l*.48,-10,l*.48,10);
+        stroke(c,"#ded1ab",3,l,-10,l,10);
+        c.restore();
+      }
+      c.translate(px+spinta,py+(presa?salita:0));
+      if (i===46) c.rotate(0.39*attacco+0.22*wind+0.07*Math.sin(q*0.08));
+      if (i===44) c.rotate(-0.25*attacco);
+      if (i !== 46 || k < 3) c.drawImage(parti.pezzo,-px,-py,144,256);
+      c.restore();
+    }
     if (squadra) {
       c.restore();
       const dx = 32 * jab,
@@ -977,7 +1096,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     c.restore();
     if (kick) {
       // Fasce tangenti alla curva dell'anca. Nessuna porzione di cintura ruota col piede.
-      const pivot = i === 11 ? 112 : 105,
+      const pivot = i === 46 ? 99 : i === 11 ? 112 : 105,
         low = g.pose === 1,
         fly = g.pose === 2;
       const theta = distendi * (low ? (i === 11 ? 1.62 : 1.32) : fly ? 1.35 : 1.62 + d.angle * 0.24);
@@ -1051,7 +1170,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       c.restore();
     }
     if (
-      !(i === 36 && k === 0) &&
+      (!occupato || (k >= 2 && (kind === "l" || kind === "t") && jab>0.02)) &&
       !([43, 46].includes(i) && k >= 2) &&
       (jab > 0.02 || g.difesa || hop) &&
       !(i === 43 && k >= 2)
