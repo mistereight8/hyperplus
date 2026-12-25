@@ -562,8 +562,8 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     c.save();
     c.translate(ax + dx, ay + dy);
     c.rotate(rot);
-    c.drawImage(
-      fissa(im),
+    ritaglio(
+      c, im,
       (x * im.width) / 144,
       (y * im.height) / 256,
       (w * im.width) / 144,
@@ -662,7 +662,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
           c.save();
           c.rotate(-PI / 2);
           const fur = N.immagini["02-bepi"].parti[4];
-          c.drawImage(fissa(fur), 0, 0, fur.width, fur.height * 0.74, -r, -12, r * 2, l + 20);
+          ritaglio(c, fur, 0, 0, fur.width, fur.height * 0.74, -r, -12, r * 2, l + 20);
           c.restore();
         }
         if (lungo || (!avambraccio && tessuto[0] === "C")) {
@@ -814,6 +814,29 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     return q || im;
   }
   N.fissa = fissa;
+  // Disegna una porzione di immagine. WebKit prepara da capo ogni porzione a ogni disegno: qui le porzioni si tagliano una
+  // volta, a pixel interi, e poi si disegnano sempre intere.
+  const tagli0 = new WeakMap();
+  function ritaglio(c, im, sx, sy, sw, sh, dx, dy, dw, dh) {
+    if (dh === undefined || N.senzaFette) return dh === undefined ? c.drawImage(fissa(im), sx, sy, sw, sh) : c.drawImage(fissa(im), sx, sy, sw, sh, dx, dy, dw, dh);
+    const x0 = Math.max(0, Math.floor(sx + 0.001)),
+      y0 = Math.max(0, Math.floor(sy + 0.001)),
+      x1 = Math.min(im.width, Math.ceil(sx + sw - 0.001)),
+      y1 = Math.min(im.height, Math.ceil(sy + sh - 0.001));
+    if (x1 <= x0 || y1 <= y0) return;
+    let q = tagli0.get(im);
+    if (!q) tagli0.set(im, (q = { n: 0 }));
+    const k = x0 + "," + y0 + "," + x1 + "," + y1;
+    let f = q[k];
+    if (!f) {
+      if (q.n > 700) return c.drawImage(im, sx, sy, sw, sh, dx, dy, dw, dh);
+      f = q[k] = canvas(x1 - x0, y1 - y0);
+      f.getContext("2d").drawImage(im, x0, y0, x1 - x0, y1 - y0, 0, 0, x1 - x0, y1 - y0);
+      q.n++;
+    }
+    const ux = dw / sw, uy = dh / sh;
+    c.drawImage(N.fetteImmagini ? fissa(f) : f, dx + (x0 - sx) * ux, dy + (y0 - sy) * uy, (x1 - x0) * ux, (y1 - y0) * uy);
+  }
   // Da dove si copia la manica (o il pelo) per la parte alta del braccio: x, y, larghezza, altezza nella posa.
   const maniche2 = {
     nfc3: [40,110,26,34], nfc4: [24,128,26,44], nfc5: [36,112,30,34], nfc6: [28,116,36,44], nfc7: [34,104,30,36], nfc8: [58,112,20,40],
@@ -1136,9 +1159,9 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
         }
         c.save();
         c.transform(Math.cos(r), Math.sin(r), (bx - ax) / h, (by - ay) / h, ax, ay);
-        const over = Math.min(256 - y, h + 1.3 + Math.abs(r) * 6);
-        c.drawImage(
-          fissa(im),
+        const over = Math.min(256 - y, h + Math.ceil(1.3 + Math.abs(r) * 6)); // a passi interi: pochi ritagli diversi
+        ritaglio(
+          c, im,
           (x * im.width) / 144,
           (y * im.height) / 256,
           (w * im.width) / 144,
@@ -1191,15 +1214,15 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       // sopra "alto" c'e' solo l'oggetto (ventaglio, squadra): non si stira, avanza intero
       // sotto "sotto" c'e' solo l'attrezzo (pala, gomma): anche quello avanza intero
       const w = im.width, uh = 256 / im.height, h = sotto || im.height, ux = 144 / w, l = (a - da) * ux;
-      if (sotto) c.drawImage(fissa(pezzo), 0, h - 1, a + 1, im.height - h + 1, dx, (h - 1) * uh + dy, (a + 1) * ux, (im.height - h + 1) * uh);
-      c.drawImage(fissa(pezzo), 0, alto || 0, da, h - (alto || 0), 0, (alto || 0) * uh, da * ux, (h - (alto || 0)) * uh);
+      if (sotto) ritaglio(c, pezzo, 0, h - 1, a + 1, im.height - h + 1, dx, (h - 1) * uh + dy, (a + 1) * ux, (im.height - h + 1) * uh);
+      ritaglio(c, pezzo, 0, alto || 0, da, h - (alto || 0), 0, (alto || 0) * uh, da * ux, (h - (alto || 0)) * uh);
       c.save();
       c.transform((l + dx) / l, dy / l, 0, 1, da * ux, 0);
       const y0 = alto || 0, uy = uh;
-      c.drawImage(fissa(pezzo), da, y0, a - da, h - y0, 0, y0 * uy, l, (h - y0) * uy);
+      ritaglio(c, pezzo, da, y0, a - da, h - y0, 0, y0 * uy, l, (h - y0) * uy);
       c.restore();
-      if (y0) c.drawImage(fissa(pezzo), 0, 0, a + 1, y0, dx, dy, (a + 1) * ux, y0 * uy);
-      c.drawImage(fissa(pezzo), a, 0, w - a, im.height, a * ux + dx - 0.3, dy, 144 - a * ux, 256);
+      if (y0) ritaglio(c, pezzo, 0, 0, a + 1, y0, dx, dy, (a + 1) * ux, y0 * uy);
+      ritaglio(c, pezzo, a, 0, w - a, im.height, a * ux + dx - 0.3, dy, 144 - a * ux, 256);
     };
     const conOggetto = [3, 5, 8, 10, 12, 13, 14, 16, 19, 27, 28, 29, 32, 38].includes(i);
     const alLancio = k >= 2 && m.lancio && avam && i !== 35 && i !== 43 ? pulse : 0,
@@ -1230,7 +1253,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       c.scale(1 / B, 1);
       c.rotate(gira);
       c.scale(B, 1);
-      c.drawImage(fissa(parti.arnese), -fx, -fy, 144, 256);
+      ritaglio(c, parti.arnese, -fx, -fy, 144, 256);
       c.restore();
       segnaMano(fx + dx, fy + dy);
     };
@@ -1272,7 +1295,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
         c.clip();
         c.rotate(-PI / 2);
         if (m2) {
-          c.drawImage(fissa(im), m2[0], m2[1], m2[2], m2[3], -r1 - 1, -r1, r1 * 2 + 2, l + r1 + r2 + 2);
+          ritaglio(c, im, m2[0], m2[1], m2[2], m2[3], -r1 - 1, -r1, r1 * 2 + 2, l + r1 + r2 + 2);
           // un filo d'ombra sui bordi, per dare volume
           const g3 = c.createLinearGradient(-r1, 0, r1, 0);
           g3.addColorStop(0, "rgba(20,10,16,0.55)"); g3.addColorStop(0.25, "rgba(20,10,16,0)");
@@ -1282,7 +1305,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
         }
         if (stoffa[0] === "C" || (stoffa[0] === "N" && !m2)) {
           const fur = N.immagini["02-bepi"].parti[4];
-          c.drawImage(fissa(fur), 0, 0, fur.width, fur.height * 0.74, -13, l * (stoffa[0] === "C" ? 0.62 : 0), 26, l * 0.6 + 14);
+          ritaglio(c, fur, 0, 0, fur.width, fur.height * 0.74, -13, l * (stoffa[0] === "C" ? 0.62 : 0), 26, l * 0.6 + 14);
         }
         c.restore();
       }
@@ -1291,7 +1314,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       c.scale(1 / B, 1);
       c.rotate(giro);
       c.scale(B, 1);
-      c.drawImage(fissa(parti.pezzo), -ex, -ey, 144, 256);
+      ritaglio(c, parti.pezzo, -ex, -ey, 144, 256);
       c.restore();
       const fx = (avam[1][0] - avam[0][0]) * ux * B, fy = (avam[1][1] - avam[0][1]) * uy;
       segnaMano(ex + avanti + (fx * Math.cos(giro) - fy * Math.sin(giro)) / B, ey + su + fx * Math.sin(giro) + fy * Math.cos(giro));
@@ -1299,7 +1322,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     };
     if (avam && !mod.sopra) braccio();
     const end = kick ? hip + 8 : 151;
-    c.drawImage(fissa(im), 0, 0, im.width, (end * im.height) / 256, 0, 0, 144, end);
+    ritaglio(c, im, 0, 0, im.width, (end * im.height) / 256, 0, 0, 144, end);
     if (avam && mod.sopra && !(kick && [15, 20, 39].includes(i))) braccio();
     if (parti && !avam) {
       const px = spec[0] * 144 / im.width, py = spec[1] * 256 / im.height;
@@ -1328,13 +1351,13 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
         c.rect(-2,-9,l+3,18);
         c.clip();
         if (i === 40) {
-          c.drawImage(fissa(im),105,143,39,22,-2,-10,l+5,20);
+          ritaglio(c, im,105,143,39,22,-2,-10,l+5,20);
           stroke(c,"#ffdfb6",1.3,l-8,-8,l-8,8);
           for (let j=0;j<3;j++) oval(c,l-12-j*4,5,1.3,1.3,"#fbd491");
         } else {
           const fur = N.immagini["02-bepi"].parti[4];
           c.rotate(-PI/2);
-          c.drawImage(fissa(fur),0,0,fur.width,fur.height*.74,-11,-4,22,l+10);
+          ritaglio(c, fur,0,0,fur.width,fur.height*.74,-11,-4,22,l+10);
         }
         c.restore();
       }
@@ -1349,7 +1372,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
         c.beginPath();
         c.rect(-3,-11,l+5,22);
         c.clip();
-        c.drawImage(fissa(im),61,97,37,33,-4,-12,l+7,24);
+        ritaglio(c, im,61,97,37,33,-4,-12,l+7,24);
         stroke(c,"#fff4d7",3,l*.48,-10,l*.48,10);
         stroke(c,"#ded1ab",3,l,-10,l,10);
         c.restore();
@@ -1357,7 +1380,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       c.translate(px+spinta,py+(presa?salita:0));
       if (i===46) c.rotate(0.39*attacco+0.22*wind+0.07*Math.sin(q*0.08));
       if (i===44) c.rotate(-0.25*attacco);
-      if (i !== 46 || k < 3) c.drawImage(fissa(parti.pezzo),-px,-py,144,256);
+      if (i !== 46 || k < 3) ritaglio(c, parti.pezzo,-px,-py,144,256);
       c.restore();
     }
     if (squadra) {
@@ -1372,8 +1395,8 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
         c.beginPath();
         c.rect(-3, -13, l + 9, 26);
         c.clip();
-        c.drawImage(
-          fissa(im),
+        ritaglio(
+          c, im,
           im.width * 0.236,
           im.height * 0.37,
           im.width * 0.123,
@@ -1393,7 +1416,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       c.beginPath();
       contorno();
       c.clip();
-      c.drawImage(fissa(im), 0, 0, 144, 256);
+      ritaglio(c, im, 0, 0, 144, 256);
       c.restore();
     }
     c.restore();
@@ -1411,8 +1434,8 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       c.beginPath();
       c.ellipse(px - 5, py + 1, 26, 21, 0, 0, PI * 2);
       c.clip();
-      c.drawImage(
-        fissa(im),
+      ritaglio(
+        c, im,
         ((pivot - 22) * im.width) / 144,
         ((hip - 10) * im.height) / 256,
         (36 * im.width) / 144,
@@ -1455,8 +1478,8 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
         c.transform(Math.cos(angle), Math.sin(angle) * B, dx, dy, px, py);
         const hh = Math.min(256 - y, h + 1.6 * alza + 0.6);
         const inner = Math.min(split, taglia(y)) + distendi * Math.max(0, 1 - u * (i === 44 || i === 6 ? 1.7 : 2.7)) * (i === 44 ? 30 : i === 6 ? 24 : 16);
-        c.drawImage(
-          fissa(im),
+        ritaglio(
+          c, im,
           (inner * im.width) / 144,
           (y * im.height) / 256,
           ((144 - inner) * im.width) / 144,
