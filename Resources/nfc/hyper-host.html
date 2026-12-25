@@ -531,7 +531,7 @@
   function avvia() {
     imposta();
     richiama();
-    if (COMANDI) window.NFC.comandi = COMANDI;
+    if (COMANDI && !M.tocco) window.NFC.comandi = COMANDI;
     try { gioco = creaPartita(); } catch (e) { return guasto("Partita non avviata: " + e.message); }
     pronto = true;
     controllaPronti();
