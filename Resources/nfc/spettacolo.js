@@ -1882,6 +1882,57 @@
     nfc48: ["Stagionatura perfetta!", "Tu invece sei ancora fresco."]
   };
   Object.keys(FRASI).forEach((id) => (N.dati[id].frasi = FRASI[id]));
+  // Nomi di pugno e calcio, uno per personaggio (Nane e Bepi li avevano gia'), e qualche speciale che ripeteva la super.
+  const COLPI = {
+    nfc3: ["Diretto di quartiere", "Pedata da marciapiede"],
+    nfc4: ["Pugno al risparmio", "Calcio di resto"],
+    nfc5: ["Pugno spaccone", "Calcio da bullo"],
+    nfc6: ["Pugno a 40 gradi", "Calcio traballante"],
+    nfc7: ["Gancio da osteria", "Pedata da sgabello"],
+    nfc8: ["Pugno a martello", "Calcio inchiodato"],
+    nfc9: ["Brindisi in faccia", "Calcio di botte"],
+    nfc10: ["Pugno nascosto", "Calcio sottobanco"],
+    nfc11: ["Pesce in faccia", "Calcio da banchina"],
+    nfc12: ["Pugno alla griglia", "Calcio digestivo"],
+    nfc13: ["Carta in faccia", "Calcio di picche"],
+    nfc14: ["Pugno a molla", "Calcio d'aletta"],
+    nfc15: ["Forcata", "Calcio di zolla"],
+    nfc16: ["Colpo di badile", "Scarpone da scavo"],
+    nfc17: ["Pugno mimetico", "Stivale da palude"],
+    nfc18: ["Pugno di copertone", "Calcio a trazione"],
+    nfc19: ["Sberla secca", "Calcio di tacco"],
+    nfc20: ["Colpo di spazzola", "Calcio cotonato"],
+    nfc21: ["Punta del bastone", "Calcetto della nonna"],
+    nfc22: ["Nacchera in faccia", "Calcio di volant"],
+    nfc23: ["Colpo di paiolo", "Calcio della cuoca"],
+    nfc24: ["Guanto di sfida", "Calcio di corte"],
+    nfc25: ["Cassa dritta", "Calcio tamarro"],
+    nfc26: ["Pugno sul beat", "Calcio fuori tempo"],
+    nfc27: ["Pugno in volata", "Colpo di pedale"],
+    nfc28: ["Angolo retto", "Calcio in scala"],
+    nfc29: ["Benedizione secca", "Calcio del sagrato"],
+    nfc30: ["Acconto", "Saldo"],
+    nfc31: ["Testina di stampa", "Carrello carta"],
+    nfc32: ["Pugno bagnato", "Calcio a rana"],
+    nfc33: ["Pugno di foschia", "Calcio dall'aldilà"],
+    nfc34: ["Pugno incartato", "Stivale di Natale"],
+    nfc35: ["Zampata del fiume", "Calcio d'argine"],
+    nfc36: ["Pugno imbottito", "Calcio di segatura"],
+    nfc37: ["Squadra in faccia", "Calcio di fondazione"],
+    nfc38: ["Tastierata", "Ctrl Alt Calcio"],
+    nfc39: ["Boccata in faccia", "Calcio nella foschia"],
+    nfc40: ["Colpo di mira", "Calcio di picchetto"],
+    nfc41: ["Borraccia in faccia", "Calcio in rosa"],
+    nfc42: ["Colpo di teiera", "Calcio delle cinque"],
+    nfc43: ["Pugno di ferro", "Calcio borchiato"],
+    nfc44: ["Colpo di scena", "Calcio rock"],
+    nfc45: ["Colpo di palla ovale", "Calcio di trasformazione"],
+    nfc46: ["Accordo secco", "Calcio a tempo"],
+    nfc47: ["Colpo di ventaglio", "Calcio di seta"],
+    nfc48: ["Colpo di forma", "Calcio stagionato"]
+  };
+  Object.keys(COLPI).forEach((id) => COLPI[id].forEach((nome, k) => (N.dati[id].mosse[k].nome = nome)));
+  [["nfc11", 3, "Morso alla caviglia"], ["nfc12", 2, "Rimbalzo di pancia"], ["nfc33", 2, "Nebbia gelata"], ["nfc46", 2, "Pedale Sbrega a ritorno"]].forEach(([id, k, nome]) => (N.dati[id].mosse[k].nome = nome));
 
   S.balla = (c, s, n, x, t, k) => {
     const g = s.giocatori[n],

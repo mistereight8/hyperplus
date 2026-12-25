@@ -129,8 +129,8 @@
     return {
       seme: s.seme, tick: s.tick, fase: s.fase, inizio: s.tick, round: s.round.length,
       cam: { x: 960, y: 540, z: 1, urto: 0 },
-      g: s.giocatori.map((g) => ({ x: g.x, y: g.y, vy: 0, off: 0, vita: g.vita, ferma: 0, combo: 0, scatto: 0, quando: -99, scia: [], colpito: 0, speciale: null, piatto: 0 })),
-      effetti: {}, polvere: [], eventi: [], onde: []
+      g: s.giocatori.map((g) => ({ x: g.x, y: g.y, vy: 0, off: 0, vita: g.vita, prima: g.vita, ultima: 0, ferma: 0, combo: 0, scatto: 0, quando: -99, scia: [], colpito: 0, speciale: null, piatto: 0 })),
+      effetti: {}, polvere: [], eventi: [], onde: [], steso: ["", ""]
     };
   }
   function sbuffo(x, verso, quanti, forza) {
@@ -190,6 +190,11 @@
       m.scatto = g.scatto || 0;
       m.vy = g.vy;
       m.x = g.x;
+      // con che mossa arriva l'ultimo colpo: si legge nella schermata finale
+      const lui = s.giocatori[1 - i];
+      if (lui.azione >= 2) M.g[1 - i].ultima = lui.azione;
+      if (g.vita < m.prima) M.steso[i] = s.lancio ? "Lancio" : N.dati[lui.id].mosse[lui.azione >= 0 ? lui.azione : M.g[1 - i].ultima || 2].nome;
+      m.prima = g.vita;
       // barra della vita: la parte persa resta rossa un attimo, poi scende
       if (g.vita >= m.vita) m.vita = g.vita;
       else if (g.colpito > 8 || g.stordito > 6) m.ferma = 22;
@@ -972,7 +977,9 @@
         const perso = s.giocatori[2 - v];
         c.beginPath();
         c.arc(1110, 700, 0, 0, 7);
-        testo(c, "KO: " + N.dati[perso.id].nome.toUpperCase(), 1018, 712, 28, "#b9aecb", "left", 700);
+        const con = M.steso[2 - v],
+          ko = s.round.length && s.round[s.round.length - 1].ko;
+        testo(c, N.dati[perso.id].nome + (ko && con ? ": K.O. con " + con : " battuto"), 1018, 712, 32, N.dati[g.id].col || "#ffbf39", "left", 860, clamp((eta - 30) / 8));
       } else {
         testo(c, "PAREGGIO", 960, 408, 130, "#ffd34a", "center", 1400);
         testo(c, "Nessun vincitore   " + s.punti.join(" – "), 960, 530, 52, "#ffffff", "center", 1180);
