@@ -751,7 +751,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     nfc40: [[0,0],[0,0], "M150 128 L184 106 188 98 188 60 195 20 256 20 256 320 206 320 202 212 184 200 172 208 168 196 184 150 164 164 148 160Z", { sopra: 1, tira: [152, 178], avanti: 28 }],
     nfc45: [[0,0],[0,0], "M184 128 L200 118 194 108 212 82 256 82 256 132 236 152 216 158 204 174 180 180 172 170 180 150Z M197 115 H200 V118 H197 Z M198 117 H201 V120 H198 Z M171 170 H174 V173 H171 Z", { sopra: 1, tira: [184, 206], sopraY: 127, avanti: 24 }],
     nfc47: [[0,0],[0,0], "M140 144 L168 152 182 141 159 141 161 130 166 116 172 96 186 60 256 60 256 122 226 144 196 164 164 184 140 166Z M171 93 H174 V96 H171 Z M161 94 H173 V127 H161 Z", { sopra: 1, tira: [146, 188], sopraY: 140, avanti: 28 }],
-    nfc37: [[0,0],[0,0], "M196 118 L240 40 256 40 256 126 234 140 238 160 220 174 202 186 192 190 194 152 202 144Z M205 98 H208 V101 H205 Z M192 99 H207 V120 H192 Z", { sopra: 1, tira: [190, 203], sopraY: 130, avanti: 28 }],
+    nfc37: [[0,0],[0,0], "M196 118 L240 40 256 40 256 126 234 140 238 160 220 174 202 186 184 194 182 172 192 166 193 152 202 142Z M205 98 H208 V101 H205 Z M192 99 H207 V120 H192 Z", { sopra: 1, tira: [195, 205], sopraY: 130, avanti: 22 }],
     nfc28: [[140,206],[178,160], "M134 150 L210 86 224 86 224 150 200 172 188 188 160 206 142 216 126 206 126 190 150 180 160 164Z M137 152 H144 V157 H137 Z M143 155 H146 V158 H143 Z M151 210 H154 V213 H151 Z", { angolo: 0.6 }],
     nfc16: [[0,0],[0,0], "M150 140 L166 138 184 130 224 124 224 196 195 214 183 289 204 292 196 357 169 384 122 384 121 291 153 285 172 208 150 212Z M183 247 H205 V292 H183 Z M181 345 H216 V374 H181 Z", { sopra: 1, tira: [152, 176], avanti: 20, buco: ["M150 225 L185 225 205 292 212 384 126 384 122 291 152 285Z", 42, 0] }],
     nfc21: [[0,0],[0,0], "M148 178 L172 164 224 164 224 384 184 384 186 221 166 218 148 214Z", { sopra: 1, tira: [150, 170], avanti: 22 }],
@@ -811,12 +811,12 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     b.clip(maschera);
     b.drawImage(im,0,0);
     const parti = {corpo, pezzo};
-    if (spec[5] && !spec[7]) {
+    if (spec[5] && (!spec[7] || spec[7] === 130)) {
       // sotto il tratto che si stira resta il braccio originale: nessuno spiraglio
       a.globalCompositeOperation = "destination-over";
       a.save();
       a.beginPath();
-      a.rect(0, 0, spec[5][1] - 2, im.height);
+      a.rect(0, spec[7] && 142, spec[5][1] - 2, im.height);
       a.clip();
       a.clip(maschera);
       a.drawImage(im,0,0);
