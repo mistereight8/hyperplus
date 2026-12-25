@@ -1199,7 +1199,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       const fx = (190 * 144) / im.width, fy = (150 * 256) / im.height;
       stira(parti.pezzo, mod.tira[0], mod.tira[1], dx, dy);
       c.save();
-      c.translate(fx + dx, fy + dy);
+      c.translate(fx + dx - 7 * (basso ? 0 : jab), fy + dy + 3 * (basso ? 0 : jab));
       c.scale(1 / B, 1);
       c.rotate(gira);
       c.scale(B, 1);
