@@ -583,20 +583,25 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     "L77662b C233263 L484146 L242124 L137981 Cfff5e0 Ldd5986 C385593 " +
     "C283876 L28222b C165737 C221e22 Cae1523 C282533"
   ).split(" ");
-  function closeUp(c, d, mode, t, pulse, def, hop, bend) {
+  function closeUp(c, d, mode, t, pulse, def, hop, bend, mano, suo) {
     let i = d.num,
       reach = mode === "l" || mode === "t",
       scale = d.h / 100,
       x = def ? 119 : hop ? 97 : 112 + (pulse * (reach ? 110 : 59)) / scale,
       y = def ? 69 : hop ? 92 + hop * 59 : 119 + bend - pulse * 21;
     c.save();
-    if (reach && pulse > 0.12) {
+    const m0 = mano || [55, 127];
+    if (suo) {
+      // l'arma e' quella che ha in mano: qui resta solo il segno del colpo
+      x = mano[0] + 34;
+      y = mano[1];
+    } else if (reach && pulse > 0.12) {
       let whip = [38, 42, 43, 37, 4].includes(i);
       if (whip) {
         for (let w of [13, 8, 4]) {
           c.beginPath();
-          c.moveTo(86, 113 + bend);
-          c.bezierCurveTo(112, 143, 165, 95 + 67 * Math.sin(t * 0.28), x, y);
+          if (mano) c.moveTo(mano[0], mano[1]); else c.moveTo(86, 113 + bend);
+          c.bezierCurveTo(mano ? mano[0] + 14 : 112, mano ? mano[1] + 22 : 143, 165, 95 + 67 * Math.sin(t * 0.28), x, y);
           c.lineWidth = w;
           c.strokeStyle =
             w === 13 ? ink : w === 8 ? (i === 43 ? "#35263a" : d.col) : i === 43 ? "#957e87" : white;
@@ -615,9 +620,10 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
         oval(c, 33, 0, 18, 14, white);
         c.restore();
       } else {
-        stroke(c, ink, 12, 55, 127, x, 99);
-        stroke(c, i === 46 ? "#cb1e38" : "#d69854", 8, 55, 127, x, 99);
-        stroke(c, "#ffe2aa", 2, 55, 125, x, 97);
+        if (mano) { m0[0] = mano[0] - 22; m0[1] = mano[1] + 5; }
+        stroke(c, ink, 12, m0[0], m0[1], x, 99);
+        stroke(c, i === 46 ? "#cb1e38" : "#d69854", 8, m0[0], m0[1], x, 99);
+        stroke(c, "#ffe2aa", 2, m0[0], m0[1] - 2, x, 97);
         if (i === 14 || i === 39)
           for (let j = -1; j <= 1; j++)
             stroke(c, "#dbe7ed", 4, x - 12, 99, x + 10, 99 + 11 * j, x + 34, 99 + 11 * j);
@@ -1130,12 +1136,21 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       if (y0) c.drawImage(pezzo, 0, 0, a + 1, y0, dx, dy, (a + 1) * ux, y0 * uy);
       c.drawImage(pezzo, a, 0, w - a, h, a * ux + dx - 0.3, dy, 144 - a * ux, 256);
     };
-    const colpo = Math.max(jab > 0 && kind !== "l" && kind !== "t" ? jab : 0, tiene * 0.72);
+    const alLancio = k >= 2 && m.lancio && avam && i !== 35 && i !== 43 ? pulse : 0,
+      inAlto = kind === "s" ? alLancio : 0,
+      colpo = Math.max(jab, tiene * 0.72, alLancio * (kind === "g" ? 0.45 : 0.75));
+    // punto della mano, per far partire da li' armi e lanci
+    let puntoMano = null;
+    const segnaMano = (x, y) => {
+      const ox = x - 72, oy = y - 154;
+      puntoMano = [72 + peso - 9 * hit - 5 * wind + ox * Math.cos(lean) - oy * Math.sin(lean), 154 + bend + ox * Math.sin(lean) + oy * Math.cos(lean)];
+    };
     const braccio = () => {
       if (mod.tira) {
         const indietro = wind * (1 - colpo);
         stira(parti.pezzo, mod.tira[0], mod.tira[1], (mod.avanti * colpo - 4 * indietro) / Math.sqrt(B),
-          colpo * (g.pose === 1 ? 10 : g.pose === 2 ? 14 : -7) - 26 * solleva * tiene, mod.sopraY);
+          colpo * (g.pose === 1 ? 10 : g.pose === 2 ? 14 : -7) - 26 * solleva * tiene - 16 * inAlto, mod.sopraY);
+        segnaMano(((mod.tira[1] + 16) * 144) / im.width + (mod.avanti * colpo) / Math.sqrt(B), 122 - 16 * inAlto);
         return;
       }
       const ux = 144 / im.width, uy = 256 / im.height,
@@ -1145,7 +1160,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
         mira = (g.pose === 1 ? 0.2 : g.pose === 2 ? 0.3 : -0.06) - lean,
         // prima si distende il gomito, poi la spalla accompagna
         ruota = mod.angolo === undefined ? mira - riposo : mod.angolo + (g.pose === 1 ? 0.12 : g.pose === 2 ? 0.2 : 0),
-        giro = ruota * Math.min(1, dritto * 1.25) - 0.55 * solleva * tiene - (mod.sopra ? 0.24 : 0.16) * wind * (1 - dritto) - (mod.sopra ? 0 : 0.14 * guard),
+        giro = ruota * Math.min(1, dritto * 1.25) - 0.55 * solleva * tiene - 0.6 * inAlto - (mod.sopra ? 0.24 : 0.16) * wind * (1 - dritto) - (mod.sopra ? 0 : 0.14 * guard),
         avanti = ((mod.avanti || 30) * dritto - 5 * wind * (1 - dritto) - 5 * guard) / B,
         su = dritto * (g.pose === 1 ? 4 : mod.sopra ? -4 : -13) - 16 * solleva * tiene - (mod.sopra ? 0 : 9 * guard);
       if (dritto > 0.05 && !mod.sopra) {
@@ -1188,6 +1203,8 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       c.scale(B, 1);
       c.drawImage(parti.pezzo, -ex, -ey, 144, 256);
       c.restore();
+      const fx = (avam[1][0] - avam[0][0]) * ux * B, fy = (avam[1][1] - avam[0][1]) * uy;
+      segnaMano(ex + avanti + (fx * Math.cos(giro) - fy * Math.sin(giro)) / B, ey + su + fx * Math.sin(giro) + fy * Math.cos(giro));
       if (parti.mano) stira(parti.mano, mod.mano[1], mod.mano[2], avanti, su);
     };
     if (avam && !mod.sopra) braccio();
@@ -1362,7 +1379,8 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     }
     if (k >= 2 && m.lancio && pulse > 0.06 && i !== 46 && i !== 45 && i !== 43 && i !== 39) {
       c.save();
-      c.translate(128, kind === "g" ? 208 : kind === "s" ? 68 : i === 35 ? 69 : 126);
+      if (puntoMano && kind !== "g" && i !== 35) c.translate(puntoMano[0] + 12, puntoMano[1] - 4);
+      else c.translate(128, kind === "g" ? 208 : kind === "s" ? 68 : i === 35 ? 69 : 126);
       c.scale(0.27 * pulse, 0.27 * pulse);
       c.globalAlpha = pulse;
       paintShot(c, d, t, 0, false);
@@ -1376,9 +1394,9 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     ) {
       c.save();
       c.translate(62, 105 + bend);
-      c.rotate(jab * (g.pose === 2 ? 0.27 : g.pose === 1 ? 0.18 : d.angle * 0.24));
+      if (!puntoMano) c.rotate(jab * (g.pose === 2 ? 0.27 : g.pose === 1 ? 0.18 : d.angle * 0.24));
       c.translate(-62, -105 - bend);
-      closeUp(c, d, kind, t, jab, g.difesa, hop, bend);
+      closeUp(c, d, kind, t, jab, g.difesa, hop, bend, puntoMano, puntoMano && [14, 20, 27, 32, 39, 45].includes(i));
       c.restore();
     }
     if (kick && pulse > 0.3) {
