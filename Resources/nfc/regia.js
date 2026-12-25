@@ -961,25 +961,31 @@
         // la battuta di chi vince: grande, su due righe se serve, spezzata dove le righe vengono pari
         const detto = "“" + N.dati[g.id].frasi[s.seme % 2] + "”",
           parole = detto.split(" ");
-        let righe = [detto];
-        if (detto.length > 25) {
-          let meglio = 99;
-          for (let j = 1; j < parole.length; j++) {
-            const due = [parole.slice(0, j).join(" "), parole.slice(j).join(" ")],
-              lunga = Math.max(due[0].length, due[1].length);
-            if (lunga < meglio) {
-              meglio = lunga;
-              righe = due;
+        // una riga fino a 25 lettere, due fino a 62, poi tre piu' piccole; ogni riga lunga quanto le altre
+        const quante = detto.length > 62 ? 3 : detto.length > 25 ? 2 : 1,
+          dividi = (da, n) => {
+            if (n === 1) return [parole.slice(da).join(" ")];
+            let meglio = null, corta = 999;
+            for (let q = da + 1; q <= parole.length - n + 1; q++) {
+              const prova = [parole.slice(da, q).join(" ")].concat(dividi(q, n - 1)),
+                lunga = Math.max.apply(null, prova.map((r) => r.length));
+              if (lunga < corta) {
+                corta = lunga;
+                meglio = prova;
+              }
             }
-          }
-        }
-        righe.forEach((riga, j) => testo(c, riga, 1034 - 5 * j, (righe.length > 1 ? 592 : 618) + 56 * j, 52, "#fff4d8", "left", 850, clamp((eta - 16 - 5 * j) / 8)));
+            return meglio;
+          },
+          righe = dividi(0, quante),
+          corpo = quante === 3 ? 42 : 52,
+          passo = quante === 3 ? 45 : 56;
+        righe.forEach((riga, j) => testo(c, riga, 1034 - 5 * j, [618, 592, 572][quante - 1] + passo * j, corpo, "#fff4d8", "left", 850, clamp((eta - 16 - 5 * j) / 8)));
         const perso = s.giocatori[2 - v];
         c.beginPath();
         c.arc(1110, 700, 0, 0, 7);
         const con = M.steso[2 - v],
           ko = s.round.length && s.round[s.round.length - 1].ko;
-        testo(c, N.dati[perso.id].nome + (ko && con ? ": K.O. con " + con : " battuto"), 1018, 712, 32, N.dati[g.id].col || "#ffbf39", "left", 860, clamp((eta - 30) / 8));
+        testo(c, N.dati[perso.id].nome + (ko && con ? ": K.O. con " + con : " battuto"), 1018, quante === 3 ? 720 : 712, 32, N.dati[g.id].col || "#ffbf39", "left", 860, clamp((eta - 30) / 8));
       } else {
         testo(c, "PAREGGIO", 960, 408, 130, "#ffd34a", "center", 1400);
         testo(c, "Nessun vincitore   " + s.punti.join(" – "), 960, 530, 52, "#ffffff", "center", 1180);
