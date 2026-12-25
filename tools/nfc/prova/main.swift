@@ -21,6 +21,7 @@ final class Pagina: NSObject, WKScriptMessageHandler {
         self.nome = nome
         let conf = WKWebViewConfiguration()
         conf.mediaTypesRequiringUserActionForPlayback = []
+        if conf.preferences.responds(to: NSSelectorFromString("_setAllowFileAccessFromFileURLs:")) { conf.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs") }   // come NFCGame.localImages
         let sorveglia = "window.__q=0;(function g(){window.__q++;requestAnimationFrame(g)})();window.onerror=function(m,u,l){webkit.messageHandlers.nfc.postMessage({t:'errore',m:m+' '+String(u).split('/').pop()+':'+l})};"
         conf.userContentController.addUserScript(WKUserScript(source: sorveglia + script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         web = WKWebView(frame: NSRect(origin: .zero, size: frame.size), configuration: conf)
@@ -122,7 +123,9 @@ func partita(_ poi: @escaping () -> Void) {
                     fra(0.6) { pagine[0].js("window.dispatchEvent(new KeyboardEvent('keydown',{code:'Space'}))") } }
             } else if i["intro"] as? Bool != true { una("intro") { fra(5) { pagine[0].foto("apertura") } } }
             if i["intro"] as? Bool == true, i["fase"] as? Int == 0, f > 40 { una("scelta") { di("scelta dei personaggi, tela \(i["tela"] ?? "")"); pagine[0].foto("scelta") } }
-            if i["inc"] as? Bool == true { una("incontro") { q0[0] = i["q"] as? Int ?? 0; t0 = Date(); fra(7) { pagine[0].foto("incontro") } } }
+            if i["inc"] as? Bool == true { una("incontro") { q0[0] = i["q"] as? Int ?? 0; t0 = Date()
+                for s in [4.0, 7, 11, 16] { fra(s) { pagine[0].foto("incontro\(Int(s))")
+                    pagine[0].js("[NFC.schermo.attivo,NFC.schermo.motivo,NFC.regia.dettaglio].join(' / ')") { r in di("a \(Int(s)) s, scheda video / motivo / dettaglio: \(r ?? "?")") } } } } }
         }
     }
     RunLoop.main.add(t, forMode: .common)

@@ -58,6 +58,7 @@
   // --------------------------------------------------------------- tastiera -> bit
   var MAPPA = { ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, ArrowUp: 4, KeyW: 4, ArrowDown: 8, KeyS: 8,
     KeyJ: 16, Enter: 16, NumpadEnter: 16, KeyK: 32, KeyL: 64, Space: 128, KeyI: 128 };
+  var COMANDI = [["A  D", "muovi"], ["D D", "scatto"], ["W", "salta"], ["S", "giù"], ["J", "pugno"], ["K", "calcio"], ["J+K", "presa"], ["L", "speciale"], ["Spazio", "parata"]];
   var premuti = 0, escT = 0, muto = !!M.muto;
   addEventListener("keydown", function (e) {
     if (e.metaKey || e.ctrlKey) return;                // le scorciatoie del Mac restano del Mac
@@ -73,7 +74,29 @@
   });
   addEventListener("keyup", function (e) { if (MAPPA[e.code]) premuti &= ~MAPPA[e.code]; });
   addEventListener("blur", function () { premuti = 0; });
-  var leggi = function () { return premuti; };         // le prove automatiche la sostituiscono
+  // controller collegato al Mac (disposizione standard): croce o levetta, A calcio, X pugno, B speciale, Y presa, dorsali parata
+  var avvio = false;
+  function controller() {
+    var l, b = 0;
+    try { l = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { return 0; }
+    for (var i = 0; i < l.length; i++) {
+      var g = l[i]; if (!g || !g.connected || !g.buttons || g.buttons.length < 8) continue;
+      var t = function (n) { return !!(g.buttons[n] && g.buttons[n].pressed); }, x = g.axes[0] || 0, y = g.axes[1] || 0;
+      if (t(14) || x < -0.45) b |= 1;
+      if (t(15) || x > 0.45) b |= 2;
+      if (t(12) || y < -0.6) b |= 4;
+      if (t(13) || y > 0.55) b |= 8;
+      if (t(2)) b |= 16;
+      if (t(0)) b |= 32;
+      if (t(1)) b |= 64;
+      if (t(3)) b |= 48;
+      if (t(4) || t(5) || t(6) || t(7)) b |= 128;
+      if (t(9) && !avvio && finita && !M.online && gioco) ancora();
+      avvio = t(9);
+    }
+    return b;
+  }
+  var leggi = function () { return premuti | controller(); };         // le prove automatiche la sostituiscono
 
   // Esc salta apertura e sigla; a incontro in corso va premuto due volte, perché chi si ritira perde il gettone
   function esc() {
@@ -99,22 +122,38 @@
     if (!introFinita || !window.NFC || !window.NFC.musica || !gioco) return;
     try { window.NFC.musica.muta(muto); window.NFC.musica.volume(0.35); window.NFC.musica.suona(incontro() ? "lotta" : "menu"); } catch (e) { /* senza musica */ }
   }
+  // ogni colpo e' fatto di strati (schiocco, corpo, rimbombo) e cambia un po' ogni volta, cosi' non stanca
+  function vario() { return 0.92 + Math.random() * 0.16; }
   var EFFETTI = {
-    fendente: function () { rumore(0.07, 0.035, 0, 2600); },
-    salto: function () { tono(260, 0.12, "square", 0.025, 0, 520); },
-    terra: function () { rumore(0.06, 0.04, 0, 240); },
-    getto: function () { tono(720, 0.16, "sawtooth", 0.035, 0, 240); },
-    parata: function () { tono(1150, 0.05, "square", 0.035); rumore(0.05, 0.05, 0, 3600); },
-    colpo: function () { rumore(0.11, 0.13, 0, 700); tono(170, 0.12, "square", 0.07, 0, 60); },
-    botto: function () { rumore(0.45, 0.17, 0, 260); tono(95, 0.45, "sine", 0.2, 0, 32); },
-    "super": function () { tono(220, 0.45, "sawtooth", 0.05, 0, 980); tono(330, 0.45, "square", 0.03, 0.05, 1320); },
-    ko: function () { rumore(0.6, 0.18, 0, 320); tono(330, 0.8, "square", 0.08, 0, 45); },
-    gong: function () { tono(196, 1.1, "sine", 0.16); tono(293, 0.9, "sine", 0.08); tono(587, 0.5, "sine", 0.04); }
+    fendente: function () { rumore(0.09, 0.05, 0, 1500 * vario()); rumore(0.07, 0.035, 0.03, 3300); },
+    scatto: function () { rumore(0.17, 0.06, 0, 850); rumore(0.12, 0.035, 0.05, 2300); },
+    salto: function () { rumore(0.08, 0.04, 0, 700); tono(210, 0.13, "triangle", 0.05, 0, 430); },
+    terra: function () { rumore(0.08, 0.09, 0, 210); tono(90, 0.08, "sine", 0.1, 0, 48); },
+    getto: function () { rumore(0.2, 0.06, 0, 1100); tono(620 * vario(), 0.18, "sawtooth", 0.03, 0, 210); },
+    parata: function () { rumore(0.06, 0.08, 0, 4200); tono(1850 * vario(), 0.06, "triangle", 0.06); tono(240, 0.09, "triangle", 0.09, 0, 120); },
+    colpo: function (forte) {
+      var v = vario();
+      if (forte) { rumore(0.05, 0.16, 0, 1500 * v); rumore(0.17, 0.2, 0, 400); tono(145 * v, 0.19, "sine", 0.3, 0, 42); }
+      else { rumore(0.045, 0.15, 0, 2100 * v); rumore(0.11, 0.15, 0, 680); tono(195 * v, 0.12, "triangle", 0.2, 0, 60); }
+    },
+    botto: function () { rumore(0.06, 0.18, 0, 1700); rumore(0.55, 0.24, 0, 190); tono(84, 0.6, "sine", 0.34, 0, 27); },
+    "super": function () { rumore(0.55, 0.05, 0, 5200); tono(170, 0.5, "sawtooth", 0.05, 0, 1050); tono(255, 0.5, "square", 0.025, 0.05, 1500); tono(70, 0.6, "sine", 0.16, 0, 130); },
+    ko: function () { rumore(0.08, 0.2, 0, 1300); rumore(0.9, 0.22, 0, 210); tono(110, 1.0, "sine", 0.32, 0, 26); tono(392, 0.9, "sawtooth", 0.04, 0.12, 49); },
+    gong: function () { tono(196, 1.3, "sine", 0.17); tono(294, 1.0, "sine", 0.08); tono(587, 0.5, "sine", 0.045); rumore(0.05, 0.06, 0, 2600); }
   };
+  function forte() {                                   // calci e speciali suonano piu' pesanti dei pugni
+    var s = gioco.stato().s;
+    return !!s && s.giocatori.some(function (g) { return g.azione > 0; });
+  }
+  function vittoria() {                                // squillo di vittoria, poi la musica allegra del bancone per il ballo
+    if (muto) return;
+    [[523, 0], [659, 0.12], [784, 0.24], [1047, 0.36], [784, 0.52], [1047, 0.64]].forEach(function (n) { tono(n[0], n[1] > 0.6 ? 0.7 : 0.16, "square", 0.045, n[1]); tono(n[0] / 2, n[1] > 0.6 ? 0.7 : 0.16, "triangle", 0.09, n[1]); });
+    setTimeout(function () { try { if (finita && !muto) window.NFC.musica.suona("menu"); } catch (e) { /* senza musica */ } }, 900);
+  }
   function effetti() {
     if (!gioco || !gioco.suoni) return;
     var fatti = {}, l = gioco.suoni();
-    for (var i = 0; i < l.length; i++) if (EFFETTI[l[i]] && !fatti[l[i]]) { fatti[l[i]] = 1; EFFETTI[l[i]](); }
+    for (var i = 0; i < l.length; i++) if (EFFETTI[l[i]] && !fatti[l[i]]) { fatti[l[i]] = 1; EFFETTI[l[i]](l[i] === "colpo" && forte()); }
   }
 
   // --------------------------------------------------------------- partita = scelta dei personaggi + incontro
@@ -251,6 +290,7 @@
     return true;
   }
   function fineIncontro(r) {
+    vittoria();
     invia({ t: "fine", r: r, f: f, chi: gioco.chi() });
     if (!M.online) { setTimeout(function () { if (finita) avviso("<b>Invio</b> per giocare ancora, <b>Esc</b> per chiudere.", 600000); }, 1500); return; }
     // gli ultimi comandi restano in viaggio per un po': l'altro Mac deve arrivare allo stesso ultimo fotogramma
@@ -328,6 +368,11 @@
     try { window.devicePixelRatio = Math.max(0.4, Math.round(r * 100) / 100); } catch (e) { /* resta quella dello schermo */ }
   }
   addEventListener("resize", imposta);
+  // il livello giusto per questo Mac si ricorda per una settimana, poi si riprova al massimo
+  function ricorda() { try { localStorage.setItem("nfc-dettaglio", window.NFC.regia.dettaglio + "," + Date.now()); } catch (e) { /* si rimisura */ } }
+  function richiama() {
+    try { var v = (localStorage.getItem("nfc-dettaglio") || "").split(","); if (window.NFC.regia && v[1] && Date.now() - v[1] < 6048e5) window.NFC.regia.dettaglio = Math.max(0, Math.min(3, +v[0] || 0)); } catch (e) { /* al massimo */ }
+  }
   function misura(ts) {
     var d = ts - ultimoGiro; ultimoGiro = ts;
     if (!introFinita || finita || d <= 0 || d > 200) return;
@@ -337,6 +382,10 @@
     var medio = tempi[45], nota = "";
     tempi = [];
     if (tempoPrima && medio > tempoPrima * 0.85) { qualita /= 0.75; basta = true; nota = "ridurre non serve, qualità di nuovo a "; }
+    else if (medio > 21 && window.NFC.regia && window.NFC.regia.dettaglio > 0) {    // prima si tolgono luci e scie, poi la risoluzione
+      if (!incontro()) return;
+      window.NFC.regia.dettaglio--; ricorda();
+      nota = "dettaglio " + window.NFC.regia.dettaglio + ", qualità "; }
     else if (!basta && medio > 21 && qualita > 0.6) { tempoPrima = medio; qualita *= 0.75; nota = "qualità ridotta a "; }
     else tempoPrima = 0;
     if (basta) tempoPrima = 0;
@@ -355,7 +404,7 @@
     ultimoCiclo = Date.now();
     misura(ts);
     passi(performance.now(), 4, 250);                  // se resta indietro rispetto all'altro recupera fino a 4 passi per volta
-    if (gioco && introFinita) gioco.disegna(cv);
+    if (gioco && introFinita) { gioco.disegna(cv); if (window.NFC.schermo) window.NFC.schermo.passa(cv); }
     stato();
     requestAnimationFrame(ciclo);
   }
@@ -401,6 +450,8 @@
   }
   function avvia() {
     imposta();
+    richiama();
+    if (COMANDI) window.NFC.comandi = COMANDI;
     try { gioco = creaPartita(); } catch (e) { return guasto("Partita non avviata: " + e.message); }
     pronto = true;
     controllaPronti();

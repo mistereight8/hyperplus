@@ -15,6 +15,15 @@ enum NFCGame {
     static var dir: URL? { return Bundle.main.url(forResource: "nfc", withExtension: nil) }
     static var installed: Bool { return dir.map { FileManager.default.fileExists(atPath: $0.appendingPathComponent("hyper-host.html").path) } ?? false }
 
+    /// Le immagini del gioco sono file locali: senza questo WebKit le considera "estranee" e non le passa alla scheda video
+    /// (bagliori e onde d'urto di schermo.js). La pagina legge comunque solo la cartella del gioco. Se il sistema non lo
+    /// prevede non succede niente: il gioco resta sul disegno normale.
+    static func localImages(_ conf: WKWebViewConfiguration) {
+        if conf.preferences.responds(to: NSSelectorFromString("_setAllowFileAccessFromFileURLs:")) {
+            conf.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
+        }
+    }
+
     /// File del gioco da caricare, in ordine: hyper-scripts.txt (una riga per file), altrimenti i <script src> di index.html.
     static func scripts() -> [String] {
         guard let d = dir else { return [] }
@@ -102,6 +111,7 @@ final class NFCWindowController: NSObject, NSWindowDelegate {
     init(match: [String: Any], title: String) {
         let conf = WKWebViewConfiguration()
         if #available(macOS 10.12, *) { conf.mediaTypesRequiringUserActionForPlayback = [] }
+        NFCGame.localImages(conf)
         let cfg = (try? JSONSerialization.data(withJSONObject: match)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
         let scr = (try? JSONSerialization.data(withJSONObject: NFCGame.scripts())).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
         conf.userContentController.addUserScript(WKUserScript(source: "window.NFC_MATCH = \(cfg); window.NFC_SCRIPTS = \(scr);",

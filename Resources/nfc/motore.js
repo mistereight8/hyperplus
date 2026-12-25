@@ -85,6 +85,7 @@
       inv: 0,
       down: -100,
       link: -100,
+      toccoD: 0, toccoT: -100, corsa: 0, scatto: 0, scattoD: 0,
       pose: 0,
       connesso: null,
       box: [0, 438]
@@ -201,7 +202,7 @@
           g.azione=-1;
           g.connesso=null;
           g.preso=g.basso=false;
-          g.t=g.serie=g.tenta=g.piega=g.combo=g.catena=g.scade=g.difesa=g.guardia=g.andatura=g.vx=0;
+          g.t=g.serie=g.tenta=g.piega=g.combo=g.catena=g.scade=g.difesa=g.guardia=g.andatura=g.vx=g.scatto=g.corsa=0;
         });
         a.verso=verso;
         b.verso=-verso;
@@ -248,6 +249,13 @@
     function leggi(g, c) {
       const tasti = c & ~g.ultimo;
       g.ultimo = c;
+      // doppio tocco avanti o indietro: scatto o schivata
+      const verso = tasti & 2 ? 1 : tasti & 1 ? -1 : 0;
+      if (verso) {
+        if (g.toccoD === verso && s.tick - g.toccoT < 14 && !(c & 140)) g.corsa = 6 * verso;
+        g.toccoD = verso;
+        g.toccoT = s.tick;
+      } else if (tasti) g.toccoD = 0;
       if (tasti & 8) g.down = s.tick;
       if (tasti & (g.verso === 1 ? 2 : 1) && s.tick - g.down < 19) g.link = s.tick;
       if (tasti & 112) {
@@ -284,9 +292,10 @@
         g.t = 0;
         g.preso = false;
       }
-      if (g.tenta) { g.piega=2; g.andatura=0; return; }
+      if (g.tenta) { g.piega=2; g.andatura=g.scatto=g.corsa=0; return; }
       if (g.stordito > 0) {
         g.stordito--;
+        g.scatto = g.corsa = 0;
       } else {
         if (g.azione < 0 && !g.y) {
           g.pose = 0;
@@ -312,6 +321,7 @@
           g.scade &&
           (g.azione < 0 || concatena) &&
           g.difesa < 2 &&
+          (!g.scatto || (g.scattoD === g.verso ? g.scatto < 11 : g.scatto < 2)) &&
           (!g.y || g.coda < 2) &&
           (g.coda < 2 || g.super === 100)
         ) {
@@ -345,6 +355,25 @@
           }
         }
         if (g.id === "02-bepi" && g.azione === 3 && g.t >= 12 && g.t < 36 && !g.preso) g.vx = 22 * g.verso;
+        // Scatto: 14 tick. In avanti si puo' attaccare dopo 4, indietro solo alla fine; i primi 5 indietro non si e' colpibili.
+        if (g.corsa) {
+          if (g.azione < 0 && !g.y && !g.vy && !g.scatto && !(c & 136) && g.difesa < 2 && !g.slow && !g.nodo && !g.rete) {
+            g.scatto = 14;
+            g.scattoD = Math.sign(g.corsa);
+            g.corsa = 0;
+            if (g.scattoD !== g.verso) g.inv = Math.max(g.inv, 5);
+            s.suoni.push("scatto");
+          } else g.corsa -= Math.sign(g.corsa);
+        }
+        if (g.scatto) {
+          if (g.azione >= 0 || g.y || g.vy || c & 136) g.scatto = 0;
+          else {
+            const avanti = g.scattoD === g.verso;
+            g.vx = g.scattoD * (avanti ? (g.scatto > 9 ? 27 : g.scatto > 4 ? 19 : 10) : g.scatto > 9 ? 24 : g.scatto > 4 ? 15 : 6);
+            g.difesa = 0;
+            g.scatto--;
+          }
+        }
         const step = mosse[g.id][g.azione];
         if (
           step &&
@@ -517,6 +546,7 @@
           b.t = 0;
           b.difesa = 0;
           b.basso = false;
+          b.scatto = b.corsa = 0;
           if (h.k === 2 && (h.origine || a.id) === NET) b.rete = m.stop;
           if (h.k >= 2 && !h.origine) {
             N.impact(a, b, h.k, m);
@@ -573,7 +603,7 @@
           g.y = g.vy = g.rete = g.nodo = g.azione = g.t = g.difesa = g.colpito = 0;
           g.azione = -1;
           g.basso = false;
-          g.piega = g.guardia = g.andatura = g.pose = g.vx = g.vy = g.atterra = 0;
+          g.piega = g.guardia = g.andatura = g.pose = g.vx = g.vy = g.atterra = g.scatto = 0;
         });
       }
     }

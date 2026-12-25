@@ -157,7 +157,8 @@
     if (i === 43) N.accessori(c, g, b, s, n);
     fig(c, s, g, n);
     if (i !== 43) N.accessori(c, g, b, s, n);
-    if (g.slow) {
+    if (N.addosso) N.addosso(c, g, b, s);
+    else if (g.slow) {
       c.fillStyle = "#9cedffaf";
       for (let j = 0; j < 8; j++)
         c.fillRect(g.x + 118 * Math.sin(j * 4 + s.tick * 0.07), 882 - j * 12, 12, 12);
@@ -185,6 +186,8 @@
     if (s.fase === "chiudi")
       label(320, "P" + (s.win + 1) + "   •   PREMI SPECIALE   " + Math.ceil(s.attesa / 60), 810, "#ffda63");
     if (s.fase === "gioia") {
+      c.save();
+      if (N.regia) N.regia.inquadra(c);
       let g = s.giocatori[s.win],
         v = s.giocatori[1 - s.win],
         d = N.dati[g.id],
@@ -271,6 +274,7 @@
           N.sparo(c, i > 1 ? d : Object.assign({}, d, { key: i ? "rock" : "fish" }), t, j, false);
           c.restore();
         }
+      c.restore();
       label(275, N.luoghi[i][2].toUpperCase(), 830, d.col);
     }
     c.restore();

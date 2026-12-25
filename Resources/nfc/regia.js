@@ -1,0 +1,997 @@
+/* Regia: telecamera, luci, ombre, impatti, scie, barre e scritte.
+   Solo disegno: legge lo stato della partita e non lo tocca mai, quindi non pesa sulla sincronia fra i Mac.
+   La memoria visiva (M) serve solo ad ammorbidire i movimenti e avanza coi tick, non col tempo reale. */
+(function (N) {
+  "use strict";
+  const PI = Math.PI;
+  const clamp = (x, a, b) => Math.max(a === undefined ? 0 : a, Math.min(b === undefined ? 1 : b, x));
+  const dolce = (x) => x * x * (3 - 2 * x);
+  const uscita = (x) => 1 - Math.pow(1 - clamp(x), 3);
+  const caso = (n) => {
+    const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  const R = (N.regia = { dettaglio: 3, scena: null }); // 3 anche la scheda video (schermo.js), 2 tutto il resto, 1 senza luci sui personaggi, 0 essenziale
+  // [colore della luce, colore del suolo, luminosita'] di ogni arena, misurati sulle immagini
+  const luci = {
+    "00-palestra":["66371e","8f3f16",0.3],
+    "01-restera":["865835","955c30",0.42],
+    "02-notte":["3d3c45","6b4844",0.25],
+    "03-tempesta":["524a60","664a4b",0.33],
+    "c0":["92655b","8e5546",0.48],
+    "c1":["7f616d","a96e60",0.44],
+    "c10":["946259","8f5a55",0.48],
+    "c11":["956752","8a534f",0.48],
+    "c12":["7c5245","b26c56",0.4],
+    "c13":["5e285a","7f327b",0.27],
+    "c14":["85625c","974d36",0.45],
+    "c15":["7e606f","8f5a47",0.44],
+    "c16":["825b3c","8e4c2d",0.42],
+    "c17":["877e7f","b05e31",0.51],
+    "c18":["885e40","af765e",0.44],
+    "c19":["993550","c2576d",0.41],
+    "c2":["7b3e2e","804742",0.35],
+    "c20":["826b50","a37670",0.45],
+    "c21":["845949","a8776e",0.42],
+    "c22":["7e5e47","88615e",0.42],
+    "c23":["987069","9d6a68",0.51],
+    "c24":["543854","663b4a",0.28],
+    "c25":["834954","965045",0.4],
+    "c26":["987559","915f50",0.52],
+    "c27":["816252","ae7d69",0.44],
+    "c28":["83463f","88432c",0.39],
+    "c29":["7f554e","8b5852",0.41],
+    "c3":["65331c","975641",0.29],
+    "c30":["5c4a55","955f47",0.33],
+    "c31":["72896b","a27867",0.51],
+    "c32":["63566e","764c52",0.38],
+    "c33":["6c4d50","a16e77",0.36],
+    "c34":["756a5a","956e63",0.43],
+    "c35":["885f4e","834a35",0.45],
+    "c36":["6b4f60","3c3919",0.37],
+    "c37":["473e50","584659",0.28],
+    "c38":["835141","724a52",0.41],
+    "c39":["8b7773","85543f",0.5],
+    "c4":["5b403f","764c43",0.3],
+    "c40":["a25546","cf646a",0.47],
+    "c41":["91735a","a57672",0.5],
+    "c42":["78422b","96584a",0.35],
+    "c43":["46375e","4d3958",0.28],
+    "c44":["807475","67640b",0.48],
+    "c45":["79574f","94483f",0.4],
+    "c46":["9b4630","9b524e",0.43],
+    "c47":["785945","a2613f",0.4],
+    "c5":["855c52","9a604e",0.44],
+    "c6":["774d3e","935c52",0.38],
+    "c7":["795f57","915a41",0.42],
+    "c8":["906240","9e634d",0.46],
+    "c9":["582721","743a2c",0.24],
+    "tv0":["724837","674b4d",0.36],
+    "tv1":["5c3629","543535",0.28],
+    "tv2":["755a51","724c4e",0.4],
+    "tv3":["563847","5f3540",0.28],
+    "tv4":["865e5c","64444a",0.44],
+    "tv5":["693e27","654649",0.32]
+  };
+  const lucidi = ["00-palestra", "c2", "c13", "c15", "c19", "c24", "c25", "c29", "c30", "c37", "c40", "c43", "c46", "03-tempesta"];
+  let M = null,
+    tela = null;
+
+  // ------------------------------------------------------------------ sprite sfumati, preparati una volta sola
+  const sprite = {};
+  function alone(colore) {
+    if (sprite[colore]) return sprite[colore];
+    const a = document.createElement("canvas");
+    a.width = a.height = 128;
+    const c = a.getContext("2d"),
+      g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, "rgba(" + colore + ",1)");
+    g.addColorStop(0.35, "rgba(" + colore + ",.55)");
+    g.addColorStop(1, "rgba(" + colore + ",0)");
+    c.fillStyle = g;
+    c.fillRect(0, 0, 128, 128);
+    return (sprite[colore] = a);
+  }
+  function macchia(c, colore, x, y, w, h, alfa) {
+    if (alfa <= 0.01) return;
+    c.globalAlpha = Math.min(1, alfa);
+    c.drawImage(alone(colore), x - w / 2, y - h / 2, w, h);
+  }
+  let bordo = null;
+  function vignetta(c, z, ox, oy) {
+    const w = Math.max(1, Math.round(1920 * z)),
+      h = Math.max(1, Math.round(1080 * z));
+    if (!bordo || bordo.width !== w || bordo.height !== h) {
+      bordo = document.createElement("canvas");
+      bordo.width = w;
+      bordo.height = h;
+      const b = bordo.getContext("2d");
+      b.scale(w / 480, h / 270);
+      let g = b.createRadialGradient(240, 140, 120, 240, 140, 300);
+      g.addColorStop(0, "rgba(8,4,20,0)");
+      g.addColorStop(1, "rgba(8,4,20,.5)");
+      b.fillStyle = g;
+      b.fillRect(0, 0, 480, 270);
+      g = b.createLinearGradient(0, 0, 0, 60);
+      g.addColorStop(0, "rgba(8,4,20,.5)");
+      g.addColorStop(1, "rgba(8,4,20,0)");
+      b.fillStyle = g;
+      b.fillRect(0, 0, 480, 60);
+    }
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.drawImage(bordo, Math.round(ox), Math.round(oy));
+    c.restore();
+  }
+
+  // ------------------------------------------------------------------ memoria visiva
+  function nuova(s) {
+    return {
+      seme: s.seme, tick: s.tick, fase: s.fase, inizio: s.tick, round: s.round.length,
+      cam: { x: 960, y: 540, z: 1, urto: 0 },
+      g: s.giocatori.map((g) => ({ x: g.x, y: g.y, vy: 0, off: 0, vita: g.vita, ferma: 0, combo: 0, scatto: 0, quando: -99, scia: [], colpito: 0, speciale: null, piatto: 0 })),
+      effetti: {}, polvere: [], eventi: [], onde: []
+    };
+  }
+  function sbuffo(x, verso, quanti, forza) {
+    M.polvere.push({ x, verso, quanti, forza, nato: M.tick });
+    if (M.polvere.length > 14) M.polvere.shift();
+  }
+  function aggiorna(s) {
+    if (!M || M.seme !== s.seme || s.tick < M.tick || s.tick - M.tick > 120 || M.round > s.round.length) M = nuova(s);
+    if (M.fase !== s.fase) {
+      if (s.fase === "round") {
+        const cam = M.cam;
+        M = nuova(s);
+        M.cam = cam;
+      }
+      M.fase = s.fase;
+      M.inizio = s.tick;
+    }
+    M.round = s.round.length;
+    const n = Math.min(12, s.tick - M.tick);
+    if (!n) return;
+    M.tick = s.tick;
+    // spinte: chi viene colpito scivola indietro invece di comparire piu' in la'
+    s.giocatori.forEach((g, i) => {
+      const m = M.g[i],
+        salto = g.x - m.x;
+      if (!s.lancio && (g.colpito || g.difesa > 1 || g.stordito || g.inv) && Math.abs(salto) > 13 * n && Math.abs(salto) < 420) {
+        m.off = clamp(m.off - salto, -190, 190);
+        if (!g.y && Math.abs(salto) > 30) sbuffo(g.x - salto, -Math.sign(salto), 5, 0.8);
+      }
+      if (s.gelo < 1) m.off *= Math.pow(0.76, n);
+      if (s.lancio || Math.abs(m.off) < 0.6) m.off = 0;
+      if (g.vy > 20 && m.vy <= 0 && g.y < 90) sbuffo(g.x, 0, 6, 0.8);
+      if (g.scatto && !m.scatto) sbuffo(g.x, -g.scattoD, 7, 1);
+      // mosse speciali andate a segno: da qui parte la scena d'impatto
+      if (g.azione >= 2) m.speciale = { k: g.azione, tick: s.tick };
+      if (g.colpito > m.colpito && g.colpito > 9 && !s.lancio) {
+        const a = M.g[1 - i],
+          att = s.giocatori[1 - i],
+          sp = a.speciale;
+        if (sp && s.tick - sp.tick < 150 && (att.azione >= 2 || att.azione < 0 || s.proiettili.length || s.tick - sp.tick < 70) && !(att.azione >= 0 && att.azione < 2)) {
+          const ult = M.eventi[M.eventi.length - 1],
+            stesso = ult && ult.id === att.id && ult.k === sp.k && s.tick - ult.nato < 60;
+          if (!stesso) {
+            M.eventi.push({ id: att.id, k: sp.k, vittima: i, x: g.x, dir: att.x <= g.x ? 1 : -1, nato: s.tick, seme: (s.tick * 7) % 997 });
+            if (M.eventi.length > 3) M.eventi.shift();
+          }
+        }
+      }
+      m.colpito = g.colpito;
+      const ev = M.eventi[M.eventi.length - 1];
+      if (ev && ev.vittima === i && ev.k === 4) {
+        // sotto un copertone, una campana o una trave ci si schiaccia come nei cartoni, poi si torna su a molla
+        const nome = N.spettacolo.dati[ev.id][4][2],
+          q = s.tick - ev.nato - (nome === "gru" ? 11 : nome === "rotola" ? 15 : 7);
+        m.piatto = ["schianto", "rotola", "gru", "campanone", "timbro", "sommerge", "stampa"].includes(nome) && q > 0 && q < 40 ? (q < 14 ? Math.min(1, q / 2) : Math.exp(-(q - 14) * 0.22) * Math.cos((q - 14) * 0.55)) : 0;
+      } else m.piatto = 0;
+      m.scatto = g.scatto || 0;
+      m.vy = g.vy;
+      m.x = g.x;
+      // barra della vita: la parte persa resta rossa un attimo, poi scende
+      if (g.vita >= m.vita) m.vita = g.vita;
+      else if (g.colpito > 8 || g.stordito > 6) m.ferma = 22;
+      else if (m.ferma > 0) m.ferma -= n;
+      else m.vita = Math.max(g.vita, m.vita - 9 * n);
+      if (g.combo !== m.combo) {
+        if (g.combo > m.combo) m.quando = s.tick;
+        m.combo = g.combo;
+      }
+      // scia dei movimenti veloci
+      const svelto = g.scatto > 3 || (g.azione >= 2 && Math.abs(g.vx) > 15) || (g.azione === 4 && g.t < 30);
+      if (svelto) {
+        m.scia.unshift(g.x);
+        m.scia.length = Math.min(7, m.scia.length);
+      } else if (m.scia.length) m.scia.length = Math.max(0, m.scia.length - 2 * n);
+    });
+    // telecamera
+    const a = s.giocatori[0],
+      b = s.giocatori[1],
+      cam = M.cam,
+      d = Math.abs(a.x - b.x);
+    let z = 1.17 - 0.17 * dolce(clamp((d - 430) / 760)),
+      x = (a.x + b.x) / 2,
+      passo = 0.07,
+      alto = Math.max(a.y, b.y);
+    const re = s.giocatori.find((g) => g.azione === 4 && g.t < 26),
+      ult = s.round[s.round.length - 1],
+      eta = s.tick - M.inizio;
+    if (s.fase === "round") {
+      z = 1 + 0.1 * dolce(clamp((s.attesa - 20) / 60));
+      if (s.attesa > 80) cam.z = 1.24;
+    } else if (s.fase === "lotta" && re) {
+      z = 1.36;
+      x = re.x + re.verso * 170;
+      passo = 0.17;
+    } else if (s.lancio) {
+      z = 1.2;
+      x = a.x * 0.5 + b.x * 0.5;
+      passo = 0.12;
+      alto *= 0.5;
+    } else if (s.fase === "esito" && ult && ult.ko && ult.vincitore) {
+      const w = s.giocatori[ult.vincitore - 1],
+        v = s.giocatori[2 - ult.vincitore];
+      z = eta < 46 ? 1.34 : 1.24;
+      x = eta < 46 ? v.x * 0.7 + w.x * 0.3 : w.x * 0.75 + v.x * 0.25;
+      passo = eta < 46 ? 0.2 : 0.06;
+    } else if (s.fase === "chiudi" || s.fase === "gioia") z = 1.08;
+    else if (s.fase === "fine") z = 1.12;
+    const k = 1 - Math.pow(1 - passo, n);
+    cam.z += (z - cam.z) * k;
+    cam.x += (x - cam.x) * (1 - Math.pow(1 - Math.max(0.12, passo), n));
+    cam.alto = (cam.alto || 0) + (alto - (cam.alto || 0)) * (1 - Math.pow(0.86, n));
+    cam.urto *= Math.pow(0.7, n);
+    // impatti nuovi: si ricordano forza e scarto, per disegnarli dove il colpo e' arrivato davvero
+    s.effetti.forEach((e) => {
+      const k2 = e.tipo + e.x + "," + e.y,
+        gia = M.effetti[k2];
+      if (gia && s.tick - gia.visto < 6) {
+        gia.visto = s.tick;
+        return;
+      }
+      const c1 = s.giocatori[0].colpito + s.giocatori[0].difesa > s.giocatori[1].colpito + s.giocatori[1].difesa ? 0 : 1,
+        forza = s.scossa >= 11 || s.gelo >= 8 ? 2 : s.giocatori[1 - c1].azione === 1 ? 1 : 0;
+      M.effetti[k2] = { off: e.tipo === "polvere" ? 0 : M.g[c1].off, forza, visto: s.tick };
+      if (e.tipo === "colpo") cam.urto = Math.max(cam.urto, [0.014, 0.026, 0.06][forza]);
+    });
+    Object.keys(M.effetti).forEach((q) => {
+      if (s.tick - M.effetti[q].visto > 30) delete M.effetti[q];
+    });
+    M.polvere = M.polvere.filter((p) => s.tick - p.nato < 26);
+  }
+  const dato = (e) => M.effetti[e.tipo + e.x + "," + e.y] || { off: 0, forza: 0 };
+
+  // Applica la telecamera al contesto: serve anche alle scene finali disegnate dopo.
+  R.vista = () => {
+    if (R.dettaglio < 1) return { z: 1, x: 960, y: 540 };
+    const cam = M ? M.cam : { x: 960, z: 1, urto: 0, alto: 0 },
+      z = Math.max(1, cam.z + cam.urto);
+    const mx = 960 / z,
+      my = 540 / z;
+    return { z, x: clamp(cam.x, mx, 1920 - mx), y: clamp(1080 - my - (cam.alto || 0) * 0.32, my, 1080 - my) };
+  };
+  R.inquadra = (c) => {
+    const v = R.vista();
+    c.translate(960, 540);
+    c.scale(v.z, v.z);
+    c.translate(-v.x, -v.y);
+  };
+
+  // ------------------------------------------------------------------ ombre, personaggi, luci
+  function ombra(c, x, y) {
+    // ellissi sovrapposte: sfumatura morbida senza immagini da ingrandire
+    const q = clamp(1 - y / 620, 0.35, 1);
+    c.fillStyle = "#0c0612";
+    [[196, 27, 0.13], [172, 22, 0.15], [146, 17, 0.17], [118, 12, 0.2], [88, 8, 0.22]].forEach(([a, b, alfa]) => {
+      c.globalAlpha = alfa * q;
+      c.beginPath();
+      c.ellipse(x, N.terra + 3, a * q, b * q, 0, 0, PI * 2);
+      c.fill();
+    });
+    c.globalAlpha = 1;
+  }
+  function attore(c, s, n) {
+    const g0 = s.giocatori[n],
+      m = M.g[n],
+      lancio = s.lancio;
+    let x = g0.x + m.off;
+    if (s.gelo && g0.colpito > 8 && s.fase === "lotta") x += (s.tick % 2 ? 7 : -7);
+    const g = Object.assign({}, g0, { x, senzaOmbra: true });
+    const ult = s.round[s.round.length - 1];
+    if (s.fase === "esito" && ult && ult.vincitore === n + 1 && s.attesa < 78 && N.spettacolo) return N.spettacolo.balla(c, s, n, g0.x, s.tick - M.inizio, 1);
+    if (m.piatto) {
+      c.save();
+      c.translate(x, N.terra);
+      c.scale(1 + 0.5 * m.piatto, 1 - 0.72 * m.piatto);
+      c.translate(-x, -N.terra);
+      N.figura(c, s, g, n);
+      c.restore();
+      return;
+    }
+    if (g0.scatto && g0.scattoD) {
+      // scatto: busto in avanti e passo lungo
+      const u = Math.sin(PI * clamp((14 - g0.scatto) / 14));
+      g.andatura = 6;
+      g.passoDir = g0.scattoD * g0.verso;
+      c.save();
+      c.translate(x, N.terra - 20);
+      c.rotate(0.13 * u * g0.scattoD);
+      c.translate(-x, 20 - N.terra);
+      N.figura(c, s, g, n);
+      c.restore();
+      return;
+    }
+    const rialzo = s.fase === "lotta" && g0.rialzo;
+    if (!lancio && !g0.tenta && !rialzo) return N.figura(c, s, g, n);
+    const preso = lancio && n !== lancio.i;
+    const u = lancio ? Math.max(0, lancio.t - 10) / 24 : 0;
+    const piega = rialzo ? dolce(Math.min(1, rialzo / 17)) : 0;
+    const rotazione = preso
+      ? -lancio.verso * 1.5 * PI * dolce(u)
+      : rialzo
+        ? (-g.latoCaduta * PI * piega) / 2
+        : g.verso * (g.tenta ? 0.045 * (6 - g.tenta) : 0.16 - Math.sin(PI * u) * 0.46);
+    if (preso) g.verso = -lancio.verso;
+    if (rialzo && rialzo > 3) g.verso = g.latoCaduta;
+    if (preso || rialzo) {
+      g.piega = Math.round(preso ? 5 * Math.sin(PI * u) : 4 * piega);
+      g.colpito = 0;
+    }
+    c.save();
+    const centro = preso || rialzo ? 210 : 20,
+      y = N.terra - g.y - centro,
+      discesa = preso ? dolce(Math.max(0, (u - 0.8) * 5)) : piega;
+    c.translate(x, y + discesa * 28);
+    c.rotate(rotazione);
+    if (rialzo && g.latoCaduta !== g0.verso && rialzo <= 6) c.scale(0.55 + (0.45 * Math.abs(rialzo - 3)) / 3, 1);
+    if (lancio && !preso && lancio.dir !== lancio.verso) c.scale(0.62 + 0.38 * Math.min(1, Math.abs(lancio.t - 22) / 4), 1);
+    c.translate(-x, -y);
+    N.figura(c, s, g, n);
+    c.restore();
+  }
+  function attori(c, s, matrice) {
+    const lancio = s.lancio,
+      l = luci[s.scena];
+    const fronte = lancio ? (lancio.t < 20 ? lancio.i : 1 - lancio.i) : s.giocatori[1].tenta ? 1 : s.giocatori[0].tenta ? 0 : s.giocatori[0].azione >= 0 || s.giocatori[0].y ? 0 : 1;
+    const balla = s.fase === "esito" && s.attesa < 78 && s.round.length ? s.round[s.round.length - 1].vincitore - 1 : -1;
+    s.giocatori.forEach((g, n) => n !== balla && ombra(c, g.x + M.g[n].off, g.y));
+    c.globalAlpha = 1;
+    if (R.dettaglio > 1)
+      s.giocatori.forEach((g, n) => {
+        const h = M.g[n].scia;
+        for (let j = h.length - 1; j > 0; j -= 3) {
+          c.save();
+          c.globalAlpha = 0.2 - 0.022 * j;
+          N.figura(c, s, Object.assign({}, g, { x: h[j], senzaOmbra: true }), n);
+          c.restore();
+        }
+      });
+    if (R.dettaglio < 2 || !l) {
+      attore(c, s, 1 - fronte);
+      attore(c, s, fronte);
+      return;
+    }
+    // i due lottatori vanno su un livello loro, cosi' prendono la luce dell'arena senza toccare lo sfondo
+    const cv = c.canvas;
+    if (!tela) tela = document.createElement("canvas");
+    if (tela.width !== cv.width || tela.height !== cv.height) {
+      tela.width = cv.width;
+      tela.height = cv.height;
+    }
+    const t = tela.getContext("2d");
+    t.setTransform(1, 0, 0, 1, 0, 0);
+    t.clearRect(0, 0, tela.width, tela.height);
+    [1 - fronte, fronte].forEach((n) => {
+      t.setTransform(matrice[0], 0, 0, matrice[0], matrice[1], matrice[2]);
+      const g = s.giocatori[n];
+      attore(t, s, n);
+      // lampo sul corpo di chi e' appena stato colpito
+      if (n !== fronte && g.colpito > 9 && s.fase === "lotta" && (s.gelo > 2 || g.colpito > 10)) {
+        t.save();
+        t.globalCompositeOperation = "source-atop";
+        t.fillStyle = s.gelo > 3 ? "rgba(255,246,220,.42)" : "rgba(255,170,90,.2)";
+        t.fillRect(-300, -300, 2600, 1700);
+        t.restore();
+      }
+    });
+    t.setTransform(matrice[0], 0, 0, matrice[0], matrice[1], matrice[2]);
+    t.globalCompositeOperation = "source-atop";
+    const buio = clamp(0.62 - l[2]),
+      g1 = t.createLinearGradient(0, 380, 0, 930);
+    g1.addColorStop(0, "#" + l[0] + esa(0.1 + buio * 0.35));
+    g1.addColorStop(0.55, "#" + l[0] + esa(0.05 + buio * 0.3));
+    g1.addColorStop(0.86, "#" + l[1] + esa(0.16 + buio * 0.35));
+    g1.addColorStop(1, "#1c1020" + esa(0.3));
+    t.fillStyle = g1;
+    t.fillRect(-300, -300, 2600, 1700);
+    t.globalCompositeOperation = "source-over";
+    if (R.dettaglio > 1 && lucidi.includes(s.scena)) {
+      // riflesso leggero sui pavimenti lucidi
+      const riga = matrice[0] * (N.terra + 2) + matrice[2];
+      c.save();
+      c.beginPath();
+      c.rect(-300, N.terra + 2, 2600, 200);
+      c.clip();
+      c.globalAlpha = 0.13;
+      c.setTransform(1, 0, 0, -1, 0, 2 * riga);
+      c.drawImage(tela, 0, 0);
+      c.restore();
+    }
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.drawImage(tela, 0, 0);
+    c.restore();
+  }
+  function esa(a) {
+    const v = Math.round(clamp(a) * 255).toString(16);
+    return v.length < 2 ? "0" + v : v;
+  }
+
+  // ------------------------------------------------------------------ impatti e polvere
+  function stella(c, r, r2, punte) {
+    c.beginPath();
+    for (let j = 0; j < punte * 2; j++) {
+      const q = j % 2 ? r2 : r * (0.72 + 0.28 * ((j / 2) % 2)),
+        a = (PI * j) / punte;
+      c.lineTo(q * Math.cos(a), q * Math.sin(a));
+    }
+    c.closePath();
+  }
+  function scintille(c, seme, quante, u, verso, forza, colori) {
+    c.lineCap = "round";
+    for (let j = 0; j < quante; j++) {
+      const r1 = caso(seme + j * 7.3),
+        r2 = caso(seme + j * 3.1 + 50);
+      const a = (r1 - 0.5) * 2.7 + (verso > 0 ? 0 : PI),
+        v = (150 + 260 * r2) * (1 + 0.35 * forza),
+        e = uscita(u * 1.1),
+        x = Math.cos(a) * v * e,
+        y = Math.sin(a) * v * e * 0.8 + 190 * u * u,
+        l = (0.2 + 0.3 * r2) * (1 - u) * v * 0.5;
+      c.globalAlpha = clamp((1 - u) * 1.5);
+      c.strokeStyle = colori[j % colori.length];
+      c.lineWidth = (3 + 5 * r2) * (1 - u * 0.7);
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x - Math.cos(a) * l, y - Math.sin(a) * l * 0.8 - 26 * u);
+      c.stroke();
+    }
+  }
+  function impatti(c, s) {
+    c.save();
+    M.polvere.forEach((p) => {
+      const u = clamp((M.tick - p.nato) / 26),
+        e = uscita(u);
+      for (let j = 0; j < p.quanti; j++) {
+        const v = p.verso || (j % 2 ? 1 : -1),
+          r = caso(p.nato + j * 5.7);
+        macchia(c, "226,202,170", p.x + v * (22 + e * (50 + 120 * r) * p.forza), N.terra - 8 - e * (18 + 40 * caso(j + p.nato)), (46 + 90 * e) * p.forza, (34 + 62 * e) * p.forza, 0.34 * (1 - u));
+      }
+    });
+    c.globalAlpha = 1;
+    s.effetti.forEach((e) => {
+      const u = clamp(e.eta / e.vita),
+        d = dato(e),
+        seme = (e.x * 13 + e.y) % 977,
+        f = d.forza,
+        q = uscita(u);
+      c.save();
+      c.translate(e.x + d.off, N.terra - e.y);
+      if (e.tipo === "polvere") {
+        for (let j = 0; j < 10; j++) {
+          const v = j % 2 ? 1 : -1;
+          macchia(c, "226,202,170", v * (30 + q * (70 + 150 * caso(j + seme))), -10 - q * (14 + 34 * caso(j * 3 + seme)), 60 + 110 * q, 40 + 70 * q, 0.36 * (1 - u));
+        }
+      } else if (e.tipo === "blocco") {
+        c.globalCompositeOperation = "lighter";
+        macchia(c, "70,190,255", 0, 0, 260 + 90 * q, 260 + 90 * q, 0.75 * (1 - u));
+        c.globalAlpha = 1 - u;
+        c.strokeStyle = "#c9f6ff";
+        const lato = e.verso > 0 ? 0 : PI;
+        for (let j = 0; j < 2; j++) {
+          c.lineWidth = (13 - 7 * j) * (1 - u) + 1;
+          c.beginPath();
+          c.arc(-60 * (e.verso || 1), 0, 92 + 46 * j + 40 * q, lato - 1.05 + 0.2 * j, lato + 1.05 - 0.2 * j);
+          c.stroke();
+        }
+        scintille(c, seme, 7, u, -(e.verso || 1), 0, ["#ffffff", "#8feaff"]);
+      } else {
+        c.globalCompositeOperation = "lighter";
+        macchia(c, "255,140,40", 0, 0, (330 + 150 * f) * (0.6 + 0.5 * q), (330 + 150 * f) * (0.6 + 0.5 * q), 0.95 * (1 - u) * (1 - u));
+        // onda d'urto
+        c.globalAlpha = Math.pow(1 - u, 2.4) * (f > 1 ? 0.6 : 0.9);
+        c.strokeStyle = f > 1 ? "#ffe9b0" : "#ffcf86";
+        c.lineWidth = (12 + 3 * f) * (1 - u) + 1;
+        c.beginPath();
+        c.ellipse(0, 0, (54 + 26 * f + (130 + 26 * f) * q) * 0.82, 54 + 26 * f + (130 + 26 * f) * q, 0, 0, PI * 2);
+        c.stroke();
+        c.globalCompositeOperation = "source-over";
+        if (u < 0.45) {
+          // nucleo del colpo: contorno scuro, arancio, bianco
+          const k = (1 - u / 0.45) * (0.75 + 0.25 * f);
+          c.save();
+          c.rotate(seme);
+          c.globalAlpha = 1;
+          c.fillStyle = "#2a0f12";
+          stella(c, 150 * k + 14, 46 * k + 8, 7);
+          c.fill();
+          c.fillStyle = "#ff9d2b";
+          stella(c, 150 * k, 44 * k, 7);
+          c.fill();
+          c.fillStyle = "#fffbe8";
+          stella(c, 96 * k, 30 * k, 7);
+          c.fill();
+          c.restore();
+        }
+        scintille(c, seme, 9 + 7 * f, u, e.verso || 1, f, ["#fff7d6", "#ffc34d", "#ff7a2a"]);
+      }
+      c.restore();
+    });
+    c.restore();
+  }
+  // Scia di un colpo: falce che segue la punta del piede (coordinate vere, gia' proporzionate).
+  R.falce = (c, raggio, angolo, ampiezza, alfa, colore) => {
+    if (alfa < 0.04 || ampiezza < 0.06) return;
+    c.save();
+    [[1, colore, 0.55, 46], [0.8, "#ffffff", 0.6, 17]].forEach(([k, col, a, spesso]) => {
+      c.globalAlpha = alfa * a;
+      c.fillStyle = col;
+      c.beginPath();
+      const n = 12;
+      for (let j = 0; j <= n; j++) {
+        const t = angolo + (ampiezza * k * j) / n;
+        c.lineTo((raggio + 9) * Math.cos(t), (raggio + 9) * Math.sin(t));
+      }
+      for (let j = n; j >= 0; j--) {
+        const t = angolo + (ampiezza * k * j) / n,
+          r = raggio + 9 - spesso * Math.pow(1 - j / n, 0.8);
+        c.lineTo(r * Math.cos(t), r * Math.sin(t));
+      }
+      c.fill();
+    });
+    c.restore();
+  };
+  // Scia di un pugno: strisce affusolate dietro la mano.
+  R.strisce = (c, x, y, lunga, alfa, colore) => {
+    if (alfa < 0.05) return;
+    c.save();
+    [[0, 15, 1, 0.5], [-17, 6, 0.74, 0.42], [16, 7, 0.82, 0.42]].forEach(([dy, h, k, a], j) => {
+      c.globalAlpha = alfa * a;
+      c.fillStyle = j ? "#ffffff" : colore;
+      c.beginPath();
+      c.moveTo(x - lunga * k, y + dy * 0.5);
+      c.quadraticCurveTo(x - lunga * 0.3, y + dy - h, x + 3, y + dy);
+      c.quadraticCurveTo(x - lunga * 0.3, y + dy + h, x - lunga * k, y + dy * 0.5);
+      c.fill();
+    });
+    c.restore();
+  };
+
+  // ------------------------------------------------------------------ scritte e barre
+  const CARATTERE = '"Arial Black","Impact",Arial,sans-serif';
+  function testo(c, str, x, y, size, colore, align, max, alfa) {
+    c.save();
+    if (alfa !== undefined) c.globalAlpha = alfa;
+    c.translate(x, y);
+    c.transform(1, 0, -0.14, 1, 0, 0);
+    c.font = "900 " + size + "px " + CARATTERE;
+    c.textAlign = align || "center";
+    c.textBaseline = "middle";
+    c.lineJoin = "round";
+    c.strokeStyle = "#0d0a18";
+    c.lineWidth = Math.max(5, size * 0.15);
+    c.strokeText(str, 0, size * 0.04, max || 1820);
+    c.fillStyle = colore;
+    c.fillText(str, 0, 0, max || 1820);
+    c.restore();
+  }
+  // Annuncio grande: entra di colpo, resta, esce. t in tick dall'inizio, durata totale.
+  function annuncio(c, str, t, durata, size, c1, c2, y) {
+    if (t < 0 || t > durata) return;
+    const e = clamp(t / 7),
+      esce = clamp((t - durata + 8) / 8),
+      k = 1 + 1.5 * Math.pow(1 - e, 2) + 0.03 * Math.sin(clamp((t - 7) / 9) * PI) + 0.5 * esce * esce,
+      a = clamp(e * 1.6) * (1 - esce);
+    y = y || 372;
+    c.save();
+    c.globalAlpha = 0.72 * a;
+    c.fillStyle = "#0d0a18";
+    const h = size * 0.62 * uscita(t / 9);
+    c.beginPath();
+    c.moveTo(0, y - h + 26);
+    c.lineTo(1920, y - h - 26);
+    c.lineTo(1920, y + h - 26);
+    c.lineTo(0, y + h + 26);
+    c.fill();
+    c.fillStyle = c2;
+    c.fillRect(0, 0, 0, 0);
+    c.beginPath();
+    c.moveTo(0, y + h + 26);
+    c.lineTo(1920, y + h - 26);
+    c.lineTo(1920, y + h - 18);
+    c.lineTo(0, y + h + 36);
+    c.moveTo(0, y - h + 26);
+    c.lineTo(1920, y - h - 26);
+    c.lineTo(1920, y - h - 34);
+    c.lineTo(0, y - h + 16);
+    c.fill();
+    c.translate(960, y);
+    c.rotate(-0.027);
+    c.scale(k, k);
+    c.transform(1, 0, -0.16, 1, 0, 0);
+    c.globalAlpha = a;
+    c.font = "900 " + size + "px " + CARATTERE;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.lineJoin = "round";
+    c.lineWidth = size * 0.2;
+    c.strokeStyle = "#0d0a18";
+    c.strokeText(str, 0, size * 0.05, 1640);
+    c.lineWidth = size * 0.07;
+    c.strokeStyle = "#ffffff";
+    c.strokeText(str, 0, 0, 1640);
+    const g = c.createLinearGradient(0, -size * 0.5, 0, size * 0.5);
+    g.addColorStop(0, "#fffbe0");
+    g.addColorStop(0.48, c1);
+    g.addColorStop(0.52, c2);
+    g.addColorStop(1, c1);
+    c.fillStyle = g;
+    c.fillText(str, 0, 0, 1640);
+    c.restore();
+  }
+  const forma = (c, x, y, w, h, k) => {
+    c.beginPath();
+    c.moveTo(x + k, y);
+    c.lineTo(x + w + k, y);
+    c.lineTo(x + w - k, y + h);
+    c.lineTo(x - k, y + h);
+    c.closePath();
+  };
+  function sfuma(c, y, h, a, b, d) {
+    const g = c.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, a);
+    g.addColorStop(0.45, b);
+    g.addColorStop(1, d);
+    return g;
+  }
+  function hud(c, s) {
+    s.giocatori.forEach((g, i) => {
+      const m = M.g[i],
+        d = N.dati[g.id],
+        col = i ? "#ff7850" : "#4fe6dc",
+        bassa = g.vita > 0 && g.vita <= 280,
+        batte = 0.5 + 0.5 * Math.sin(s.tick * 0.22),
+        scuoti = g.colpito > 5 && s.fase === "lotta" ? (s.tick % 2 ? 5 : -5) : 0;
+      c.save();
+      if (i) {
+        c.translate(1920, 0);
+        c.scale(-1, 1);
+      }
+      c.translate(scuoti, 0);
+      // barra della vita
+      forma(c, 176, 74, 672, 52, 9);
+      c.fillStyle = "#0d0a18";
+      c.fill();
+      c.lineWidth = 4;
+      c.strokeStyle = bassa ? "rgba(255,90,60," + (0.5 + 0.5 * batte) + ")" : "#f4e6c8";
+      c.stroke();
+      forma(c, 186, 82, 652, 36, 6);
+      c.fillStyle = "#3b1722";
+      c.fill();
+      c.save();
+      c.clip();
+      const w = (v) => (652 * v) / 1000 + 14,
+        x0 = 838 + 7;
+      c.fillStyle = "#e8322c";
+      c.fillRect(x0 - w(m.vita), 82, w(m.vita), 36);
+      c.fillStyle = bassa ? sfuma(c, 82, 36, "#ffb08a", "#ff5a30", "#b92516") : sfuma(c, 82, 36, "#fff6b8", "#ffd23c", "#e08a12");
+      if (g.vita > 0) c.fillRect(x0 - w(g.vita), 82, w(g.vita), 36);
+      c.fillStyle = "rgba(255,255,255,.28)";
+      if (g.vita > 0) c.fillRect(x0 - w(g.vita), 84, w(g.vita), 9);
+      c.fillStyle = "rgba(20,8,20,.28)";
+      for (let j = 1; j < 10; j++) c.fillRect(186 + 65.2 * j, 82, 3, 36);
+      c.restore();
+      // ritratto
+      c.beginPath();
+      c.arc(107, 108, 84, 0, PI * 2);
+      c.fillStyle = "#0d0a18";
+      c.fill();
+      c.save();
+      c.beginPath();
+      c.arc(107, 108, 75, 0, PI * 2);
+      c.fillStyle = i ? "#5a2a26" : "#174a52";
+      c.fill();
+      c.clip();
+      c.drawImage(N.immagini[g.id].parti[1], 28, 30, 166, 156);
+      if (g.colpito > 5) {
+        c.fillStyle = "rgba(255,60,40,.4)";
+        c.fillRect(20, 20, 180, 180);
+      }
+      c.restore();
+      c.beginPath();
+      c.arc(107, 108, 79, 0, PI * 2);
+      c.lineWidth = 8;
+      c.strokeStyle = col;
+      c.stroke();
+      // round vinti
+      for (let j = 0; j < 2; j++) {
+        c.save();
+        c.translate(822 - j * 44, 152);
+        c.rotate(PI / 4);
+        c.fillStyle = "#0d0a18";
+        c.fillRect(-15, -15, 30, 30);
+        c.fillStyle = s.punti[i] > j ? "#ffd437" : "#3a3550";
+        c.fillRect(-10, -10, 20, 20);
+        if (s.punti[i] > j) {
+          c.fillStyle = "#fff6c4";
+          c.fillRect(-10, -10, 20, 7);
+        }
+        c.restore();
+      }
+      // speciale: sette tacche, una per colpo a segno
+      const tacche = Math.round((g.super * 7) / 100),
+        pieno = g.super === 100;
+      forma(c, 52, 984, 520, 38, 6);
+      c.fillStyle = "#0d0a18";
+      c.fill();
+      if (pieno) {
+        c.lineWidth = 4;
+        c.strokeStyle = "rgba(255,240,140," + (0.45 + 0.55 * batte) + ")";
+        c.stroke();
+      }
+      for (let j = 0; j < 7; j++) {
+        forma(c, 60 + j * 72.6, 991, 67, 24, 4);
+        c.fillStyle = j < tacche ? (pieno ? (((s.tick >> 2) + j) % 7 === 0 ? "#ffffff" : "#ffdc4a") : col) : "#2c2940";
+        c.fill();
+        if (j < tacche) {
+          c.fillStyle = "rgba(255,255,255,.35)";
+          c.fillRect(62 + j * 72.6, 992, 62, 7);
+        }
+      }
+      c.restore();
+      const lato = i ? "right" : "left";
+      testo(c, d.nome.toUpperCase(), i ? 1730 : 190, 48, 40, "#fff8df", lato, 600);
+      testo(c, g.nome.toUpperCase(), i ? 1722 : 198, 152, 27, col, lato, 470);
+      if (!s.giocatori.some((q) => q.azione === 4 && q.t < 34)) testo(c, pieno ? "SPECIALE PRONTO!" : "SPECIALE", i ? 1866 : 54, 958, pieno ? 30 : 24, pieno ? (batte > 0.5 ? "#fff" : "#ffe05a") : "#d9cfe6", lato, 500);
+      if (g.combo > 1) {
+        const k = 1 + 0.8 * Math.pow(1 - clamp((s.tick - m.quando) / 8), 2);
+        c.save();
+        c.translate(i ? 1850 : 70, 262);
+        c.scale(k, k);
+        const largo = g.combo > 9 ? 158 : 90;
+        testo(c, String(g.combo), i ? -178 : 0, 0, 96, "#ffdf57", lato);
+        testo(c, "COLPI", i ? 0 : largo, 14, 42, "#fff6dc", lato);
+        c.restore();
+      }
+      if (g.azione >= 2 && g.azione < 4 && s.fase === "lotta")
+        testo(c, d.mosse[g.azione].nome.toUpperCase(), i ? 1864 : 56, 906, 38, "#fff5d0", lato, 720, clamp(g.t / 5));
+    });
+    // tempo
+    const sec = Math.ceil(s.tempo / 60),
+      stretto = s.modo !== "allenamento" && sec <= 10 && s.fase === "lotta";
+    c.beginPath();
+    c.moveTo(866, 0);
+    c.lineTo(1054, 0);
+    c.lineTo(1030, 146);
+    c.lineTo(960, 172);
+    c.lineTo(890, 146);
+    c.closePath();
+    c.fillStyle = "#0d0a18";
+    c.fill();
+    c.lineWidth = 5;
+    c.strokeStyle = stretto ? "#ff5537" : "#f4e6c8";
+    c.stroke();
+    const k = stretto ? 1 + 0.16 * (1 - (((s.tempo % 60) + 60) % 60) / 60 < 0.5 ? 1 : 0) : 1;
+    testo(c, s.modo === "allenamento" ? "∞" : String(sec), 958, 84, 88 * k, stretto ? "#ff7a5a" : "#fff8df");
+  }
+  function scritte(c, s) {
+    const eta = s.tick - M.inizio,
+      ult = s.round[s.round.length - 1];
+    if (s.fase === "round") {
+      const t = 85 - s.attesa;
+      annuncio(c, s.punti[0] === 1 && s.punti[1] === 1 ? "ROUND FINALE" : "ROUND " + (s.round.length + 1), t, 50, 176, "#ffe9b8", "#ffb93c");
+      annuncio(c, "COMBATTI!", t - 52, 60, 190, "#ffd23c", "#ff6a2a");
+    }
+    if (s.fase === "lotta" && s.tempo > 99 * 60 - 18 && s.modo !== "allenamento") annuncio(c, "COMBATTI!", 33 + (99 * 60 - s.tempo), 51, 190, "#ffd23c", "#ff6a2a");
+    if (s.fase === "esito" && ult) {
+      const ko = ult.ko;
+      if (eta < 5 && ko) {
+        c.save();
+        c.globalAlpha = 0.75 * (1 - eta / 5);
+        c.fillStyle = "#fff";
+        c.fillRect(0, 0, 1920, 1080);
+        c.restore();
+      }
+      annuncio(c, ko ? "K.O.!" : "TEMPO!", eta, 46, 230, "#ffe05a", "#ff4a26");
+      const perfetto = ult.vincitore && s.giocatori[ult.vincitore - 1].vita === 1000;
+      if (perfetto) annuncio(c, "PERFETTO!", eta - 48, 60, 150, "#eafff9", "#38d6c4", 330);
+      else if (ult.vincitore && eta > 50) testo(c, N.dati[s.giocatori[ult.vincitore - 1].id].nome.toUpperCase() + " VINCE IL ROUND", 960, 262, 62, "#ffe9a8", "center", 1500, clamp((eta - 50) / 8));
+    }
+    if (s.fase === "fine") {
+      M.finale = (M.finale || 0) + 1;
+      const eta = M.finale,
+        v = s.risultato.vincitore,
+        g = s.giocatori[(v || 1) - 1],
+        u = uscita(eta / 14);
+      c.save();
+      c.globalAlpha = (v ? 0.86 : 0.7) * clamp(u * 1.3);
+      c.fillStyle = "#0a0620";
+      c.fillRect(0, 0, 1920, 1080);
+      c.restore();
+      if (v && N.spettacolo) {
+        const px = 520;
+        c.save();
+        c.translate(0, 40);
+        N.spettacolo.palco(c, g.id, px, eta, -1, u);
+        N.spettacolo.balla(c, s, v - 1, px, eta, 1.16);
+        N.spettacolo.palco(c, g.id, px, eta, 1, u);
+        c.restore();
+      }
+      const lato = (1 - u) * 1100;
+      c.save();
+      c.translate(lato, 0);
+      if (v) {
+        c.beginPath();
+        c.moveTo(1010, 250);
+        c.lineTo(1960, 220);
+        c.lineTo(1960, 742);
+        c.lineTo(960, 772);
+        c.closePath();
+        c.fillStyle = "rgba(14,9,30,.88)";
+        c.fill();
+        c.lineWidth = 9;
+        c.strokeStyle = N.dati[g.id].col || "#ffbf39";
+        c.stroke();
+        testo(c, "VINCE", 1062, 318, 58, "#ffffff", "left", 700);
+        testo(c, N.dati[g.id].nome.toUpperCase(), 1050, 420, 104, "#ffd34a", "left", 820);
+        testo(c, g.nome.toUpperCase() + "   " + s.punti.join(" – "), 1040, 526, 50, v === 2 ? "#ff9a78" : "#6ff0e6", "left", 820);
+        testo(c, "“" + N.dati[g.id].frasi[s.seme % 2] + "”", 1030, 620, 42, "#fff4d8", "left", 830);
+        const perso = s.giocatori[2 - v];
+        c.beginPath();
+        c.arc(1110, 700, 0, 0, 7);
+        testo(c, "KO: " + N.dati[perso.id].nome.toUpperCase(), 1024, 700, 30, "#b9aecb", "left", 700);
+      } else {
+        testo(c, "PAREGGIO", 960, 408, 130, "#ffd34a", "center", 1400);
+        testo(c, "Nessun vincitore   " + s.punti.join(" – "), 960, 530, 52, "#ffffff", "center", 1180);
+      }
+      c.restore();
+    }
+    // promemoria dei comandi, solo all'inizio del primo round (li passa chi ospita il gioco)
+    if (N.comandi && !s.round.length && (s.fase === "round" || (s.fase === "lotta" && s.tempo > 95 * 60))) {
+      const a = s.fase === "round" ? clamp((85 - s.attesa) / 20) : clamp((s.tempo - 95 * 60) / 40);
+      c.save();
+      c.globalAlpha = a * 0.92;
+      let w = 0;
+      c.font = "bold 25px Arial,sans-serif";
+      const voci = N.comandi.map(([t, v]) => [t, v, c.measureText(t).width + 26, c.measureText(v).width]);
+      voci.forEach((q) => (w += q[2] + q[3] + 40));
+      let x = 960 - w / 2 + 15;
+      c.fillStyle = "rgba(13,10,24,.78)";
+      c.fillRect(x - 24, 1030, w + 18, 46);
+      c.textBaseline = "middle";
+      voci.forEach((q) => {
+        c.fillStyle = "#f4e6c8";
+        c.fillRect(x, 1037, q[2], 32);
+        c.fillStyle = "#1a1428";
+        c.textAlign = "center";
+        c.fillText(q[0], x + q[2] / 2, 1054);
+        c.fillStyle = "#fff";
+        c.textAlign = "left";
+        c.fillText(q[1], x + q[2] + 10, 1054);
+        x += q[2] + q[3] + 40;
+      });
+      c.restore();
+    }
+  }
+
+  // ------------------------------------------------------------------ il fotogramma
+  R.disegna = function (canvas, s) {
+    const c = canvas.getContext("2d"),
+      z = Math.min(canvas.width / 1920, canvas.height / 1080),
+      ox = (canvas.width - 1920 * z) / 2,
+      oy = (canvas.height - 1080 * z) / 2;
+    aggiorna(s);
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = "#000";
+    c.fillRect(0, 0, canvas.width, canvas.height);
+    c.setTransform(z, 0, 0, z, ox, oy);
+    c.beginPath();
+    c.rect(0, 0, 1920, 1080);
+    c.clip();
+    c.save();
+    const v = R.vista(),
+      sx = s.scossa ? Math.sin(s.tick * 2.3) * s.scossa * 0.9 : 0,
+      sy = s.scossa ? Math.cos(s.tick * 3.7) * s.scossa * 0.6 : 0,
+      tx = 960 - v.x * v.z + sx,
+      ty = 540 - v.y * v.z + sy;
+    c.translate(tx, ty);
+    c.scale(v.z, v.z);
+    // quello che serve all'ultimo passaggio sulla scheda video, in coordinate dello schermo 1920x1080
+    const chi = s.fase === "lotta" && s.giocatori.find((g) => g.azione === 4 && g.t < 40);
+    R.scena = {
+      z, ox, oy, sx: chi ? tx + v.z * chi.x : 960, sy: ty + v.z * 640, scossa: s.scossa ? Math.min(3.2, s.scossa * 0.24) : 0,
+      sup: chi ? clamp(chi.t / 5) * clamp((40 - chi.t) / 8) * (M.eventi.length ? clamp(1 - (s.tick - M.eventi[M.eventi.length - 1].nato) / 4) : 1) : 0,
+      onde: M.onde.map((q) => ({ x: tx + v.z * q.x, y: ty + v.z * q.y, eta: s.tick - q.nato, forza: q.forza, col: q.col }))
+    };
+    N.fondale(c, s, N.immagini);
+    // lo sfondo arretra di mezzo tono: i personaggi si staccano
+    c.fillStyle = "rgba(14,8,34,.13)";
+    c.fillRect(-40, -40, 2000, 1160);
+    const cine = s.fase === "lotta" && s.giocatori.find((g) => g.azione === 4 && g.t < 34);
+    if (cine) {
+      const col = N.dati[cine.id].col || "#ffbf39",
+        a = Math.min(1, (34 - cine.t) / 10) * clamp(cine.t / 3);
+      c.save();
+      c.globalAlpha = a;
+      c.fillStyle = "#0d0622b8";
+      c.fillRect(-40, -40, 2000, 1160);
+      c.translate(cine.x, 675 - cine.y);
+      c.globalCompositeOperation = "lighter";
+      macchia(c, "255,190,90", 0, 0, 1100, 900, 0.4 * a);
+      c.globalAlpha = a * 0.6;
+      c.fillStyle = col;
+      for (let i = 0; i < 26; i++) {
+        c.save();
+        c.rotate(i * 2.4 + caso(i + (s.tick >> 1)) * 0.2);
+        const r = 250 + 260 * caso(i * 3 + (s.tick >> 1));
+        c.beginPath();
+        c.moveTo(r, 0);
+        c.lineTo(1900, -11);
+        c.lineTo(1900, 13);
+        c.fill();
+        c.restore();
+      }
+      c.restore();
+    }
+    const sp = N.spettacolo,
+      ult = s.round[s.round.length - 1],
+      festa = s.fase === "esito" && ult && ult.vincitore && s.attesa < 88 ? clamp((88 - s.attesa) / 14) : 0;
+    if (sp && festa) {
+      c.save();
+      c.globalAlpha = 0.55 * festa;
+      c.fillStyle = "#0a0620";
+      c.fillRect(-40, -40, 2000, 1160);
+      c.restore();
+      sp.palco(c, s.giocatori[ult.vincitore - 1].id, s.giocatori[ult.vincitore - 1].x, s.tick - M.inizio, -1, festa);
+    }
+    const strato = (k) => {
+      if (!sp) return;
+      if (s.fase === "lotta") s.giocatori.forEach((g, n) => sp.carica(c, g, g.x + M.g[n].off, s.tick, k));
+      M.eventi.forEach((q) => sp.impatto(c, Object.assign({}, q, { x: s.giocatori[q.vittima].x + M.g[q.vittima].off }), s.tick, k));
+    };
+    strato(-1);
+    attori(c, s, [z * v.z, ox + z * tx, oy + z * ty]);
+    strato(1);
+    if (sp && festa) sp.palco(c, s.giocatori[ult.vincitore - 1].id, s.giocatori[ult.vincitore - 1].x, s.tick - M.inizio, 1, festa);
+    N.intreccio(c, s);
+    if (N.regiaTiri) N.regiaTiri(c, s);
+    impatti(c, s);
+    c.restore();
+    if (R.dettaglio > 0) vignetta(c, z, ox, oy);
+    if (cine) {
+      // bande da cinema e nome della mossa
+      const a = Math.min(1, (34 - cine.t) / 8) * clamp(cine.t / 5),
+        d = N.dati[cine.id],
+        dir = s.giocatori[0] === cine ? -1 : 1;
+      c.save();
+      c.fillStyle = "#07040f";
+      c.fillRect(0, 1080 - 118 * a, 1920, 118);
+      c.globalAlpha = a;
+      c.fillStyle = d.col || "#ffbf39";
+      c.fillRect(0, 1080 - 124 * a, 1920, 6);
+      c.restore();
+      testo(c, d.mosse[4].nome.toUpperCase(), 960 + dir * 800 * (1 - uscita(cine.t / 9)), 1022, 62, "#fff1c6", "center", 720, a);
+    }
+    if (sp) M.eventi.forEach((q) => sp.scritta(c, Object.assign({}, q, { x: s.giocatori[q.vittima].x + M.g[q.vittima].off }), s.tick, v));
+    hud(c, s);
+    if (s.lancio) {
+      const l = s.lancio;
+      testo(c, l.t <= 10 ? "LIBERATI!  PUGNO + CALCIO" : l.dir === l.verso ? "LANCIO!" : "ROVESCIATA!", 960, 232, 52, l.t <= 10 ? "#7af5ff" : "#ffdc77", "center", 900);
+    }
+    scritte(c, s);
+    c.restore();
+  };
+})(window.NFC);

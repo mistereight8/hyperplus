@@ -15,5 +15,9 @@ costume.js
 treviso.js
 fondali.js
 taratura.js
+oggetti.js
+spettacolo.js
+regia.js
+schermo.js
 hyper.js
 musica.js

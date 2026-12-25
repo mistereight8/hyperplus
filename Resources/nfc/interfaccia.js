@@ -134,44 +134,16 @@
       testo(c, s.punti.join("   –   "), 960, 640, 72, "#fff");
     }
   }
-  function effetti(c, s) {
+  N.regiaTiri = tiri;
+  function tiri(c, s) {
     s.proiettili.forEach(function (p) {
       if (p.pedal) return N.pedale(c, p, s);
       const origin = s.giocatori[p.da],
         tag = N.dati[p.originale || origin.id].key;
       if (tag === "laser" && !p.originale) {
-        c.save();
-        c.globalAlpha = Math.max(0.15, 1 - p.eta / 28);
-        c.strokeStyle = "#ff174b";
-        c.lineWidth = 9;
-        c.beginPath();
-        c.moveTo(origin.x + 100 * p.dir, N.terra - p.y);
-        c.lineTo(p.x, N.terra - p.y);
-        c.stroke();
-        c.strokeStyle = "#fff8cf";
-        c.lineWidth = 3;
-        c.stroke();
-        c.restore();
-      }
-      if (["cheese", "drop", "cotton", "steam", "mist"].includes(tag)) {
-        c.save();
-        for (let j = 1; j <= 6; j++) {
-          let h = tag === "cheese" ? 0 : tag === "drop" ? 4 * j : -8 * j;
-          c.globalAlpha = 0.43 - j * 0.061;
-          c.fillStyle = tag === "cheese" ? "#ffc35a" : N.dati[p.originale || origin.id].col;
-          c.beginPath();
-          c.ellipse(
-            p.x - j * 17 * p.dir,
-            N.terra - p.y + h + Math.sin(p.eta * 0.19 + j) * 6,
-            24 - j,
-            tag === "cheese" ? 8 : 19 - j,
-            0,
-            0,
-            7
-          );
-          c.fill();
-        }
-        c.restore();
+        const x1 = origin.x + 120 * p.dir;
+        if ((p.x - x1) * p.dir > 40) N.raggio(c, x1, p.x, N.terra - p.y, p.eta, Math.max(0.2, 1 - p.eta / 34));
+        return;
       }
       const id = p.originale || s.giocatori[p.da].id,
         im = N.immagini[id].extra[p.k];
@@ -186,6 +158,9 @@
       else c.drawImage(im, -507, -137, 678, 279);
       c.restore();
     });
+  }
+  function effetti(c, s) {
+    tiri(c, s);
     s.effetti.forEach(function (e) {
       const t = e.eta / e.vita;
       c.save();
@@ -215,6 +190,7 @@
     });
   }
   N.disegna = function (canvas, s) {
+    if (N.regia) return N.regia.disegna(canvas, s);
     const c = canvas.getContext("2d");
     const z = Math.min(canvas.width / 1920, canvas.height / 1080);
     c.save();

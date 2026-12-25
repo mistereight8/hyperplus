@@ -23,6 +23,11 @@ def comprimi(da, a, opzioni):
 
 
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--sovrascrivi":
+        del sys.argv[1]
+    elif os.path.exists(os.path.join(DEST, "regia.js")):
+        sys.exit("Fermo: dal 25/12/2026 il gioco si sviluppa in Resources/nfc (regia, oggetti, spettacolo, schermo e modifiche\n"
+                 "a cast, motore, interfaccia). Importare uno ZIP le cancellerebbe. Se e' proprio quello che vuoi: --sovrascrivi file.zip")
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     with tempfile.TemporaryDirectory() as tmp:

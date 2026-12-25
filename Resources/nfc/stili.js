@@ -456,6 +456,7 @@
       }
       c.restore();
     }
+    if (N.addosso) return;
     if (g.mirino) {
       c.strokeStyle = "#ff253a";
       c.lineWidth = 5;
