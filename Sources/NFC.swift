@@ -220,6 +220,7 @@ final class NFCCenter: NSObject {
         }
         add("Da solo", nil)
         add("CPU", #selector(menuCPU))
+        add("Torneo, sette avversari", #selector(menuTournament))
         add("Plotterone, livello bonus", #selector(menuPlotter))
         m.addItem(.separator())
         add("Collezione dei personaggi…", #selector(menuCollection))
@@ -227,6 +228,7 @@ final class NFCCenter: NSObject {
     }
     @objc private func menuPeer(_ i: NSMenuItem) { if let id = i.representedObject as? String { challenge(id) } }
     @objc private func menuCPU() { training() }
+    @objc private func menuTournament() { training(tournament: true) }
     @objc private func menuPlotter() { training(plotter: true) }
     @objc private func menuCollection() { showCollection() }
 
@@ -382,7 +384,7 @@ final class NFCCenter: NSObject {
 
     /// Da solo contro il computer (o nel livello bonus del plotter): parte subito, senza animazione di apertura.
     /// Personaggio, avversario e livello si scelgono nel gioco.
-    func training(plotter: Bool = false) {
+    func training(plotter: Bool = false, tournament: Bool = false) {
         guard NFCGame.installed else { core.alert("Nutria Fight Club non è ancora installato in questa versione di Hyper+."); return }
         if let w = gameWin { w.show(); return }
         let mine = NFCUnlocks.available(), pers = NFCGame.startCharacter()
@@ -390,13 +392,14 @@ final class NFCCenter: NSObject {
         let other = rivals.filter { $0.id != pers }
         let opp = plotter ? NFCUnlocks.plotterone : (other.isEmpty ? pers : other[Int.random(in: 0..<other.count)].id)
         var scelta: [String: Any] = ["p1": mine.map { $0.id }]
-        if !plotter { scelta["p2"] = rivals.map { $0.id } }
-        let cfg: [String: Any] = ["muto": !core.soundsOn, "come": NFCUnlocks.hints(), "seme": Int.random(in: 1...2_000_000_000),
+        if !plotter && !tournament { scelta["p2"] = rivals.map { $0.id } }
+        var cfg: [String: Any] = ["muto": !core.soundsOn, "come": NFCUnlocks.hints(), "seme": Int.random(in: 1...2_000_000_000),
                                   "modo": plotter ? "bonus-plotter" : "partita", "me": 1, "online": false, "cpu": 2, "difficolta": NFCGame.level,
                                   "p1": ["personaggio": pers, "nome": core.myShort],
                                   "p2": ["personaggio": opp, "nome": "CPU"],
                                   "scelta": scelta]
-        let w = NFCWindowController(match: cfg, title: plotter ? "Nutria Fight Club — livello bonus del plotter" : "Nutria Fight Club — contro la CPU")
+        if tournament { cfg["torneo"] = true; cfg["avversari"] = NFCGame.characters().filter { !$0.secret }.map { $0.id } }
+        let w = NFCWindowController(match: cfg, title: "Nutria Fight Club — " + (plotter ? "livello bonus del plotter" : tournament ? "torneo" : "contro la CPU"))
         gameWin = w
         w.onMessage = { [weak w] o in
             switch o["t"] as? String {

@@ -145,7 +145,8 @@ func misura(_ poi: @escaping () -> Void) {
     let m: [String: Any] = ["seme": 1, "me": 1, "online": false, "sigla": false, "modo": "partita", "muto": true, "p1": ["personaggio": "nfc46", "nome": "A"], "p2": ["personaggio": "nfc16", "nome": "B"]]
     let p = Pagina("profilo", "hyper-host.html", NSRect(x: 20, y: 200, width: 640, height: 360), "window.NFC_MATCH=\(json(m));window.NFC_SCRIPTS=\(json(script));")
     pagine.append(p)
-    fra(12) { p.js(profilo) { r in di("profilo: \(r ?? "non riuscito")"); p.win.close(); poi() } }
+    fra(9) { p.js("(function(){var N=window.NFC;['nfc46','nfc16','01-nane'].forEach(function(id){N.prepara(N.crea({seme:3,modo:'partita',scena:'c30',p1:{personaggio:id,nome:'A'},p2:{personaggio:'nfc16',nome:'B'}}).stato())})})()") }
+    fra(13) { p.js(profilo) { r in di("profilo: \(r ?? "non riuscito")"); p.win.close(); poi() } }
 }
 
 // ---- 3. le altre due pagine

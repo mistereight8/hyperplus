@@ -131,7 +131,7 @@
   }
   const aloni = {};
   function alone(col) {
-    if (aloni[col]) return aloni[col];
+    if (aloni[col]) return N.fissa(aloni[col]);
     const a = document.createElement("canvas");
     a.width = a.height = 96;
     const c = a.getContext("2d"),

@@ -21,7 +21,7 @@
       if (q > 0.004) u = M === r ? ((g - b) / q + 6) % 6 : M === g ? (b - r) / q + 2 : (r - g) / q + 4;
       u *= 60;
       // pelo, legno, cuoio e pelle: arancio-marroni non troppo accesi
-      const pelo = calzoni && k >> 2 > n * 0.63 && l < 0.42 ? 0 : morbido(4, 13, u) * (1 - morbido(41, 50, u)) * morbido(0.1, 0.2, sat) * (acceso ? 1 - Math.max(0, morbido(0.74, 0.86, sat) * morbido(0.3, 0.4, l) * (1 - morbido(23, 27, u))) : 1),
+      const pelo = calzoni && k >> 2 > n * 0.665 && l < 0.42 ? 0 : morbido(4, 13, u) * (1 - morbido(41, 50, u)) * morbido(0.1, 0.2, sat) * (acceso ? 1 - Math.max(0, morbido(0.74, 0.86, sat) * morbido(0.3, 0.4, l) * (1 - morbido(23, 27, u))) : 1),
         p0 = giro ? P1[k >> 2] : 0,
         colore = morbido(0.1, 0.24, sat) * (1 - p0) * (calzoni && u > 4 && u < 50 ? 0 : 1),
         grigio = (1 - morbido(0.1, 0.24, sat)) * morbido(0.05, 0.14, l) * (1 - morbido(0.62, 0.86, l)) * (1 - 0.8 * p0) + (calzoni && u > 4 && u < 50 ? 1 - p0 : 0);

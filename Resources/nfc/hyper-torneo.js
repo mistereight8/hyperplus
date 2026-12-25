@@ -89,7 +89,7 @@
       sfondo(c, id, t); caselle(c, t);
       var u = esce((t - 10) / 18), x = 1380 + (1 - u) * 900;
       c.globalAlpha = 0.6; c.fillStyle = "#08050f"; c.beginPath(); c.ellipse(x, 902, 290, 38, 0, 0, 7); c.fill(); c.globalAlpha = 1;
-      figura(c, id, x, 900, capo ? 1.12 : 1.2, t);
+      figura(c, id, x, 900, capo ? 0.98 : 1.2, t);
       testo(c, capo ? "FINALE" : "INCONTRO " + (T.n + 1) + " DI 7", 1380, 92, 46, ORO, "center");
       testo(c, N.dati[id].nome.toUpperCase(), 1380, 164, 84, "#fff8df", "center", 1000);
       if (capo && t > 26) testo(c, "“Il fiume è mio.”", 1380, 246, 40, "#8ff5dc", "center");

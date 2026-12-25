@@ -97,7 +97,7 @@ window.NFC.illustrate = [
       im = imgs[id];
     if (!im || !im.naturalWidth) return old(c, s, p);
     if (source !== im) {
-      cached = cached || document.createElement("canvas");
+      cached = document.createElement("canvas");
       cached.width = 2050;
       cached.height = 1104;
       const k = cached.getContext("2d");
@@ -116,7 +116,7 @@ window.NFC.illustrate = [
     c.rect(0, 0, 1920, 1080);
     c.clip();
     const layer = (y, h, d) => {
-      c.drawImage(cached, Math.round(65 + d * x), y + 12, 1920, h, 0, y, 1920, h);
+      c.drawImage(N.fissa ? N.fissa(cached, "image/jpeg") : cached, Math.round(65 + d * x), y + 12, 1920, h, 0, y, 1920, h);
     };
     layer(0, 800, 15);
     // Prospettiva del piano calpestabile

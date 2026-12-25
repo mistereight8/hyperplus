@@ -13,15 +13,25 @@
   #msg b { color: #ffb347; }
   #intro { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 10; background: #000; }
   #sigla { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 11; background: #000; object-fit: contain; display: none; }
+  #pausa { position: fixed; left: 0; top: 0; width: 100%; height: 100%; z-index: 14; display: none; align-items: center; justify-content: center; background: rgba(8,5,20,.78); color: #fff4d8; font-style: italic; }
+  #pausa > div { max-height: 96%; overflow: auto; padding: 18px 46px 20px; background: linear-gradient(160deg, #2a1f4a, #120d26 70%); border: 3px solid #ffce42; transform: skewX(-5deg); box-shadow: 0 14px 60px rgba(0,0,0,.6); }
+  #pausa > div > * { transform: skewX(5deg); }
+  #pausa h1 { margin: 0; font: italic 900 46px "Arial Black", Impact, Arial, sans-serif; color: #ffce42; letter-spacing: 2px; text-shadow: 3px 4px 0 #a83215; }
+  #pausa h2 { margin: 0 0 8px; font: italic 900 20px Arial, Helvetica, sans-serif; color: #6affef; text-transform: uppercase; }
+  #pausa table { border-spacing: 0 5px; font-size: 16px; font-weight: 700; } #pausa td:first-child { padding-right: 26px; white-space: nowrap; }
+  #pausa kbd { display: inline-block; min-width: 20px; padding: 2px 8px; margin-right: 2px; text-align: center; font: 800 14px Arial, Helvetica, sans-serif; color: #15102a; background: #fff4d8; border-bottom: 3px solid #b9a67c; border-radius: 4px; }
+  #pausa p { margin: 8px 0 0; font-size: 14px; color: #cfc6ea; } #pausa p b { color: #ffce42; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="msg"></div>
+<div id="pausa"></div>
 <canvas id="intro"></canvas>
 <video id="sigla" playsinline preload="none"></video>
 <script src="hyper-intro.js"></script>
 <script src="hyper-scelta.js"></script>
+<script src="hyper-torneo.js"></script>
 <script>
 /* Ospite di Hyper+ per Nutria Fight Club (questo file è di Hyper+, non del gioco).
  * Sequenza: animazione di apertura -> sigla -> scelta dei personaggi (hyper-scelta.js) -> incontro (window.NFC).
@@ -68,17 +78,20 @@
     if (e.code === "KeyM") return zittisci(!muto);
     if (siglaInCorso) { if (!e.repeat) saltaSigla(); return; }
     if (!introFinita) { if (intro && !e.repeat) intro.salta(); return; }
-    if (e.code === "Enter" && !e.repeat && siRigioca()) return ancora();
+    if (inPausa) { if (!e.repeat && (e.code === "KeyP" || e.code === "Enter" || e.code === "NumpadEnter" || e.code === "KeyJ")) pausa(false); return; }
+    if (torneo && torneo.pagina()) { if (!e.repeat && MAPPA[e.code] >= 16) battuta = true; return; }
+    if (e.code === "KeyP" && !e.repeat) return pausa(true);
+    if (e.code === "Enter" && !e.repeat && siRigioca()) return torneo ? prosegui() : ancora();
     if (finita) return;
     if (MAPPA[e.code]) premuti |= MAPPA[e.code];
     musica();
   });
   addEventListener("keyup", function (e) { if (MAPPA[e.code]) premuti &= ~MAPPA[e.code]; });
-  addEventListener("blur", function () { premuti = 0; });
+  addEventListener("blur", function () { premuti = 0; pausa(true); });
   // controller collegato al Mac (disposizione standard): croce o levetta, A calcio, X pugno, B speciale, Y presa, dorsali parata
   // a fine incontro si puo' rigiocare, ma non nel primo secondo e mezzo: si sta ancora pestando sui tasti
   var finitaAlle = 0;
-  function siRigioca() { return finita && !M.online && !!gioco && Date.now() - finitaAlle > 1500; }
+  function siRigioca() { return finita && !M.online && !!gioco && !(torneo && torneo.pagina()) && Date.now() - finitaAlle > 1500; }
   var avvio = false, leva = {};
   function controller() {
     var l, b = 0, start = false;
@@ -100,7 +113,7 @@
       if (t(4) || t(5) || t(6) || t(7)) b |= 128;
       if (t(9)) start = true;
     }
-    if (start && !avvio && siRigioca()) ancora();
+    if (start && !avvio) { if (torneo && torneo.pagina()) battuta = true; else if (siRigioca()) torneo ? prosegui() : ancora(); else pausa(!inPausa); }
     avvio = start;
     return b;
   }
@@ -110,6 +123,7 @@
   function esc() {
     if (siglaInCorso) return saltaSigla();
     if (!introFinita && !finita) { if (intro) intro.salta(); return; }
+    if (!inPausa && puoPausa()) return pausa(true);    // contro il computer il primo Esc mette in pausa
     if (finita || !M.online || Date.now() - escT < 3000) return invia({ t: "chiudi" });
     escT = Date.now();
     avviso(incontro() ? "Premi di nuovo <b>Esc</b> per ritirarti: perdi il gettone." : "Premi di nuovo <b>Esc</b> per annullare la sfida.", 3000);
@@ -128,7 +142,7 @@
   }
   function musica() {                                  // "menu" durante la scelta, "lotta" durante l'incontro
     if (!introFinita || !window.NFC || !window.NFC.musica || !gioco) return;
-    try { window.NFC.musica.muta(muto); window.NFC.musica.volume(0.35); window.NFC.musica.suona(incontro() && !finita ? "lotta" : "menu"); } catch (e) { /* senza musica */ }
+    try { window.NFC.musica.muta(muto); window.NFC.musica.volume(inPausa ? 0.1 : 0.35); window.NFC.musica.suona(incontro() && !finita && !(torneo && torneo.pagina()) ? "lotta" : "menu"); } catch (e) { /* senza musica */ }
   }
   // ogni colpo e' fatto di strati (schiocco, corpo, rimbombo) e cambia un po' ogni volta, cosi' non stanca
   function vario() { return 0.92 + Math.random() * 0.16; }
@@ -171,20 +185,24 @@
       chi = [p1, p2, scena, livello];
       lotta = N.crea({ seme: M.seme, p1: { personaggio: p1, nome: M.p1.nome }, p2: { personaggio: p2, nome: M.p2.nome }, scena: scena,
         modo: M.modo || "partita", cpu: M.cpu || null, difficolta: livello });
+      if (N.prepara) N.prepara(lotta.stato());
     }
+    torneo = M.torneo && M.scelta && window.HyperTorneo && window.HyperScelta ? window.HyperTorneo.crea({ nfc: N, elenco: M.avversari || N.personaggi.filter(function (p) { return !p.segreto; }).map(function (p) { return p.id; }), tocco: !!M.tocco }) : null;
     if (M.scelta && window.HyperScelta)
       scelta = window.HyperScelta.crea({ nfc: N, seme: M.seme, me: M.me, cpu: M.online ? null : 2, nomi: [M.p1.nome, plotter ? "" : M.p2.nome],
         elenco1: M.scelta.p1, elenco2: M.scelta.p2, iniziale1: M.p1.personaggio, iniziale2: M.p2.personaggio,
-        fisso2: plotter ? "nfc31" : null, scena: plotter ? "c27" : null, tempo: M.online ? 1200 : 0, livello: M.difficolta || 2, come: M.come });
+        fisso2: plotter ? "nfc31" : torneo ? torneo.primo() : null, scena: plotter ? "c27" : torneo ? "01-restera" : null, tempo: M.online ? 1200 : 0, livello: M.difficolta || 2, come: M.come });
     else apri(M.p1.personaggio, M.p2.personaggio, M.scena || "01-restera", M.difficolta || 2);
     return {
       incontro: function () { return !!lotta; },
       chi: function () { return chi; },
+      apri: apri,
       passo: function (a, b) {
         if (lotta) return lotta.passo(a, b);
         scelta.passo(a, b);
         var r = scelta.finita();
-        if (r) apri(r.p1, r.p2, r.scena, r.livello);
+        if (r && torneo) { if (!torneo.pagina()) torneo.inizia(r.p1, r.livello); }
+        else if (r) apri(r.p1, r.p2, r.scena, r.livello);
       },
       disegna: function (c) { (lotta || scelta).disegna(c); },
       suoni: function () { return lotta && lotta.suoni ? lotta.suoni() : []; },
@@ -198,6 +216,53 @@
   }
 
   // --------------------------------------------------------------- stato della partita in rete
+  // --------------------------------------------------------------- torneo e pausa (solo contro il computer)
+  var torneo = null, inPausa = false, battuta = false, pausaEl = document.getElementById("pausa");
+  function casa(id) {                                  // arena di casa dell'avversario
+    var N = window.NFC, k = -1, a = null;
+    N.personaggi.forEach(function (p, i) { if (p.id === id) k = i; });
+    var n = N.luoghi && N.luoghi[k] && N.luoghi[k][0];
+    N.scene.forEach(function (x) { if (x.nome === n) a = x.id; });
+    return a || "01-restera";
+  }
+  function giroTorneo() {                              // schermate tra un incontro e l'altro: true se in corso
+    if (!torneo || !torneo.pagina()) return false;
+    torneo.disegna(cv);
+    if (window.NFC.schermo) window.NFC.schermo.passa(cv);
+    controller();
+    var q = torneo.avanti(battuta); battuta = false;
+    if (q === "nuovo") ancora();
+    else if (q === "sfida") {
+      var x = torneo.sfida();
+      M.seme = 1 + Math.floor(Math.random() * 2000000000);
+      azzera();
+      gioco.apri(x.io, x.lui, casa(x.lui), x.livello);
+    }
+    return true;
+  }
+  function prosegui() {                                // fine del ballo: si torna al tabellone
+    if (!torneo || !finita || torneo.pagina()) return;
+    msg.innerHTML = ""; avvisoFino = 0; battuta = false;
+    torneo.esito(gioco.finita(), f);
+    musica();
+  }
+  function puoPausa() { return !M.online && introFinita && incontro() && !finita && !(torneo && torneo.pagina()); }
+  function pausa(b) {
+    if (b === inPausa || (b && !puoPausa()) || !pausaEl) return;
+    inPausa = b; premuti = 0;
+    if (b) {
+      var N = window.NFC, q = gioco.chi(), m = N.dati[q[0]].mosse, k = function (t) { return t.split(" ").map(function (x) { return x === "+" ? " + " : "<kbd>" + x + "</kbd>"; }).join(""); };
+      var righe = M.tocco ? [["SPEC.", m[2].nome], ["GIÙ + SPEC.", m[3].nome], ["SPEC. + PUGNO", m[4].nome], ["PRESA", "afferra e lancia"], ["2 x AVANTI", "scatto"], ["2 x INDIETRO", "schivata"]].map(function (x) { return "<tr><td><kbd>" + x[0] + "</kbd></td><td>" + pulito(x[1]) + "</td></tr>"; })
+        : [["L", m[2].nome], ["S + L", m[3].nome], ["L + J", m[4].nome + " (super)"], ["J + K", "presa"], ["D D", "scatto in avanti"], ["A A", "schivata all’indietro"], ["Spazio", "parata"]].map(function (x) { return "<tr><td>" + k(x[0]) + "</td><td>" + pulito(x[1]) + "</td></tr>"; });
+      pausaEl.innerHTML = "<div><h1>PAUSA</h1><h2>" + pulito(N.dati[q[0]].nome) + "</h2><table>" + righe.join("") + "</table><p>Le mosse speciali si caricano con 7 colpi a segno.</p><p>" +
+        (M.tocco ? "<b>Tocca per riprendere</b>" : "<b>Invio</b> per riprendere &nbsp;·&nbsp; <b>Esc</b> per uscire") + "</p></div>";
+    }
+    pausaEl.style.display = b ? "flex" : "none";
+    tono(b ? 520 : 780, 0.09, "square", 0.05);
+    musica();
+  }
+  if (pausaEl) pausaEl.addEventListener("click", function () { pausa(false); });
+
   var gioco = null, f = 0, mie = {}, sue = {}, impronte = {}, istantanee = {}, sueImpronte = {}, pezzi = {};
   var pronto = !M.online, suoPronto = !M.online, finita = false, fermo = 0, ultimoArrivo = Date.now(), riallineamenti = 0, iniziata = false;
   function incontro() { return !!(gioco && gioco.incontro()); }
@@ -205,7 +270,7 @@
     if (iniziata || !incontro()) return;
     iniziata = true;
     var q = gioco.chi();
-    invia({ t: "inizio", p1: q[0], p2: q[1], scena: q[2], livello: q[3] });
+    invia({ t: "inizio", p1: q[0], p2: q[1], scena: q[2], livello: torneo ? torneo.T.livello : q[3] });
     musica();
   }
 
@@ -275,6 +340,7 @@
     return M.me === 1 ? [a, b] : [b, a];
   }
   function avanza() {
+    if (inPausa || (torneo && torneo.pagina())) return false;
     if (!gioco || finita || !pronto || !suoPronto || !introFinita) return false;
     if (mie[f + RIT] === undefined) { mie[f + RIT] = leggi() & 255; mandaComandi(); }
     var c = comandiPer(f);
@@ -299,6 +365,11 @@
   function fineIncontro(r) {
     vittoria();
     invia({ t: "fine", r: r, f: f, chi: gioco.chi() });
+    if (torneo) {
+      setTimeout(function () { if (finita && !torneo.pagina() && !M.tocco) avviso("<b>Invio</b> per continuare.", 600000); }, 1500);
+      var q0 = f; setTimeout(function () { if (f === q0) prosegui(); }, 9000);
+      return;
+    }
     if (!M.online) { setTimeout(function () { if (finita) avviso("<b>Invio</b> per giocare ancora, <b>Esc</b> per chiudere.", 600000); }, 1500); return; }
     // gli ultimi comandi restano in viaggio per un po': l'altro Mac deve arrivare allo stesso ultimo fotogramma
     var n = 0, t = setInterval(function () { mandaComandi(); if (++n > 20) clearInterval(t); }, 50);
@@ -309,9 +380,10 @@
     M.seme = 1 + Math.floor(Math.random() * 2000000000);
     M.p1.personaggio = q[0]; M.p2.personaggio = q[1]; M.difficolta = q[3];
     gioco = creaPartita();
-    f = 0; mie = {}; impronte = {}; istantanee = {}; premuti = 0; iniziata = false; finita = false; avvisoFino = 0; msg.innerHTML = "";
+    azzera();
     musica();
   }
+  function azzera() { f = 0; mie = {}; impronte = {}; istantanee = {}; premuti = 0; battuta = false; iniziata = false; finita = false; avvisoFino = 0; msg.innerHTML = ""; }
   function controlla(k) {
     if (impronte[k] === undefined || sueImpronte[k] === undefined) return;
     if (impronte[k] !== sueImpronte[k]) {
@@ -359,7 +431,7 @@
     recv: function (o) { ultimoArrivo = Date.now(); ricevi(o); },
     leggi: function (fn) { leggi = fn; },
     _altera: function (fn) { var s = gioco.stato(); fn(s); gioco.carica(s); },          // solo per le prove automatiche
-    info: function () { return { f: f, finita: finita, intro: introFinita, sigla: siglaInCorso, incontro: incontro(), chi: gioco && gioco.chi(),
+    info: function () { return { f: f, finita: finita, intro: introFinita, sigla: siglaInCorso, incontro: incontro(), pausa: inPausa, torneo: torneo && torneo.pagina(), T: torneo && torneo.T, chi: gioco && gioco.chi(),
       riallineamenti: riallineamenti, impronte: impronte, qualita: window.devicePixelRatio, tela: [cv.width, cv.height], stato: gioco && gioco.stato() }; }
   };
   function nomeAltro() { return (M.me === 1 ? M.p2 : M.p1).nome; }
@@ -411,8 +483,8 @@
     ultimoCiclo = Date.now();
     misura(ts);
     passi(performance.now(), 4, 250);                  // se resta indietro rispetto all'altro recupera fino a 4 passi per volta
-    if (gioco && introFinita) { gioco.disegna(cv); if (window.NFC.schermo) window.NFC.schermo.passa(cv); }
-    if (finita) controller();                          // solo per il tasto Start: la logica e' ferma
+    if (gioco && introFinita && !giroTorneo()) { gioco.disegna(cv); if (window.NFC.schermo) window.NFC.schermo.passa(cv); }
+    if (finita || inPausa) controller();                          // solo per il tasto Start: la logica e' ferma
     stato();
     requestAnimationFrame(ciclo);
   }

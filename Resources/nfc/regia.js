@@ -80,7 +80,7 @@
   // ------------------------------------------------------------------ sprite sfumati, preparati una volta sola
   const sprite = {};
   function alone(colore) {
-    if (sprite[colore]) return sprite[colore];
+    if (sprite[colore]) return N.fissa(sprite[colore]);
     const a = document.createElement("canvas");
     a.width = a.height = 128;
     const c = a.getContext("2d"),
@@ -120,7 +120,7 @@
     }
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.drawImage(bordo, Math.round(ox), Math.round(oy));
+    c.drawImage(N.fissa(bordo), Math.round(ox), Math.round(oy));
     c.restore();
   }
 
@@ -355,6 +355,25 @@
     N.figura(c, s, g, n);
     c.restore();
   }
+  // Prima dell'incontro si disegnano in piccolo le pose dei due lottatori: ritagli e luci sono pronti al primo colpo.
+  N.prepara = function (s) {
+    try {
+      const a = document.createElement("canvas");
+      a.width = a.height = 48;
+      const c = a.getContext("2d");
+      c.scale(0.025, 0.025);
+      N.fondale(c, s, N.immagini);
+      s.giocatori.forEach((g, n) => {
+        [[-1, 0, 0], [-1, 0, 1], [0, 0.3, 0], [0, 0.6, 1], [1, 0.3, 0], [1, 0.6, 0], [2, 0.5, 0], [3, 0.5, 0], [4, 0.4, 0]].forEach(([az, u, giu]) => {
+          const m = az < 0 ? null : N.tempi[g.id][az];
+          N.figura(c, Object.assign({}, s, { fase: "lotta", tick: 9 }), Object.assign({}, g, { azione: az, t: m ? Math.floor(m.fine * u) : 0, basso: !!giu, pose: giu }), n);
+        });
+        N.figura(c, Object.assign({}, s, { fase: "lotta" }), Object.assign({}, g, { y: 160, vy: 4 }), n);
+      });
+    } catch (e) {
+      // si prepareranno strada facendo
+    }
+  };
   let campo = null;
   function attori(c, s, matrice) {
     const lancio = s.lancio,
@@ -734,7 +753,7 @@
       c.fill();
       c.clip();
       const viso = N.immagini[g.id].parti[1];
-      c.drawImage(i && s.giocatori[0].id === g.id ? N.specchio(g.id + (g.id[0] === "n" ? "viso" : "1"), viso) : viso, 28, 30, 166, 156);
+      c.drawImage(N.fissa(i && s.giocatori[0].id === g.id ? N.specchio(g.id + (g.id[0] === "n" ? "viso" : "1"), viso) : viso), 28, 30, 166, 156);
       if (g.colpito > 5) {
         c.fillStyle = "rgba(255,60,40,.4)";
         c.fillRect(20, 20, 180, 180);

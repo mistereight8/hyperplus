@@ -798,7 +798,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
   };
   // WebKit copia un canvas ogni volta che lo si usa come sorgente: i ritagli, che non cambiano piu', diventano immagini.
   const fissi = new WeakMap();
-  function fissa(im) {
+  function fissa(im, tipo) {
     if (!im.getContext || N.senzaFissi) return im;
     let q = fissi.get(im);
     if (q === undefined) {
@@ -806,13 +806,14 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       try {
         const v = new Image();
         v.onload = () => fissi.set(im, v);
-        v.src = im.toDataURL();
+        v.src = tipo ? im.toDataURL(tipo, 0.94) : im.toDataURL();
       } catch (e) {
         // ritaglio non leggibile: si continua con il canvas
       }
     }
     return q || im;
   }
+  N.fissa = fissa;
   // Da dove si copia la manica (o il pelo) per la parte alta del braccio: x, y, larghezza, altezza nella posa.
   const maniche2 = {
     nfc3: [40,110,26,34], nfc4: [24,128,26,44], nfc5: [36,112,30,34], nfc6: [28,116,36,44], nfc7: [34,104,30,36], nfc8: [58,112,20,40],
