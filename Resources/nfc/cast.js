@@ -734,19 +734,45 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
   // Personaggi a mani libere: l'avambraccio disegnato nella posa, dal gomito al pugno, si stacca e colpisce lui.
   // [gomito, centro del pugno, contorno] in pixel della posa. Il resto del braccio sta dietro il busto.
   const avambracci = {
-    nfc3: [[170,206],[192,163], "M170 138 L224 138 224 228 163 228 158 200 170 186Z"],
+    nfc3: [[170,206],[192,163], "M170 138 L224 138 224 228 163 228 158 200 170 186Z M162 228 H168 V233 H162 Z"],
     nfc5: [[175,186],[197,148], "M177 126 L224 126 224 202 168 202 164 180 180 165Z"],
-    nfc7: [[172,194],[200,133], "M176 108 L224 108 224 212 166 212 150 200 143 172 148 152 178 160Z"],
+    nfc7: [[172,194],[200,133], "M176 108 L224 108 224 212 166 212 150 200 143 172 148 152 178 160Z M174 125 H178 V136 H174 Z"],
     nfc8: [[120,190],[149,132], "M130 112 L172 112 172 180 125 207 108 202 112 180 129 163Z"],
     nfc10: [[174,200],[197,152], "M174 130 L224 130 224 217 168 217 164 195 176 172Z"],
     nfc12: [[196,164],[203,124], "M180 104 L224 104 224 180 190 180 183 160 180 140Z"],
-    nfc17: [[172,210],[191,168], "M172 146 L215 146 215 230 165 230 160 205 172 188Z"],
+    nfc17: [[172,210],[191,168], "M172 146 L215 146 215 230 165 230 160 205 172 188Z M170 157 H173 V168 H170 Z"],
     nfc19: [[166,190],[197,127], "M177 92 L224 92 224 180 178 208 156 208 151 187 170 172 182 158Z"],
     nfc22: [[182,188],[200,148], "M180 124 L224 124 224 202 178 202 172 186 180 168Z"],
-    nfc35: [[190,206],[202,155], "M180 130 L224 130 224 220 182 220 178 185Z"],
+    nfc35: [[190,206],[202,155], "M180 130 L224 130 224 220 182 220 178 185Z M212 220 H220 V243 H212 Z"],
     nfc36: [[196,168],[219,120], "M198 98 L256 98 256 187 188 187 182 160 196 140Z"],
     nfc43: [[190,154],[221,109], "M198 86 L256 86 256 172 180 172 176 148 196 130Z"],
-    nfc44: [[182,158],[210,106], "M190 84 L240 84 240 174 176 174 168 150 188 126Z"]
+    nfc44: [[182,158],[210,106], "M190 84 L240 84 240 174 176 174 168 150 188 126Z"],
+    // chi tiene qualcosa colpisce con quello che ha in mano (o col pugno libero)
+    nfc4: [[146,204],[187,139], "M166 98 L206 98 206 170 160 212 138 212 126 190 134 172 160 160Z"],
+    nfc6: [[180,212],[200,160], "M160 120 L224 120 224 222 172 222 166 190 160 186Z"],
+    nfc9: [[178,196],[198,136], "M168 78 L224 78 224 205 172 205 168 170 174 150Z"],
+    nfc11: [[162,208],[182,188], "M160 150 L185 135 212 130 212 210 178 222 160 258 124 262 130 235 142 215 140 180Z M163 146 H166 V149 H163 Z M160 148 H163 V151 H160 Z M157 151 H160 V154 H157 Z M156 152 H159 V155 H156 Z", { sopra: 1, angolo: 0.75, buco: ["M126 258 L158 256 176 220 160 200 142 205Z", "#33476f"] }],
+    nfc13: [[134,218],[172,180], "M122 128 L150 122 216 122 216 186 172 200 150 224 128 228 120 205 140 190 130 160Z M169 202 H172 V205 H169 Z M128 226 H140 V230 H128 Z", { angolo: 0.75 }],
+    nfc14: [[168,204],[199,140], "M178 98 L224 98 224 175 190 205 160 210 160 188 172 172Z"],
+    nfc15: [[166,206],[186,178], "M172 88 L224 88 224 250 160 250 166 222 156 214 156 190 164 165Z", { angolo: 1.5 }],
+    nfc18: [[165,185],[200,190], "M133 199 L146 175 165 174 174 157 224 164 224 341 202 341 184 300 151 263Z", { sopra: 1, avanti: 12, angolo: -0.3, buco: ["M138 200 L156 190 170 240 176 290 160 276 150 255Z", "#333c55"] }],
+    nfc20: [[168,206],[186,165], "M150 124 L172 116 224 106 224 235 178 235 160 214 158 180 168 160Z M154 134 H162 V148 H154 Z M160 146 H163 V149 H160 Z M165 156 H169 V163 H165 Z", { angolo: 0.35 }],
+    nfc23: [[172,182],[201,152], "M180 130 L224 130 224 180 172 184 160 178 176 165Z"],
+    nfc24: [[172,206],[195,155], "M176 130 L224 130 224 215 190 225 160 218 156 195 166 175 178 172Z M175 145 H178 V152 H175 Z"],
+    nfc25: [[170,204],[191,155], "M170 130 L224 130 224 216 162 216 160 196 172 180Z"],
+    nfc26: [[120,215],[190,205], "M42 214 L58 190 100 180 140 196 150 185 207 185 224 215 224 250 65 270Z", { sopra: 1, avanti: 16, angolo: -0.12, buco: ["M46 214 L60 194 100 186 140 196 170 196 180 250 80 260Z", "#241a26"] }],
+    nfc27: [[152,202],[190,158], "M168 130 L224 130 224 190 170 215 140 212 142 185 160 172Z M144 212 H156 V216 H144 Z"],
+    nfc29: [[180,210],[190,162], "M168 106 L224 106 224 225 170 225 166 200 176 178Z M171 148 H174 V157 H171 Z M172 155 H175 V159 H172 Z"],
+    nfc30: [[175,204],[192,145], "M166 55 L224 55 224 215 166 215 162 190 172 165Z M165 127 H172 V155 H165 Z"],
+    nfc31: [[198,200],[194,131], "M172 106 L224 106 224 214 186 214 182 170 176 150Z"],
+    nfc32: [[172,176],[182,122], "M160 96 L206 96 206 186 166 186 158 165 172 142Z"],
+    nfc33: [[168,196],[170,146], "M160 10 L224 10 224 120 205 200 164 200 140 262 118 262 128 230 146 165 150 125 160 90Z", { sopra: 1, avanti: 24, angolo: 1.15, buco: ["M120 260 L140 260 162 200 174 196 172 164 154 162 130 230Z", "#2c9c8a"] }],
+    nfc34: [[187,196],[199,136], "M178 110 L224 110 224 200 180 200 174 178 184 158Z"],
+    nfc38: [[150,165],[225,110], "M120 156 L196 84 256 84 256 215 196 215 205 165 170 188 126 180Z", { sopra: 1, avanti: 20, angolo: 0.42, buco: ["M120 156 L162 118 178 150 170 188 126 180Z", "#211c1e"] }],
+    nfc39: [[166,160],[205,165], "M190 20 L256 20 256 208 176 208 160 174 160 150 176 132 190 112Z", { angolo: 0.3 }],
+    nfc42: [[168,156],[212,150], "M186 30 L256 30 256 172 200 178 168 170 168 106 186 98Z", { angolo: 0.3 }],
+    nfc46: [[109,170],[200,110], "M256 40 L256 95 214 120 212 150 180 184 166 186 172 215 124 240 92 250 84 200 92 160 130 150 150 120 205 90 215 50Z M186 61 H213 V101 H186 Z", { sopra: 1, angolo: 0.72, buco: ["M84 200 L92 160 130 150 146 124 158 150 166 186 166 214 124 238 92 248Z", "#19171b"] }],
+    nfc48: [[150,170],[215,150], "M124 110 L150 92 256 88 256 205 240 222 212 222 205 190 160 204 120 190Z", { sopra: 1, avanti: 16, angolo: -0.12, buco: ["M122 176 L124 116 142 102 148 140 146 186Z", "#231f22"] }]
   };
   const partiRigide = new WeakMap();
   function separa(im, spec) {
@@ -757,6 +783,12 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     a.drawImage(im,0,0);
     a.globalCompositeOperation = "destination-out";
     a.fill(maschera);
+    if (spec[3]) {
+      // sotto l'oggetto che si muove resta il vestito, non un buco
+      a.globalCompositeOperation = "destination-over";
+      a.fillStyle = spec[3][1];
+      a.fill(new Path2D(spec[3][0]));
+    }
     b.clip(maschera);
     b.drawImage(im,0,0);
     const parti = {corpo, pezzo};
@@ -858,7 +890,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     if (i === 32) c.globalAlpha = 0.88;
     if (g.id === s.giocatori[1 - n].id && n === 1) im = N.specchio(g.id, im);
     const avam = avambracci[g.id];
-    const spec = accessori[g.id] || (avam && [0, 0, avam[2]]);
+    const spec = accessori[g.id] && !avam ? accessori[g.id] : avam && [0, 0, avam[2], avam[3] && avam[3].buco];
     const parti = spec && separa(im, spec);
     if (parti) im = parti.corpo;
     const presa = [44,46,39,15,20,27,40].includes(i);
@@ -885,10 +917,10 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     // Evitare il braccio generico anche nella transizione dalla guardia.
     const occupato = [4,6,9,11,13,14,15,16,18,20,21,23,24,25,26,27,28,29,
       30,31,32,33,34,37,38,39,40,41,42,45,46,47,48].includes(i+1);
-    const affondo = occupato && !presa && i !== 36 && k === 0;
+    const affondo = occupato && !avam && !presa && i !== 36 && k === 0;
     const peso = kick ? -9 * alza + 5 * distendi :
       affondo ? (i === 38 ? 42 : i === 45 ? 34 : 38)*jab - 6*wind : i === 44 && k === 0 ? 26*jab : 0;
-    if (i === 44 && k === 0) lean *= 0.67;
+    if ((i === 44 || avam) && k === 0) lean *= 0.67;
     if (affondo) {
       // Mantieni vassoi e recipienti più vicini alla verticale.
       lean *= [8,22,38,41,47].includes(i) ? 0.32 : 0.67;
@@ -1022,17 +1054,19 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       contorno();
       c.clip("evenodd");
     }
-    if (avam) {
+    const mod = (avam && avam[3]) || {};
+    const braccio = () => {
       const ux = 144 / im.width, uy = 256 / im.height,
         ex = avam[0][0] * ux, ey = avam[0][1] * uy,
         dritto = jab > 0 && kind !== "l" && kind !== "t" ? jab : 0,
         riposo = Math.atan2((avam[1][1] - avam[0][1]) * uy, (avam[1][0] - avam[0][0]) * ux * B),
         mira = (g.pose === 1 ? 0.2 : g.pose === 2 ? 0.3 : -0.06) - lean,
         // prima si distende il gomito, poi la spalla accompagna
-        giro = (mira - riposo) * Math.min(1, dritto * 1.25) - 0.16 * wind * (1 - dritto) - 0.14 * guard,
-        avanti = (30 * dritto - 5 * wind * (1 - dritto) - 5 * guard) / B,
-        su = dritto * (g.pose === 1 ? 4 : -13) - 9 * guard;
-      if (dritto > 0.05) {
+        ruota = mod.angolo === undefined ? mira - riposo : mod.angolo + (g.pose === 1 ? 0.12 : g.pose === 2 ? 0.2 : 0),
+        giro = ruota * Math.min(1, dritto * 1.25) - (mod.sopra ? 0.24 : 0.16) * wind * (1 - dritto) - (mod.sopra ? 0 : 0.14 * guard),
+        avanti = ((mod.avanti || 30) * dritto - 5 * wind * (1 - dritto) - 5 * guard) / B,
+        su = dritto * (g.pose === 1 ? 4 : mod.sopra ? -4 : -13) - (mod.sopra ? 0 : 9 * guard);
+      if (dritto > 0.05 && !mod.sopra) {
         // omero: parte dietro il petto e segue il gomito
         const stoffa = maniche[i - 2], magro = i === 7, sx = ex - (magro ? 26 : 30) / B, sy = ey - (magro ? 44 : 30);
         const vx = (ex + avanti - sx) * B, vy = ey + su - sy, l = Math.sqrt(vx * vx + vy * vy);
@@ -1062,9 +1096,11 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       c.scale(B, 1);
       c.drawImage(parti.pezzo, -ex, -ey, 144, 256);
       c.restore();
-    }
+    };
+    if (avam && !mod.sopra) braccio();
     const end = kick ? hip + 8 : 151;
     c.drawImage(im, 0, 0, im.width, (end * im.height) / 256, 0, 0, 144, end);
+    if (avam && mod.sopra) braccio();
     if (parti && !avam) {
       const px = spec[0] * 144 / im.width, py = spec[1] * 256 / im.height;
       const attacco = k === 0 ? jab : i === 40 ? pulse*(k>=2 ? 0.8 : 0) : 0;
