@@ -131,6 +131,23 @@ func partita(_ poi: @escaping () -> Void) {
     RunLoop.main.add(t, forMode: .common)
 }
 
+// ---- 2b. quanto costa ogni parte del disegno su questo Mac (millisecondi, mediana)
+let profilo = """
+(function () { var N = window.NFC, cv = document.createElement('canvas'); cv.width = 1920; cv.height = 1080; document.body.appendChild(cv); var c = cv.getContext('2d');
+var g = N.crea({ seme: 3, modo: 'partita', scena: 'c30', p1: { personaggio: 'nfc46', nome: 'A' }, p2: { personaggio: 'nfc16', nome: 'B' } }), s = g.stato(); s.fase = 'lotta'; s.tempo = 4000; s.giocatori[0].x = 760; s.giocatori[1].x = 1100; g.carica(s);
+var S = g.stato(), out = [], prima = N.regia.dettaglio; [2, 1, 0].forEach(function (d) { N.regia.dettaglio = d; var l = {}, u = 0, i; N.regia.misura = null; for (i = 0; i < 30; i++) { S.tick++; N.disegna(cv, S); } c.getImageData(0, 0, 1, 1);
+var t0 = performance.now(); for (i = 0; i < 20; i++) { S.tick++; N.disegna(cv, S); c.getImageData(0, 0, 1, 1); } var tutto = (performance.now() - t0) / 20;
+N.regia.misura = function (n, k) { k.getImageData(0, 0, 1, 1); c.getImageData(0, 0, 1, 1); var a = performance.now(); (l[n] = l[n] || []).push(a - u); u = a; }; for (i = 0; i < 16; i++) { S.tick++; N.disegna(cv, S); }
+out.push('dettaglio ' + d + ': ' + tutto.toFixed(1) + ' = ' + Object.keys(l).map(function (n) { l[n].sort(function (a, b) { return a - b; }); return n + ' ' + l[n][l[n].length >> 1].toFixed(1); }).join(', ')); }); N.regia.misura = null; N.regia.dettaglio = prima; document.body.removeChild(cv); return out.join(' | '); })()
+"""
+func misura(_ poi: @escaping () -> Void) {
+    let script = ((try? String(contentsOf: dir.appendingPathComponent("hyper-scripts.txt"), encoding: .utf8)) ?? "").split(separator: "\n").map(String.init).filter { !$0.hasPrefix("#") }
+    let m: [String: Any] = ["seme": 1, "me": 1, "online": false, "sigla": false, "modo": "partita", "muto": true, "p1": ["personaggio": "nfc46", "nome": "A"], "p2": ["personaggio": "nfc16", "nome": "B"]]
+    let p = Pagina("profilo", "hyper-host.html", NSRect(x: 20, y: 200, width: 640, height: 360), "window.NFC_MATCH=\(json(m));window.NFC_SCRIPTS=\(json(script));")
+    pagine.append(p)
+    fra(12) { p.js(profilo) { r in di("profilo: \(r ?? "non riuscito")"); p.win.close(); poi() } }
+}
+
 // ---- 3. le altre due pagine
 func resto(_ poi: @escaping () -> Void) {
     let a = Pagina("invito", "hyper-invito.html", NSRect(x: 20, y: 200, width: 520, height: 324), "window.INVITO={modo:'invito',da:'Flavia',palio:1,secondi:40};")
@@ -144,9 +161,9 @@ let app = NSApplication.shared
 app.setActivationPolicy(.regular)
 app.activate(ignoringOtherApps: true)
 di(ProcessInfo.processInfo.operatingSystemVersionString + ", " + dir.path)
-provaCollegamento { partita { resto {
+provaCollegamento { partita { misura { resto {
     let uguali = fine.count == 2 && fine[1] == fine[2]
     di("RISULTATO: collegamento \(collegato ? "OK" : "NO"), partita \(uguali ? "OK, identica sui due lati" : "NON OK"), errori \(errori.count)")
     exit(uguali && errori.isEmpty ? 0 : 1)
-} } }
+} } } }
 app.run()

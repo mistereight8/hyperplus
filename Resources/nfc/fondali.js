@@ -100,7 +100,13 @@ window.NFC.illustrate = [
       cached = cached || document.createElement("canvas");
       cached.width = 2050;
       cached.height = 1104;
-      cached.getContext("2d").drawImage(im, 0, 0, 2050, 1104);
+      const k = cached.getContext("2d");
+      k.drawImage(im, 0, 0, 2050, 1104);
+      if (N.regia) {
+        // lo sfondo arretra di mezzo tono: i personaggi si staccano
+        k.fillStyle = "rgba(14,8,34,.13)";
+        k.fillRect(0, 0, 2050, 1104);
+      }
       source = im;
     }
     const t = s.tick,

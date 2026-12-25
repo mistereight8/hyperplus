@@ -35,6 +35,8 @@
       vec3 c=vec3(texture2D(t,h+cd).r,texture2D(t,h).g,texture2D(t,h-cd).b);
       if(f.z>0.){vec2 w=(g-f.xy);float D=length(w);float z=f.z*m*smoothstep(330.,1000.,D);vec3 a=c;
         for(int i=1;i<9;i++)a+=texture2D(t,h-w*q.z/r*z*.012*float(i)).rgb;c=mix(c,a/9.,min(1.,z*3.));}
+      vec2 w0=(g-vec2(960.,560.))/vec2(1200.,1200.);           // vignetta
+      c*=1.-.5*smoothstep(.4,1.,length(w0))-.16*(1.-smoothstep(0.,240.,g.y))*step(0.,m);
       vec3 bl=texture2D(b,vec2(h.x,1.-h.y)).rgb;
       c+=bl*(.42+.3*f.z);
       c+=c*l*.75+l*.07;

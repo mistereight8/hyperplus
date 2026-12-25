@@ -11,7 +11,7 @@
     const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
     return v - Math.floor(v);
   };
-  const R = (N.regia = { dettaglio: 3, scena: null }); // 3 anche la scheda video (schermo.js), 2 tutto il resto, 1 senza luci sui personaggi, 0 essenziale
+  const R = (N.regia = { dettaglio: 3, scena: null, misura: null }); // 3 anche la scheda video (schermo.js), 2 tutto il resto, 1 senza luci sui personaggi, 0 essenziale
   // [colore della luce, colore del suolo, luminosita'] di ogni arena, misurati sulle immagini
   const luci = {
     "00-palestra":["66371e","8f3f16",0.3],
@@ -355,6 +355,7 @@
     N.figura(c, s, g, n);
     c.restore();
   }
+  let campo = null;
   function attori(c, s, matrice) {
     const lancio = s.lancio,
       l = luci[s.scena];
@@ -386,17 +387,40 @@
     }
     const t = tela.getContext("2d");
     t.setTransform(1, 0, 0, 1, 0, 0);
-    t.clearRect(0, 0, tela.width, tela.height);
+    if (campo && campo[4] === tela) t.clearRect(campo[0], campo[1], campo[2], campo[3]);
+    // si lavora solo nel riquadro che contiene i lottatori: il resto dello schermo non costa niente
+    let bx = -300, by = -300, bw = 2600, bh = 1700;
+    if (!R.pieno && !lancio && balla < 0) {
+      const lati = s.giocatori.map((g, n) => {
+        const q = g.azione >= 0 || g.colpito || g.stordito || g.verso !== 1 && g.verso !== -1 ? 860 : 470;
+        return [g.x + M.g[n].off - q, g.x + M.g[n].off + q, N.terra - g.y - 850];
+      });
+      bx = Math.min(lati[0][0], lati[1][0]);
+      bw = Math.max(lati[0][1], lati[1][1]) - bx;
+      by = Math.min(lati[0][2], lati[1][2]);
+      bh = N.terra + 110 - by;
+    }
+    const px = Math.max(0, Math.floor(bx * matrice[0] + matrice[1])),
+      py = Math.max(0, Math.floor(by * matrice[0] + matrice[2])),
+      pw = Math.min(tela.width, Math.ceil((bx + bw) * matrice[0] + matrice[1])) - px,
+      ph = Math.min(tela.height, Math.ceil((by + bh) * matrice[0] + matrice[2])) - py;
+    if (pw < 1 || ph < 1) return;
+    campo = [px, py, pw, ph, tela];
+    t.save();
+    t.beginPath();
+    t.rect(px, py, pw, ph);
+    t.clip();
     [1 - fronte, fronte].forEach((n) => {
       t.setTransform(matrice[0], 0, 0, matrice[0], matrice[1], matrice[2]);
       const g = s.giocatori[n];
       attore(t, s, n);
+      if (R.misura) R.misura("figura", t);
       // lampo sul corpo di chi e' appena stato colpito
       if (n !== fronte && g.colpito > 9 && s.fase === "lotta" && (s.gelo > 2 || g.colpito > 10)) {
         t.save();
         t.globalCompositeOperation = "source-atop";
         t.fillStyle = s.gelo > 3 ? "rgba(255,246,220,.42)" : "rgba(255,170,90,.2)";
-        t.fillRect(-300, -300, 2600, 1700);
+        t.fillRect(bx, by, bw, bh);
         t.restore();
       }
     });
@@ -409,8 +433,9 @@
     g1.addColorStop(0.86, "#" + l[1] + esa(0.16 + buio * 0.35));
     g1.addColorStop(1, "#1c1020" + esa(0.3));
     t.fillStyle = g1;
-    t.fillRect(-300, -300, 2600, 1700);
+    t.fillRect(bx, by, bw, bh);
     t.globalCompositeOperation = "source-over";
+    t.restore();
     if (R.dettaglio > 1 && lucidi.includes(s.scena)) {
       // riflesso leggero sui pavimenti lucidi
       const riga = matrice[0] * (N.terra + 2) + matrice[2];
@@ -420,12 +445,12 @@
       c.clip();
       c.globalAlpha = 0.13;
       c.setTransform(1, 0, 0, -1, 0, 2 * riga);
-      c.drawImage(tela, 0, 0);
+      c.drawImage(tela, px, py, pw, ph, px, py, pw, ph);
       c.restore();
     }
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.drawImage(tela, 0, 0);
+    c.drawImage(tela, px, py, pw, ph, px, py, pw, ph);
     c.restore();
   }
   function esa(a) {
@@ -660,20 +685,20 @@
     g.addColorStop(1, d);
     return g;
   }
-  function hud(c, s) {
-    s.giocatori.forEach((g, i) => {
+  // un lato delle barre (nome, vita, ritratto, round, speciale)
+  function lato(c, s, i, tick) {
+    const g = s.giocatori[i];
+    {
       const m = M.g[i],
         d = N.dati[g.id],
         col = i ? "#ff7850" : "#4fe6dc",
         bassa = g.vita > 0 && g.vita <= 280,
-        batte = 0.5 + 0.5 * Math.sin(s.tick * 0.22),
-        scuoti = g.colpito > 5 && s.fase === "lotta" ? (s.tick % 2 ? 5 : -5) : 0;
+        batte = 0.5 + 0.5 * Math.sin(tick * 0.22);
       c.save();
       if (i) {
         c.translate(1920, 0);
         c.scale(-1, 1);
       }
-      c.translate(scuoti, 0);
       // barra della vita
       forma(c, 176, 74, 672, 52, 9);
       c.fillStyle = "#0d0a18";
@@ -747,7 +772,7 @@
       }
       for (let j = 0; j < 7; j++) {
         forma(c, 60 + j * 72.6, 991, 67, 24, 4);
-        c.fillStyle = j < tacche ? (pieno ? (((s.tick >> 2) + j) % 7 === 0 ? "#ffffff" : "#ffdc4a") : col) : "#2c2940";
+        c.fillStyle = j < tacche ? (pieno ? (((tick >> 2) + j) % 7 === 0 ? "#ffffff" : "#ffdc4a") : col) : "#2c2940";
         c.fill();
         if (j < tacche) {
           c.fillStyle = "rgba(255,255,255,.35)";
@@ -755,10 +780,66 @@
         }
       }
       c.restore();
-      const lato = i ? "right" : "left";
-      testo(c, d.nome.toUpperCase(), i ? 1730 : 190, 48, 40, "#fff8df", lato, 600);
-      testo(c, g.nome.toUpperCase(), i ? 1722 : 198, 152, 27, col, lato, 470);
-      if (!s.giocatori.some((q) => q.azione === 4 && q.t < 34)) testo(c, pieno ? "SPECIALE PRONTO!" : "SPECIALE", i ? 1866 : 54, 958, pieno ? 30 : 24, pieno ? (batte > 0.5 ? "#fff" : "#ffe05a") : "#d9cfe6", lato, 500);
+      const verso = i ? "right" : "left";
+      testo(c, d.nome.toUpperCase(), i ? 1730 : 190, 48, 40, "#fff8df", verso, 600);
+      testo(c, g.nome.toUpperCase(), i ? 1722 : 198, 152, 27, col, verso, 470);
+      if (!s.giocatori.some((q) => q.azione === 4 && q.t < 34)) testo(c, pieno ? "SPECIALE PRONTO!" : "SPECIALE", i ? 1866 : 54, 958, pieno ? 30 : 24, pieno ? (batte > 0.5 ? "#fff" : "#ffe05a") : "#d9cfe6", verso, 500);
+    }
+  }
+  // le barre costano decine di forme e scritte: si tengono pronte e si rifanno solo quando cambia qualcosa
+  const FASCE = [[0, 186, 0], [930, 1040, 186]],
+    pronti = [null, null];
+  function barre(c, s, i) {
+    const g = s.giocatori[i],
+      m = M.g[i],
+      T = c.getTransform ? c.getTransform() : null,
+      z = R.scena ? R.scena.z : T ? T.a : 1,
+      ox = R.scena ? R.scena.ox : T ? T.e : 0,
+      oy = R.scena ? R.scena.oy : T ? T.f : 0,
+      vivo = g.super === 100 || (g.vita > 0 && g.vita <= 280),
+      tick = vivo ? s.tick & ~3 : 0,
+      chiave = [g.id, g.nome, g.vita, Math.round(m.vita), g.super, s.punti[i], g.colpito > 5, tick, z, s.giocatori.some((q) => q.azione === 4 && q.t < 34)].join("|"),
+      w = Math.ceil(960 * z),
+      h = Math.ceil(296 * z);
+    let p = pronti[i];
+    if (!p) {
+      p = pronti[i] = { cv: document.createElement("canvas"), k: "" };
+      p.c = p.cv.getContext("2d");
+    }
+    if (p.k !== chiave) {
+      if (p.cv.width !== w || p.cv.height !== h) {
+        p.cv.width = w;
+        p.cv.height = h;
+      }
+      p.k = chiave;
+      p.c.setTransform(1, 0, 0, 1, 0, 0);
+      p.c.clearRect(0, 0, w, h);
+      FASCE.forEach(([y0, y1, a]) => {
+        p.c.save();
+        p.c.setTransform(z, 0, 0, z, -960 * z * i, (a - y0) * z);
+        p.c.beginPath();
+        p.c.rect(960 * i, y0, 960, y1 - y0);
+        p.c.clip();
+        lato(p.c, s, i, tick);
+        p.c.restore();
+      });
+    }
+    const scuoti = g.colpito > 5 && s.fase === "lotta" ? (s.tick % 2 ? 5 : -5) * z : 0;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    FASCE.forEach(([y0, y1, a]) => {
+      const sy = Math.round(a * z),
+        sh = Math.floor((y1 - y0) * z);
+      c.drawImage(p.cv, 0, sy, w, sh, Math.round(ox + 960 * z * i + scuoti), Math.round(oy + y0 * z), w, sh);
+    });
+    c.restore();
+  }
+  function hud(c, s) {
+    s.giocatori.forEach((g, i) => {
+      const m = M.g[i],
+        d = N.dati[g.id],
+        lato = i ? "right" : "left";
+      barre(c, s, i);
       if (g.combo > 1) {
         const k = 1 + 0.8 * Math.pow(1 - clamp((s.tick - m.quando) / 8), 2);
         c.save();
@@ -899,6 +980,8 @@
       oy = (canvas.height - 1080 * z) / 2;
     aggiorna(s);
     c.save();
+    if (R.misura) R.misura("inizio", c);
+
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.fillStyle = "#000";
     c.fillRect(0, 0, canvas.width, canvas.height);
@@ -922,9 +1005,8 @@
       onde: M.onde.map((q) => ({ x: tx + v.z * q.x, y: ty + v.z * q.y, eta: s.tick - q.nato, forza: q.forza, col: q.col }))
     };
     N.fondale(c, s, N.immagini);
-    // lo sfondo arretra di mezzo tono: i personaggi si staccano
-    c.fillStyle = "rgba(14,8,34,.13)";
-    c.fillRect(-40, -40, 2000, 1160);
+    if (R.misura) R.misura("fondale", c);
+
     const cine = s.fase === "lotta" && s.giocatori.find((g) => g.azione === 4 && g.t < 34);
     if (cine) {
       const col = N.dati[cine.id].col || "#ffbf39",
@@ -969,13 +1051,19 @@
     };
     strato(-1);
     attori(c, s, [z * v.z, ox + z * tx, oy + z * ty]);
+    if (R.misura) R.misura("luce", c);
+
     strato(1);
     if (sp && festa) sp.palco(c, s.giocatori[ult.vincitore - 1].id, s.giocatori[ult.vincitore - 1].x, s.tick - M.inizio, 1, festa);
     N.intreccio(c, s);
     if (N.regiaTiri) N.regiaTiri(c, s);
     impatti(c, s);
     c.restore();
-    if (R.dettaglio > 0) vignetta(c, z, ox, oy);
+    if (R.misura) R.misura("impatti", c);
+
+    if (R.dettaglio > 0 && !(N.schermo && N.schermo.attivo)) vignetta(c, z, ox, oy);
+
+    if (R.misura) R.misura("vignetta", c);
     if (cine) {
       // bande da cinema e nome della mossa
       const a = Math.min(1, (34 - cine.t) / 8) * clamp(cine.t / 5),
@@ -992,6 +1080,8 @@
     }
     if (sp) M.eventi.forEach((q) => sp.scritta(c, Object.assign({}, q, { x: s.giocatori[q.vittima].x + M.g[q.vittima].off }), s.tick, v));
     hud(c, s);
+    if (R.misura) R.misura("barre", c);
+
     if (s.lancio) {
       const l = s.lancio;
       testo(c, l.t <= 10 ? "LIBERATI!  PUGNO + CALCIO" : l.dir === l.verso ? "LANCIO!" : "ROVESCIATA!", 960, 232, 52, l.t <= 10 ? "#7af5ff" : "#ffdc77", "center", 900);
