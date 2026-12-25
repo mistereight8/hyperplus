@@ -34,6 +34,8 @@
 <script src="hyper-scelta.js"></script>
 <script src="hyper-torneo.js"></script>
 <script src="hyper-scuola.js"></script>
+<script src="replay.js"></script>
+<script src="hyper-sfascia.js"></script>
 <script>
 /* Ospite di Hyper+ per Nutria Fight Club (questo file è di Hyper+, non del gioco).
  * Sequenza: animazione di apertura -> sigla -> scelta dei personaggi (hyper-scelta.js) -> incontro (window.NFC).
@@ -97,9 +99,11 @@
     if (e.repeat && !MAPPA[e.code]) return;
     if (MAPPA[e.code]) e.preventDefault();
     if (e.code === "KeyM") return zittisci(!muto);
+    if (e.code === "KeyC" && !e.repeat && incontro() && window.NFC.cronista) { var zitto = window.NFC.cronista.muto(!window.NFC.cronista.muto()); try { localStorage.setItem("nfc-cronista", zitto ? "0" : "1"); } catch (x) { /* si ricorda solo per stavolta */ } return avviso(zitto ? "Cronista a riposo: <b>C</b> per richiamarlo." : "El cronista xe tornà.", 1800); }
     if (siglaInCorso) { if (!e.repeat) saltaSigla(); return; }
     if (!introFinita) { if (intro && !e.repeat) intro.salta(); return; }
     if (inPausa) { if (!e.repeat && (e.code === "KeyP" || e.code === "Enter" || e.code === "NumpadEnter" || e.code === "KeyJ")) pausa(false); return; }
+    if (replay && replay.attivo()) { if (!e.repeat) replay.salta(); return; }
     if (torneo && torneo.pagina()) { if (!e.repeat && MAPPA[e.code] >= 16) battuta = true; return; }
     if (scuola && !e.repeat) {
       if (scuola.finito) { if (MAPPA[e.code] >= 16) dopoScuola(); return; }
@@ -119,7 +123,7 @@
   // controller collegato al Mac (disposizione standard): croce o levetta, A calcio, X pugno, B speciale, Y presa, dorsale destro speciale 2, grilletto destro super, a sinistra parata
   // a fine incontro si puo' rigiocare, ma non nel primo secondo e mezzo: si sta ancora pestando sui tasti
   var finitaAlle = 0;
-  function siRigioca() { return finita && !M.online && !!gioco && !(torneo && torneo.pagina()) && Date.now() - finitaAlle > 1500; }
+  function siRigioca() { return finita && !(replay && replay.attivo()) && !M.online && !!gioco && !(torneo && torneo.pagina()) && Date.now() - finitaAlle > 1500; }
   var avvio = false, leva = {};
   function controller() {
     var l, b = 0, start = false;
@@ -188,17 +192,26 @@
   // stesso comportamento del gioco (passo, disegna, stato, carica, finita): per la rete è una cosa sola
   function creaPartita() {
     var N = window.NFC, scelta = null, lotta = null, chi = null, suoi = 0, voci = null, plotter = M.modo === "bonus-plotter";
-    function apri(p1, p2, scena, livello) {
+    function apri(p1, p2, scena, livello, dopo) {
       chi = [p1, p2, scena, livello];
-      lotta = N.crea({ seme: M.seme, p1: { personaggio: p1, nome: M.p1.nome }, p2: { personaggio: p2, nome: M.p2.nome }, scena: scena,
-        modo: M.scuola ? "allenamento" : M.modo || "partita", cpu: M.scuola ? null : M.cpu || null, difficolta: livello });
+      if (plotter && !dopo && window.HyperSfascia && !M.online) {      // prima si sfascia il plotter, poi esce Plotterone
+        replay = null; scuola = null; voci = null; N.comandi = M.tocco ? null : COMANDI;
+        lotta = window.HyperSfascia.crea(N, { seme: M.seme, p1: p1, nome: M.p1.nome, scena: scena });
+        if (N.prepara) N.prepara(lotta.stato());
+        return;
+      }
+      var regole = { seme: M.seme, p1: { personaggio: p1, nome: M.p1.nome }, p2: { personaggio: p2, nome: M.p2.nome }, scena: scena,
+        modo: M.scuola ? "allenamento" : M.modo || "partita", cpu: M.scuola ? null : M.cpu || null, difficolta: livello };
+      lotta = N.crea(regole);
+      replay = !M.scuola && window.HyperReplay ? window.HyperReplay.crea(N, regole) : null;
       scuola = M.scuola && window.HyperScuola ? window.HyperScuola.crea({ nfc: N, tocco: !!M.tocco, io: 0, nome: M.p1.nome, personaggio: p1 }) : null;
       suoi = 0; voci = null;
       N.comandi = scuola || M.tocco ? null : COMANDI;                // il promemoria dei tasti starebbe sotto il cartello
       if (!scuola && N.battute) {                                    // prima del round si beccano: l'attesa e' nello stato, quindi uguale sui due Mac
-        voci = N.battute.per(p1, p2, M.seme);
-        var s = lotta.stato(); s.attesa += N.battute.durata; lotta.carica(s);
+        voci = N.battute.per(p1, p2, M.seme, !M.online);
+        var s = lotta.stato(); s.attesa += N.battute.durata; if (dopo) { s.giocatori[1].vita = dopo.vita; if (dopo.carico) s.giocatori[1].super = 100; } lotta.carica(s);
       }
+      if (N.cronista) try { N.cronista.muto(localStorage.getItem("nfc-cronista") === "0"); } catch (x) { /* acceso */ }
       if (N.prepara) N.prepara(lotta.stato());
     }
     torneo = M.torneo && M.scelta && window.HyperTorneo && window.HyperScelta ? window.HyperTorneo.crea({ nfc: N, elenco: M.avversari || N.personaggi.filter(function (p) { return !p.segreto; }).map(function (p) { return p.id; }), tocco: !!M.tocco }) : null;
@@ -211,7 +224,7 @@
       var c = tela.getContext("2d"), z = Math.min(tela.width / 1920, tela.height / 1080), s = lotta.stato();
       c.save(); c.setTransform(z, 0, 0, z, (tela.width - 1920 * z) / 2, (tela.height - 1080 * z) / 2);
       if (scuola) scuola.disegna(c, s, performance.now() * 0.06);
-      else if (s.fase !== "round" || s.attesa <= 85) voci = null;
+      else if (!voci || s.fase !== "round" || s.attesa <= 85) { voci = null; if (N.sfonda) N.sfonda(c, s); if (N.cronista) N.cronista.disegna(c, s, !!M.tocco); }
       else N.battute.disegna(c, voci, 85 + N.battute.durata - s.attesa, N.battute.posizioni(s));
       c.restore();
     }
@@ -227,17 +240,27 @@
           if (scuola.prepara) { scuola.preparaStato(q); lotta.carica(q); }
           return;
         }
+        if (lotta && lotta.sfascia) { lotta.passo(a); if (lotta.finito) apri(chi[0], chi[1], chi[2], chi[3], lotta.esito); return; }
         if (lotta && N.battute && (a | b) & 112) {                    // un colpo salta le battute (non subito: il tasto della scelta e' ancora giu')
-          var w = lotta.stato();
-          if (w.fase === "round" && !w.round.length && w.attesa > 85 && w.attesa < 60 + N.battute.durata) { w.attesa = 85; lotta.carica(w); }
+          // il primo colpo fa parlare l'altro, il secondo chiude: chi sta pestando sui tasti riesce comunque a leggere
+          var w = lotta.stato(), detto = 85 + N.battute.durata - w.attesa, B2 = N.battute.seconda;
+          if (w.fase === "round" && !w.round.length && w.attesa > 85) {
+            if (detto > 80 && detto < B2) { w.attesa = 85 + N.battute.durata - B2; lotta.carica(w); }
+            else if (detto > B2 + 90 && detto < N.battute.durata - 26) { w.attesa = 85 + 26; lotta.carica(w); }
+          }
         }
-        if (lotta) return lotta.passo(a, b);
+        if (lotta) {
+          if (replay) replay.prima(lotta.stato(), a, b);
+          lotta.passo(a, b);
+          if (replay) replay.dopo(lotta.stato());
+          return;
+        }
         scelta.passo(a, b);
         var r = scelta.finita();
         if (r && torneo) { if (!torneo.pagina()) torneo.inizia(r.p1, r.livello); }
         else if (r) apri(r.p1, r.p2, r.scena, r.livello);
       },
-      disegna: function (c) { (lotta || scelta).disegna(c); if (lotta && (scuola || voci)) sopra(c); },
+      disegna: function (c) { if (replay && replay.attivo() && replay.disegna(c)) return; (lotta || scelta).disegna(c); if (lotta && !lotta.sfascia) sopra(c); },
       suoni: function () { return lotta && lotta.suoni ? lotta.suoni() : []; },
       stato: function () { return lotta ? { l: chi, s: lotta.stato() } : { c: scelta.stato() }; },
       carica: function (x) {
@@ -250,7 +273,7 @@
 
   // --------------------------------------------------------------- stato della partita in rete
   // --------------------------------------------------------------- torneo e pausa (solo contro il computer)
-  var scuola = null, torneo = null, inPausa = false, battuta = false, pausaEl = document.getElementById("pausa");
+  var scuola = null, replay = null, torneo = null, inPausa = false, battuta = false, pausaEl = document.getElementById("pausa");
   function casa(id) {                                  // arena di casa dell'avversario
     var N = window.NFC, k = -1, a = null;
     N.personaggi.forEach(function (p, i) { if (p.id === id) k = i; });
@@ -288,7 +311,7 @@
       var righe = M.tocco ? [["SPEC. 1", m[2].nome], ["SPEC. 2", m[3].nome], ["SUPER", m[4].nome], ["PRESA", "afferra e lancia"], ["2 x AVANTI", "scatto"], ["2 x INDIETRO", "schivata"]].map(function (x) { return "<tr><td><kbd>" + x[0] + "</kbd></td><td>" + pulito(x[1]) + "</td></tr>"; })
         : [["L", m[2].nome], ["O", m[3].nome], ["U", m[4].nome + " (super)"], ["H", "presa (o J e K insieme)"], ["D D", "scatto in avanti"], ["A A", "schivata all’indietro"], ["Spazio", "parata"]].map(function (x) { return "<tr><td>" + k(x[0]) + "</td><td>" + pulito(x[1]) + "</td></tr>"; });
       pausaEl.innerHTML = "<div><h1>PAUSA</h1><h2>" + pulito(N.dati[q[0]].nome) + "</h2><table>" + righe.join("") + "</table><p>Le mosse speciali si caricano con 7 colpi a segno.</p><p>" +
-        (M.tocco ? "<b>Tocca per riprendere</b>" : "<b>Invio</b> per riprendere &nbsp;·&nbsp; <b>Esc</b> per uscire") + "</p></div>";
+        (M.tocco ? "<b>Tocca per riprendere</b>" : "<b>Invio</b> per riprendere &nbsp;·&nbsp; <b>C</b> cronista &nbsp;·&nbsp; <b>Esc</b> per uscire") + "</p></div>";
     }
     pausaEl.style.display = b ? "flex" : "none";
     Suono.suona(b ? "annulla" : "conferma");
@@ -395,17 +418,23 @@
     if (r && !finita) { finita = true; finitaAlle = Date.now(); fineIncontro(r); }
     return true;
   }
-  function fineIncontro(r) {
-    vittoria();
+  function fineIncontro(r) {                            // prima si rivede il K.O. al rallentatore, poi il ballo di chi ha vinto
     invia({ t: "fine", r: r, f: f, chi: gioco.chi() });
+    // gli ultimi comandi restano in viaggio per un po': l'altro Mac deve arrivare allo stesso ultimo fotogramma
+    if (M.online) { var n = 0, t = setInterval(function () { mandaComandi(); if (++n > 20) clearInterval(t); }, 50); }
+    var chi0 = gioco;
+    if (replay && replay.parti(function () { if (gioco === chi0 && finita) dopoReplay(r); })) return;
+    dopoReplay(r);
+  }
+  function dopoReplay(r) {
+    finitaAlle = Date.now();
+    vittoria();
     if (torneo) {
       setTimeout(function () { if (finita && !torneo.pagina() && !M.tocco) avviso("<b>Invio</b> per continuare.", 600000); }, 1500);
       var q0 = f; setTimeout(function () { if (f === q0) prosegui(); }, 9000);
       return;
     }
     if (!M.online) { setTimeout(function () { if (finita) avviso("<b>Invio</b> per giocare ancora, <b>Esc</b> per chiudere.", 600000); }, 1500); return; }
-    // gli ultimi comandi restano in viaggio per un po': l'altro Mac deve arrivare allo stesso ultimo fotogramma
-    var n = 0, t = setInterval(function () { mandaComandi(); if (++n > 20) clearInterval(t); }, 50);
     setTimeout(function () { avviso("<b>Esc</b> per chiudere.", 600000); }, 2500);
   }
   function dopoScuola() { M.scuola = false; M.p2.nome = "CPU"; M.scelta = M.dopo || M.scelta; scuola = null; invia({ t: "scuola", fatta: true }); ancora(); }      // diploma in mano, si va a combattere
@@ -468,7 +497,7 @@
     scuola: function () { return scuola; },
     tocca: function (x, y) { if (!scuola) return ""; if (scuola.finito) { dopoScuola(); return "fine"; } return scuola.tocca(x, y); },
     _altera: function (fn) { var s = gioco.stato(); fn(s); gioco.carica(s); },          // solo per le prove automatiche
-    info: function () { return { f: f, finita: finita, intro: introFinita, sigla: siglaInCorso, incontro: incontro(), pausa: inPausa, torneo: torneo && torneo.pagina(), T: torneo && torneo.T, chi: gioco && gioco.chi(),
+    info: function () { return { f: f, finita: finita, intro: introFinita, sigla: siglaInCorso, incontro: incontro(), pausa: inPausa, replay: !!(replay && replay.attivo()), torneo: torneo && torneo.pagina(), T: torneo && torneo.T, chi: gioco && gioco.chi(),
       riallineamenti: riallineamenti, impronte: impronte, qualita: window.devicePixelRatio, tela: [cv.width, cv.height], stato: gioco && gioco.stato() }; }
   };
   function nomeAltro() { return (M.me === 1 ? M.p2 : M.p1).nome; }

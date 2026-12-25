@@ -24,3 +24,5 @@ regia.js
 schermo.js
 hyper.js
 battute.js
+cronista.js
+sfonda.js

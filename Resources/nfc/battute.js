@@ -9,58 +9,81 @@
   "use strict";
   var DONNE = { nfc19: 1, nfc20: 1, nfc21: 1, nfc22: 1, nfc23: 1, nfc24: 1, nfc28: 1 };
   var SFIDE = {
-    "01-nane": ["Aqua turbia, vadagno de pescaori!", "Te ga magnà pesse bauco!"],
-    "02-bepi": ["Varda che fasso na cassea de ossi!", "Testa da batipai!"],
-    nfc3: ["Te ga na testa da conso!", "Te si macà in testa!"],
-    nfc4: ["Omo vivo pagarà, omo morto ga pagà!", "I schei no ga gambe, ma i core!"],
-    nfc5: ["A lingua no ga osso, ma a rompe i ossi!", "*Te si un can da pajaro!"],
-    nfc6: ["Tasi, che anca mi son imbriago!", "A l'ostaria no vago, ma co ghe so ghe stago!"],
-    nfc7: ["Varda che verzo a cassea dee s-ciafe!", "Te ciapi un pugnasso sui denti!"],
-    nfc8: ["Te do un peadon che te cresi de diese schei!", "Core come un fuin, che xe mejo!"],
-    nfc9: ["Vin rosso tegnuo al fresco fa cantar anca in tedesco!", "Quando l'è finio el vin, va ben anca l'aqua!"],
-    nfc10: ["Ogni giorno nasse un cuco, beato chi se o cuca!", "Te poi pianzar anca in greco!"],
-    nfc11: ["Te verzo come na canocia!", "Te gai batezà co l'aqua dei folpi?"],
-    nfc12: ["A fame xe el mejo aperitivo che ghe sia!", "Te mastego!"],
-    nfc13: ["Te ga na man de carte da pianzar!", "Te poi pianzar anca in greco!"],
-    nfc14: ["Muso da caendario scaduo!", "Te si fora s-ciapo!"],
-    nfc15: ["Quando el gran se incurva, el contadin se indrissa!", "Te ga da magnarghene de poenta!"],
-    nfc16: ["Mi a to età desfavo na montagna!", "Desso te deventi tera da bocai!"],
-    nfc17: ["Go pelà l'oco sensa farlo pianzar!", "Te go in còtega!"],
-    nfc18: ["Testa bassa e para vanti!", "Ghe n'è pì dì che uganeghe!"],
-    nfc19: ["Te do na smemena che el muro te ne dà n'altra!", "Te do na s-ciafa che te giri in torno!"],
-    nfc20: ["Varda che te cambio i conotati!", "Bruti in fasse, bei in strasse!"],
-    nfc21: ["No sta correr, che te vien fame!", "Cambiate e mudande, che te finissi in ospedal!"],
-    nfc22: ["Co capita un bon bocon, mona chi no ghe ne profita!", "Co se xe in baeo, bisogna baear!"],
-    nfc23: ["Te mando in leto coi calcagni par da drio!", "Cossa vuto, el sangue a fete?"],
-    nfc24: ["I schei fa baear i sorzi!", "Te resti in braghe de tea!"],
-    nfc25: ["Te speto fora!", "Te verzo a testa e te meto i sarvei in scarsea!"],
-    nfc26: ["Chi va de note ga dee bote!", "Te fasso baear sensa musica!"],
-    nfc27: ["Movite, che el sol magna e ore!", "*Bocia, gambe in spaea e caminar!"],
-    nfc28: ["Te si fora squara!", "Te ga sbaià tuto nea vita!"],
-    nfc29: ["Va a messa, che a ciesa no te casca in testa!", "Va farte benedir!"],
-    nfc30: ["A robar poco se va in gaera, a robar tanto se fa cariera!", "I curiosi se paga al sabo!"],
-    nfc31: ["Te ga ciapà un sacheto ne l'elica!", "Te fasso in quatro, scaea uno a uno!"],
-    nfc32: ["Va nuar co a toea!", "A nasser sfortunai, piove sul cueo anca a star sentai!"],
-    nfc33: ["Morir xe l'ultima capea che se fa!", "Desso te tiri i sgarleti!"],
-    nfc34: ["Te si fortunà come un can che pissa in ciesa!", "Gnaca el can no mena a coa de bando!"],
-    nfc35: ["Desso te va co a mona sui copi!", "Te resti in braghe de tea!"],
-    nfc36: ["Go do bone massee!", "*Te si nato sol bombaso!"],
-    nfc37: ["Desso te indrizo i ossi!", "Moighea, che go da laorar!"],
-    nfc38: ["Moighea de scassarme el casso!", "Ma te ga e scarpie nel serveo?"],
-    nfc39: ["Te si restà come capeo falà!", "Varda che no te vedo gnaca!"],
-    nfc40: ["Desso te pianto come un picheto!", "Te si drit{o|a} come el ganso del becher!"],
-    nfc41: ["Te ga un grado più de l'aqua!", "Te si moj{o|a} come un arnato!"],
-    nfc42: ["Va via, che go pena lavà par tera!", "Te ga scoverto l'aqua calda!"],
-    nfc43: ["Strasse, ossi, fero vecio da vendar!", "Te tajo al vivo!"],
-    nfc44: ["Desso taca a giostra!", "Te ligo come un saeado!"],
-    nfc45: ["Te schisso in meta co tuta a baea!", "Testa bassa e para vanti!"],
-    nfc46: ["Te si restà come capeo falà!", "Sbassa a cresta, che mi also el voeume!"],
-    nfc47: ["E scuseme se xe poco!", "Sera a porta, che vien corente!"],
-    nfc48: ["Te grato come un pecorin!", "Te si ont{o bisonto|a bisonta}!"]
+    "01-nane": ["Aqua turbia, vadagno de pescaori!", "Te ga magnà pesse bauco!", "Go ciapà pesse più grosso de ti!", "Desso te buto in Sil!", "Chi dorme no ciapa pesse!", "L'aqua xe bassa e ti te va soto!"],
+    "02-bepi": ["Varda che fasso na cassea de ossi!", "Testa da batipai!", "Desso te spiano come na strada!", "Go scavà busi più furbi de ti!", "Porta el casco, che desso piove!", "Qua ghe voe a ruspa!"],
+    nfc3: ["Te ga na testa da conso!", "Te si macà in testa!", "Sta piassa xe mia da na vita!", "Te cambio via mi!", "Vien qua che te peteno!", "Dove credito de ndar?"],
+    nfc4: ["Omo vivo pagarà, omo morto ga pagà!", "I schei no ga gambe, ma i core!", "Te costa caro sto giro!", "Pagar e morir, ghe xe sempre tempo!", "No te vae na palanca!", "Desso te presento el conto!"],
+    nfc5: ["A lingua no ga osso, ma a rompe i ossi!", "*Te si un can da pajaro!", "Go do man che no a finisse più!", "Co mi se scherza na volta soea!", "Te strenzo come na vida!", "Chi no ga testa ga gambe: scampa!"],
+    nfc6: ["Tasi, che anca mi son imbriago!", "A l'ostaria no vago, ma co ghe so ghe stago!", "Bevo un goto e te sistemo!", "Te vedo in do: ciapo queo in meso!", "Co un spriss in corpo no go paura!", "Mejo onto che bisonto!"],
+    nfc7: ["Varda che verzo a cassea dee s-ciafe!", "Te ciapi un pugnasso sui denti!", "A barufa xe el me mestier!", "Ancuò no go gnancora menà nissun!", "Te conto i denti a uno a uno!", "Parlar poco e menar tanto!"],
+    nfc8: ["Te do un peadon che te cresi de diese schei!", "Core come un fuin, che xe mejo!", "Te pianto come un ciodo!", "So seco, ma pico!", "Magro come un ciodo, duro come un ciodo!", "Te buso e gome!"],
+    nfc9: ["Vin rosso tegnuo al fresco fa cantar anca in tedesco!", "Quando l'è finio el vin, va ben anca l'aqua!", "Te schisso come l'ua!", "Ti te si aseo, mi so vin bon!", "Chi beve ben, dorme ben: desso dormi!", "Te meto in bote!"],
+    nfc10: ["Ogni giorno nasse un cuco, beato chi se o cuca!", "Te poi pianzar anca in greco!", "Desso te vedi, desso no te vedi!", "Te ga za perso, e no te o sa!", "Varda sta man, che st'altra riva!", "So drio de ti e no te me vedi!"],
+    nfc11: ["Te verzo come na canocia!", "Te gai batezà co l'aqua dei folpi?", "Te spussi de freschin!", "Te neto come na sepa!", "Pesse grosso magna pesse picoeo!", "Te ga i oci da pesse lesso!"],
+    nfc12: ["A fame xe el mejo aperitivo che ghe sia!", "Te mastego!", "Te si l'antipasto!", "Go fame, e ti te si qua!", "Pansa piena no pensa a quea voda!", "Me sento sora e tuto finisse!"],
+    nfc13: ["Te ga na man de carte da pianzar!", "Te poi pianzar anca in greco!", "Go l'asso, e ti gnente!", "Carta canta e vilan dorme!", "Chi no risega no rosega!", "Go za visto e to carte!"],
+    nfc14: ["Muso da caendario scaduo!", "Te si fora s-ciapo!", "Tilt! Te si fora zogo!", "Te fasso rimbalsar par tuti i cantoni!", "Meti dentro na moneda e prega!", "Te mando in buca!"],
+    nfc15: ["Quando el gran se incurva, el contadin se indrissa!", "Te ga da magnarghene de poenta!", "Te semeno e no te nassi più!", "Go cai più duri dea to testa!", "Chi semena vento cata su tempesta!", "Te ingrumo co a forca!"],
+    nfc16: ["Mi a to età desfavo na montagna!", "Desso te deventi tera da bocai!", "Te meto soto do metri!", "Go verto strade, te verzo anca ti!", "Piera su piera, te fasso su un muro!", "Co a paea so un artista!"],
+    nfc17: ["Go pelà l'oco sensa farlo pianzar!", "Te go in còtega!", "Te speto da stamatina in meso ae cane!", "Go za tolto a mira!", "Mai vender a pèe prima de copar l'orso!", "No sta mover e pene!"],
+    nfc18: ["Testa bassa e para vanti!", "Ghe n'è pì dì che uganeghe!", "Qua comando mi!", "Chi paga comanda, e mi pago!", "Desso te licensio!", "El paron no se discute!"],
+    nfc19: ["Te do na smemena che el muro te ne dà n'altra!", "Te do na s-ciafa che te giri in torno!", "Go e man che spissa!", "Na carega, un goto e te sistemo!", "Te peteno co e onge!", "Vien qua che te giusto a facia!"],
+    nfc20: ["Varda che te cambio i conotati!", "Bruti in fasse, bei in strasse!", "Te fasso a piega!", "Te ga i cavei che siga aiuto!", "Do colpi de forbese e via!", "Desso te sugo mi!"],
+    nfc21: ["No sta corer, che te vien fame!", "Cambiate e mudande, che te finissi in ospedal!", "Gatu magnà? Parché desso te serve forsa!", "Go tirà su oto fioi, no go paura de ti!", "Metite a majeta, che desso te sui!", "Na volta se portava rispeto!"],
+    nfc22: ["Co capita un bon bocon, mona chi no ghe ne profita!", "Co se xe in baeo, bisogna baear!", "Desso se baea come che digo mi!", "Un passo avanti e uno sui to pie!", "Te fasso girar come na trotoa!", "A musica a meto mi!"],
+    nfc23: ["Te mando in leto coi calcagni par da drio!", "Cossa vuto, el sangue a fete?", "Te missio come a poenta!", "Te giro sul tajer!", "Poenta e osei: ti te si l'oseo!", "Te serve do ore de fogo basso!"],
+    nfc24: ["I schei fa baear i sorzi!", "Te resti in braghe de tea!", "No me sporco e man par cussì poco!", "Ti gnaca col bilieto te entravi!", "A classe no xe aqua!", "Inchinate, che te vien comodo!"],
+    nfc25: ["Te speto fora!", "Te verzo a testa e te meto i sarvei in scarsea!", "Alsa el voeume, che no te sento pianzar!", "Te sento za vibrar!", "Gasa a tavoeta e te passo sora!", "Desso te sente i bassi nea pansa!"],
+    nfc26: ["Chi va de note ga dee bote!", "Te fasso baear sensa musica!", "Te mando fora tempo!", "Do giri de disco e te si par tera!", "Sta note no se dorme!", "Te grato come un disco vecio!"],
+    nfc27: ["Movite, che el sol magna e ore!", "*Bocia, gambe in spaea e caminar!", "Te staco in saita e te speto in bar!", "Go e gambe che va da soe!", "Te si za a bici a man!", "Pedaea, che desso te ciapo!"],
+    nfc28: ["Te si fora squara!", "Te ga sbaià tuto nea vita!", "Te tiro na riga sora!", "Te cavo i spigoi!", "Misura do volte, mena na volta!", "Te ga el muso fora scaea!"],
+    nfc29: ["Va a messa, che a ciesa no te casca in testa!", "Va farte benedir!", "Pentite fin che te ga i denti!", "Na benedission e do s-ciafe!", "Chi no crede, desso crede!", "Scherza coi fanti e assa star i santi!"],
+    nfc30: ["A robar poco se va in gaera, a robar tanto se fa cariera!", "I curiosi se paga al sabo!", "Paga e tasi!", "Te fasso el presso da amigo: dopio!", "Sensa schei no se canta messa!", "El conto xe za scrito!"],
+    nfc31: ["Te ga ciapà un sacheto ne l'elica!", "Te fasso in quatro, scaea uno a uno!", "Erore: te si ti!", "Carta finia, pasiensa anca!", "Te stampo in A zero!", "Desso te descolorisso!"],
+    nfc32: ["Va nuar co a toea!", "A nasser sfortunai, piove sul cueo anca a star sentai!", "Te buto dove che no se toca!", "Sa nuar? Mejo de no!", "Desso te bevi!", "Fora de l'aqua, che fis-cio!"],
+    nfc33: ["Morir xe l'ultima capea che se fa!", "Desso te tiri i sgarleti!", "No te me vedi e te ciapo listesso!", "Desso te vien fredo!", "Te vegno a catar de note!", "Dove che passo mi, more i fiori!"],
+    nfc34: ["Te si fortunà come un can che pissa in ciesa!", "Gnaca el can no mena a coa de bando!", "Par ti carbon, e anca bagnà!", "Go un paco: xe un pugno!", "Quest'ano te ga fato el mona!", "Desso te meto el fioco!"],
+    nfc35: ["Desso te va co a mona sui copi!", "Te resti in braghe de tea!", "Vien piova e te porta via!", "El Sil no torna indrio, e gnanca i to denti!", "So più vecio dei ponti!", "L'aqua cheta rompe i ponti!"],
+    nfc36: ["Go do bone massee!", "*Te si nato sol bombaso!", "Te sofego co e ciacoe!", "Go na scorta anca de s-ciafe!", "Te rosego come na nosea!", "So de Santa Cristina, no digo altro!"],
+    nfc37: ["Desso te indrizo i ossi!", "Moighea, che go da laorar!", "Te ga e fondasion de poenta!", "Te tiro zo co a massa!", "Sto muro sta su, ti no!", "Atu capìo o te fasso el disegno?"],
+    nfc38: ["Moighea de scassarme el casso!", "Ma te ga e scarpie nel serveo?", "Te chiudo sensa salvar!", "Te scancèo dal disegno!", "Te si in bassa risolussion!", "Go za butà via file mejo de ti!"],
+    nfc39: ["Te si restà come capeo falà!", "Varda che no te vedo gnaca!", "Desso te vedo, desso no!", "Un tiro e te sparissi!", "Te ga e idee un fià nebiose!", "Ndemo fora a parlarghene!"],
+    nfc40: ["Desso te pianto come un picheto!", "Te si drit{o|a} come el ganso del becher!", "Te bato el punto e no te movi più!", "Go tolto e misure: te ghe sta!", "Te si fora quota!", "Desso te meto in boea!"],
+    nfc41: ["Te ga un grado più de l'aqua!", "Te si moj{o|a} come un arnato!", "Te me strachi soeo a vardarte!", "Ciapa fià, che te servirà!", "Mi scaldo, ti te brusi!", "Te core drio anca a me ombra!"],
+    nfc42: ["Va via, che go pena lavà par tera!", "Te ga scoverto l'aqua calda!", "Te servo un tè e do s-ciafe!", "Prima se neta, dopo se mena!", "Te fasso filar drito!", "Tuto al so posto: ti par tera!"],
+    nfc43: ["Strasse, ossi, fero vecio da vendar!", "Te tajo al vivo!", "Te stampo e te pìego in quatro!", "Mi fasso rumor anca co taso!", "Te verzo co a tajerina!", "Sta copia xe vegnua mal!"],
+    nfc44: ["Desso taca a giostra!", "Te ligo come un saeado!", "Sto spetacoeo xe mio!", "Paga el bilieto e tasi!", "Te fasso el bis sensa che te o domandi!", "Desso also el sipario!"],
+    nfc45: ["Te schisso in meta co tuta a baea!", "Testa bassa e para vanti!", "Passa a baea o te passo sora!", "Tera in boca par tuti!", "In mischia te sparissi!", "Fin al fis-cio xe tuto bon!"],
+    nfc46: ["Te si restà come capeo falà!", "Sbassa a cresta, che mi also el voeume!", "Te acordo a s-ciafe!", "Sta sonada no te a desmentighi!", "Ghe go dito al vissin de scusarme!", "Na schitarada e te si fora!"],
+    nfc47: ["E scuseme se xe poco!", "Sera a porta, che vien corente!", "Mi parlo tre lengue e meno in tute!", "Pian pianeo te cusino!", "A pasiensa xe finia!", "Te meto a bagnomaria!"],
+    nfc48: ["Te grato come un pecorin!", "Te si ont{o bisonto|a bisonta}!", "Te meto soto sal!", "Te lasso stagionar par tera!", "Spusso mi o spussi ti?", "Te fondo come na feta sora a poenta!"]
   };
+  // botta e risposta: la seconda frase risponde proprio alla prima. Vanno bene per chiunque
+  var COPPIE = [
+    ["Te vedo palido!", "Xe el riflesso dea to paura!"], ["Gatu fato testamento?", "Sì, te go assà i debiti!"], ["Xe l'ultima volta che te vedo in pie!", "E a prima che te vedo par tera!"],
+    ["Tremito?", "No, me scapa da ridar!"], ["Come vuto perdar?", "Come ti: mae!"], ["Mi no go mai perso!", "Gnaca mi no gavevo mai visto un musso svoear!"],
+    ["Desso vedemo chi comanda!", "Domandaghe a to mama!"], ["Te fasso un ocio nero!", "Bon, cussì no te vedo!"], ["So qua par vinsar!", "E mi par ndar a sena presto!"],
+    ["Conta fin a diese!", "Ti te rivi fin a tre?"], ["Vien vanti, se te ga corajo!", "Vien ti, che mi stago ben qua!"], ["Go paura de farte mal!", "E mi go paura de sbadajar!"],
+    ["Prima ti!", "No no, prima l'età!"], ["Te poi ancora scampar!", "E perdarme sto spetacoeo?"], ["Che ora xe?", "Ora che te vai casa!"],
+    ["Ti sa chi so mi?", "No, e gnaca me interessa!"], ["Me go aenà tuto l'ano!", "E se vede poco!"], ["Se fasemo mal?", "Ti sì!"],
+    ["Femo i bravi?", "Doman. Ancuò se mena!"], ["Te ga ancora tuti i denti?", "Fin desso sì, e voria tegnerli!"], ["Dame a man!", "Sì, in facia!"],
+    ["Me nona mena pì forte de ti!", "Ciamea, che ghe parlo!"], ["Go dormìo mal!", "Desso te dormi ben!"], ["A me par fassie!", "Anca ndar in bici, e dopo se casca!"],
+    ["Vuto un consejo?", "Tientelo, che te serve!"], ["Stasera se brinda!", "Aea to saeute, che te servirà!"], ["Vien che te speto!", "Speta co na carega, che ghe voe!"],
+    ["Ghe sito o ghe fa?", "Vien vissin, che te o spiego!"], ["No go gnaca scumissià!", "E xe za massa!"], ["Ndemo pian, che go sono!", "Alora te meto in leto mi!"],
+    ["Mi no meno mai nissun!", "Se vede, no te si bon!"], ["Te vien da pianzar?", "Da ridar, soeo a vardarte!"], ["Fora i schei!", "Fora i denti!"],
+    ["Un round e via!", "Sì, via in ambuansa!"], ["Go assà a poenta sul fogo!", "Bon, che a se brusa!"], ["Te ga capìo co chi te parli?", "Co na boca massa granda!"],
+    ["Scumetemo un spriss!", "Do, che ti te paghi!"], ["Se te perdi, paghi da bevar!", "E se vinso, bevo do volte!"], ["Tuto qua?", "Speta el dolse!"],
+    ["Chi te ga mandà?", "Nissun, gavevo un'ora libera!"], ["Go mal de schena, pian!", "Desso te cambio dolor!"], ["Femo pase?", "Dopo. Prima femo i conti!"],
+    ["Vardame ben, che dopo sparisso!", "Magari!"], ["Chi pì ga, pì voe!", "Alora ciapa anca questa!"], ["Can che sbaia no morsega!", "Mi no go gnaca verto boca!"],
+    ["El tempo xe schei!", "Alora femo presto!"], ["Ocio che mordo!", "Anca me nona, ma sensa denti!"], ["Te ga e man picoe!", "Ma e riva lontan!"],
+    ["Dime e to ultime paroe!", "Paga ti da bevar!"], ["Xe ancuò che te impari!", "E ti xe na vita che no te capissi!"], ["Bate forte, che no sento!", "Desso te sente anca i vissini!"],
+    ["Go scoltà el to cuor: el trema!", "Xe el teefono che sona!"], ["Ti te si na nosa vecia!", "E ti te ghe assarà i denti!"], ["Ghe ne go par tuti!", "Taca da ti!"],
+    ["Prego, comodate!", "Grassie, par tera te ghe va ti!"]
+  ];
   var RISPOSTE = ["Parla co pissa e gaine!", "Xe un boto, vado casa!", "Grasso chel dindio!", "No sta scaldar el pissin!", "Te me fa vegner el late ai zenoci!",
     "Vate far vedar!", "Va farte cavar!", "Fate un bronbo!", "Testa da bigoi!", "Te si na lagna!", "Te stagno mi el sangue da naso!",
-    "Xe mejo che te scampi co tute e gambe che te ga!", "E ore xe ani par chi speta: movite!", "Te ga finio? Desso parlo mi!", "Tasi, folpo!", "Fa manco ciacoe e vien qua!"];
+    "Xe mejo che te scampi co tute e gambe che te ga!", "E ore xe ani par chi speta: movite!", "Te ga finio? Desso parlo mi!", "Tasi, folpo!", "Fa manco ciacoe e vien qua!",
+    "Dime calcossa che no so!", "Tira el fià, che te servirà!", "Bea questa, contane n'altra!", "Te parli ancora?", "Te go sentìo: ghe sento ben!", "Sì, sì, ciao!", "Ciacoe, soeo ciacoe!", "Va ben, va ben. Tacemo?", "Te ga studià tuta a note par dir questo?", "Scrivemeo, che dopo o lezo!", "Varda che bruta figura!", "Desso me go stufà!", "Ghe penso mi a sararte a boca!", "Ma vatea catar!", "Anca el gal canta, e dopo el va in tecia!", "Can che sbaia no morsega!", "E mi che so qua a scoltarte!", "Corajo, che dura poco!", "Te si drio parlar co mi?", "Fame vedar, no contarme!", "Ma chi te ga invità?", "Ogni bel baeo stufa!", "Chi tase no fala mai!", "Te ga perso na bona ocasion par tasar!", "Eco, ghe mancava anca questa!", "Dopo te vien a contarmea!", "No me fa né caldo né fredo!", "A ciacoe semo tuti boni!", "Bon, desso però se scominsia!", "Varda che paura che me fa!", "Paroe sante. Desso ciapa!", "Ghe vedaremo aea fin!"];
   var GRIDA = {
     colpo: ["Ciapa!", "Daghe!", "Che bota!", "Daghe de ponta!", "Che s-ciafa!"],
     "super": ["Òstrega!", "Ocio aea vita!", "Scampa, scampa!", "Varda che roba!"],
@@ -81,16 +104,30 @@
     return l.filter(function (f) { return !((tutti || donna) && f[0] === "*") && !(tutti && f.indexOf("{") >= 0) && !((tutti || donna) && /folpo/.test(f)); })
       .map(function (f) { return f.replace("*", "").replace(/\{(.*)\|(.*)\}/, donna ? "$2" : "$1"); });
   }
-  function per(id1, id2, seme) {
-    var k = [id1, id2, seme >>> 0].join(), primo = caso(k + "chi") % 2, a = primo ? id2 : id1, b = primo ? id1 : id2;
-    var s = adatte(SFIDE[a] || RISPOSTE, b), r = adatte(RISPOSTE, a), t = s[caso(k + "sfida") % s.length];
-    r = r.filter(function (f) { return f !== t; });
-    return [{ chi: primo, testo: t }, { chi: 1 - primo, testo: r[caso(k + "risposta") % r.length] }];
+  // Contro il computer si tengono a mente le ultime frasi dette e si evitano; in rete no, perche' i due Mac devono dire le stesse.
+  var dette = [];
+  try { dette = JSON.parse(localStorage.getItem("nfc-battute") || "[]"); } catch (e) { dette = []; }
+  if (!Array.isArray(dette)) dette = [];
+  function scegli(l, chiave, ricorda) {
+    var n = caso(chiave) % l.length;
+    if (ricorda) for (var i = 0; i < l.length; i++) { var f = l[(n + i) % l.length], t = f.join ? f[0] : f; if (dette.indexOf(t) < 0) return f; }
+    return l[n];
+  }
+  function per(id1, id2, seme, ricorda) {
+    var k = [id1, id2, seme >>> 0].join(), primo = caso(k + "chi") % 2, a = primo ? id2 : id1, b = primo ? id1 : id2, t, u;
+    if (caso(k + "coppia") % 5 < 2) { var q = scegli(COPPIE, k + "quale", ricorda); t = q[0]; u = q[1]; }      // due volte su cinque botta e risposta vera
+    else {
+      t = scegli(adatte(SFIDE[a] || RISPOSTE, b), k + "sfida", ricorda);
+      u = scegli(adatte(RISPOSTE, a).filter(function (f) { return f !== t; }), k + "risposta", ricorda);
+    }
+    if (ricorda) { dette.push(t, u); dette = dette.slice(-90); try { localStorage.setItem("nfc-battute", JSON.stringify(dette)); } catch (e) { /* solo per questa partita */ } }
+    return [{ chi: primo, testo: t }, { chi: 1 - primo, testo: u }];
   }
   function pubblico(evento, seme) { var l = GRIDA[evento] || GRIDA.inizio; return l[caso(evento + (seme >>> 0)) % l.length]; }
 
   // ------------------------------------------------------------------ fumetti
-  var DURATA = 200, SECONDA = 84, COL = ["#4fe6dc", "#ff7850"], FONT = "italic 900 52px NFC,'Arial Black',Impact,Arial,sans-serif";
+  // la prima frase da sola due secondi e mezzo, poi la risposta altri tre; il cartello del round arriva a fumetti spariti
+  var DURATA = 345, SECONDA = 150, COL = ["#4fe6dc", "#ff7850"], FONT = "italic 900 60px NFC,'Arial Black',Impact,Arial,sans-serif";
   function posizioni(s) {                               // la bocca dei due, in coordinate dello schermo
     var v = N.regia && N.regia.vista ? N.regia.vista() : { z: 1, x: 960, y: 540 };
     return s.giocatori.map(function (g) {
@@ -109,11 +146,11 @@
     var y0 = 210;
     voci.forEach(function (v, i) {
       c.save(); c.font = FONT; c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round";
-      var r = righe(c, v.testo, 540), w = 72 + Math.max.apply(null, r.map(function (x) { return c.measureText(x).width; })), h = 46 + r.length * 54, y = y0 + h / 2;
+      var r = righe(c, v.testo, 640), w = 72 + Math.max.apply(null, r.map(function (x) { return c.measureText(x).width; })), h = 46 + r.length * 62, y = y0 + h / 2;
       y0 += h + 34;
       var e = t - i * SECONDA, p = pos[v.chi], lato = v.chi ? 1 : -1, x = Math.max(w / 2 + 30, Math.min(1890 - w / 2, 960 + lato * 50));
       if (e >= 0) {
-        var u = Math.min(1, e / 13), k = 1 + 2.7 * Math.pow(u - 1, 3) + 1.7 * Math.pow(u - 1, 2), via = Math.max(0, (t - DURATA + 10) / 10);
+        var u = Math.min(1, e / 13), k = 1 + 2.7 * Math.pow(u - 1, 3) + 1.7 * Math.pow(u - 1, 2), via = Math.min(1, Math.max(0, (t - DURATA + 26) / 12));
         c.globalAlpha = Math.min(1, u * 3) * (1 - via);
         c.translate(p.x, p.y); c.scale(k, k); c.translate(-p.x, -p.y);            // il fumetto esce dalla bocca
         c.translate(x, y); c.rotate(lato * -0.018 + Math.sin(t * 0.05 + i) * 0.004); c.translate(-x, -y);
@@ -129,10 +166,10 @@
         forma(12, 14); c.fillStyle = COL[v.chi]; c.fill(); c.lineWidth = 9; c.strokeStyle = "#120a18"; c.stroke();
         forma(0, 0); c.fillStyle = "#fffaf0"; c.fill(); c.stroke();
         c.fillStyle = "#1c1230";
-        r.forEach(function (x1, j) { c.fillText(x1, x, y + (j - (r.length - 1) / 2) * 54 + 2, 560); });
+        r.forEach(function (x1, j) { c.fillText(x1, x, y + (j - (r.length - 1) / 2) * 62 + 2, 660); });
       }
       c.restore();
     });
   }
-  N.battute = { per: per, pubblico: pubblico, disegna: disegna, posizioni: posizioni, durata: DURATA, sfide: SFIDE, risposte: RISPOSTE, grida: GRIDA };
+  N.battute = { per: per, pubblico: pubblico, disegna: disegna, posizioni: posizioni, durata: DURATA, seconda: SECONDA, sfide: SFIDE, risposte: RISPOSTE, coppie: COPPIE, grida: GRIDA };
 })((window.NFC = window.NFC || {}));

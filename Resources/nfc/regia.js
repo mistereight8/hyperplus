@@ -147,6 +147,7 @@
       }
       M.fase = s.fase;
       M.inizio = s.tick;
+      if (s.fase === "chiudi") M.alzato = 1;
     }
     M.round = s.round.length;
     const n = Math.min(12, s.tick - M.tick);
@@ -193,7 +194,7 @@
       // con che mossa arriva l'ultimo colpo: si legge nella schermata finale
       const lui = s.giocatori[1 - i];
       if (lui.azione >= 2) M.g[1 - i].ultima = lui.azione;
-      if (g.vita < m.prima) M.steso[i] = s.lancio ? "Lancio" : N.dati[lui.id].mosse[lui.azione >= 0 ? lui.azione : M.g[1 - i].ultima || 2].nome;
+      if (g.vita < m.prima) M.steso[i] = s.lancio || g.rialzo > 23 ? "Lancio" : N.dati[lui.id].mosse[lui.azione >= 0 ? lui.azione : M.g[1 - i].ultima || 2].nome;
       m.prima = g.vita;
       // barra della vita: la parte persa resta rossa un attimo, poi scende
       if (g.vita >= m.vita) m.vita = g.vita;
@@ -211,6 +212,24 @@
         m.scia.length = Math.min(7, m.scia.length);
       } else if (m.scia.length) m.scia.length = Math.max(0, m.scia.length - 2 * n);
     });
+    // prese: polvere sotto i piedi quando si carica il peso, quando si scaglia e quando l'altro tocca terra
+    const tl = s.lancio ? s.lancio.t : 0, prima = M.presa || 0;
+    if (s.lancio) {
+      const p = s.lancio, a = s.giocatori[p.i];
+      if (prima < 15 && tl >= 15) sbuffo(a.x, 0, 4, 0.6);
+      if (prima < 37 && tl >= 37) sbuffo(a.x, -p.dir, 6, 0.9);
+    } else if (prima > 40) {
+      const b = s.giocatori.find((g) => g.rialzo > 20);
+      if (b) {
+        sbuffo(b.x, 0, 12, 1.5);
+        M.rimbalzo = { x: b.x, dir: Math.sign(b.x - s.giocatori[s.giocatori.indexOf(b) ? 0 : 1].x) || 1, r: 1 };
+      }
+    }
+    M.presa = tl;
+    if (M.rimbalzo && s.giocatori.some((g) => g.rialzo && g.rialzo <= 15)) {
+      sbuffo(M.rimbalzo.x, M.rimbalzo.dir, 6, 0.8);
+      M.rimbalzo = null;
+    }
     // telecamera
     const a = s.giocatori[0],
       b = s.giocatori[1],
@@ -231,7 +250,7 @@
       x = re.x + re.verso * 170;
       passo = 0.17;
     } else if (s.lancio) {
-      z = 1.2;
+      z = 1.09;
       x = a.x * 0.5 + b.x * 0.5;
       passo = 0.12;
       alto *= 0.5;
@@ -258,7 +277,8 @@
       }
       const c1 = s.giocatori[0].colpito + s.giocatori[0].difesa > s.giocatori[1].colpito + s.giocatori[1].difesa ? 0 : 1,
         forza = s.scossa >= 11 || s.gelo >= 8 ? 2 : s.giocatori[1 - c1].azione === 1 ? 1 : 0;
-      M.effetti[k2] = { off: e.tipo === "polvere" ? 0 : M.g[c1].off, forza, visto: s.tick };
+      const giu = s.giocatori.find((g) => g.rialzo > 22), lato = giu && Math.sign(giu.x - s.giocatori[s.giocatori[0] === giu ? 1 : 0].x);
+      M.effetti[k2] = { off: e.tipo === "polvere" ? 0 : giu ? oltre(N.corpoPresa(giu.id), giu.x, lato, lato === giu.latoCaduta) * 0.8 : M.g[c1].off, forza, visto: s.tick };
       if (e.tipo !== "polvere")
         M.onde.push({ x: e.x + M.g[c1].off, y: N.terra - e.y, nato: s.tick, forza: e.tipo === "perfetta" ? 0.8 : e.tipo === "contro" ? 0.7 : e.tipo === "colpo" ? [0.2, 0.42, 1][forza] : 0.16, col: e.tipo === "colpo" ? "#ffb45a" : e.tipo === "contro" ? "#ff5a3a" : "#7ab8ff" });
       if (e.tipo !== "polvere" && e.tipo !== "blocco") cam.urto = Math.max(cam.urto, e.tipo === "colpo" ? [0.014, 0.026, 0.06][forza] : 0.045);
@@ -301,7 +321,228 @@
     });
     c.globalAlpha = 1;
   }
+  // ------------------------------------------------------------------ prese
+  // Solo disegno: chi lancia segue una tabella di pose, la vittima e' appesa alla sua mano nel punto preso, poi vola.
+  // u = tick dopo la finestra per liberarsi (0-27 in mano, 27-40 in volo). Colonne:
+  // [u, angolo mano, distesa, busto, ginocchia, tutto il corpo indietro, giro della vittima in gradi]
+  const STACCO = 27, FINE = 40;
+  // All'indietro dallo stacco in poi vale "seguito": chi lancia e' gia' voltato, con la stessa inclinazione vista da fuori.
+  const presaBassa = [0, 4, 0.92, 0.08, 6, 0, -7], seguito = [[31, -14, 0.95, 0.3, 12, -0.05, 0], [40, 0, 0.5, 0, 0, 0, 0]];
+  const pose = {
+    // alzata sopra la testa e scaraventato
+    grande: [presaBassa, [5, -10, 0.88, 0.16, 24, 0, -13], [14, 74, 1, -0.05, 0, 0.02, -72], [18, 98, 1, -0.24, 7, 0.08, -88], [27, 62, 1, 0.16, 4, -0.03, -24]].concat(seguito),
+    // lancio di spalla: caricato all'altezza della spalla e spinto via
+    medio: [presaBassa, [5, -14, 0.8, 0.15, 22, 0, -14], [14, 58, 1, -0.05, 3, 0.03, -52], [18, 86, 0.95, -0.24, 11, 0.09, -66], [27, 56, 1, 0.18, 3, -0.04, -4]].concat(seguito),
+    // sgambetto: lo tira giu' per il bavero, gli falcia le gambe e lo ribalta
+    piccolo: [presaBassa, [6, -8, 0.72, -0.12, 14, 0.05, -18], [12, 10, 0.88, 0, 8, 0.02, -4], [18, 24, 1, 0.1, 4, -0.02, 32], [27, 36, 1, 0.2, 4, -0.04, 54]].concat(seguito),
+    // all'indietro: gli passa sopra la testa
+    grandeD: [presaBassa, [5, -10, 0.88, 0.16, 24, 0, -13], [14, 74, 1, -0.06, 0, 0.03, -74], [19, 108, 1, -0.22, 8, 0.1, -102], [27, 142, 1, -0.32, 12, 0.16, -138]],
+    medioD: [presaBassa, [5, -14, 0.8, 0.15, 24, 0, -15], [14, 64, 0.95, -0.02, 12, 0.03, -68], [19, 104, 0.95, -0.2, 14, 0.11, -106], [27, 140, 1, -0.32, 14, 0.16, -142]],
+    // chi ha un oggetto in mano non puo' alzare il braccio: se lo carica sulle spalle e da li' lo scaraventa
+    carico: [presaBassa, [5, -10, 0.85, 0.2, 22, 0, -24], [13, 18, 0.6, 0.08, 14, 0, -84], [18, 20, 0.5, -0.1, 16, 0.06, -92], [27, 14, 1, 0.24, 3, -0.05, -40]].concat(seguito),
+    caricoD: [presaBassa, [5, -10, 0.85, 0.2, 24, 0, -24], [13, 18, 0.6, 0.06, 14, 0, -84], [18, 20, 0.5, -0.1, 18, 0.07, -98], [27, 24, 0.5, -0.26, 8, 0.15, -142]],
+    piccoloD: [presaBassa, [6, -4, 0.75, 0.05, 26, 0.02, -24], [14, 58, 1, -0.02, 24, 0.05, -72], [19, 102, 1, -0.16, 20, 0.11, -112], [27, 138, 1, -0.28, 14, 0.15, -148]]
+  };
+  const stile = (k) => (!k.libero ? "carico" : k.ruolo === "potenza" || ((k.ruolo === "presa" || k.ruolo === "assalto") && k.massa >= 118) ? "grande" : k.ruolo === "mobile" || k.massa < 90 ? "piccolo" : "medio");
+  function chiave(tab, u) {
+    let j = 0;
+    while (j < tab.length - 2 && u > tab[j + 1][0]) j++;
+    const a = tab[j], b = tab[j + 1], f = clamp((u - a[0]) / (b[0] - a[0])), e = b[0] === STACCO ? f * f * (1.6 - 0.6 * f) : dolce(f);
+    return a.map((x, q) => x + (b[q] - x) * e);
+  }
+  const gira = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+  const mezzo = (k) => (k.vecchio ? 208 : 100 * k.u), steso = (k) => (k.vecchio ? 138 : Math.min(172, 56 * k.u * k.b));
+  // Da steso il corpo sta oltre il punto in cui si rialzera': i piedi restano li', la schiena e' piu' lontana da chi lancia.
+  const oltre = (k, x, dir, indietro) => clamp(x + dir * (indietro ? 85 : 0.62 * mezzo(k)), 165, 1755) - x;
+  // Le gambe cadono sempre verso terra, qualunque sia il giro del corpo; "vivo" = quanto scalcia.
+  const pende = (gradi, t, vivo) => {
+    const a = Math.sin((-gradi * PI) / 180), su = Math.max(0, -Math.cos((gradi * PI) / 180));
+    return [0, 1].map((f) => [24 * a * (f ? 1.15 : 0.8) + 17 * vivo * Math.sin(t * 0.62 + f * PI), 5 + 12 * su + 11 * vivo * Math.max(0, Math.cos(t * 0.62 + f * PI))]);
+  };
+  const vestito = (g, x, extra) => Object.assign({}, g, { azione: -1, t: 0, x, y: 0, vy: 0, piega: 0, colpito: 0, guardia: 0, difesa: 0, atterra: 0, andatura: 0, inv: 0, pose: 0, basso: false, scatto: 0, senzaOmbra: true }, extra);
+  // Quanto ripiegare la coda perche' non passi sotto terra: si guardano punta e meta' coda, distese e ripiegate.
+  function coda(V, k) {
+    if (k.vecchio) return V;
+    const alto = (x, y) => V.y + gira(V.g.verso * x * k.u * k.b - V.gx, y * k.u + V.gy, V.giro)[1];
+    V.g.coda = 0;
+    [[-149, -15, -46, 14], [-100, -30, -48, -30]].forEach((p) => {
+      const a = alto(p[0], p[1]), b = alto(p[2], p[3]);
+      if (a > -14 && a > b) V.g.coda = Math.max(V.g.coda, clamp((a + 14) / (a - b)));
+    });
+    return V;
+  }
+  let presaVista = null;
+  // Tutto quello che serve per disegnare i due in un certo istante della presa.
+  function scenaPresa(s) {
+    const p = s.lancio, i = p.i, a = s.giocatori[i], b = s.giocatori[1 - i], v = p.verso, indietro = p.dir !== v;
+    const chi = p.x + "," + p.dx + "," + a.id + b.id + i + p.dir + s.partita;
+    const ka = N.corpoPresa(a.id), kb = N.corpoPresa(b.id), tab = pose[stile(ka) + (indietro ? "D" : "")];
+    const finto = Object.assign({}, s, { lancio: null, fase: "lotta" });
+    const passoIn = clamp(Math.abs(p.dx) - 205, 0, 62);
+    // Finestra per liberarsi: un tira e molla lento. 1 = la vittima si butta indietro e trascina, -1 = chi prende strattona verso di se'.
+    const conta = p.t + (p.t >= 9 ? 9 - (p.tregua || 0) : 0), corso = clamp((conta - 2) / 16), lotta = p.t > 9 ? 0 : Math.sin(2 * PI * (0.5 * corso + 0.5 * dolce(corso)));
+    // dove deve arrivare il petto della vittima quando e' in mano
+    const lancia = (t, u, tira) => {
+      const voltato = indietro && u > STACCO, tabella = voltato ? [[STACCO, ka.libero ? 180 - tab[4][1] : 24, 1, -tab[4][3], tab[4][4], -tab[4][5], 0]].concat(seguito) : tab;
+      const k = chiave(tabella, u), vv = voltato ? -v : v, q = clamp(1 - (u - 30) / 9);
+      if (ka.vecchio) k[5] -= k[3] * 0.8;
+      // un corpo grande lo tiene piu' vicino a se', o la testa finisce sotto le barre
+      if (ka.libero && k[1] > 25) k[2] *= 1 - 0.27 * clamp((kb.u * kb.b - 1.95) / 0.6) * clamp((k[1] - 25) / 40);
+      const P = { q, ang: k[1], est: k[2], lean: k[3], giu: k[4] + presaVista.chino * clamp(t / 5) * (1 - dolce(clamp((u - 3) / 8))), misto: 0 }, extra = { presa: P };
+      if (tira) {
+        if (ka.vecchio) k[5] -= 0.037 * tira;
+        else P.lean += (ka.libero ? 0.06 : 0.085) * tira;
+        P.giu += 5 * Math.max(0, -tira);
+      }
+      if (t < 10 || u < 5) {
+        P.misto = 1 - dolce(clamp(u / 5));
+        P.punto = [Math.max(Math.min(Math.abs(p.dx) - 60, 190), Math.min(236, 66 * ka.u * ka.b + 45)) + 11 * tira, petto0[1]];
+      }
+      if (stile(ka) === "piccolo" && !indietro && u > 5 && u < 21) {
+        // la falciata: gamba bassa che aggancia il piede dell'altro
+        const m = N.tempi[a.id][1], f = m.attive[0];
+        extra.azione = 1;
+        extra.pose = 1;
+        extra.t = u < 13 ? ((u - 5) / 8) * f[0] : u < 16 ? f[0] : f[1] + ((u - 16) / 5) * (m.fine - f[1]);
+      }
+      const sposta = v * presaVista.passo * dolce(clamp(t / 5)) * (1 - dolce(clamp((u - 3) / 12)));
+      const cammina = Math.abs(a.x - p.x) > 4 && u > 4 && u < STACCO;
+      if (cammina) Object.assign(extra, { andatura: 5, passi: Math.round(Math.abs(a.x - p.x) * 1.4), passoDir: a.x > p.x === vv > 0 ? 1 : -1 });
+      const g = vestito(a, a.x + sposta, extra);
+      g.verso = vv;
+      return { g, giro: -vv * k[5], perno: (k[5] > 0 ? -vv : vv) * 40 * ka.u * ka.b, gradi: k[6], u, t };
+    };
+    const pettoFermo = N.puntiPresa(finto, vestito(b, b.x, { verso: 1, presa: { q: 0, ang: 0, est: 0, lean: 0.1, giu: 2 } }), 1 - i).petto, petto0 = pettoFermo;
+    const mano = (L) => {
+      const q = N.puntiPresa(finto, L.g, i), fuori = (m) => {
+        const r = gira(m[0] - L.perno, -m[1], L.giro);
+        return [L.g.x + L.perno + r[0], r[1]];
+      };
+      const H = fuori(q.mano);
+      if (ka.libero || L.u < 5 || L.u > STACCO) return H;
+      // dalla mano alle spalle, e poi via: all'indietro rotola giu' dalla schiena, in avanti passa sopra la testa
+      const S = fuori(q.spalla), su = dolce(clamp((L.u - 5) / 8)), f = clamp((L.u - 18) / 9), via = f * f * (1.6 - 0.6 * f);
+      L.spalla = su;
+      const x = H[0] + (S[0] - H[0]) * su, y = H[1] + (S[1] - H[1]) * su - 26 * Math.sin(PI * su);
+      return indietro ? [x - v * 60 * via, y + 10 * via] : [x + (H[0] - S[0]) * via, y - 40 * Math.sin(PI * via) + 0.3 * (H[1] - S[1]) * via];
+    };
+    const appesa = (L, H) => {
+      // corpo della vittima col punto preso esattamente nella mano
+      let gr = L.gradi; const u = L.u, vivo = 0.9 * clamp(u / 6);
+      // tirato di "strappo" pixel: si piegano busto e corpo quanto basta perche' i piedi restino puntati dove sono
+      const strappo = L.strappo || 0, busto = kb.vecchio ? 0 : 0.6, puntati = 9 * clamp(L.t / 6) * (1 - clamp(u / 5));
+      gr += (strappo * (1 - busto) * 180) / PI / Math.max(120, presaVista.alto);
+      const P = { q: 0.75 * clamp(u / 8), ang: 28 + 34 * Math.sin(L.t * 0.5), est: 0.82, lean: 0.16 * Math.sin((-gr * PI) / 180) + 0.14 * (1 - clamp(u / 10)) - (strappo * busto) / (46 * kb.u), giu: 3 + 0.5 * Math.max(0, strappo) };
+      const g = vestito(b, 0, { presa: P, verso: -v, gambe: u > 4 ? pende(gr, L.t, vivo) : kb.vecchio ? undefined : [[puntati, 0], [-puntati, 0]] });
+      const testa = N.puntiPresa(finto, g, 1 - i).petto, giu = petto0[1] - testa[1];
+      return coda({ g, gx: testa[0], gy: presaVista.alto - giu - 34 * kb.u * (L.spalla || 0), x: H[0], y: H[1], giro: (v * gr * PI) / 180 }, kb);
+    };
+    // a che altezza lo tiene: la mano di chi lancia nel momento della stretta, senza uscire dal busto della vittima
+    if (!presaVista || presaVista.chi !== chi) {
+      presaVista = { chi, alto: 0, chino: 0, passo: passoIn, stacco: null };
+      // con un oggetto in mano non puo' abbassare il braccio: davanti a uno piccolo piega le ginocchia
+      const prima = -mano(lancia(10, 0, 0))[1];
+      presaVista.chino = clamp((prima - petto0[1] - 20) / ka.u, 0, 24);
+      const m = mano(lancia(10, 0, 0));
+      presaVista.alto = clamp(-m[1], petto0[1] - 95 * kb.u / 2.1, petto0[1] + 26);
+      // chi prende fa solo il passo che gli serve: l'altro resta coi piedi dov'era, non viene spinto via
+      const A = appesa(lancia(10, 0, 0), m), piedi = A.x + gira(-A.gx, A.gy, A.giro)[0];
+      presaVista.passo = clamp(passoIn - v * (piedi - p.x - p.dx), 0, passoIn);
+    }
+    const t = p.t, u = Math.max(0, t - 10);
+    const L = lancia(t, u, lotta), H = mano(L);
+    if (lotta) L.strappo = v * (H[0] - mano(lancia(t, u, 0))[0]);
+    let V;
+    if (u <= STACCO) {
+      V = appesa(L, H);
+      if (t < 6) {
+        // la mano sta ancora arrivando: dai piedi fermi si piega verso la presa
+        const k = dolce(t / 6), fermo = p.x + p.dx + V.gx, su = -V.gy;
+        V.x = fermo + (V.x - fermo) * k;
+        V.y = su + (V.y - su) * k;
+      }
+      // i piedi non affondano mai nel terreno: prima piega le ginocchia, poi la mano scivola un poco piu' in basso sul corpo
+      const sotto = Math.max.apply(null, [-36, 36].map((x) => V.y + gira(x * kb.u * kb.b - V.gx, V.gy, V.giro)[1])) - 12 + 8 * clamp((u - 4) / 8);
+      if (sotto > 0) {
+        const giu = Math.min(16, sotto / kb.u) * clamp((9 - u) / 5);
+        V.g.presa.giu += giu;
+        V.gy -= sotto / Math.max(0.4, Math.cos(V.giro));
+      }
+    } else {
+      // volo: il centro del corpo fa un arco dal punto di stacco a terra, il giro e' uno solo
+      if (!presaVista.stacco) {
+        const L0 = lancia(10 + STACCO, STACCO, 0), H0 = mano(L0), A = appesa(L0, H0), r = gira(-A.gx, A.gy - mezzo(kb), A.giro);
+        presaVista.stacco = [H0[0] - L0.g.x + r[0], Math.min(H0[1] + r[1], -mezzo(kb) * Math.cos(A.giro) - 24), L0.gradi];
+      }
+      const w = (u - STACCO) / (FINE - STACCO), q = presaVista.stacco, arrivo = clamp(p.x + p.dir * 475, 210, 1710), fine = arrivo + oltre(kb, arrivo, p.dir, indietro) - p.dir * 46;
+      const x0 = a.x + q[0], y1 = -steso(kb), gradi = q[2] + ((indietro ? -278 : 82) - q[2]) * (indietro ? 0.35 * w + 0.65 * dolce(w) : 0.8 * w + 0.2 * dolce(w));
+      const x = x0 + (fine - x0) * (1 - Math.pow(1 - w, 1.7)); let y = q[1] + (y1 - q[1]) * w * w - ((indietro ? 130 : stile(ka) === "piccolo" ? 340 : ka.libero ? 190 : 290) + clamp((300 - Math.abs(fine - x0)) * 0.9, 0, 150)) * w * (1 - w);
+      // nemmeno in volo i piedi passano sotto terra
+      const basso = Math.max.apply(null, [-36, 36].map((f) => y + gira(f * kb.u * kb.b, mezzo(kb), (v * gradi * PI) / 180)[1])) - 2 - 60 * w;
+      if (basso > 0) y -= basso;
+      const P = { q: 0.8 * (1 - 0.5 * w), ang: 75 + 40 * Math.sin(t * 0.45), est: 0.85, lean: indietro ? 0.16 * (1 - w) : -0.12 * w, giu: 3 + 8 * Math.sin(PI * w) };
+      V = { g: vestito(b, 0, { presa: P, verso: -v, gambe: pende(gradi * 0.6, t, 0.8 * (1 - w)) }), gx: 0, gy: mezzo(kb), x, y, giro: (v * gradi * PI) / 180, w };
+      coda(V, kb);
+      V.g.gambe.forEach((f) => (f[1] += 14 * Math.sin(PI * w)));
+    }
+    return { L, V, i, indietro, v, u };
+  }
+  // Corpo con un punto (gx, gy dai piedi) inchiodato in x,y e girato attorno a quello.
+  function inchioda(c, s, V, n) {
+    c.save();
+    c.translate(V.x, N.terra + V.y);
+    c.rotate(V.giro);
+    c.translate(-V.gx, V.gy - N.terra);
+    N.figura(c, s, V.g, n);
+    c.restore();
+  }
+  function lanciatore(c, s, S, n) {
+    const L = S.L, x = L.g.x;
+    c.save();
+    c.translate(x + L.perno, N.terra);
+    c.rotate(L.giro);
+    c.translate(-L.perno, 0);
+    c.translate(-x, -N.terra);
+    N.figura(c, s, L.g, n);
+    c.restore();
+  }
+  // Dopo l'impatto: rimbalzo, scivolata e ci si rialza. r = rialzo che cala da 24 a 0; v = verso di chi ha lanciato.
+  function caduto(c, s, g0, n, r, x) {
+    const v = -g0.latoCaduta, k = N.corpoPresa(g0.id), dir = g0.verso === -v ? 1 : -1, giu = clamp((24 - r) / 9), su = dolce(clamp((14 - r) / 14));
+    const salto = 40 * Math.sin(PI * giu) * (giu < 1 ? 1 : 0), scivola = -dir * v * 46 * (1 - uscita(giu)), fermo = s.gelo && r === 24;
+    const gradi = (fermo || r === 24 ? 84 : 90 + 7 * Math.sin(PI * giu)) * (1 - su), mez = steso(k) + (mezzo(k) - steso(k)) * Math.min(1, su * 1.25);
+    const gambe = [0, 1].map((f) => [-6 * (1 - su), (10 + 18 * Math.sin(PI * giu) + (f ? 9 : 0)) * (1 - su) + 20 * Math.sin(PI * su)]);
+    const g = vestito(g0, 0, { verso: r < 6 ? g0.verso : -v, gambe, colpito: 0, presa: { q: 0.55 * (1 - su), ang: 95, est: 0.8, lean: 0.3 * Math.sin(PI * su) - 0.08 * (1 - su), giu: 14 * Math.sin(PI * su) + 3 * (1 - su) } });
+    c.save();
+    inchioda(c, s, coda({ g, gx: 0, gy: mezzo(k), x: x + scivola + oltre(k, x, dir * v, dir < 0) * (1 - su), y: -mez - salto, giro: (v * gradi * PI) / 180 }, k), n);
+    c.restore();
+  }
+  // Scia del corpo che vola: tre archi lungo la strada appena fatta.
+  function sciaVolo(c, S, col) {
+    const st = presaVista && presaVista.stacco;
+    if (!st || !S.V.w) return;
+    const h = presaVista.via || (presaVista.via = []);
+    if (!h.length || h[h.length - 1][2] !== S.u) h.push([S.V.x, S.V.y, S.u]);
+    if (h.length > 9) h.shift();
+    if (h.length < 3) return;
+    c.save();
+    c.lineCap = "round";
+    [[-62, 9, "#ffffff", 0.34], [4, 15, col, 0.4], [64, 8, "#ffffff", 0.3]].forEach(([dy, largo, tinta, alfa]) => {
+      c.strokeStyle = tinta;
+      for (let j = 1; j < h.length; j++) {
+        c.globalAlpha = (alfa * j) / h.length;
+        c.lineWidth = (largo * j) / h.length;
+        c.beginPath();
+        c.moveTo(h[j - 1][0], N.terra + h[j - 1][1] + dy);
+        c.lineTo(h[j][0], N.terra + h[j][1] + dy);
+        c.stroke();
+      }
+    });
+    c.restore();
+  }
+  let atto = null; // la presa in corso, calcolata una volta per fotogramma
   function attore(c, s, n) {
+    if (s.lancio && atto) return n === atto.i ? lanciatore(c, s, atto, n) : inchioda(c, s, atto.V, n);
     const g0 = s.giocatori[n],
       m = M.g[n],
       lancio = s.lancio;
@@ -332,33 +573,14 @@
       c.restore();
       return;
     }
-    const rialzo = s.fase === "lotta" && g0.rialzo;
-    if (!lancio && !g0.tenta && !rialzo) return N.figura(c, s, g, n);
-    const preso = lancio && n !== lancio.i;
-    const u = lancio ? Math.max(0, lancio.t - 10) / 24 : 0;
-    const piega = rialzo ? dolce(Math.min(1, rialzo / 17)) : 0;
-    const rotazione = preso
-      ? -lancio.verso * 1.5 * PI * dolce(u)
-      : rialzo
-        ? (-g.latoCaduta * PI * piega) / 2
-        : g.verso * (g.tenta ? 0.045 * (6 - g.tenta) : 0.16 - Math.sin(PI * u) * 0.46);
-    if (preso) g.verso = -lancio.verso;
-    if (rialzo && rialzo > 3) g.verso = g.latoCaduta;
-    if (preso || rialzo) {
-      g.piega = Math.round(preso ? 5 * Math.sin(PI * u) : 4 * piega);
-      g.colpito = 0;
-    }
-    c.save();
-    const centro = preso || rialzo ? 210 : 20,
-      y = N.terra - g.y - centro,
-      discesa = preso ? dolce(Math.max(0, (u - 0.8) * 5)) : piega;
-    c.translate(x, y + discesa * 28);
-    c.rotate(rotazione);
-    if (rialzo && g.latoCaduta !== g0.verso && rialzo <= 6) c.scale(0.55 + (0.45 * Math.abs(rialzo - 3)) / 3, 1);
-    if (lancio && !preso && lancio.dir !== lancio.verso) c.scale(0.62 + 0.38 * Math.min(1, Math.abs(lancio.t - 22) / 4), 1);
-    c.translate(-x, -y);
+    // finito al tappeto da un lancio: resta steso, e col colpo di grazia in arrivo si rialza barcollando
+    const rialzo = g0.rialzo && (s.fase === "lotta" ? g0.rialzo : s.fase === "chiudi" ? Math.max(0, 24 - (s.tick - M.inizio)) : s.fase === "esito" && M.steso[n] === "Lancio" && !M.alzato ? Math.max(15, 24 - (s.tick - M.inizio)) : 0);
+    if (rialzo) return caduto(c, Object.assign({}, s, { fase: "lotta" }), g0, n, rialzo, x);
+    if (!g0.tenta) return N.figura(c, s, g, n);
+    // sta allungando la mano per afferrare
+    const q = (6 - g0.tenta) / 5;
+    g.presa = { q, ang: 4, est: 0.92, lean: 0.08 * q, giu: 6 * q, misto: 0 };
     N.figura(c, s, g, n);
-    c.restore();
   }
   // Prima dell'incontro si disegnano in piccolo le pose dei due lottatori: ritagli e luci sono pronti al primo colpo.
   N.prepara = function (s) {
@@ -383,9 +605,15 @@
   function attori(c, s, matrice) {
     const lancio = s.lancio,
       l = luci[s.scena];
-    const fronte = lancio ? (lancio.t < 20 ? lancio.i : 1 - lancio.i) : s.giocatori[1].tenta ? 1 : s.giocatori[0].tenta ? 0 : s.giocatori[0].azione >= 0 || s.giocatori[0].y ? 0 : 1;
+    atto = lancio ? scenaPresa(s) : null;
+    const fronte = lancio ? lancio.i : s.giocatori[1].tenta ? 1 : s.giocatori[0].tenta ? 0 : s.giocatori[0].azione >= 0 || s.giocatori[0].y ? 0 : 1;
     const balla = s.fase === "esito" && s.attesa < 78 && s.round.length ? s.round[s.round.length - 1].vincitore - 1 : -1;
-    s.giocatori.forEach((g, n) => n !== balla && ombra(c, g.x + M.g[n].off, g.y));
+    if (atto) {
+      const V = atto.V, k = N.corpoPresa(V.g.id), r = gira(-V.gx, V.gy - mezzo(k), V.giro);
+      ombra(c, atto.L.g.x, 0);
+      ombra(c, V.x + r[0], Math.max(0, -V.y - r[1] - mezzo(k)));
+      sciaVolo(c, atto, N.dati[V.g.id].col || "#ffd9a0");
+    } else s.giocatori.forEach((g, n) => n !== balla && ombra(c, g.x + M.g[n].off, g.y));
     c.globalAlpha = 1;
     if (R.dettaglio > 1)
       s.giocatori.forEach((g, n) => {
@@ -423,6 +651,10 @@
       bw = Math.max(lati[0][1], lati[1][1]) - bx;
       by = Math.min(lati[0][2], lati[1][2]);
       bh = N.terra + 110 - by;
+    } else if (atto && !R.pieno) {
+      const x1 = atto.L.g.x, x2 = atto.V.x;
+      bx = Math.min(x1, x2) - 640;
+      bw = Math.max(x1, x2) + 640 - bx;
     }
     const px = Math.max(0, Math.floor(bx * matrice[0] + matrice[1])),
       py = Math.max(0, Math.floor(by * matrice[0] + matrice[2])),
@@ -1232,7 +1464,7 @@
 
     if (s.lancio) {
       const l = s.lancio;
-      testo(c, l.t <= 10 ? "LIBERATI!  PUGNO + CALCIO" : l.dir === l.verso ? "LANCIO!" : "ROVESCIATA!", 960, 232, 52, l.t <= 10 ? "#7af5ff" : "#ffdc77", "center", 900);
+      testo(c, l.t <= 10 ? "LIBERATI!  PUGNO + CALCIO" : l.dir === l.verso ? "LANCIO!" : "ROVESCIATA!", 960, 232, 52, l.t <= 10 ? "#7af5ff" : "#ffdc77", "center", 900, clamp((23 - l.t) / 5));
     }
     if (N.pubblico) N.pubblico.voci(c, s);
     scritte(c, s);

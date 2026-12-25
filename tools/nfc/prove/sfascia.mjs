@@ -1,0 +1,9 @@
+import pw from '/opt/npm-tools/node_modules/playwright/index.js'; import fs from 'fs';
+const b=await pw.chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--allow-file-access-from-files']});
+const p=await b.newPage(); p.on('pageerror',e=>console.log('ERR',e.stack.slice(0,300))); await p.goto('file:///tmp/nfcm/prova-sincronia.html'); await p.waitForFunction(()=>window.NFC&&NFC.caricato,null,{timeout:90000}); await p.addScriptTag({path:'/tmp/nfcm/hyper-sfascia.js'}); await p.waitForTimeout(200);
+const r=await p.evaluate(async(chi)=>{const N=NFC,g=HyperSfascia.crea(N,{seme:7,p1:chi,nome:'Giulio',scena:'c27'});await new Promise(r=>setTimeout(r,300));
+const cv=document.createElement('canvas');cv.width=960;cv.height=540;cv.style.width='960px';cv.style.height='540px';document.body.appendChild(cv);const W=640,H=360,C=3,f=document.createElement('canvas');f.width=W*C;f.height=H*6;const c=f.getContext('2d');let q=0,log=[],z=9,com=0,k=0,b0=0,ult=-1;const rnd=()=>{z=(Math.imul(z,1664525)+1013904223)>>>0;return z/4294967296;};
+const scatta=()=>{if(q<18){N.__;g.disegna(cv);c.drawImage(cv,(q%C)*W,Math.floor(q/C)*H,W,H);c.fillStyle='#fff';c.font='bold 18px Arial';c.fillText(k+' '+Math.round(g.danno*100)+'%',(q%C)*W+6,Math.floor(q/C)*H+340);q++;}};
+while(!g.finito&&k<2600){k++;if(k%8===0){const s=g.stato().giocatori[0];com=(s.x<700?2:0)|(k%16===0?[16,32,16,32,80,96][Math.floor(rnd()*6)]:0);}g.passo(com);if(k%3===0)g.disegna(cv);const d=Math.floor(g.danno*10);if(k===40)scatta();if(d!==ult&&k>85&&d>=4&&d%1===0&&!b0){ult=d;scatta();}if(g.danno>=1&&!b0)b0=k;if(b0&&[3,14,36,70,96,130,170].includes(k-b0))scatta();}
+return [f.toDataURL('image/jpeg',.88),k,b0,g.esito];},process.argv[2]||'nfc46');
+fs.writeFileSync('/tmp/sfa.jpg',Buffer.from(r[0].split(',')[1],'base64'));console.log(r.slice(1));await b.close();

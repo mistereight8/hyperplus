@@ -87,7 +87,9 @@ window.NFC.illustrate = [
     "c47",
     "01-restera"
   ];
-  const pioggia = ["03-tempesta", "c2", "c15", "c29"];
+  const pioggia = ["03-tempesta", "c2", "c29"];           // c15 sta sotto al viadotto: li' non piove
+  // da dove comincia il pavimento che scorre in prospettiva: piu' in basso dove acqua ed erba arrivano fin li'
+  const PAVIMENTO = { c0: 880, c31: 820, c32: 840, c34: 820, "01-restera": 920, "02-notte": 880, "03-tempesta": 900 };
   const nebbia = ["c32", "c38", "c34", "c5", "c1", "c39"];
   const neve = ["c33", "c35"];
   const luce = ["c13", "c19", "c24", "c25", "c30", "c37", "c40", "c43", "c45", "c46"];
@@ -118,10 +120,12 @@ window.NFC.illustrate = [
     const layer = (y, h, d) => {
       c.drawImage(N.fissa ? N.fissa(cached, "image/jpeg") : cached, Math.round(65 + d * x), y + 12, 1920, h, 0, y, 1920, h);
     };
-    layer(0, 800, 15);
+    const pav = PAVIMENTO[id] || 800;
+    layer(0, pav, 15);
     if (N.vita) N.vita(c, s, cached, 15 * x);
     // Prospettiva del piano calpestabile
-    for (let j = 0; j < 14; j++) layer(800 + j * 20, 20, 16 + j * 3);
+    for (let j = 0; pav + j * 20 < 1080; j++) layer(pav + j * 20, 20, 16 + j * 3);
+    if (N.vita) N.vita(c, s, cached, 15 * x, true);
     if (N.pubblico) N.pubblico(c, s, 16 * x);
     if (water.includes(id) && !(N.vita && N.regia && N.regia.dettaglio > 1)) {
       for (let j = 0; j < 16; j++) {

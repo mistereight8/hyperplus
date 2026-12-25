@@ -130,6 +130,7 @@
       suoni: [],
       danni: { p1: 0, p2: 0 },
       spareggio: 0,
+      sfondato: 0,                                   // una volta sola per incontro
       risultato: null
     };
     if (
@@ -147,6 +148,7 @@
       s.effetti = [];
       s.proiettili = [];
       s.lancio = null;
+      s.crepa = s.sfonda = null;
       s.tempo = durata;
       if (s.spareggio) {
         // spareggio: poca vita, mezzo minuto e speciale gia' carica per tutti e due
@@ -240,20 +242,23 @@
       b.ultimo=input;
       if (p.t<=9 && uscita) { libera(); return; }
       if (p.t===9 && p.tregua) { p.tregua--; return; }   // un terzo di secondo per liberarsi: il tempo di accorgersene
+      // Dopo la presa 40 tick: 27 in mano (solleva, carica, scaglia) e 13 in volo. Il corpo vero lo disegna la regia.
       const t=++p.t;
-      const u=limite(t-10,0,24), d=p.dir;
+      const u=limite(t-10,0,40), w=limite(u-27,0,13), d=p.dir;
       const partenza=p.verso*158;
       const arrivo=limite(p.x+d*475,210,1710);
       const base=limite(arrivo-d*310,210,1710);
       const centro=d>0?Math.min(p.x,base):Math.max(p.x,base);
-      a.x=p.x+Math.floor((centro-p.x)*u/24);
-      a.piega=t<=10?3:u<10?5:u<18?0:4;
-      b.x=t<=10?p.x+p.dx+Math.floor((partenza-p.dx)*t/10):
-        p.x+partenza+Math.floor((arrivo-p.x-partenza)*u/24);
-      b.y=Math.floor(4*p.alto*u*(24-u)/576);
-      if (u>=12) { a.verso=d; b.verso=-d; }
-      if (t===11) s.suoni.push("fendente");
-      if (u<24) return;
+      const passo=limite(u-4,0,20), stacco=d===p.verso?partenza:-Math.floor(partenza/2);
+      a.x=p.x+Math.floor((centro-p.x)*passo/20);
+      a.piega=t<=10?3:u<8?5:0;
+      if (t<=10) b.x=p.x+p.dx+Math.floor((partenza-p.dx)*t/10);
+      else if (!w) b.x=a.x+partenza+Math.floor((stacco-partenza)*u/27);
+      else b.x=centro+stacco+Math.floor((arrivo-centro-stacco)*w/13);
+      b.y=w?Math.floor(p.alto*(169-w*w)/169):Math.floor(p.alto*Math.min(u,14)/14);
+      if (u>27) { a.verso=d; b.verso=-d; }
+      if (t===2 || t===30) s.suoni.push("fendente");
+      if (u<40) return;
       const danno=Math.min(b.vita,d===p.verso?130:120);
       b.vita-=danno;
       s.danni[p.i?"p2":"p1"]+=danno;
@@ -269,6 +274,91 @@
       s.suoni.push("botto");
       effetto("colpo",b.x,60,d,18);
       s.lancio=null;
+      if (b.vita<420) incrina(1-p.i,d);
+    }
+    // ---------------------------------------------------- si sfonda l'arena
+    // Spalle all'angolo e una botta grossa: il bordo cede e si vola nell'arena accanto. Una volta sola per incontro.
+    function incrina(i, dir) {
+      const b = s.giocatori[i];
+      if (allenamento || s.sfondato || s.crepa || !b.vita || (dir > 0 ? b.x < 1700 : b.x > 220)) return;
+      s.crepa = { i, dir, t: 0, a: accanto() };
+    }
+    function accanto() {
+      const l = ["01-restera", "02-notte", "03-tempesta"];
+      for (let i = 0; i < 48; i++) l.push("c" + i);
+      for (let i = 0; i < 6; i++) l.push("tv" + i);
+      let k = s.partita % l.length;
+      if (l[k] === s.scena) k = (k + 7) % l.length;
+      return l[k];
+    }
+    // il muro aspetta che il colpo sia finito, poi cede
+    function cede() {
+      const p = s.crepa, b = s.giocatori[p.i], a = s.giocatori[1 - p.i];
+      if (!b.vita || !a.vita) { s.crepa = null; return; }
+      b.stordito = Math.max(b.stordito, 3);
+      b.x = p.dir > 0 ? 1710 : 210;
+      const f = a.azione >= 2 && mosse[a.id][a.azione].attive, finito = !f || a.t >= f[f.length - 1][1];
+      if (++p.t < 45 && (!finito || s.proiettili.some((q) => q.da === 1 - p.i))) return;
+      s.crepa = null;
+      s.sfondato = 1;
+      s.sfonda = { i: p.i, dir: p.dir, t: 0, da: s.scena, a: p.a, x: a.x };
+      s.proiettili = [];
+      s.giocatori.forEach((g) => {
+        g.azione = -1;
+        g.connesso = null;
+        g.preso = g.basso = false;
+        g.t = g.y = g.vy = g.vx = g.serie = g.respiro = g.tenta = g.vuole = g.piega = g.combo = g.catena = g.scade = g.difesa = g.guardia = g.andatura = g.scatto = g.corsa = g.rete = g.nodo = g.collante = g.slow = g.rialzo = g.stordito = g.pose = g.atterra = 0;
+      });
+      a.verso = p.dir;
+      b.verso = -p.dir;
+      s.scossa = 22;
+      s.suoni.push("botto", "sfonda");
+      effetto("colpo", b.x - p.dir * 40, 250, p.dir, 18);
+    }
+    function volo(c) {
+      const p = s.sfonda, d = p.dir, b = s.giocatori[p.i], a = s.giocatori[1 - p.i], t = ++p.t;
+      s.giocatori.forEach((g, i) => { g.ultimo = c[i]; });
+      if (b.rialzo) b.rialzo--;
+      if (a.atterra) a.atterra--;
+      b.colpito = t < 66 ? 6 : 0;
+      b.stordito = 20;
+      if (t <= 8) { s.scossa = Math.max(s.scossa, 10); return; }
+      if (t < 40) {                                    // fuori, di schiena
+        const u = t - 8;
+        b.x = (d > 0 ? 1710 : 210) + d * 34 * u;
+        b.y = Math.max(0, 27 * u - Math.floor(u * u * 3 / 5));
+        if (t > 20) a.x = limite(p.x + d * 16 * (t - 20), 210, 1710);
+        return;
+      }
+      if (t === 40) s.scena = p.a;
+      if (t <= 66) {                                   // dentro, dall'altra parte
+        const u = t - 40;
+        b.x = 960 - d * 1120 + Math.floor(d * 1310 * u / 26);
+        b.y = Math.max(0, Math.floor(430 * (676 - u * u) / 676));
+        if (t === 66) {
+          const danno = Math.min(b.vita - 1, 40);
+          b.vita -= danno;
+          s.danni[p.i ? "p1" : "p2"] += danno;
+          b.rialzo = 24;
+          b.latoCaduta = -d;
+          s.scossa = 16;
+          s.suoni.push("botto");
+          effetto("polvere", b.x, 0, 1, 19);
+        }
+      }
+      if (t < 58) a.x = 960 - d * 1120;
+      else if (t <= 84) {
+        const u = t - 58;
+        a.x = 960 - d * 1120 + Math.floor(d * 930 * u / 26);
+        a.y = Math.floor(300 * (169 - (u - 13) * (u - 13)) / 169);
+        a.vy = t < 84 ? 13 - u : 0;
+        if (t === 84) { a.atterra = 6; s.suoni.push("terra"); effetto("polvere", a.x, 0, 1, 19); }
+      }
+      if (t < 92) return;
+      a.super = Math.floor((Math.min(7, Math.floor((a.super * 7 + 50) / 100) + 3) * 100) / 7);     // il premio: tre tacche
+      b.stordito = 14;
+      b.inv = 24;
+      s.sfonda = null;
     }
     function leggi(g, c) {
       const tasti = c & ~g.ultimo;
@@ -638,6 +728,7 @@
         }
         const spinta = h.parato ? 16 : b.inv ? 164 : m.spinta;
         b.x = limite(b.x + h.dir * spinta, 210, 1710);
+        if (!h.parato && !b.inv && (h.k === 4 || (h.k >= 2 && b.vita < 420))) incrina(1 - h.i, h.dir);
         // Sette tacche esatte. Soltanto un normale a segno, mai una parata.
         if (h.k < 2 && !h.parato && danno > 0)
           a.super = Math.floor((Math.min(7, Math.floor((a.super * 7 + 50) / 100) + 1) * 100) / 7);
@@ -752,6 +843,11 @@
       const c = [c1 & 255, c2 & 255];
       if (s.cpu && !s.gelo) c[s.cpu - 1] = N.decidi(s, s.cpu - 1);
       else if (s.cpu) c[s.cpu - 1] = s.giocatori[s.cpu - 1].ultimo;
+      if (s.sfonda) {
+        animaEffetti();
+        volo(c);
+        return;
+      }
       if (s.lancio) {
         animaEffetti();
         proietta(c);
@@ -775,7 +871,8 @@
       N.trascina(s);
       separa();
       attacchi();
-      if (allenamento || s.tempo>1) aggancia();
+      if (s.crepa) cede();
+      else if (allenamento || s.tempo>1) aggancia();
       if (s.modo === "allenamento") {
         s.giocatori.forEach((g) => {
           if (!g.vita || (!g.stordito && g.vita < 1000)) g.vita = 1000;

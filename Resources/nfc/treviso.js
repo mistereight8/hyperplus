@@ -228,8 +228,11 @@
             dx = x + sign * u * r,
             dy = y + u * u * 254 - (party ? 162 : 84) * u * (1 - u);
           let col = party ? (sign > 0 ? "#d52b59" : "#ffd468") : "#aee7fa";
-          dot(c, dx, dy, 5 + u * 2, col);
-          dot(c, dx + sin(j * 0.8 - t * 0.34) * 2, dy, 2.1, "#ffffffcd");
+          c.globalAlpha = party ? 0.9 : 0.42;             // acqua: velo trasparente col filo di luce che scorre
+          dot(c, dx, dy, 2.6 + u * 3.4, col);
+          c.globalAlpha = 0.45 + 0.4 * sin(j * 0.8 - t * 0.34);
+          dot(c, dx + sin(j * 0.8 - t * 0.34) * 1.4, dy, 1.1 + u, "#ffffff");
+          c.globalAlpha = 1;
           if (j < 24) {
             let a = (t * 0.04 + j * 0.67) % 1;
             dot(c, x + sign * r + sin(j * 2.6) * a * 54, y + 254 - a * (1 - a) * 125, 3 * (1 - a), col);
@@ -251,7 +254,7 @@
     if (N.cielo && (!N.regia || N.regia.dettaglio > 1)) {
       const lw = (1280 * 1920) / span, lx = (-x0 * 1920) / span;
       N.cielo(c, s.scena, t, lx, 0, lw, (432 * h) / end);
-      N.fronde(c, s.scena, t, tavola, lx, 0, lw, 1080);
+      N.fronde(c, s.scena, t, tavola, lx, 0, lw, 1080, (432 * h) / end);
       N.bagnato(c, s.scena, t, tavola, lx, 0, lw, 1080);
     }
     if (N.pubblico) N.pubblico(c, s, (s.giocatori[0].x + s.giocatori[1].x - 1920) * 0.03);

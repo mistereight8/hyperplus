@@ -1132,16 +1132,53 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     c.strokeStyle = "#1a0f14";
     c.stroke();
   }
+  // ---- prese: g.presa = {q, ang, est, lean, giu, punto, misto} la prepara la regia.
+  // ang/est = dove va la mano vista dalla spalla (gradi, 0 avanti, 90 in alto, 180 dietro); punto = bersaglio in pixel dai piedi.
+  // Chi ha un oggetto davanti aggancia con quello: qui il punto di contatto, in pixel della posa.
+  const ganci = { nfc18: [212, 196], nfc26: [206, 176], nfc37: [232, 112], nfc38: [226, 140], nfc40: [222, 104], nfc41: [226, 116], nfc42: [226, 122], nfc45: [228, 108], nfc46: [214, 92], nfc47: [218, 104], nfc48: [226, 132] };
+  // Dove si afferra il corpo dell'altro (unita' della posa davanti all'asse): 22 va bene quasi per tutti, qui chi e' magro davanti o panciuto.
+  const petti = { nfc4: 3, nfc7: 12, nfc8: -6, nfc11: 14, nfc12: 32, nfc13: 8, nfc21: 18, nfc26: 40, nfc27: 17, nfc28: 2, nfc31: 32, nfc33: 16, nfc34: 32, nfc35: 32, nfc39: 12, nfc40: 10, nfc41: 14, nfc42: 8, nfc46: 4, nfc47: 2, nfc48: 44 };
+  // Dove appoggia chi viene caricato sulle spalle (unita' della posa, x dall'asse e altezza dai piedi).
+  const spalle = {};
+  // Tela finta: serve a sapere dove finiscono mano e petto prima di disegnare davvero.
+  const tra = (x, a, b) => Math.max(a, Math.min(b, x));
+  const niente = () => {}, muta = { canvas: { width: 1, height: 1 }, globalAlpha: 1, createLinearGradient: () => ({ addColorStop: niente }), createRadialGradient: () => ({ addColorStop: niente }), measureText: () => ({ width: 1 }) };
+  "save restore translate scale rotate transform setTransform beginPath closePath moveTo lineTo arc arcTo ellipse rect quadraticCurveTo bezierCurveTo clip fill stroke fillRect strokeRect clearRect fillText strokeText drawImage setLineDash".split(" ").forEach((k) => (muta[k] = niente));
+  const punti = {};
+  N.puntiPresa = (s, g, n) => {
+    punti.mano = punti.petto = punti.spalla = null;
+    N.figura(muta, s, g, n);
+    return { mano: punti.mano, petto: punti.petto, spalla: punti.spalla };
+  };
+  // Misure in pixel del corpo intero e tipo di braccio (1 = si muove libero, 0 = legato a un oggetto).
+  N.corpoPresa = (id) => {
+    const d = N.dati[id];
+    if (d.num < 2 || !d.num) return { u: 2.1, b: 1, vecchio: 1, libero: 0, ruolo: d.ruolo, massa: 105 };
+    const a = avambracci[id], z = (2.1 * d.h) / 100;
+    return { u: z, b: d.build, vecchio: 0, libero: a && !(a[3] && a[3].sopra) ? 1 : 0, ruolo: d.ruolo, massa: d.h * Math.min(1.2, d.build) };
+  };
   N.figura = function (c, s, g, n) {
     let d = N.dati[g.id],
       i = d.num;
+    const P = g.presa;
     // Presa: "tiene" = quanto il braccio e' teso sull'avversario, "solleva" = quanto lo accompagna in alto.
     const la = s.lancio && s.lancio.i === n ? s.lancio : null, corsa = la ? clamp((la.t - 10) / 24) : 0;
-    const tiene = la ? 1 - clamp((corsa - 0.42) / 0.25) : g.tenta ? (6 - g.tenta) / 5 : 0,
-      solleva = la ? Math.sin(Math.PI * clamp(corsa / 0.7)) : 0;
+    const tiene = P ? P.q : la ? 1 - clamp((corsa - 0.42) / 0.25) : g.tenta ? (6 - g.tenta) / 5 : 0,
+      solleva = P ? tra(Math.sin((P.ang * PI) / 180), -0.3, 1) : la ? Math.sin(Math.PI * clamp(corsa / 0.7)) : 0;
     // Esultanza: braccio (o oggetto) che sale e scende. "ballo" lo mette solo la scena della vittoria.
     const esulta = g.ballo === undefined ? 0 : clamp(g.andatura / 2) * (0.5 + 0.5 * Math.sin(s.tick * 0.17));
     if (i < 2 || !i) {
+      if (P) {
+        const f0 = N.tempi[g.id][0].attive[0][0];
+        g = Object.assign({}, g, { azione: P.q > 0.02 ? 0 : -1, t: f0 * P.q, pose: 0, piega: tra(P.giu / 6.5, 0, 6) });
+        if (c === muta) {
+          punti.mano = [g.verso * 170, 272];
+          punti.petto = [g.verso * 60, 338 - 14 * g.piega];
+          punti.spalla = [g.verso * -14, 372 - 14 * g.piega];
+          return;
+        }
+        return old(c, s, g, n);
+      }
       if (esulta) g = Object.assign({}, g, { guardia: 6 * esulta, difesa: esulta > 0.5 ? 1 : 0 });
       const mm = tiene > 0.3 && N.tempi[g.id][0];
       return old(c, s, mm ? Object.assign({}, g, { azione: 0, t: mm.attive[0][0], pose: solleva > 0.4 ? 0 : 0 }) : g, n);
@@ -1240,7 +1277,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     const spec = accessori[g.id] && !avam ? accessori[g.id] : avam && [0, 0, avam[2], avam[3] && avam[3].buco, avam[3] && avam[3].mano, avam[3] && avam[3].tira, avam[3] && avam[3].dietro, (avam[3] && avam[3].sopraY) || 0, { nfc16: 212, nfc18: 186 }[g.id], avam[3] && avam[3].arnese, avam[3] && avam[3].altri, avam[3] && avam[3].zampa, mezze[g.id] !== undefined && (!avam[3] || !avam[3].sopra) ? avam : null];
     const parti = spec && separa(im, spec);
     if (parti) im = parti.corpo;
-    if (parti && avam && avam[3] && avam[3].resto && (jab > 0.12 || (k >= 2 && pulse > 0.12))) {
+    if (parti && avam && avam[3] && avam[3].resto && (jab > 0.12 || (P && P.q > 0.12) || (k >= 2 && pulse > 0.12))) {
       // braccio teso: il gomito che nella posa pende sotto l'ascella non c'e' piu'
       if (!parti.teso) {
         parti.teso = lastra(parti.corpo);
@@ -1259,9 +1296,11 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     const B = d.build;
     let tail = Math.sin(q * 0.055 + i) * 12;
     if (i < 35 && ko < 0.5) {
+      // steso o a testa in giu' la coda si ripiega lungo il corpo invece di finire sotto terra ("coda" lo dice la regia)
+      const w = g.coda || 0, tra2 = (a, b) => a + (b - a) * w;
       c.beginPath();
       c.moveTo(-19, -99 + bend);
-      c.bezierCurveTo(-160, -65, -84, -7 + tail, -149, -22 + tail);
+      c.bezierCurveTo(tra2(-160, -58), tra2(-65, -78), tra2(-84, -40), tra2(-7 + tail, -34), tra2(-149, -46), tra2(-22 + tail, 14));
       c.lineCap = "round";
       c.lineWidth = 8;
       c.strokeStyle = "#401e21";
@@ -1301,6 +1340,13 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     if (poldoBasso) {
       bend = Math.min(bend, 12);
       lean += duck * 0.075;
+    }
+    if (P) {
+      // sotto il peso: busto e ginocchia li guida la presa
+      lean += P.lean;
+      bend = Math.max(-9, bend + P.giu);
+      if ([20, 21, 22, 23, 28, 32, 41].includes(i)) bend = Math.min(bend, 24);
+      if (i === 11) bend = Math.min(bend, 12);
     }
     // Radice sulla nuca nella stessa trasformazione del busto, prima del corpo.
     if (i === 43 && N.disegnaTreccia) {
@@ -1395,6 +1441,12 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       if (kick) {
         step = 0;
         rise = g.y ? air * 14 : 0;
+      }
+      if (g.gambe && !kick) {
+        // appeso o in volo: le gambe pendono e scalciano
+        const largo = i === 11 ? 0.3 : 1; // calzoni larghi e scarpe corte: poco movimento
+        step = g.gambe[f][0] * largo;
+        rise = g.gambe[f][1] * largo;
       }
       // Trasforma ogni sezione a partire dalla stessa matrice del busto.
       // L'apertura del passo cresce solo sotto il cavallo. Le scarpe restano rigide.
@@ -1518,7 +1570,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       inAlto = kind === "s" ? alLancio : 0,
       respiro = k < 0 && !g.y && !ko ? Math.sin(q * 0.062 + i) : 0,
       dondola = walk ? 0.07 * gait * Math.sin(ph) : 0,
-      colpo = Math.max(jab, (mod.tira || !mod.sopra ? (conOggetto ? 0.62 : 0.5) : 0.2) * esulta, tiene * 0.72, alLancio * (kind === "g" ? 0.45 : 0.75));
+      colpo = Math.max(jab, (mod.tira || !mod.sopra ? (conOggetto ? 0.62 : 0.5) : 0.2) * esulta, P ? P.q * P.est * (0.35 + 0.6 * Math.max(0, Math.cos((P.ang * PI) / 180))) : tiene * 0.72, alLancio * (kind === "g" ? 0.45 : 0.75));
     // punto della mano, per far partire da li' armi e lanci
     let puntoMano = null;
     const posato = [15, 17, 20, 39].includes(i) && !g.y && !ko ? Math.max(0, bend + 34 * Math.sin(lean) - (i === 17 ? 10 : 0) + 0) * (1 - tiene) : 0;
@@ -1526,6 +1578,15 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       const ox = x - 72, oy = y - 154;
       puntoMano = [72 + peso - 9 * hit - 5 * wind + ox * Math.cos(lean) - oy * Math.sin(lean), 154 + bend + ox * Math.sin(lean) + oy * Math.cos(lean)];
     };
+    if (P && c === muta) {
+      const pixel = (ox, oy) => {
+        const x = peso + ox * Math.cos(lean) - oy * Math.sin(lean), y = 154 + bend + ox * Math.sin(lean) + oy * Math.cos(lean);
+        return [g.verso * size * B * x, size * (249 - (suolo[g.id] || 0) - y)];
+      };
+      const sp = spalle[g.id] || [-8, 172];
+      punti.petto = pixel(petti[g.id] === undefined ? 22 : petti[g.id], 108 - 154);
+      punti.spalla = pixel(sp[0], 95 - sp[1]);
+    }
     // Pala: la mano resta all'altezza della spalla e il manico s'inclina finche' la punta tocca terra.
     const pala = () => {
       const fermo = g.y || ko ? 0 : 1, cala = Math.max(0, bend + 50 * Math.sin(lean)) * fermo,
@@ -1533,7 +1594,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
         dx = (mod.avanti * colpo - 4 * wind * (1 - colpo)) / Math.sqrt(B),
         dy = -Math.min(8, cala) * (1 - duck) - 16 * alza1 - 6 * esulta - 3 * hit + (basso ? 0 : -6 * jab);
       const L = mod.lungo || 153, perno = mod.perno || [190, 150];
-      const inclina = Math.max(0, Math.acos(clamp((L - 2 - cala - dy) / L)) - 0.13) * duck;
+      const inclina = Math.max(0, Math.acos(clamp((L - 2 - cala - dy) / L)) - 0.13) * (P ? clamp(cala / 22) : duck);
       const gira = inclina - (basso ? (mod.perno ? 0.5 * jab : 0) : (mod.perno ? 1.45 : 1.05) * jab) - 0.5 * tiene - 0.9 * alza1 - 0.5 * esulta + 0.14 * wind * (1 - jab) - lean * fermo;
       const fx = (perno[0] * 144) / LW(im), fy = (perno[1] * 256) / LH(im);
       stira(parti.pezzo, mod.tira[0], mod.tira[1], dx, dy);
@@ -1546,12 +1607,55 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       c.restore();
       segnaMano(fx + dx, fy + dy);
     };
+    // Braccio che afferra: due segmenti veri, spalla-gomito e gomito-pugno, con la mano che va dove dice la presa.
+    const braccioPresa = () => {
+      const ux = 144 / LW(im), uy = 256 / LH(im), q = P.q, magro = i === 7,
+        ex = avam[0][0] * ux, ey = avam[0][1] * uy,
+        fx = (avam[1][0] - avam[0][0]) * ux * B, fy = (avam[1][1] - avam[0][1]) * uy,
+        lf = Math.hypot(fx, fy), riposo = Math.atan2(fy, fx),
+        sx = ex - (magro ? 26 : 30) / B, sy = ey - (magro ? 44 : 30);
+      const a = -(P.ang * PI) / 180 - lean, est = (74 + lf) * P.est;
+      let vx = est * Math.cos(a), vy = est * Math.sin(a);
+      if (P.punto && P.misto > 0) {
+        const x = P.punto[0] / (size * B) - peso, y = 249 - (suolo[g.id] || 0) - P.punto[1] / size - 154 - bend,
+          tx = 72 + x * Math.cos(lean) + y * Math.sin(lean), ty = 154 - x * Math.sin(lean) + y * Math.cos(lean);
+        vx += ((tx - sx) * B - vx) * P.misto;
+        vy += (ty - sy - vy) * P.misto;
+      }
+      const l0 = Math.max(1, Math.hypot(vx, vy)), lungo = (B < 0.84 ? 46 : 57) + 17 * clamp((P.ang - 20) / 45), lo = tra(l0 - 0.93 * lf, 40, lungo),
+        l = tra(l0, Math.abs(lo - lf) + 3, lo + lf - 0.5), dir = Math.atan2(vy, vx),
+        apre = Math.acos(tra((lo * lo + l * l - lf * lf) / (2 * lo * l), -1, 1));
+      // gomito e verso dell'avambraccio, mescolati con la posa di riposo
+      const gx = lo * Math.cos(dir + apre), gy = lo * Math.sin(dir + apre);
+      let giro = Math.atan2(l * Math.sin(dir) - gy, l * Math.cos(dir) - gx) - riposo;
+      if (giro > 2.1) giro -= 2 * PI;
+      if (giro < -4.2) giro += 2 * PI;
+      giro *= q;
+      const mx = ex + (sx + gx / B - ex) * q, my = ey + (sy + gy - ey) * q, wx = (mx - sx) * B, wy = my - sy;
+      if (q > 0.05) {
+        c.save();
+        c.translate(sx, sy);
+        c.scale(1 / B, 1);
+        c.rotate(Math.atan2(wy, wx));
+        omero(c, im, g.id, maniche[i - 2], Math.sqrt(wx * wx + wy * wy), magro ? 9 : B < 0.84 ? 11 : 14, magro ? 8 : B < 0.84 ? 9 : 11.5);
+        c.restore();
+      }
+      c.save();
+      c.translate(mx, my);
+      c.scale(1 / B, 1);
+      c.rotate(giro);
+      c.scale(B, 1);
+      ritaglio(c, parti.sfumato && q > 0.05 ? parti.sfumato : parti.pezzo, -ex, -ey, 144, 256);
+      c.restore();
+      segnaMano(mx + (fx * Math.cos(giro) - fy * Math.sin(giro)) / B, my + fx * Math.sin(giro) + fy * Math.cos(giro));
+      if (parti.mano) stira(parti.mano, mod.mano[1], mod.mano[2], mx - ex, my - ey);
+    };
     const braccio = () => {
       if (parti.arnese) return pala();
       if (mod.tira) {
         const indietro = wind * (1 - colpo);
-        const inSu = colpo * (posato && g.pose === 1 ? -3 : g.pose === 1 ? 10 : g.pose === 2 ? 14 : -7) - 26 * solleva * tiene - 16 * inAlto - (i === 47 ? 3 : 24) * esulta - 5 * hit + (posato ? 0 : 1.5 * respiro + 14 * dondola) - posato;
-        const inLa = (mod.avanti * colpo - 4 * indietro) / Math.sqrt(B);
+        const inSu = colpo * (posato && g.pose === 1 ? -3 : g.pose === 1 ? 10 : g.pose === 2 ? 14 : -7) - (P && i === 47 ? 3 : 26) * solleva * tiene - 16 * inAlto - (i === 47 ? 3 : 24) * esulta - 5 * hit + (posato ? 0 : 1.5 * respiro + 14 * dondola) - posato;
+        const inLa = ((P && i === 47 ? 0.4 : 1) * mod.avanti * colpo - 4 * indietro) / Math.sqrt(B);
         if (parti.zampa) {
           const y0 = (mod.zampa[1] * 256) / LH(im), y1 = (mod.zampa[2] * 256) / LH(im), l = y1 - y0;
           c.save();
@@ -1562,9 +1666,11 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
         const danza = i === 46 && k >= 3;
         stira(parti.pezzo, mod.tira[0], mod.tira[1], inLa, inSu, mod.sopraY, mod.sotto, danza);
         if (danza) ventaglione(c, parti.pezzo, inLa, inSu, t, k, B);
+        if (P && ganci[g.id]) return segnaMano((ganci[g.id][0] * 144) / LW(im) + inLa, (ganci[g.id][1] * 256) / LH(im) + inSu);
         segnaMano(((mod.tira[1] + 16) * 144) / LW(im) + (mod.avanti * colpo) / Math.sqrt(B), 122 - 16 * inAlto);
         return;
       }
+      if (P && !mod.sopra) return braccioPresa();
       const ux = 144 / LW(im), uy = 256 / LH(im),
         ex = avam[0][0] * ux, ey = avam[0][1] * uy,
         dritto = colpo,
@@ -1572,7 +1678,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
         mira = (g.pose === 1 ? 0.2 : g.pose === 2 ? 0.3 : -0.06) - lean,
         // prima si distende il gomito, poi la spalla accompagna
         ruota = mod.angolo === undefined ? mira - riposo : mod.angolo + (g.pose === 1 ? 0.12 : g.pose === 2 ? 0.2 : 0),
-        giro = ruota * Math.min(1, dritto * 1.25) - 0.55 * solleva * tiene - 0.6 * inAlto - (mod.sopra ? 0.3 : conOggetto ? -0.1 : 0.85) * esulta - 0.22 * hit + (mod.sopra ? 0.012 : 0.024) * respiro + (mod.sopra ? 0.3 : 0.8) * dondola - (mod.sopra ? 0.24 : 0.16) * wind * (1 - dritto) - (mod.sopra ? 0 : 0.14 * guard),
+        giro = ruota * Math.min(1, dritto * 1.25) - 0.55 * solleva * tiene - 0.6 * inAlto - (mod.sopra ? 0.3 : conOggetto ? -0.1 : 0.85) * esulta - 0.22 * hit + (mod.sopra ? 0.012 : 0.024) * respiro + (mod.sopra ? 0.3 : 0.8) * dondola - (mod.sopra ? 0.24 : 0.16) * wind * (1 - dritto) - (mod.sopra ? 0 : 0.14 * guard) - (P ? 0.5 * P.q * solleva : 0),
         avanti = ((mod.avanti || 30) * dritto - 5 * wind * (1 - dritto) - 5 * guard) / B,
         su = dritto * (g.pose === 1 ? 4 : mod.sopra ? -4 : -13) - 16 * solleva * tiene - (mod.sopra && !conOggetto ? 9 : conOggetto ? 26 : 16) * esulta - 4 * hit + respiro - (mod.sopra ? 0 : 9 * guard);
       if ((dritto > 0.05 || esulta > 0.12) && !mod.sopra) {
@@ -1731,7 +1837,9 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       // Raccordo dell'anca sovrapposto sotto la coscia.
       c.save();
       c.beginPath();
-      c.ellipse(px - 5, py + 1, 26, 21, 0, 0, PI * 2);
+      // chi ha le gambe sottili piega al ginocchio: il raccordo grande farebbe un bozzo
+      if (i === 7) c.ellipse(px - 3, py, 11, 9, 0, 0, PI * 2);
+      else c.ellipse(px - 5, py + 1, 26, 21, 0, 0, PI * 2);
       c.clip();
       ritaglio(
         c, im,
@@ -1773,7 +1881,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
           qy += Math.cos(a) * q;
           ultimo = [qx + (tela(y) - pivot) * Math.cos(a), qy + (tela(y) - pivot) * Math.sin(a) * B];
         }
-        const l0 = tela(hip) - pivot, da = [px + l0 * Math.cos(lean0), py + l0 * Math.sin(lean0)];
+        const l0 = (tela(hip) - pivot) * (i === 7 ? 0.35 : 1), da = [px + l0 * Math.cos(lean0), py + l0 * Math.sin(lean0)];
         if (ultimo) filo = [da[0], da[1], ultimo[0] - da[0], ultimo[1] - da[1], fine];
       }
       for (let y = hip; y < 256; ) {
@@ -1803,7 +1911,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
           const nx = Math.cos(angle), ny = Math.sin(angle) * B, det = nx * filo[3] - ny * filo[2], reale = tela(y) - pivot;
           if (Math.abs(det) > 0.01 && reale > 3) {
             const l = ((filo[0] - px) * filo[3] - (filo[1] - py) * filo[2]) / det;
-            largo = 1 + (Math.max(0.55, Math.min(l / reale, 1.05 + 1.05 * distendi)) - 1) * alza;
+            largo = 1 + (Math.max(i === 7 ? 0.2 : 0.55, Math.min(l / reale, 1.05 + 1.05 * distendi)) - 1) * alza;
           }
         }
         const pezzi = Math.abs(largo - 1) < 0.02 || inner >= pivot ? [[inner, 144, 1]] : [[inner, pivot, 1], [pivot, 144, largo]];
@@ -1860,6 +1968,12 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       c.translate(0, duck * 52);
       oval(c, 134, 135, 20, 84 - duck * 20, "#65cefa2b", "#aff7ffa0", 1.6);
       c.restore();
+    }
+    if (P && c === muta) {
+      const h = puntoMano || [128, 118];
+      punti.mano = [g.verso * size * B * (h[0] - 72), size * (249 - (suolo[g.id] || 0) - h[1])];
+      c.restore();
+      return;
     }
     const tiro = k >= 2 && m.lancio && i !== 46 && i !== 45 && i !== 43 && i !== 39;
     let daQui = null;
