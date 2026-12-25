@@ -441,7 +441,7 @@
   // più di 2560x1440 punti non si vedono meglio (la grafica è a risoluzione minore); se il Mac non regge i 50
   // fotogrammi al secondo la risoluzione scende da sola, un gradino alla volta; se non serve (il collo di bottiglia è
   // altrove) si torna indietro e si resta lì: inutile sgranare la grafica per niente
-  var dprVero = window.devicePixelRatio || 1, qualita = 1, tempi = [], ultimoGiro = 0, tempoPrima = 0, basta = false, lente = 0;
+  var dprVero = window.devicePixelRatio || 1, qualita = 1, tempi = [], ultimoGiro = 0, tempoPrima = 0, basta = false, lente = 0, primaDett = 0;
   function imposta() {
     var area = Math.max(1, cv.clientWidth * cv.clientHeight), r = Math.min(dprVero, 2, Math.sqrt(3700000 / area)) * qualita;
     try { window.devicePixelRatio = Math.max(0.4, Math.round(r * 100) / 100); } catch (e) { /* resta quella dello schermo */ }
@@ -461,8 +461,12 @@
     var medio = tempi[45], nota = "";
     tempi = [];
     if (tempoPrima && medio > tempoPrima * 0.85) { qualita /= 0.75; basta = true; nota = "ridurre non serve, qualità di nuovo a "; }
-    else if (medio > 21 && window.NFC.regia && window.NFC.regia.dettaglio > 0) {    // prima si tolgono luci e scie, poi la risoluzione
+    else if (primaDett > 0 && medio > 21 && window.NFC.regia.dettaglio === 0) {     // tolto tutto: e' servito? se no si rimette
+      if (medio > primaDett * 0.85) { window.NFC.regia.dettaglio = 2; ricorda(); nota = "togliere gli effetti non serve, dettaglio 2, qualità "; }
+      primaDett = -1; }
+    else if (primaDett >= 0 && medio > 21 && window.NFC.regia && window.NFC.regia.dettaglio > 0) {    // prima si tolgono luci e scie, poi la risoluzione
       if (!incontro() || ++lente < 2) return;            // un singhiozzo non basta: servono tre secondi lenti di fila
+      if (!primaDett) primaDett = medio;
       lente = 0; window.NFC.regia.dettaglio--; ricorda();
       nota = "dettaglio " + window.NFC.regia.dettaglio + ", qualità "; }
     else if (!basta && medio > 21 && qualita > 0.6) { tempoPrima = medio; qualita *= 0.75; nota = "qualità ridotta a "; }
