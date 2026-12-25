@@ -733,7 +733,8 @@
       c.fillStyle = i ? "#5a2a26" : "#174a52";
       c.fill();
       c.clip();
-      c.drawImage(N.immagini[g.id].parti[1], 28, 30, 166, 156);
+      const viso = N.immagini[g.id].parti[1];
+      c.drawImage(i && s.giocatori[0].id === g.id ? N.specchio(g.id + (g.id[0] === "n" ? "viso" : "1"), viso) : viso, 28, 30, 166, 156);
       if (g.colpito > 5) {
         c.fillStyle = "rgba(255,60,40,.4)";
         c.fillRect(20, 20, 180, 180);
@@ -798,7 +799,7 @@
       oy = R.scena ? R.scena.oy : T ? T.f : 0,
       vivo = g.super === 100 || (g.vita > 0 && g.vita <= 280),
       tick = vivo ? s.tick & ~3 : 0,
-      chiave = [g.id, g.nome, g.vita, Math.round(m.vita), g.super, s.punti[i], g.colpito > 5, tick, z, s.giocatori.some((q) => q.azione === 4 && q.t < 34)].join("|"),
+      chiave = [g.id, s.giocatori[1 - i].id === g.id, g.nome, g.vita, Math.round(m.vita), g.super, s.punti[i], g.colpito > 5, tick, z, s.giocatori.some((q) => q.azione === 4 && q.t < 34)].join("|"),
       w = Math.ceil(960 * z),
       h = Math.ceil(296 * z);
     let p = pronti[i];

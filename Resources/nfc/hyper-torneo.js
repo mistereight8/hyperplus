@@ -1,0 +1,184 @@
+/* Nutria Fight Club - torneo contro il computer (file di Hyper+, non del gioco).
+ * Sette avversari sempre piu' forti, l'ultimo e' La Gran Nutria del Sile. Qui ci sono l'elenco, i conti e le schermate
+ * tra un incontro e l'altro (tabellone, "continua?", finale); chi fa partire gli incontri e' hyper-host.html.
+ * Solo da soli: in rete non si usa, quindi puo' leggere l'orologio. JavaScript ES2017 (Safari di macOS Mojave).
+ */
+(function () {
+  "use strict";
+  var W = 1920, H = 1080, ORO = "#ffce42", CREMA = "#fff4d8", FONT = "'Arial Black',Impact,Arial,sans-serif";
+  var SCALA = [[1, 1, 1, 1, 1, 2, 2], [1, 1, 2, 2, 2, 2, 3], [2, 2, 3, 3, 3, 3, 3]], BOSS = "nfc35";
+
+  function crea(o) {
+    var N = o.nfc, tono = window.HyperIntro ? window.HyperIntro.tono : function () {}, rumore = window.HyperIntro ? window.HyperIntro.rumore : function () {};
+    var T = { n: 0, io: null, livello: 2, elenco: [], continua: 0, perfetti: 0, passi: 0, pagina: "", nato: 0, scelta: false };
+    // sei avversari a caso tra quelli permessi, poi il capo
+    var l = o.elenco.filter(function (id) { return id !== BOSS && id !== "nfc31"; });
+    for (var i = l.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), q = l[i]; l[i] = l[j]; l[j] = q; }
+    T.elenco = l.slice(0, 6).concat([BOSS]);
+
+    var ritratti = {};
+    function ritratto(id) {
+      if (!ritratti[id]) { var im = new Image(); im.src = "personaggi/" + id + "/ritratto.png"; ritratti[id] = im; }
+      return ritratti[id];
+    }
+    T.elenco.forEach(ritratto);
+    function pagina(p) { T.pagina = p; T.nato = Date.now(); suonato = -1; }
+    function eta() { return (Date.now() - T.nato) * 0.06; }      // in sessantesimi, come il gioco
+    var suonato = -1;
+
+    // ------------------------------------------------------------------ disegno
+    function testo(c, t, x, y, corpo, colore, lato, largo, bordo) {
+      c.font = "italic 900 " + corpo + "px " + FONT; c.textAlign = lato || "left"; c.textBaseline = "middle"; c.lineJoin = "round";
+      c.lineWidth = bordo || Math.max(5, corpo * 0.2); c.strokeStyle = "#120a18";
+      c.strokeText(t, x, y, largo || 1700); c.fillStyle = colore; c.fillText(t, x, y, largo || 1700);
+    }
+    function lamina(c, x, y, w, h, k, col) { c.beginPath(); c.moveTo(x + k, y); c.lineTo(x + w + k, y); c.lineTo(x + w - k, y + h); c.lineTo(x - k, y + h); c.closePath(); c.fillStyle = col; c.fill(); }
+    function esce(u) { u = Math.max(0, Math.min(1, u)); return 1 - Math.pow(1 - u, 3); }
+    var fondi = {};
+    function luogo(id) {                                         // arena di casa del personaggio, dietro al tabellone
+      var k = -1, a = null;
+      N.personaggi.forEach(function (p, i) { if (p.id === id) k = i; });
+      var n = N.luoghi && N.luoghi[k] && N.luoghi[k][0];
+      N.scene.forEach(function (s) { if (s.nome === n) a = s.id; });
+      a = a || "01-restera";
+      if (!fondi[a]) { var im = new Image(); im.src = "scene/" + a + "/arena.jpg"; fondi[a] = im; }
+      return fondi[a];
+    }
+    function sfondo(c, id, t) {
+      c.fillStyle = "#0f0e1c"; c.fillRect(0, 0, W, H);
+      var im = luogo(id);
+      if (im.complete && im.naturalWidth) { var k = 1.06 + 0.04 * Math.sin(t * 0.008); c.drawImage(im, W / 2 - W * k / 2 + 30 * Math.sin(t * 0.005), H / 2 - H * k / 2, W * k, H * k); }
+      var g = c.createLinearGradient(0, 0, W, 0);
+      g.addColorStop(0, "rgba(10,7,24,.97)"); g.addColorStop(0.44, "rgba(12,8,28,.86)"); g.addColorStop(1, "rgba(12,8,28,.22)");
+      c.fillStyle = g; c.fillRect(0, 0, W, H);
+    }
+    var base = null;
+    function figura(c, id, x, y, k, t, nero, ballo) {
+      if (!base) base = N.crea({ seme: 1, p1: { personaggio: "01-nane" }, p2: { personaggio: "02-bepi" }, scena: "00-palestra", modo: "partita" }).stato();
+      var g = Object.assign({}, base.giocatori[1], { id: id, x: 0, y: 0, verso: ballo ? 1 : -1 }), altro = Object.assign({}, base.giocatori[0], { id: id === "nfc7" ? "nfc8" : "nfc7" });
+      var s = Object.assign({}, base, { fase: "lotta", tick: Math.floor(t), giocatori: [altro, g], proiettili: [], effetti: [], gelo: 0, scossa: 0 });
+      c.save();
+      try {
+        if (ballo) N.spettacolo.balla(c, s, 1, x, Math.floor(t), k);
+        else { c.translate(x, y); c.scale(k, k); c.translate(0, -N.terra); N.figura(c, s, g, 1); }
+      } catch (e) { /* senza figura */ }
+      c.restore();
+    }
+    function caselle(c, t) {                                     // il tabellone: dal basso verso il capo in cima
+      T.elenco.forEach(function (id, i) {
+        var y = 930 - i * 122, u = esce((t - i * 3) / 14), x = 120 + i * 13 - (1 - u) * 900, ora = i === T.n, fatto = i < T.n, capo = i === 6, noto = fatto || ora || !capo;
+        lamina(c, x - 6, y - 56, 652, 108, 14, "#0a0716"); lamina(c, x, y - 50, 640, 96, 13, ora ? "#a8371c" : fatto ? "#2b2742" : "#1d1a33");
+        if (ora) { c.globalAlpha = 0.35 + 0.35 * Math.sin(t * 0.14); lamina(c, x, y - 50, 640, 96, 13, ORO); c.globalAlpha = 1; }
+        c.save(); c.beginPath(); c.arc(x + 74, y - 2, 42, 0, 7); c.fillStyle = "#3a3158"; c.fill(); c.clip();
+        var im = ritratto(id);
+        if (im.complete && im.naturalWidth) {
+          if (!noto) c.globalAlpha = 0.16;
+          c.drawImage(im, x + 74 - 62, y - 50, 124, 124 * im.naturalHeight / im.naturalWidth);
+          c.globalAlpha = 1;
+        }
+        if (fatto) { c.fillStyle = "rgba(20,14,40,.55)"; c.fillRect(x, y - 60, 200, 120); }
+        c.restore();
+        c.beginPath(); c.arc(x + 74, y - 2, 43, 0, 7); c.lineWidth = 5; c.strokeStyle = ora ? ORO : fatto ? "#6a6390" : "#8d7650"; c.stroke();
+        testo(c, noto ? N.dati[id].nome.toUpperCase() : "???", x + 142, y - 2, 34, fatto ? "#8f88b2" : "#fff8df", "left", 400);
+        if (fatto) { c.save(); c.translate(x + 585, y - 2); c.rotate(-0.12); testo(c, "K.O.", 0, 0, 40, "#ff5a3c", "center"); c.restore(); }
+        else testo(c, String(i + 1), x + 590, y - 2, 44, ora ? "#fff" : "#5c5580", "center");
+      });
+    }
+    function tabellone(c, t) {
+      var id = T.elenco[T.n], capo = T.n === 6;
+      sfondo(c, id, t); caselle(c, t);
+      var u = esce((t - 10) / 18), x = 1380 + (1 - u) * 900;
+      c.globalAlpha = 0.6; c.fillStyle = "#08050f"; c.beginPath(); c.ellipse(x, 902, 290, 38, 0, 0, 7); c.fill(); c.globalAlpha = 1;
+      figura(c, id, x, 900, capo ? 1.12 : 1.2, t);
+      testo(c, capo ? "FINALE" : "INCONTRO " + (T.n + 1) + " DI 7", 1380, 92, 46, ORO, "center");
+      testo(c, N.dati[id].nome.toUpperCase(), 1380, 164, 84, "#fff8df", "center", 1000);
+      if (capo && t > 26) testo(c, "“Il fiume è mio.”", 1380, 246, 40, "#8ff5dc", "center");
+      var luogoN = -1; N.personaggi.forEach(function (p, i) { if (p.id === id) luogoN = i; });
+      if (N.luoghi && N.luoghi[luogoN] && !capo) testo(c, N.luoghi[luogoN][0], 1380, 236, 32, "#cfc6ea", "center", 900);
+      if (t > 50 && Math.floor(t / 22) % 2) testo(c, o.tocco ? "TOCCA PER COMBATTERE" : "INVIO PER COMBATTERE", 1380, 1010, 40, ORO, "center");
+    }
+    function continua(c, t) {
+      var id = T.elenco[T.n], resta = Math.max(0, 9 - Math.floor(t / 60));
+      sfondo(c, id, t);
+      c.fillStyle = "rgba(10,6,22,.6)"; c.fillRect(0, 0, W, H);
+      figura(c, T.io, 560, 940, 1.25, t * 0.5);
+      testo(c, "CONTINUA?", 1330, 330, 130, "#fff8df", "center", 1000);
+      var k = 1 + 0.5 * Math.pow(1 - (t % 60) / 60, 5);
+      c.save(); c.translate(1330, 570); c.scale(k, k); testo(c, String(resta), 0, 0, 280, resta < 4 ? "#ff5a3c" : ORO, "center"); c.restore();
+      testo(c, o.tocco ? "TOCCA: RIVINCITA" : "INVIO: RIVINCITA", 1330, 800, 48, "#fff8df", "center");
+      testo(c, "contro " + N.dati[id].nome, 1330, 866, 34, "#cfc6ea", "center", 900);
+      if (suonato !== resta) { suonato = resta; tono(resta < 4 ? 660 : 440, 0.12, "square", 0.06); }
+    }
+    function conti() {
+      var s = Math.round(T.passi / 60), m = Math.floor(s / 60);
+      return [["TEMPO", m + ":" + String(100 + s % 60).slice(1)], ["ROUND PERFETTI", String(T.perfetti)], ["RIVINCITE", String(T.continua)], ["LIVELLO", ["FACILE", "NORMALE", "DIFFICILE"][T.livello - 1]]];
+    }
+    function titoli(c, t, vinto) {
+      sfondo(c, T.io, t);
+      if (vinto) {
+        c.fillStyle = "rgba(10,6,32,.72)"; c.fillRect(0, 0, W, H);
+        c.save(); c.translate(0, 40);
+        N.spettacolo.palco(c, T.io, 560, Math.floor(t), -1, esce(t / 20)); figura(c, T.io, 560, 0, 1.2, t, false, true); N.spettacolo.palco(c, T.io, 560, Math.floor(t), 1, esce(t / 20));
+        c.restore();
+      } else { c.fillStyle = "rgba(10,6,22,.6)"; c.fillRect(0, 0, W, H); figura(c, T.io, 560, 940, 1.2, t * 0.4); }
+      var u = esce(t / 16), x = 1330 + (1 - u) * 1000;
+      testo(c, vinto ? "CAMPIONE DEL SILE" : "FINE DEL TORNEO", x, 190, 96, vinto ? ORO : "#ff8a5c", "center", 1080);
+      testo(c, N.dati[T.io].nome.toUpperCase(), x, 288, 62, "#fff8df", "center", 1000);
+      testo(c, vinto ? "Sette su sette: il fiume ha un nuovo re." : "Arrivi all’incontro " + (T.n + 1) + " di 7.", x, 366, 34, "#cfc6ea", "center", 1000);
+      conti().forEach(function (r, i) {
+        var q = esce((t - 24 - i * 9) / 12), yy = 480 + i * 92, xx = 1330 + (1 - q) * 1100;
+        lamina(c, xx - 400, yy - 36, 800, 72, 10, "rgba(18,12,38,.92)");
+        testo(c, r[0], xx - 370, yy, 34, "#cfc6ea", "left", 420); testo(c, r[1], xx + 370, yy, 44, ORO, "right", 360);
+      });
+      if (T.record && t > 70) testo(c, "NUOVO RECORD!", 1330, 868, 48, Math.floor(t / 10) % 2 ? "#fff" : "#7af5e0", "center");
+      if (t > 90 && Math.floor(t / 24) % 2) testo(c, o.tocco ? "TOCCA PER UN NUOVO TORNEO" : "INVIO: NUOVO TORNEO     ESC: CHIUDI", 1330, 980, 36, ORO, "center");
+    }
+    function disegna(cv) {
+      var r = Math.min(2, window.devicePixelRatio || 1), w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r);
+      if (w && h && (cv.width !== w || cv.height !== h)) { cv.width = w; cv.height = h; }
+      var c = cv.getContext("2d"), z = Math.min(cv.width / W, cv.height / H), t = eta();
+      c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = "source-over"; c.fillStyle = "#000"; c.fillRect(0, 0, cv.width, cv.height);
+      c.save(); c.setTransform(z, 0, 0, z, (cv.width - W * z) / 2, (cv.height - H * z) / 2);
+      c.beginPath(); c.rect(0, 0, W, H); c.clip();
+      if (T.pagina === "tabellone") tabellone(c, t); else if (T.pagina === "continua") continua(c, t); else titoli(c, t, T.pagina === "vinto");
+      c.restore();
+    }
+
+    // ------------------------------------------------------------------ andamento
+    return {
+      T: T,
+      primo: function () { return T.elenco[0]; },
+      pagina: function () { return T.pagina; },
+      inizia: function (io, livello) { T.io = io; T.livello = livello; ritratto(io); pagina("tabellone"); },
+      sfida: function () { T.pagina = ""; return { io: T.io, lui: T.elenco[T.n], livello: SCALA[T.livello - 1][T.n] }; },
+      esito: function (r, passi) {                                // chiamato quando il giocatore lascia il ballo della vittoria
+        T.passi += passi;
+        T.pagina = "";
+        if (r.vincitore === 1) {
+          if (r.danni && r.danni.p2 === 0) T.perfetti++;
+          if (++T.n >= 7) { T.n = 7; T.record = segna(); return pagina("vinto"); }
+          return pagina("tabellone");
+        }
+        suonato = -1;
+        pagina("continua");
+      },
+      disegna: disegna,
+      // passo del tempo: "sfida" quando si deve combattere, "nuovo" per ricominciare da capo
+      avanti: function (premuto) {
+        var t = eta();
+        if (T.pagina === "tabellone") { if ((premuto && t > 40) || t > 420) { rumore(0.3, 0.12, 0, 900); tono(196, 0.5, "square", 0.05, 0, 98); return "sfida"; } }
+        else if (T.pagina === "continua") {
+          if (premuto && t > 30) { T.continua++; return "sfida"; }
+          if (t > 600) { pagina("perso"); tono(196, 1.2, "sine", 0.2, 0, 55); }
+        } else if (T.pagina && premuto && t > 90) return "nuovo";
+        return "";
+      }
+    };
+    function segna() {                                            // record personale di tempo per livello, solo su questo Mac
+      var k = "nfc-torneo-" + T.livello, v = 0;
+      try { v = +localStorage.getItem(k) || 0; if (!v || T.passi < v) { localStorage.setItem(k, T.passi); return true; } } catch (e) { /* senza record */ }
+      return false;
+    }
+  }
+  window.HyperTorneo = { crea: crea };
+})();
