@@ -953,11 +953,26 @@
         testo(c, "VINCE", 1062, 318, 58, "#ffffff", "left", 700);
         testo(c, N.dati[g.id].nome.toUpperCase(), 1050, 420, 104, "#ffd34a", "left", 820);
         testo(c, g.nome.toUpperCase() + "   " + s.punti.join(" – "), 1040, 526, 50, v === 2 ? "#ff9a78" : "#6ff0e6", "left", 820);
-        testo(c, "“" + N.dati[g.id].frasi[s.seme % 2] + "”", 1030, 620, 42, "#fff4d8", "left", 830);
+        // la battuta di chi vince: grande, su due righe se serve, spezzata dove le righe vengono pari
+        const detto = "“" + N.dati[g.id].frasi[s.seme % 2] + "”",
+          parole = detto.split(" ");
+        let righe = [detto];
+        if (detto.length > 25) {
+          let meglio = 99;
+          for (let j = 1; j < parole.length; j++) {
+            const due = [parole.slice(0, j).join(" "), parole.slice(j).join(" ")],
+              lunga = Math.max(due[0].length, due[1].length);
+            if (lunga < meglio) {
+              meglio = lunga;
+              righe = due;
+            }
+          }
+        }
+        righe.forEach((riga, j) => testo(c, riga, 1034 - 5 * j, (righe.length > 1 ? 592 : 618) + 56 * j, 52, "#fff4d8", "left", 850, clamp((eta - 16 - 5 * j) / 8)));
         const perso = s.giocatori[2 - v];
         c.beginPath();
         c.arc(1110, 700, 0, 0, 7);
-        testo(c, "KO: " + N.dati[perso.id].nome.toUpperCase(), 1024, 700, 30, "#b9aecb", "left", 700);
+        testo(c, "KO: " + N.dati[perso.id].nome.toUpperCase(), 1018, 712, 28, "#b9aecb", "left", 700);
       } else {
         testo(c, "PAREGGIO", 960, 408, 130, "#ffd34a", "center", 1400);
         testo(c, "Nessun vincitore   " + s.punti.join(" – "), 960, 530, 52, "#ffffff", "center", 1180);
