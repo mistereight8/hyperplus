@@ -254,11 +254,15 @@
       const c1 = s.giocatori[0].colpito + s.giocatori[0].difesa > s.giocatori[1].colpito + s.giocatori[1].difesa ? 0 : 1,
         forza = s.scossa >= 11 || s.gelo >= 8 ? 2 : s.giocatori[1 - c1].azione === 1 ? 1 : 0;
       M.effetti[k2] = { off: e.tipo === "polvere" ? 0 : M.g[c1].off, forza, visto: s.tick };
+      if (e.tipo !== "polvere")
+        M.onde.push({ x: e.x + M.g[c1].off, y: N.terra - e.y, nato: s.tick, forza: e.tipo === "colpo" ? [0.2, 0.42, 1][forza] : 0.16, col: e.tipo === "colpo" ? "#ffb45a" : "#7ab8ff" });
       if (e.tipo === "colpo") cam.urto = Math.max(cam.urto, [0.014, 0.026, 0.06][forza]);
     });
     Object.keys(M.effetti).forEach((q) => {
       if (s.tick - M.effetti[q].visto > 30) delete M.effetti[q];
     });
+    M.eventi = M.eventi.filter((q) => s.tick - q.nato < 90);
+    M.onde = M.onde.filter((q) => s.tick - q.nato < 34).slice(-4);
     M.polvere = M.polvere.filter((p) => s.tick - p.nato < 26);
   }
   const dato = (e) => M.effetti[e.tipo + e.x + "," + e.y] || { off: 0, forza: 0 };
@@ -806,12 +810,13 @@
       }
       annuncio(c, ko ? "K.O.!" : "TEMPO!", eta, 46, 230, "#ffe05a", "#ff4a26");
       const perfetto = ult.vincitore && s.giocatori[ult.vincitore - 1].vita === 1000;
-      if (perfetto) annuncio(c, "PERFETTO!", eta - 48, 60, 150, "#eafff9", "#38d6c4", 330);
+      if (perfetto) annuncio(c, "PERFETTO!", eta - 48, 60, 96, "#eafff9", "#38d6c4", 236);
       else if (ult.vincitore && eta > 50) testo(c, N.dati[s.giocatori[ult.vincitore - 1].id].nome.toUpperCase() + " VINCE IL ROUND", 960, 262, 62, "#ffe9a8", "center", 1500, clamp((eta - 50) / 8));
     }
     if (s.fase === "fine") {
-      M.finale = (M.finale || 0) + 1;
-      const eta = M.finale,
+      // la partita e' finita e la logica e' ferma: il ballo va a tempo di orologio, non di fotogrammi
+      if (!M.finale) M.finale = performance.now();
+      const eta = 1 + Math.floor((performance.now() - M.finale) * 0.06),
         v = s.risultato.vincitore,
         g = s.giocatori[(v || 1) - 1],
         u = uscita(eta / 14);
@@ -913,7 +918,7 @@
     const chi = s.fase === "lotta" && s.giocatori.find((g) => g.azione === 4 && g.t < 40);
     R.scena = {
       z, ox, oy, sx: chi ? tx + v.z * chi.x : 960, sy: ty + v.z * 640, scossa: s.scossa ? Math.min(3.2, s.scossa * 0.24) : 0,
-      sup: chi ? clamp(chi.t / 5) * clamp((40 - chi.t) / 8) * (M.eventi.length ? clamp(1 - (s.tick - M.eventi[M.eventi.length - 1].nato) / 4) : 1) : 0,
+      sup: chi ? clamp(chi.t / 5) * clamp((40 - chi.t) / 8) * M.eventi.reduce((a, q) => (q.nato >= s.tick - chi.t ? Math.min(a, clamp(1 - (s.tick - q.nato) / 4)) : a), 1) : 0,
       onde: M.onde.map((q) => ({ x: tx + v.z * q.x, y: ty + v.z * q.y, eta: s.tick - q.nato, forza: q.forza, col: q.col }))
     };
     N.fondale(c, s, N.immagini);

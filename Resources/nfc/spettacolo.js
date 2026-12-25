@@ -16,7 +16,7 @@
   const TAB = {
     "01-nane": ["pesce", "#38b6ff", "#dff6ff", ["CIAPA!", "BÒTA!", "ONDA DEL SILE!"], ["esplode", "stelle", "onda"], "bolle", "valzer", 46],
     "02-bepi": ["sasso", "#ffb02e", "#fff0c0", ["TRRRRR!", "SPOSTATI!", "ZÓ TUTO!"], ["crepa", "stelle", "crollo"], "scosse", "pogo", 30],
-    nfc3: ["berretto", "#ff9d4a", "#ffe6c4", ["ÒCIO!", "TESTATA!", "TESTA DURA!"], ["esplode", "stelle", "vortice"], "fiamme", "twist", 34],
+    nfc3: ["berretto", "#ff9d4a", "#ffe6c4", ["ÒCIO!", "TESTATA!", "TESTA DURA!"], ["esplode", "stelle", "schianto"], "fiamme", "twist", 34],
     nfc4: ["monete", "#ffd23c", "#fff6c0", ["SCHÈI!", "ZAC!", "PIOVA DE SCHÈI!"], ["esplode", "raffica", "pioggia"], "orbita", "moonwalk", 44],
     nfc5: ["catena", "#ff5a3c", "#ffd9a0", ["SBRANG!", "BONK!", "IN CATENA!"], ["catene", "stelle", "catene"], "fiamme", "discoteca", 36],
     nfc6: ["grappa", "#a8ff2e", "#f2ffd0", ["BRUSA!", "HIC!", "GRAPPA!"], ["fiammata", "stelle", "fiammata"], "bolle", "barcolla", 52],
@@ -29,13 +29,13 @@
     nfc13: ["coppe", "#ffe65c", "#fffbe0", ["TRE DI COPPE!", "TAJA!", "BRISCOLA!"], ["ventaglio", "tagli", "pioggia"], "orbita", "robot", 32],
     nfc14: ["sfera", "#7ab8ff", "#ffffff", ["DING!", "TILT!", "MULTIBALL!"], ["rimbalzi", "scossa", "rimbalzi"], "cerchi", "discoteca", 30],
     nfc15: ["balla", "#ffc83c", "#fff2c0", ["FORCÓN!", "RESTÈL!", "FIENAGIONE!"], ["esplode", "tagli", "rotola"], "vento", "cancan", 34],
-    nfc16: ["sasso", "#ff8f5a", "#ffe0cc", ["EL BAÍL!", "S-CIOPA!", "TERREMOTO!"], ["esplode", "crepa", "crollo"], "scosse", "pogo", 34],
+    nfc16: ["sasso", "#ff8f5a", "#ffe0cc", ["EL BAÍL!", "S-CIOPA!", "TERREMOTO!"], ["esplode", "crepa", "crepa"], "scosse", "pogo", 34],
     nfc17: ["anatra", "#9be03c", "#f4ffd8", ["QUA!", "CLAC!", "QUA QUA QUA!"], ["raffica", "morso", "stormo"], "orbita", "marcia", 36],
     nfc18: ["copertone", "#ffb02e", "#fff0c4", ["RÒDA!", "SGNACK!", "SPIANATO!"], ["rotola", "crepa", "rotola"], "vento", "robot", 40],
     nfc19: ["guanto", "#ff4a5a", "#ffe0e0", ["SBERLA!", "S-CIAFA!", "CINQUE DITA!"], ["raffica", "raffica", "sberlone"], "fiamme", "twist", 28],
     nfc20: ["cotone", "#ff4fb8", "#ffe0f4", ["FFFFFF!", "PIEGA!", "MESSA IN PIEGA!"], ["tornado", "tagli", "tornado"], "vento", "discoteca", 32],
     nfc21: ["borsetta", "#d08aff", "#f8e8ff", ["VERGOGNA!", "IN GALERA!", "ALLA MIA ETÀ!"], ["stelle", "raffica", "schianto"], "cerchi", "twist", 30],
-    nfc22: ["gonna", "#ff3c2e", "#ffd8a0", ["OLÉ!", "GIRA GIRA!", "OLÉ OLÉ!"], ["tornado", "vortice", "vortice"], "fiamme", "giravolta", 34],
+    nfc22: ["petalo", "#ff3c2e", "#ffd8a0", ["OLÉ!", "GIRA GIRA!", "OLÉ OLÉ!"], ["tornado", "vortice", "vortice"], "fiamme", "giravolta", 34],
     nfc23: ["polenta", "#ffc21e", "#fff4c0", ["MAGNA!", "CIOK!", "ANCORA POLÉNTA!"], ["esplode", "stelle", "sommerge"], "bolle", "marcia", 34],
     nfc24: ["oro", "#ffcf3c", "#fff8d0", ["DUCATI!", "O LA BORSA...", "CARNEVALE!"], ["esplode", "stelle", "pioggia"], "orbita", "valzer", 48],
     nfc25: ["disco", "#ff5a4a", "#ffe0d8", ["TUNZ!", "SGOMMA!", "TUNZ TUNZ TUNZ!"], ["sonoro", "rotola", "sonoro"], "cerchi", "discoteca", 26],
@@ -70,8 +70,58 @@
       c.drawImage(N.immagini["02-bepi"].parti[8], -73 * k, -53 * k, 144 * k, 108 * k);
     } else N.oggetto(c, n, f, r);
   };
+  const LIQUIDI = { sile: ["#159a84", "#e4fff6"], acqua: ["#1f9fd8", "#d8fbff"], rosa: ["#f04ab4", "#ffe6f8"], grappa: ["#8fdc1c", "#f6ffd8"], vino: ["#a80f2c", "#ff9aa8"] };
+  // goccia in volo: punta indietro, corpo trasparente, bordo scuro sottile e due riflessi
+  function goccia(c, q, x, y, r, a, alfa) {
+    c.save();
+    c.globalAlpha = Math.min(1, alfa === undefined ? 1 : alfa);
+    c.translate(x, y);
+    c.rotate(a || 0);
+    const g = c.createRadialGradient(r * 0.1, -r * 0.1, r * 0.04, r * 0.05, 0, r * 0.75);
+    g.addColorStop(0, q[1]);
+    g.addColorStop(0.45, q[0] + "b0");
+    g.addColorStop(0.85, q[0] + "e8");
+    g.addColorStop(1, q[1]);
+    c.beginPath();
+    c.moveTo(-r * 1.35, 0);
+    c.bezierCurveTo(-r * 0.5, -r * 0.12, -r * 0.35, -r * 0.46, r * 0.1, -r * 0.46);
+    c.bezierCurveTo(r * 0.72, -r * 0.46, r * 0.72, r * 0.46, r * 0.1, r * 0.46);
+    c.bezierCurveTo(-r * 0.35, r * 0.46, -r * 0.5, r * 0.12, -r * 1.35, 0);
+    c.fillStyle = g;
+    c.fill();
+    c.fillStyle = "rgba(255,255,255,.9)";
+    c.beginPath();
+    c.ellipse(r * 0.22, -r * 0.2, r * 0.17, r * 0.08, -0.4, 0, 7);
+    c.fill();
+    c.restore();
+  }
   function ogg(c, n, f, x, y, r, a, alfa) {
     if (alfa <= 0.02) return;
+    if (n === "petalo") {
+      // petalo di rosa che gira su se stesso
+      c.save();
+      c.globalAlpha = Math.min(1, alfa === undefined ? 1 : alfa);
+      c.translate(x, y);
+      c.rotate((a || 0) + f * 0.35);
+      c.scale(r * 0.5, r * 0.5 * (0.35 + 0.65 * Math.abs(Math.cos(f * 0.5))));
+      const g = c.createLinearGradient(-0.6, -1, 0.5, 1);
+      g.addColorStop(0, "#ff8a7a");
+      g.addColorStop(0.45, "#e01c2c");
+      g.addColorStop(1, "#6e0616");
+      c.fillStyle = g;
+      c.beginPath();
+      c.moveTo(0, 1);
+      c.bezierCurveTo(-1.3, 0.3, -1, -1, -0.2, -0.85);
+      c.quadraticCurveTo(0, -0.7, 0.2, -0.88);
+      c.bezierCurveTo(1.05, -0.95, 1.2, 0.4, 0, 1);
+      c.fill();
+      c.lineWidth = 0.09;
+      c.strokeStyle = "#3a0410";
+      c.stroke();
+      c.restore();
+      return;
+    }
+    if (LIQUIDI[n]) return goccia(c, LIQUIDI[n], x, y, r * 0.62, a, alfa);
     c.save();
     c.globalAlpha = Math.min(1, alfa === undefined ? 1 : alfa);
     c.translate(x, y);
@@ -345,6 +395,87 @@
       F.stelle(c, t, Object.assign({}, E, { q: 0.6 }), 1);
     }
   };
+  // mano aperta di nutria, palmo in vista: cinque dita, polpastrelli rosa e unghie
+  function manona(c, R) {
+    const dita = [[-0.5, -0.36, -0.98, 0.17, 0.62], [-0.17, -0.5, -0.2, 0.18, 0.78], [0.16, -0.52, 0.06, 0.18, 0.82], [0.47, -0.4, 0.32, 0.17, 0.68], [0.62, 0.12, 1.12, 0.17, 0.52]];
+    const forma = (g) => {
+      dita.forEach(([x, y, a, w, l]) => {
+        c.save();
+        c.translate(x * R, y * R);
+        c.rotate(a);
+        c.beginPath();
+        c.moveTo(-w * R - g, 0.25 * R);
+        c.lineTo(-w * R * 0.86 - g, -l * R);
+        c.quadraticCurveTo(0, -(l + 0.3) * R - g * 1.6, w * R * 0.86 + g, -l * R);
+        c.lineTo(w * R + g, 0.25 * R);
+        c.fill();
+        c.restore();
+      });
+      c.beginPath();
+      c.moveTo(-0.62 * R - g, -0.35 * R);
+      c.bezierCurveTo(-0.8 * R - g, 0.4 * R, -0.5 * R - g, 0.86 * R, -0.38 * R - g, 1.25 * R + g);
+      c.lineTo(0.38 * R + g, 1.25 * R + g);
+      c.bezierCurveTo(0.6 * R + g, 0.8 * R, 0.86 * R + g, 0.3 * R, 0.62 * R + g, -0.4 * R);
+      c.quadraticCurveTo(0, -0.72 * R - g, -0.62 * R - g, -0.35 * R);
+      c.fill();
+    };
+    c.fillStyle = "#160b10";
+    forma(R * 0.055);
+    const g = c.createLinearGradient(-R, -R, R, R);
+    g.addColorStop(0, "#e0a06a");
+    g.addColorStop(0.5, "#b9723e");
+    g.addColorStop(1, "#6e3a1e");
+    c.fillStyle = g;
+    forma(0);
+    // polpastrelli e palmo
+    const rosa = c.createRadialGradient(-0.1 * R, 0.1 * R, 0.05 * R, 0, 0.2 * R, 0.62 * R);
+    rosa.addColorStop(0, "#ffd0bc");
+    rosa.addColorStop(1, "#e08a78");
+    c.fillStyle = rosa;
+    c.beginPath();
+    c.moveTo(-0.42 * R, -0.2 * R);
+    c.bezierCurveTo(-0.6 * R, 0.5 * R, -0.2 * R, 0.86 * R, 0.05 * R, 0.8 * R);
+    c.bezierCurveTo(0.5 * R, 0.78 * R, 0.62 * R, 0.1 * R, 0.42 * R, -0.22 * R);
+    c.quadraticCurveTo(0, -0.44 * R, -0.42 * R, -0.2 * R);
+    c.fill();
+    dita.forEach(([x, y, a, w, l]) => {
+      c.save();
+      c.translate(x * R, y * R);
+      c.rotate(a);
+      c.fillStyle = "#f0a490";
+      c.beginPath();
+      c.ellipse(0, -l * 0.86 * R, w * 0.62 * R, 0.17 * R, 0, 0, 7);
+      c.fill();
+      c.beginPath();
+      c.ellipse(0, -l * 0.36 * R, w * 0.56 * R, 0.13 * R, 0, 0, 7);
+      c.fill();
+      c.fillStyle = "#3a2018";
+      c.beginPath();
+      c.moveTo(-0.05 * R, -(l + 0.12) * R);
+      c.quadraticCurveTo(0, -(l + 0.38) * R, 0.05 * R, -(l + 0.12) * R);
+      c.fill();
+      c.restore();
+    });
+    c.strokeStyle = "rgba(150,60,50,.55)";
+    c.lineWidth = R * 0.025;
+    c.lineCap = "round";
+    [[-0.34, 0.02, -0.05, -0.12, 0.36, -0.06], [-0.3, 0.22, 0.02, 0.1, 0.34, 0.2], [0.26, -0.02, 0.0, 0.3, 0.1, 0.7]].forEach((q) => {
+      c.beginPath();
+      c.moveTo(q[0] * R, q[1] * R);
+      c.quadraticCurveTo(q[2] * R, q[3] * R, q[4] * R, q[5] * R);
+      c.stroke();
+    });
+    // peli sul bordo
+    c.strokeStyle = "rgba(255,214,160,.5)";
+    c.lineWidth = R * 0.014;
+    for (let j = 0; j < 22; j++) {
+      const y = (-0.2 + 1.35 * caso(j)) * R, x = -(0.66 - 0.2 * cl((y / R - 0.4) * 1.4)) * R;
+      c.beginPath();
+      c.moveTo(x + 0.02 * R, y);
+      c.lineTo(x + 0.13 * R, y + 0.07 * R);
+      c.stroke();
+    }
+  }
   F.sberlone = (c, e, E, s) => {
     if (s < 0) return;
     // guantone gigante che arriva di lato
@@ -359,7 +490,7 @@
       c.translate(x - E.dir * j * 70, T0() - 300);
       c.scale(E.dir, 1);
       c.rotate(-0.5 + 0.9 * u);
-      OBJ(c, "guanto", 0, R);
+      manona(c, R);
       c.restore();
     }
     c.restore();
@@ -472,13 +603,30 @@
       for (let q = -520 + j * 40; q < 110; q += 40) c.lineTo(q, prof(q) * (0.9 - j * 0.09));
       c.stroke();
     }
-    c.globalAlpha = 0.95;
-    for (let j = 0; j < 34; j++) {
-      const q = -80 + 340 * caso(j),
-        yy = -H * k * (0.98 - 0.34 * cl((q - 120) / 130)) + 26 * (caso(j + 5) - 0.5) - 16 * Math.sin(e * 0.4 + j);
-      c.fillStyle = j % 4 ? "#ffffff" : E.col2;
+    // schiuma: velo morbido lungo tutta la cresta, poi spruzzi che si staccano
+    for (let j = 0; j < 46; j++) {
+      const u = j / 45,
+        q = u < 0.72 ? -520 + 900 * u : 128 + 130 * Math.sin((u - 0.72) * 5.6),
+        yy = u < 0.72 ? prof(Math.min(q, 140)) : -H * k * (1.02 - 1.5 * (u - 0.72)),
+        rr = (10 + 34 * u * (0.5 + caso(j))) * (0.6 + 0.5 * E.q);
+      const g2 = c.createRadialGradient(q, yy, 0, q, yy, rr);
+      g2.addColorStop(0, "rgba(255,255,255,.95)");
+      g2.addColorStop(0.5, "rgba(244,253,255,.7)");
+      g2.addColorStop(1, "rgba(220,246,255,0)");
+      c.globalAlpha = 0.9;
+      c.fillStyle = g2;
       c.beginPath();
-      c.arc(q, yy, 5 + 16 * caso(j + 9), 0, 7);
+      c.arc(q, yy + 4 * Math.sin(e * 0.5 + j), rr, 0, 7);
+      c.fill();
+    }
+    for (let j = 0; j < 26; j++) {
+      const t = (e * 0.9 + 9 * caso(j)) % 12,
+        q = 150 + 170 * caso(j + 2) + 7 * t,
+        yy = -H * k * (1.02 - 0.5 * caso(j + 4)) - 9 * t + 1.1 * t * t;
+      c.globalAlpha = 0.9 * (1 - t / 12);
+      c.fillStyle = "#ffffff";
+      c.beginPath();
+      c.arc(q, yy, 2 + 6 * caso(j + 9), 0, 7);
       c.fill();
     }
     if (s > 0)
@@ -540,7 +688,7 @@
   F.geyser = (c, e, E, s) => getto(c, e, E, s, E.o === "pesce" ? (s && caso(e) > 2 ? "" : "acqua") : E.o, 330 + 420 * E.q);
   F.piena = (c, e, E, s) => {
     F.onda(c, e, E, s);
-    F.geyser(c, e, Object.assign({}, E, { q: 0.8 }), s);
+    getto(c, e, E, s, s && caso(e) > 2 ? "" : "sile", 330 + 420 * 0.8);
     if (s > 0) for (let j = 0; j < 6; j++) { const a = e * 0.12 + j * 1.05; ogg(c, "pesce", e / 2 + j, E.x + Math.cos(a) * 270, T0() - 330 + Math.sin(a) * 210, 48, a + PI / 2, cl(e / 6) * cl((E.fine - e) / 8)); }
   };
   F.colata = (c, e, E, s) => {
@@ -1119,8 +1267,8 @@
     if (e > 8) {
       c.save();
       c.globalAlpha = cl((E.fine - e) / 8) * 0.95;
-      c.translate(E.x, T0() - 250);
-      c.rotate(-0.2);
+      c.translate(E.x + E.dir * 40, T0() - 96);
+      c.rotate(-0.12);
       const k = 1 + 0.4 * Math.exp(-(e - 9) * 0.5);
       c.scale(k, k);
       c.strokeStyle = c.fillStyle = "#e01e28";
@@ -1163,37 +1311,89 @@
   F.stampa = (c, e, E, s) => {
     // foglio gigante che si srotola sulla vittima, con la pianta stampata sopra
     if (s < 0) return;
-    const L = 1500 * esce(e / 20),
-      x0 = E.x - E.dir * 760,
+    const L = 1560 * esce(e / 22),
+      x0 = E.x - E.dir * 800,
       x1 = x0 + E.dir * L,
-      al = cl((E.fine - e) / 8);
+      al = cl((E.fine - e) / 8),
+      onda = (x) => 9 * Math.sin(x * 0.012 - e * 0.35) * cl(1.3 - e / 30),
+      h = 172;
     c.save();
-    c.globalAlpha = 0.93 * al;
-    c.fillStyle = "#120a18";
-    c.fillRect(Math.min(x0, x1) - 6, T0() - 196, L + 12, 226);
-    c.fillStyle = "#f6f1e2";
-    c.fillRect(Math.min(x0, x1), T0() - 190, L, 214);
-    c.beginPath();
-    c.rect(Math.min(x0, x1), T0() - 190, L, 214);
-    c.clip();
-    c.strokeStyle = "#1a2a44";
-    for (let j = 0; j < 6; j++) {
-      const x = E.x - 720 + j * 250;
-      c.lineWidth = 8;
-      c.strokeRect(x, T0() - 168, 210, 170);
-      c.lineWidth = 3;
+    c.globalAlpha = al;
+    const bordo = (g) => {
       c.beginPath();
-      c.moveTo(x + 100, T0() - 168);
-      c.lineTo(x + 100, T0() - 60);
-      c.moveTo(x, T0() - 80);
-      c.lineTo(x + 70, T0() - 80);
-      c.arc(x + 100, T0() - 60, 46, 0, PI / 2);
+      const a = Math.min(x0, x1) - g, b = Math.max(x0, x1) + g;
+      for (let x = a; x < b; x += 40) c.lineTo(x, T0() - h - g + onda(x));
+      c.lineTo(b, T0() - h - g + onda(b));
+      for (let x = b; x > a; x -= 40) c.lineTo(x, T0() + 22 + g + onda(x + 90));
+      c.lineTo(a, T0() + 22 + g + onda(a + 90));
+      c.closePath();
+    };
+    c.fillStyle = "#120a18";
+    bordo(7);
+    c.fill();
+    const carta = c.createLinearGradient(0, T0() - h, 0, T0() + 22);
+    carta.addColorStop(0, "#fffdf4");
+    carta.addColorStop(0.7, "#efe6d0");
+    carta.addColorStop(1, "#c9b996");
+    c.fillStyle = carta;
+    bordo(0);
+    c.fill();
+    c.clip();
+    // prospetto: ogni casa ha altezza, tetto, finestre e portico propri
+    let x = E.x - 790;
+    for (let k = 0; x < E.x + 800; k++) {
+      const w = 96 + 62 * caso(k * 3 + 1), hh = 74 + 58 * caso(k * 5 + 2), y = T0() - 4 + onda(x), n = w > 128 ? 3 : 2, p = w / n;
+      c.fillStyle = ["#f3c9a0", "#e9a98a", "#f2deac", "#c9d6c0", "#e6b7b0"][k % 5];
+      c.fillRect(x, y - hh, w, hh);
+      c.fillStyle = "#b4573a";
+      c.beginPath();
+      c.moveTo(x - 7, y - hh);
+      c.lineTo(x + w * 0.5, y - hh - 22);
+      c.lineTo(x + w + 7, y - hh);
+      c.fill();
+      c.strokeStyle = "#22304e";
+      c.lineWidth = 3;
+      c.strokeRect(x, y - hh, w, hh);
       c.stroke();
+      for (let q = 0; q < n; q++) {
+        const cx = x + p * (q + 0.5);
+        c.fillStyle = "#33446a";
+        c.beginPath();
+        c.arc(cx, y - 26, p * 0.3, PI, 0);
+        c.lineTo(cx + p * 0.3, y);
+        c.lineTo(cx - p * 0.3, y);
+        c.fill();
+        for (let f = y - 62; f > y - hh + 8; f -= 34) {
+          c.fillRect(cx - 7, f - 12, 14, 22);
+          c.fillStyle = "#3f7a5c";
+          c.fillRect(cx - 15, f - 12, 7, 22);
+          c.fillRect(cx + 8, f - 12, 7, 22);
+          c.fillStyle = "#33446a";
+        }
+      }
+      x += w;
     }
-    c.fillStyle = "#e01e28";
-    c.font = "900 60px 'Arial Black',Impact,Arial";
+    // quota generale
+    c.strokeStyle = c.fillStyle = "#c22434";
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(E.x - 760, T0() + 10);
+    c.lineTo(E.x + 760, T0() + 10);
+    c.stroke();
+    c.restore();
+    c.save();
+    c.globalAlpha = al * cl((e - 12) / 3);
+    c.translate(E.x + E.dir * 250, T0() - 96);
+    c.rotate(-0.12);
+    const kk = 1 + 1.2 * Math.exp(-(e - 12) * 0.5);
+    c.scale(kk, kk);
+    c.strokeStyle = c.fillStyle = "#e01e28";
+    c.lineWidth = 9;
+    c.strokeRect(-140, -42, 280, 84);
+    c.font = "900 64px 'Arial Black',Impact,Arial";
     c.textAlign = "center";
-    c.fillText("BOZZA", E.x, T0() - 62);
+    c.textBaseline = "middle";
+    c.fillText("BOZZA", 0, 4, 250);
     c.restore();
     ogg(c, "rotolo", 0, x1, T0() - 90, 175, (PI / 2) * 0.98 + e * 0.1, al);
     // testina di stampa
@@ -1268,14 +1468,15 @@
     c.save();
     c.globalAlpha = cl(e / 5) * cl((E.fine - e) / 6);
     if (e > 14) {
-      c.globalAlpha *= 0.92;
-      const w = 62 * g0;
+      c.globalAlpha *= 0.8;
+      const w = 44 * g0;
       const q = c.createLinearGradient(E.x - w, 0, E.x + w, 0);
-      q.addColorStop(0, "#8a3a0c");
-      q.addColorStop(0.35, "#ffb45a");
-      q.addColorStop(1, "#a8480e");
+      q.addColorStop(0, "#c8641e");
+      q.addColorStop(0.3, "#ffe0a0");
+      q.addColorStop(0.55, "#f09a3c");
+      q.addColorStop(1, "#b8541466");
       c.fillStyle = q;
-      const y0 = T0() - 560, y1 = T0() - 40;
+      const y0 = T0() - 520, y1 = T0() - 40;
       c.beginPath();
       for (let q = 0; q <= 12; q++) c.lineTo(E.x - w * (0.55 + 0.55 * Math.pow(q / 12, 2)) + 9 * Math.sin(q * 1.3 - e * 0.9), y0 + ((y1 - y0) * q) / 12);
       for (let q = 12; q >= 0; q--) c.lineTo(E.x + w * (0.55 + 0.55 * Math.pow(q / 12, 2)) + 9 * Math.sin(q * 1.1 - e * 0.9), y0 + ((y1 - y0) * q) / 12);
@@ -1291,8 +1492,8 @@
         c.fill();
       }
     }
-    c.translate(E.x - E.dir * 150, T0() - 560);
-    c.scale(0.82, 0.82);
+    c.translate(E.x - E.dir * 128, T0() - 505);
+    c.scale(0.7, 0.7);
     c.rotate(E.dir * 1.15 * g0);
     c.lineWidth = 12;
     c.strokeStyle = "#120a18";
@@ -1373,12 +1574,12 @@
     }
     c.restore();
     if (E.q > 0.6)
-      for (let j = 0; j < 5; j++) {
-        const t = e - 5 - j * 5;
+      for (let j = 0; j < 3; j++) {
+        const t = e - 5 - j * 7;
         if (t < 0) continue;
-        const x = E.x - 250 + (j - 2) * 74,
-          y = T0() - 560 + j * 62,
-          k = 0.7 + 0.3 * esce(t / 4);
+        const x = E.x - 250 + E.dir * [215, -70, 150][j],
+          y = T0() - [470, 262, 150][j],
+          k = 0.72 * (0.7 + 0.3 * esce(t / 4));
         c.save();
         c.globalAlpha = al;
         c.translate(x + 250, y + 90);
@@ -1397,11 +1598,11 @@
         c.fillRect(456, 6, 34, 30);
         c.fillStyle = "#1a1424";
         c.font = "bold 28px Arial";
-        c.fillText(["Vuoi attendere le botte?", "Hai provato a riavviare?", "Memoria: 0 neuroni", "Salvare con nome?", "ERROR 404"][j], 26, 92);
+        c.fillText(["Hai provato a riavviare?", "Memoria: 0 neuroni", "Vuoi altre botte?"][j], 26, 92);
         c.fillStyle = "#c8c2d8";
         c.fillRect(180, 116, 140, 46);
         c.fillStyle = "#1a1424";
-        c.fillText("OK", 230, 149);
+        c.fillText(j === 2 ? "S\u00cc" : "OK", 230, 149);
         c.restore();
       }
   };
@@ -1595,7 +1796,7 @@
       grande = ev.k === 4;
     // in coordinate schermo, sempre dentro il quadro
     const x = cl((ev.x - vista.x) * vista.z + 960, 470, 1450);
-    fumetto(c, str, x, grande ? 290 : 330, e, grande ? 56 : 34, q.col === "#ffffff" ? "#ff9a4a" : q.col, q.col2, grande ? 0.94 : 0.62);
+    fumetto(c, str, x, grande ? 232 : 226, e, grande ? 42 : 28, q.col === "#ffffff" ? "#ff9a4a" : q.col, q.col2, grande ? 0.74 : 0.54);
   };
   S.carica = (c, g, x, tick, strato) => {
     const q = scheda(g.id),

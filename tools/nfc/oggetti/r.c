@@ -84,9 +84,9 @@ case RUOTA:if(m==1){SET(rgb(0x1c1b20),.3f,18,0);if(fabsf(p.z)>.035f&&r<.95f)o.c=
 case COPERTONE:if(m==1){SET(rgb(0x26242a),.4f,16,.02f);o.c=mu(o.c,.7f+.8f*gr);if(r>.6f&&r<.72f&&fabsf(p.z)>.2f&&sinf(a*3)>.3f&&sinf(a*46)>.1f)o.c=rgb(0xd8d2c4);if(r>.86f&&ns(mu(p,6))>.62f)o.c=mv(o.c,rgb(0x7a5a38),.6f);}else if(m==2){SET(rgb(0xd58a1c),.7f,40,.35f);o.c=mu(o.c,.75f+.5f*gr);}else SET(rgb(0xb9bcc2),1,70,.7f);break;
 case SALVAGENTE:if(m==1){float q=fmodf(a+6.28318f+.7854f,1.5708f)-.7854f;int ro=fabsf(q)<.4f;SET(ro?rgb(0xe03a22):rgb(0xf3e8d2),.45f,30,0);o.c=mu(o.c,.86f+.28f*gr);if(fabsf(fabsf(q)-.4f)<.014f)o.c=mu(o.c,.45f);}else if(m==2){SET(rgb(0xd9bf8a),.1f,8,0);o.c=mu(o.c,.7f+.6f*fabsf(sinf(a*60)));}else SET(rgb(0x2a4f8f),.2f,16,0);break;
 case SFERA:SET(rgb(0xdfe6f2),1,160,1.05f);break;
-case SPUNTONE:case SASSO:{V c=mv(rgb(0x6b5a4c),rgb(0xa8937a),ss(.3f,.62f,fb(mu(p,3.5f))));SET(c,.12f,10,0);if(n.y>.35f&&ns(mu(p,5))>.45f)o.c=mv(o.c,rgb(0x6f8a35),.7f);if(fabsf(fb(mu(p,2.6f))-.47f)<.012f)o.c=mu(o.c,.35f);break;}
+case SPUNTONE:case SASSO:{V c=mv(rgb(0x77706c),rgb(0xc9c0b4),ss(.3f,.62f,fb(mu(p,3.5f))));SET(c,.12f,10,0);if(n.y>.35f&&ns(mu(p,5))>.45f)o.c=mv(o.c,rgb(0xe2d6c2),.5f);if(fabsf(fb(mu(p,2.6f))-.47f)<.012f)o.c=mu(o.c,.35f);break;}
 case PESCE:if(m==1){float sx=p.x*13,sy=p.y*15+.5f*((int)floorf(sx)&1);float fx=sx-floorf(sx)-.5f,fy=sy-floorf(sy)-.5f;float sc=ss(.62f,.3f,sqrtf(fx*fx+fy*fy));V su_=K?rgb(0x2c6f8f):rgb(0x3b6f8a),pa=rgb(0xeaf0ee);V c=mv(pa,su_,ss(-.12f,.16f,p.y));c=mu(c,.7f+.45f*sc);if(p.y>.08f&&sinf(p.x*17+sinf(p.y*20))>.25f&&p.x<.55f)c=mv(c,rgb(0x12303f),.55f);if(fabsf(p.y-.03f)<.022f&&p.x<.55f)c=rgb(0xf4c04a);if(fabsf(sqrtf((p.x-.98f)*(p.x-.98f)+p.y*p.y)-.42f)<.018f)c=mu(c,.4f);SET(c,1,50,.35f);}else if(m==2)SET(rgb(0x4d8496),.6f,24,.1f);else{float d=le(v(p.x-.8f,p.y+.1f*sinf(p.x*2.2f+T)-.07f,0));SET(d<.034f?rgb(0x0a0a10):rgb(0xf6d76a),1,90,0);}break;
-case BERRETTO:{float u=p.x*7,w=p.z*7+p.y*4;int q=((int)floorf(u)+(int)floorf(w))&1;V c=q?rgb(0x8a6a44):rgb(0x4e3a28);if(fabsf(u-floorf(u)-.5f)>.44f||fabsf(w-floorf(w)-.5f)>.44f)c=rgb(0xc7a26a);SET(c,.08f,8,0);o.c=mu(o.c,.7f+.6f*ns(mu(p,42)));if(m==2)o.c=mu(o.c,.75f);break;}
+case BERRETTO:{float u=p.x*7,w=p.z*7+p.y*4;int q=((int)floorf(u)+(int)floorf(w))&1;V c=q?rgb(0xc49a62):rgb(0x84603e);if(fabsf(u-floorf(u)-.5f)>.44f||fabsf(w-floorf(w)-.5f)>.44f)c=rgb(0xf0d8a4);SET(c,.08f,8,0);o.c=mu(o.c,.7f+.6f*ns(mu(p,42)));if(m==2)o.c=mu(o.c,.75f);break;}
 case CAMPANA:if(m==3){SET(rgb(0x6a3418),.6f,40,0);o.c=mu(o.c,.7f+.6f*ns(v(p.x*20,p.y*4,p.z*20)));}else{SET(m==2?rgb(0x8a5a22):rgb(0xe2a23a),1,60,.6f);o.c=mu(o.c,.75f+.5f*gr);if(p.y>-.42f&&p.y<-.05f&&fabsf(sinf(atan2f(p.z,p.x)*4))>.93f)o.c=mu(o.c,.6f);}break;
 case SQUADRA:{SET(K?rgb(0x35c9e8):rgb(0xf6a81c),.9f,70,.08f);o.tr=.3f;if(m==2){SET(rgb(0x2a1a10),.1f,8,0);}break;}
 case CARTA:{int f=n.z>0;float b=0;V t=tex(f?K:3,f?(p.x+.66f)/1.32f:1-(p.x+.66f)/1.32f,(.96f-p.y)/1.92f+b);SET(t,.25f,26,0);break;}
@@ -101,7 +101,7 @@ case GONNA:if(m==3)SET(rgb(0xf2b52e),.5f,30,.2f);else{V c=m==1?rgb(0xc8141c):rgb
 case BORSETTA:if(m==1){V c=rgb(0xeadbb8);for(int i=0;i<9;i++){V q=v(-.62f+.62f*(i%3)+.08f*sinf(i*3),-.62f+.33f*(i/3),0);float dx=p.x-q.x,dy=p.y-q.y;float an=atan2f(dy,dx),rr=sqrtf(dx*dx+dy*dy);if(rr<.12f+.035f*cosf(an*5))c=i%2?rgb(0xd0405a):rgb(0xe98a2a);if(rr<.045f)c=rgb(0xffe39a);float d2=le(v(dx-.17f,dy+.07f,0));if(fabsf(dx-.17f)+fabsf(dy+.07f)*2.2f<.09f&&d2<.1f)c=rgb(0x4d7f3a);}SET(c,.15f,12,0);o.c=mu(o.c,.75f+.45f*ns(mu(p,40)));}else if(m==2)SET(rgb(0xe0ad3a),1,60,.6f);else{SET(rgb(0x7a3f1a),.5f,30,0);}break;
 case STINCO:if(m==1){V c=mv(rgb(0x7a2f10),rgb(0xd87a2c),ss(.32f,.62f,fb(mu(p,3.2f))));if(fabsf(sinf(p.x*7+p.y*3))<.09f)c=mu(c,.35f);SET(c,1,34,0);}else SET(rgb(0xf4e6c8),.4f,20,0);break;
 case CHIODO:SET(rgb(0x9aa0ac),1,50,.6f);o.c=mu(o.c,.7f+.6f*gr);if(ns(mu(p,5))>.66f)o.c=mv(o.c,rgb(0x8a4a20),.7f);break;
-case BALLA:if(m==2)SET(rgb(0xb8342a),.2f,12,0);else{V c=mv(rgb(0xa8741f),rgb(0xf2cc5e),ns(v(p.x*5,p.y*34,p.z*34)));SET(c,.12f,10,0);}break;
+case BALLA:if(m==2)SET(rgb(0xb8342a),.2f,12,0);else{V c=mv(rgb(0xa88038),rgb(0xecd48c),ns(v(p.x*5,p.y*34,p.z*34)));SET(c,.12f,10,0);}break;
 case CATENA:SET(K?rgb(0xc9d3e2):rgb(0xb9b3ac),1,60,.72f);o.c=mu(o.c,.75f+.5f*gr);break;
 case MATTARELLO:if(m==3)SET(rgb(0xc9a14a),1,50,.5f);else{float w=ns(v(p.x*1.4f,p.y*12,p.z*12))+.25f*sinf(p.x*3+p.y*40);SET(mv(rgb(0xb87a3c),rgb(0xeab777),cl(w,0,1)),.35f,24,0);if(m==2)o.c=mu(o.c,.7f);}break;
 case CUBI:{static int c[4]={0x2f7bff,0xeaf4ff,0xff3fa8,0x30e8d0};SET(rgb(c[(m-1)%4]),.8f,40,.1f);o.em=.55f;break;}
@@ -115,7 +115,7 @@ int main(int c,char**w){ // r oggetto variante fotogramma nfot asse(0 tomb y,1 r
  if(c>12){TW=atoi(w[10]);TH=atoi(w[11]);for(int i=12;i<c&&i<16;i++){FILE*f=fopen(w[i],"rb");TX[i-12]=malloc(TW*TH*3);if(fread(TX[i-12],1,TW*TH*3,f)){}fclose(f);}}
  T=6.28318f*F/NF;float A=giro*F/NF;int AA=3,n=N*AA;float*D=malloc(n*n*4),*C=malloc(n*n*12);float*NZ=malloc(n*n*12);
  V L=no(v(-.5f,.72f,.55f)),Ri=no(v(-.95f,.25f,-.35f)),Fi=no(v(.8f,-.1f,.5f));
- #define GI(q) (AS==0?ry(rx(q,.32f),A+.45f):AS==1?rz(ry(rx(q,.28f),.62f),A):AS==3?ry(rx(rz(q,.25f),A+.4f),.5f):ry(rx(q,.35f),O==TALEGGIO?.85f:.5f))
+ #define GI(q) (AS==0?ry(rx(q,O==BERRETTO||O==BALLA?-.34f:.32f),A+.45f):AS==1?rz(ry(rx(q,.28f),.62f),A):AS==3?ry(rx(rz(q,.25f),A+.4f),.5f):ry(rx(q,O==BAO||O==RAVIOLO||O==CAMPANA?-.3f:.35f),O==TALEGGIO?.85f:.5f))
  for(int j=0;j<n;j++)for(int i=0;i<n;i++){float x=((i+.5f)/n*2-1)*Z,y=(1-(j+.5f)/n*2)*Z;V ro=v(x,y,3);V rd=v(0,0,-1);float t=0;H h={1,0};int k;for(k=0;k<140;k++){V p=ad(ro,mu(rd,t));h=map(GI(p));if(h.d<.0012f||t>6)break;t+=h.d*.85f;}
   float*o=C+(j*n+i)*3;if(t>6||h.d>.01f){D[j*n+i]=99;continue;}D[j*n+i]=t;V p=ad(ro,mu(rd,t));float e=.004f;
   #define MD(q) map(GI(q)).d

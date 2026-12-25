@@ -27,9 +27,9 @@
       for(int i=0;i<4;i++){
         if(o[i].w<=0.)continue;
         vec2 d=g-o[i].xy;float D=length(d)+.001,e=o[i].z,R=30.+e*(15.+16.*o[i].w),L=38.+60.*o[i].w,
-          v=exp(-pow((D-R)/L,2.))*exp(-e*.11)*o[i].w;
+          a=(D-R)/L,v=exp(-a*a)*exp(-e*.11)*o[i].w,B=150.+260.*o[i].w;
         s-=d/D*v*46.;ab+=v;
-        l+=k[i].rgb*exp(-D*D/(2.*pow(150.+260.*o[i].w,2.)))*exp(-e*.24)*o[i].w;
+        l+=k[i].rgb*exp(-D*D/(2.*B*B))*exp(-e*.24)*o[i].w;
       }
       vec2 h=u+s*m*q.z/r;float ca=(ab*5.+f.w)*m*q.z;vec2 cd=normalize(g-vec2(960.,560.)+.01)*ca/r;
       vec3 c=vec3(texture2D(t,h+cd).r,texture2D(t,h).g,texture2D(t,h-cd).b);
@@ -78,7 +78,7 @@
     const o = { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: !!S.prova };
     gl = tela.getContext("webgl", o) || tela.getContext("experimental-webgl", o);
     if (!gl) throw new Error("WebGL non disponibile");
-    tela.addEventListener("webglcontextlost", () => spegni("scheda video persa"));
+    tela.addEventListener("webglcontextlost", () => { if (tela) spegni("scheda video persa"); });
     P = { chiaro: programma(chiaro, ["t", "p"]), sfoca: programma(sfoca, ["t", "p"]), finale: programma(finale, ["t", "b", "q", "r", "o", "k", "f"]) };
     const v = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, v);
@@ -94,7 +94,13 @@
     spento = true;
     S.attivo = false;
     S.motivo = perche;
-    if (tela) tela.style.display = "none";
+    if (!tela) return;
+    // si libera la memoria della scheda video: serve proprio ai Mac piu' lenti
+    const x = gl && gl.getExtension && !gl.isContextLost() && gl.getExtension("WEBGL_lose_context");
+    if (tela.parentNode) tela.parentNode.removeChild(tela);
+    tela.width = tela.height = 1;
+    gl = tela = null;
+    if (x) x.loseContext();
   }
   function passo(p, t, dove) {
     gl.useProgram(p.prog);
@@ -113,6 +119,7 @@
     if (N.regia) N.regia.scena = null;
     if (spento) return;
     if (!s || N.regia.dettaglio < 3) {
+      if (N.regia && N.regia.dettaglio < 3) return gl ? spegni("dettaglio ridotto") : undefined;
       if (S.attivo) { tela.style.display = "none"; S.attivo = false; }
       return;
     }

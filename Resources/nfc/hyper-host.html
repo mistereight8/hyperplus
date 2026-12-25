@@ -68,32 +68,40 @@
     if (e.code === "KeyM") return zittisci(!muto);
     if (siglaInCorso) { if (!e.repeat) saltaSigla(); return; }
     if (!introFinita) { if (intro && !e.repeat) intro.salta(); return; }
-    if (finita && !M.online && gioco && e.code === "Enter" && !e.repeat) return ancora();
+    if (e.code === "Enter" && !e.repeat && siRigioca()) return ancora();
+    if (finita) return;
     if (MAPPA[e.code]) premuti |= MAPPA[e.code];
     musica();
   });
   addEventListener("keyup", function (e) { if (MAPPA[e.code]) premuti &= ~MAPPA[e.code]; });
   addEventListener("blur", function () { premuti = 0; });
   // controller collegato al Mac (disposizione standard): croce o levetta, A calcio, X pugno, B speciale, Y presa, dorsali parata
-  var avvio = false;
+  // a fine incontro si puo' rigiocare, ma non nel primo secondo e mezzo: si sta ancora pestando sui tasti
+  var finitaAlle = 0;
+  function siRigioca() { return finita && !M.online && !!gioco && Date.now() - finitaAlle > 1500; }
+  var avvio = false, leva = {};
   function controller() {
-    var l, b = 0;
+    var l, b = 0, start = false;
     try { l = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { return 0; }
     for (var i = 0; i < l.length; i++) {
       var g = l[i]; if (!g || !g.connected || !g.buttons || g.buttons.length < 8) continue;
-      var t = function (n) { return !!(g.buttons[n] && g.buttons[n].pressed); }, x = g.axes[0] || 0, y = g.axes[1] || 0;
-      if (t(14) || x < -0.45) b |= 1;
-      if (t(15) || x > 0.45) b |= 2;
-      if (t(12) || y < -0.6) b |= 4;
-      if (t(13) || y > 0.55) b |= 8;
+      var t = function (n) { return !!(g.buttons[n] && g.buttons[n].pressed); }, v = leva[i] || 0, x = g.axes[0] || 0, y = g.axes[1] || 0;
+      // la levetta si attiva a meta' corsa e si rilascia piu' tardi: ferma sulla soglia non deve sembrare un doppio tocco
+      v = (x < (v & 1 ? -0.3 : -0.5) ? 1 : 0) | (x > (v & 2 ? 0.3 : 0.5) ? 2 : 0) | (y < (v & 4 ? -0.45 : -0.65) ? 4 : 0) | (y > (v & 8 ? 0.4 : 0.6) ? 8 : 0);
+      leva[i] = v; b |= v;
+      if (t(14)) b |= 1;
+      if (t(15)) b |= 2;
+      if (t(12)) b |= 4;
+      if (t(13)) b |= 8;
       if (t(2)) b |= 16;
       if (t(0)) b |= 32;
       if (t(1)) b |= 64;
       if (t(3)) b |= 48;
       if (t(4) || t(5) || t(6) || t(7)) b |= 128;
-      if (t(9) && !avvio && finita && !M.online && gioco) ancora();
-      avvio = t(9);
+      if (t(9)) start = true;
     }
+    if (start && !avvio && siRigioca()) ancora();
+    avvio = start;
     return b;
   }
   var leggi = function () { return premuti | controller(); };         // le prove automatiche la sostituiscono
@@ -120,7 +128,7 @@
   }
   function musica() {                                  // "menu" durante la scelta, "lotta" durante l'incontro
     if (!introFinita || !window.NFC || !window.NFC.musica || !gioco) return;
-    try { window.NFC.musica.muta(muto); window.NFC.musica.volume(0.35); window.NFC.musica.suona(incontro() ? "lotta" : "menu"); } catch (e) { /* senza musica */ }
+    try { window.NFC.musica.muta(muto); window.NFC.musica.volume(0.35); window.NFC.musica.suona(incontro() && !finita ? "lotta" : "menu"); } catch (e) { /* senza musica */ }
   }
   // ogni colpo e' fatto di strati (schiocco, corpo, rimbombo) e cambia un po' ogni volta, cosi' non stanca
   function vario() { return 0.92 + Math.random() * 0.16; }
@@ -146,9 +154,8 @@
     return !!s && s.giocatori.some(function (g) { return g.azione > 0; });
   }
   function vittoria() {                                // squillo di vittoria, poi la musica allegra del bancone per il ballo
-    if (muto) return;
-    [[523, 0], [659, 0.12], [784, 0.24], [1047, 0.36], [784, 0.52], [1047, 0.64]].forEach(function (n) { tono(n[0], n[1] > 0.6 ? 0.7 : 0.16, "square", 0.045, n[1]); tono(n[0] / 2, n[1] > 0.6 ? 0.7 : 0.16, "triangle", 0.09, n[1]); });
-    setTimeout(function () { try { if (finita && !muto) window.NFC.musica.suona("menu"); } catch (e) { /* senza musica */ } }, 900);
+    if (!muto) [[523, 0], [659, 0.12], [784, 0.24], [1047, 0.36], [784, 0.52], [1047, 0.64]].forEach(function (n) { tono(n[0], n[1] > 0.6 ? 0.7 : 0.16, "square", 0.045, n[1]); tono(n[0] / 2, n[1] > 0.6 ? 0.7 : 0.16, "triangle", 0.09, n[1]); });
+    setTimeout(function () { try { if (finita) window.NFC.musica.suona("menu"); } catch (e) { /* senza musica */ } }, 900);
   }
   function effetti() {
     if (!gioco || !gioco.suoni) return;
@@ -286,7 +293,7 @@
     }
     f++;
     var r = gioco.finita();
-    if (r && !finita) { finita = true; fineIncontro(r); }
+    if (r && !finita) { finita = true; finitaAlle = Date.now(); fineIncontro(r); }
     return true;
   }
   function fineIncontro(r) {
@@ -362,7 +369,7 @@
   // più di 2560x1440 punti non si vedono meglio (la grafica è a risoluzione minore); se il Mac non regge i 50
   // fotogrammi al secondo la risoluzione scende da sola, un gradino alla volta; se non serve (il collo di bottiglia è
   // altrove) si torna indietro e si resta lì: inutile sgranare la grafica per niente
-  var dprVero = window.devicePixelRatio || 1, qualita = 1, tempi = [], ultimoGiro = 0, tempoPrima = 0, basta = false;
+  var dprVero = window.devicePixelRatio || 1, qualita = 1, tempi = [], ultimoGiro = 0, tempoPrima = 0, basta = false, lente = 0;
   function imposta() {
     var area = Math.max(1, cv.clientWidth * cv.clientHeight), r = Math.min(dprVero, 2, Math.sqrt(3700000 / area)) * qualita;
     try { window.devicePixelRatio = Math.max(0.4, Math.round(r * 100) / 100); } catch (e) { /* resta quella dello schermo */ }
@@ -383,11 +390,11 @@
     tempi = [];
     if (tempoPrima && medio > tempoPrima * 0.85) { qualita /= 0.75; basta = true; nota = "ridurre non serve, qualità di nuovo a "; }
     else if (medio > 21 && window.NFC.regia && window.NFC.regia.dettaglio > 0) {    // prima si tolgono luci e scie, poi la risoluzione
-      if (!incontro()) return;
-      window.NFC.regia.dettaglio--; ricorda();
+      if (!incontro() || ++lente < 2) return;            // un singhiozzo non basta: servono tre secondi lenti di fila
+      lente = 0; window.NFC.regia.dettaglio--; ricorda();
       nota = "dettaglio " + window.NFC.regia.dettaglio + ", qualità "; }
     else if (!basta && medio > 21 && qualita > 0.6) { tempoPrima = medio; qualita *= 0.75; nota = "qualità ridotta a "; }
-    else tempoPrima = 0;
+    else { tempoPrima = 0; lente = 0; }
     if (basta) tempoPrima = 0;
     if (nota) { imposta(); invia({ t: "log", m: nota + qualita.toFixed(2) + " (" + medio.toFixed(0) + " ms a fotogramma)" }); }
   }
@@ -405,6 +412,7 @@
     misura(ts);
     passi(performance.now(), 4, 250);                  // se resta indietro rispetto all'altro recupera fino a 4 passi per volta
     if (gioco && introFinita) { gioco.disegna(cv); if (window.NFC.schermo) window.NFC.schermo.passa(cv); }
+    if (finita) controller();                          // solo per il tasto Start: la logica e' ferma
     stato();
     requestAnimationFrame(ciclo);
   }
