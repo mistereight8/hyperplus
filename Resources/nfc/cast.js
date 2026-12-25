@@ -762,7 +762,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     nfc11: [[162,208],[182,188], "M160 150 L185 135 212 130 212 210 178 222 160 258 124 262 130 235 142 215 140 180Z M163 146 H166 V149 H163 Z M160 148 H163 V151 H160 Z M157 151 H160 V154 H157 Z M156 152 H159 V155 H156 Z", { sopra: 1, angolo: 0.75, buco: ["M126 258 L158 256 176 220 160 200 142 205Z", "#33476f"] }],
     nfc13: [[134,218],[172,180], "M122 128 L150 122 216 122 216 186 172 200 150 224 128 228 120 205 140 190 130 160Z M169 202 H172 V205 H169 Z M128 226 H140 V230 H128 Z", { angolo: 0.75 }],
     nfc14: [[168,204],[199,140], "M178 98 L224 98 224 175 190 205 160 210 160 188 172 172Z"],
-    nfc15: [[166,206],[186,178], "M172 88 L224 88 224 250 160 250 166 222 156 214 156 190 164 165Z", { angolo: 1.5 }],
+    nfc15: [[166,206],[186,178], "M181 82 L224 82 224 250 160 250 166 222 156 214 156 190 164 165 180 150Z M176 120 H181 V137 H176 Z", { angolo: 1.5 }],
     nfc18: [[0,0],[0,0], "M150 172 L172 156 224 166 224 341 202 341 184 300 146 258 132 200Z", { sopra: 1, tira: [152, 180], avanti: 12, buco: ["M134 200 L156 180 172 210 190 290 200 330 186 330 160 276 148 258Z", 44, 0] }],
     nfc20: [[168,206],[186,165], "M150 124 L172 116 224 106 224 235 178 235 160 214 158 180 168 160Z M154 134 H162 V148 H154 Z M160 146 H163 V149 H160 Z M165 156 H169 V163 H165 Z", { angolo: 0.35 }],
     nfc23: [[172,182],[201,152], "M180 130 L224 130 224 180 172 184 160 178 176 165Z"],
@@ -781,6 +781,15 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     nfc42: [[0,0],[0,0], "M100 142 L116 136 168 130 168 106 186 98 186 30 256 30 256 172 200 178 150 188 100 176Z M164 116 H169 V132 H164 Z", { sopra: 1, tira: [120, 162], avanti: 30 }],
     nfc46: [[109,170],[200,110], "M88 160 L104 156 122 132 136 122 142 130 144 140 184 94 200 76 204 50 236 40 256 40 256 84 232 96 212 118 206 140 196 150 176 168 150 178 168 178 166 188 142 208 132 238 104 248 84 242 64 212 62 186Z M190 154 H193 V157 H190 Z M189 155 H192 V158 H189 Z M188 156 H191 V159 H188 Z M187 157 H190 V160 H187 Z M186 158 H189 V161 H186 Z M154 159 H188 V179 H154 Z M162 190 H165 V193 H162 Z M161 191 H164 V194 H161 Z M160 192 H163 V195 H160 Z M159 193 H162 V196 H159 Z M158 194 H161 V197 H158 Z M155 195 H160 V199 H155 Z M154 197 H157 V200 H154 Z M115 243 H118 V246 H115 Z M104 244 H117 V250 H104 Z", { sopra: 1, angolo: 0.5, avanti: 20, mano: ["M44 138 L80 136 130 156 130 194 104 194 66 180 44 172Z", 62, 98], buco: ["M62 188 L88 158 122 128 148 118 160 150 170 186 142 208 124 240 104 248 84 242 62 212Z", "#1c1a1d"] }],
     nfc48: [[0,0],[0,0], "M72 156 L122 168 130 132 157 97 176 93 256 88 256 205 240 222 212 222 205 190 160 208 136 206 116 197 84 178 72 171Z M158 93 H172 V98 H158 Z M165 190 H206 V208 H165 Z M163 206 H166 V209 H163 Z", { sopra: 1, tira: [74, 122], avanti: 26, buco: ["M118 126 L150 97 160 112 163 140 160 152 118 152Z", 46, -6], dietro: ["M116 130 L150 97 C166 106 174 134 171 164 L164 200 150 208 116 206Z", "#211d20"] }],
+  };
+  // Da dove si copia la manica (o il pelo) per la parte alta del braccio: x, y, larghezza, altezza nella posa.
+  const maniche2 = {
+    nfc3: [40,110,26,34], nfc4: [24,128,26,44], nfc5: [36,112,30,34], nfc6: [28,116,36,44], nfc7: [34,104,30,36], nfc8: [58,112,20,40],
+    nfc9: [30,98,34,60], nfc10: [40,112,26,40], nfc12: [32,84,32,36], nfc13: [28,118,30,60], nfc14: [30,110,32,38], nfc15: [32,110,30,44],
+    nfc17: [42,114,36,44], nfc19: [40,120,28,44], nfc20: [30,134,28,50], nfc22: [36,132,32,44], nfc23: [30,128,38,38], nfc24: [32,140,34,36],
+    nfc25: [30,118,26,54], nfc27: [30,122,26,40], nfc28: [22,132,28,44], nfc29: [30,146,36,70], nfc30: [32,116,38,66], nfc31: [38,72,40,60],
+    nfc32: [30,108,38,48], nfc34: [30,110,28,60], nfc35: [42,122,32,44], nfc36: [60,108,30,60], nfc39: [84,116,24,40], nfc43: [60,74,32,38],
+    nfc44: [108,128,40,30]
   };
   const partiRigide = new WeakMap();
   function separa(im, spec) {
@@ -843,7 +852,14 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
   N.figura = function (c, s, g, n) {
     let d = N.dati[g.id],
       i = d.num;
-    if (i < 2 || !i) return old(c, s, g, n);
+    // Presa: "tiene" = quanto il braccio e' teso sull'avversario, "solleva" = quanto lo accompagna in alto.
+    const la = s.lancio && s.lancio.i === n ? s.lancio : null, corsa = la ? clamp((la.t - 10) / 24) : 0;
+    const tiene = la ? 1 - clamp((corsa - 0.42) / 0.25) : g.tenta ? (6 - g.tenta) / 5 : 0,
+      solleva = la ? Math.sin(Math.PI * clamp(corsa / 0.7)) : 0;
+    if (i < 2 || !i) {
+      const mm = tiene > 0.3 && N.tempi[g.id][0];
+      return old(c, s, mm ? Object.assign({}, g, { azione: 0, t: mm.attive[0][0], pose: solleva > 0.4 ? 0 : 0 }) : g, n);
+    }
     let im = N.immagini[g.id].posa,
       t = g.t,
       k = g.azione,
@@ -1114,24 +1130,24 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       if (y0) c.drawImage(pezzo, 0, 0, a + 1, y0, dx, dy, (a + 1) * ux, y0 * uy);
       c.drawImage(pezzo, a, 0, w - a, h, a * ux + dx - 0.3, dy, 144 - a * ux, 256);
     };
-    const colpo = jab > 0 && kind !== "l" && kind !== "t" ? jab : 0;
+    const colpo = Math.max(jab > 0 && kind !== "l" && kind !== "t" ? jab : 0, tiene * 0.72);
     const braccio = () => {
       if (mod.tira) {
         const indietro = wind * (1 - colpo);
         stira(parti.pezzo, mod.tira[0], mod.tira[1], (mod.avanti * colpo - 4 * indietro) / Math.sqrt(B),
-          colpo * (g.pose === 1 ? 10 : g.pose === 2 ? 14 : -7), mod.sopraY);
+          colpo * (g.pose === 1 ? 10 : g.pose === 2 ? 14 : -7) - 26 * solleva * tiene, mod.sopraY);
         return;
       }
       const ux = 144 / im.width, uy = 256 / im.height,
         ex = avam[0][0] * ux, ey = avam[0][1] * uy,
-        dritto = jab > 0 && kind !== "l" && kind !== "t" ? jab : 0,
+        dritto = colpo,
         riposo = Math.atan2((avam[1][1] - avam[0][1]) * uy, (avam[1][0] - avam[0][0]) * ux * B),
         mira = (g.pose === 1 ? 0.2 : g.pose === 2 ? 0.3 : -0.06) - lean,
         // prima si distende il gomito, poi la spalla accompagna
         ruota = mod.angolo === undefined ? mira - riposo : mod.angolo + (g.pose === 1 ? 0.12 : g.pose === 2 ? 0.2 : 0),
-        giro = ruota * Math.min(1, dritto * 1.25) - (mod.sopra ? 0.24 : 0.16) * wind * (1 - dritto) - (mod.sopra ? 0 : 0.14 * guard),
+        giro = ruota * Math.min(1, dritto * 1.25) - 0.55 * solleva * tiene - (mod.sopra ? 0.24 : 0.16) * wind * (1 - dritto) - (mod.sopra ? 0 : 0.14 * guard),
         avanti = ((mod.avanti || 30) * dritto - 5 * wind * (1 - dritto) - 5 * guard) / B,
-        su = dritto * (g.pose === 1 ? 4 : mod.sopra ? -4 : -13) - (mod.sopra ? 0 : 9 * guard);
+        su = dritto * (g.pose === 1 ? 4 : mod.sopra ? -4 : -13) - 16 * solleva * tiene - (mod.sopra ? 0 : 9 * guard);
       if (dritto > 0.05 && !mod.sopra) {
         // omero: parte dietro il petto e segue il gomito
         const stoffa = maniche[i - 2], magro = i === 7, sx = ex - (magro ? 26 : 30) / B, sy = ey - (magro ? 44 : 30);
@@ -1147,9 +1163,19 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
         const r1 = magro ? 9 : 14, r2 = magro ? 8 : 11;
         c.arc(0, 0, r1, PI / 2, PI * 1.5); c.lineTo(l, -r2); c.arc(l, 0, r2, -PI / 2, PI / 2); c.closePath();
         c.fill();
-        if (stoffa[0] !== "L") {
-          c.clip();
-          c.rotate(-PI / 2);
+        const m2 = maniche2[g.id];
+        c.clip();
+        c.rotate(-PI / 2);
+        if (m2) {
+          c.drawImage(im, m2[0], m2[1], m2[2], m2[3], -r1 - 1, -r1, r1 * 2 + 2, l + r1 + r2 + 2);
+          // un filo d'ombra sui bordi, per dare volume
+          const g3 = c.createLinearGradient(-r1, 0, r1, 0);
+          g3.addColorStop(0, "rgba(20,10,16,0.55)"); g3.addColorStop(0.25, "rgba(20,10,16,0)");
+          g3.addColorStop(0.72, "rgba(20,10,16,0)"); g3.addColorStop(1, "rgba(20,10,16,0.6)");
+          c.fillStyle = g3;
+          c.fillRect(-r1 - 1, -r1, r1 * 2 + 2, l + r1 + r2 + 2);
+        }
+        if (stoffa[0] === "C" || (stoffa[0] === "N" && !m2)) {
           const fur = N.immagini["02-bepi"].parti[4];
           c.drawImage(fur, 0, 0, fur.width, fur.height * 0.74, -13, l * (stoffa[0] === "C" ? 0.62 : 0), 26, l * 0.6 + 14);
         }

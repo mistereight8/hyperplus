@@ -250,7 +250,8 @@
       c.restore();
     }
     const lancio = s.lancio;
-    const fronte = lancio ? 1-lancio.i : s.giocatori[0].azione >= 0 || s.giocatori[0].y ? 0 : 1;
+    // finché lo tiene, la mano di chi afferra sta davanti all'avversario
+    const fronte = lancio ? (lancio.t < 20 ? lancio.i : 1-lancio.i) : s.giocatori[1].tenta ? 1 : s.giocatori[0].tenta ? 0 : s.giocatori[0].azione >= 0 || s.giocatori[0].y ? 0 : 1;
     function mostra(n) {
       const g = s.giocatori[n];
       const rialzo = s.fase === "lotta" && g.rialzo;
