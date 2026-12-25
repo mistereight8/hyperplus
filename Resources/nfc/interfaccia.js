@@ -6,7 +6,7 @@
     c.save();
     c.translate(x, y);
     c.transform(1, 0, -0.12, 1, 0, 0);
-    c.font = "900 " + size + 'px "Arial Black",Arial,sans-serif';
+    c.font = "900 " + size + 'px NFC,"Arial Black",Arial,sans-serif';
     c.textAlign = align || "center";
     c.textBaseline = "middle";
     c.strokeStyle = "#100f1a";
@@ -175,7 +175,7 @@
           c.fill();
         } else {
           c.rotate(i * 2.39);
-          c.fillStyle = e.tipo === "blocco" ? "#65ecff" : i % 2 ? "#fffbd9" : "#ffac1f";
+          c.fillStyle = e.tipo === "blocco" || e.tipo === "perfetta" ? "#65ecff" : i % 2 ? "#fffbd9" : "#ffac1f";
           const r = t * (85 + (i % 4) * 24);
           c.beginPath();
           c.moveTo(r, 0);

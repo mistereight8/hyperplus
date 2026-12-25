@@ -1,0 +1,5 @@
+// pacchi di immagini per la pagina di prova: arene un po' piu' piccole, per il telefono
+const sharp=require('sharp'),fs=require('fs');sharp.concurrency(2);const R='/home/claude/hyperplus/Resources/nfc/',O='/home/claude/artefatto/';
+(async()=>{const k=JSON.parse(fs.readFileSync('/tmp/chiavi.json'));const v=[];for(const p of k){let b=fs.readFileSync(R+p);if(/scene\/.*(arena|sfondo)\.jpg/.test(p))b=await sharp(b).resize({width:1360}).jpeg({quality:62,mozjpeg:true}).toBuffer();v.push([p,`data:image/${p.endsWith('png')?'png':'jpeg'};base64,`+b.toString('base64')]);}
+v.sort((a,b)=>b[1].length-a[1].length);const N=8,q=Array.from({length:N},()=>[0,[]]);for(const x of v){q.sort((a,b)=>a[0]-b[0]);q[0][0]+=x[1].length;q[0][1].push(x);}
+let t=0;q.forEach((g,i)=>{const s='/* immagini del gioco: percorso -> dati */\nObject.assign(window.NFC_IMG = window.NFC_IMG || {}, {\n'+g[1].map(([p,d])=>JSON.stringify(p)+': '+JSON.stringify(d)).join(',\n')+'\n});\n';fs.writeFileSync(O+'immagini-'+(i+1)+'.js',s);t+=s.length;});console.log('MB',t/1e6);})();

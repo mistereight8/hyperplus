@@ -1,0 +1,10 @@
+import pw from '/opt/npm-tools/node_modules/playwright/index.js';
+const b=await pw.chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--allow-file-access-from-files']});
+const p=await b.newPage(); p.on('pageerror',e=>console.log('ERR',e.message)); await p.goto('file:///tmp/nfcm/prova-sincronia.html'); await p.waitForFunction(()=>window.NFC&&NFC.caricato,null,{timeout:90000});
+console.log(JSON.stringify(await p.evaluate(()=>{const ids=NFC.personaggi.map(x=>x.id),o={};
+const nuovo=(id,d)=>{const g=NFC.crea({seme:5,modo:'allenamento',scena:'c1',p1:{personaggio:id,nome:'A'},p2:{personaggio:'nfc12',nome:'B'}});while(g.stato().fase!=='lotta')g.passo(0,0);const s=g.stato();s.giocatori[0].x=700;s.giocatori[1].x=700+d;g.carica(s);g.passo(0,0);g.passo(0,0);return g;};
+// presa: distanza x sfasamento tra i due tasti
+o.presa={};for(const d of [230,270,320,380,430])for(const sf of [-7,-5,-3,0,3,5,7]){let ok=0;for(const id of ids){const g=nuovo(id,d);let v=0;for(let t=0;t<30;t++){let c=0;const A=8+Math.min(0,sf)*0,a=sf>=0?8:8-sf,q=sf>=0?8+sf:8;if(t>=a&&t<a+6)c|=16;if(t>=q&&t<q+6)c|=32;g.passo(c,0);if(g.stato().lancio)v=1;}ok+=v;}o.presa['d'+d+' sf'+sf]=Math.round(100*ok/48);}
+// calcio al volo: salto in avanti da varie distanze, calcio premuto n fotogrammi dopo il salto
+o.volo={};for(const d of [260,330,400,470])o.volo['d'+d]=[0,4,8,12,16,20,24,28].map(w=>{let ok=0;for(const id of ids){const g=nuovo(id,d),v0=g.stato().giocatori[1].vita;let colp=0;for(let t=0;t<60;t++){let c=t<34?2:0;if(t<5)c|=4;if(t>=w&&t<w+5)c|=32;g.passo(c,0);if(g.stato().giocatori[1].colpito>5||g.stato().giocatori[1].vita<v0)colp=1;}ok+=colp;}return Math.round(100*ok/48);});
+o.voloFermo=[0,8,16,24].map(w=>{let ok=0;for(const id of ids){const g=nuovo(id,300),v0=g.stato().giocatori[1].vita;let colp=0;for(let t=0;t<60;t++){let c=0;if(t<5)c|=4;if(t>=w&&t<w+5)c|=32;g.passo(c,0);if(g.stato().giocatori[1].colpito>5)colp=1;}ok+=colp;}return Math.round(100*ok/48);});return o;})).replace(/"d2/g,'\n"d2').replace(/"d3/g,'\n"d3').replace(/"d4/g,'\n"d4'));await b.close();

@@ -5,7 +5,7 @@
  */
 (function () {
   "use strict";
-  var W = 1920, H = 1080, ORO = "#ffce42", CREMA = "#fff4d8", FONT = "'Arial Black',Impact,Arial,sans-serif";
+  var W = 1920, H = 1080, ORO = "#ffce42", CREMA = "#fff4d8", FONT = "NFC,'Arial Black',Impact,Arial,sans-serif";
   var SCALA = [[1, 1, 1, 1, 1, 2, 2], [1, 1, 2, 2, 2, 2, 3], [2, 2, 3, 3, 3, 3, 3]], BOSS = "nfc35";
 
   function crea(o) {

@@ -1,0 +1,13 @@
+import pw from '/opt/npm-tools/node_modules/playwright/index.js';
+const b=await pw.chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--allow-file-access-from-files']});
+const p=await b.newPage(); p.on('pageerror',e=>console.log('ERR',e.message)); await p.goto('file:///tmp/nfcm/prova-sincronia.html'); await p.waitForFunction(()=>window.NFC&&NFC.caricato,null,{timeout:90000});
+const r=await p.evaluate(()=>{const ids=NFC.personaggi.map(x=>x.id),N=NFC,o={};
+// tempi dei colpi normali
+const st=[0,1].map(k=>ids.map(i=>N.tempi[i][k].attive[0][0]).sort((a,b)=>a-b)),fi=[0,1].map(k=>ids.map(i=>(N.tempi[i][k].fine)).sort((a,b)=>a-b));o.partenza={pugno:[st[0][0],st[0][24],st[0][47]],calcio:[st[1][0],st[1][24],st[1][47]]};o.durata={pugno:[fi[0][0],fi[0][24],fi[0][47]],calcio:[fi[1][0],fi[1][24],fi[1][47]]};
+// giocatori finti: "pesta" preme a caso, "normale" si avvicina, colpisce, para con 15 passi di ritardo (250 ms) e sbaglia spesso
+let z=9;const rnd=()=>{z=(Math.imul(z,1664525)+1013904223)>>>0;return z/4294967296;};
+const bot={pesta(s,m){if(s.tick%7===0)m.c=[2,2,2,1,4,8][Math.floor(rnd()*6)]|(rnd()<.6?[16,32,64,48][Math.floor(rnd()*4)]:0);const g=s.giocatori[0],q=s.giocatori[1];return g.x<q.x?m.c:(m.c&~3)|((m.c&1)<<1)|((m.c&2)>>1);},
+normale(s,m){m.st=m.st||[];m.st.push([s.giocatori[1].x,s.giocatori[1].azione,s.giocatori[1].t]);if(m.st.length>16)m.st.shift();const g=s.giocatori[0],v=m.st[0],d=Math.abs(v[0]-g.x),av=v[0]>g.x?2:1,ind=3-av;if(s.tick%5)return m.c||0;let c=0;
+if(v[1]>=0&&d<330&&rnd()<.55)c=128;else if(g.super>=100&&d<420&&rnd()<.5)c=rnd()<.4?80:64;else if(d>260)c=av;else c=rnd()<.62?(rnd()<.6?16:32):rnd()<.4?ind:rnd()<.3?48:0;return m.c=c;}};
+o.liv={};for(const nome of ['pesta','normale'])for(const L of [1,2,3]){let vin=0,n=0,tot=0,fermo=0,sup=0,colpi=0,filo=0,spar=0,perf=0;for(let q=0;q<48;q++){const g=N.crea({seme:700+q*13,modo:'partita',scena:'c1',cpu:2,difficolta:L,p1:{personaggio:ids[q],nome:'A'},p2:{personaggio:ids[(q*11+5)%48],nome:'B'}});const m={};let k=0,no=0;while(!g.stato().risultato&&k<30000){const s=g.stato();g.passo(bot[nome](s,m),0);k++;if(s.fase==='lotta'){const a=s.giocatori[0];if(a.stordito||a.colpito>0&&a.colpito>5){no++;fermo=Math.max(fermo,no);}else no=0;}const u=g.suoni?g.suoni():[];if(u.includes('super'))sup++;if(u.includes('perfetta'))perf++;}const f=g.stato().risultato;n++;if(f.vincitore===1)vin++;tot+=k;if(g.stato().spareggio)spar++;if(f.round.length>=3)filo++;}o.liv[nome+' liv'+L]={vince:Math.round(100*vin/n)+'%',secondi:Math.round(tot/n/60),incontriTirati:Math.round(100*filo/n)+'%',superAIncontro:+(sup/n).toFixed(1),bloccatoMaxSec:+(fermo/60).toFixed(2),spareggi:spar};}
+return o;});console.log(JSON.stringify(r,null,1));await b.close();

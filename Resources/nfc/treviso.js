@@ -126,8 +126,10 @@
       tavola.width = Math.ceil((1280 * 1920) / span);
       tavola.height = 1080;
       const ctx = tavola.getContext("2d");
-      ctx.drawImage(im, 0, 0, 1280, end, 0, 0, tavola.width, h);
-      ctx.drawImage(im, 0, end, 1280, 432 - end, 0, h, tavola.width, 1080 - h);
+      const d = im.width / 1280;                    // illustrazioni ad alta definizione, misure sempre su 1280
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(im, 0, 0, im.width, end * d, 0, 0, tavola.width, h);
+      ctx.drawImage(im, 0, end * d, im.width, im.height - end * d, 0, h, tavola.width, 1080 - h);
       ultima = im;
     }
     c.drawImage(tavola, Math.round((x0 * 1920) / span), 0, 1920, 1080, 0, 0, 1920, 1080);
@@ -246,6 +248,13 @@
         c.restore();
       }
     }
+    if (N.cielo && (!N.regia || N.regia.dettaglio > 1)) {
+      const lw = (1280 * 1920) / span, lx = (-x0 * 1920) / span;
+      N.cielo(c, s.scena, t, lx, 0, lw, (432 * h) / end);
+      N.fronde(c, s.scena, t, tavola, lx, 0, lw, 1080);
+      N.bagnato(c, s.scena, t, tavola, lx, 0, lw, 1080);
+    }
+    if (N.pubblico) N.pubblico(c, s, (s.giocatori[0].x + s.giocatori[1].x - 1920) * 0.03);
     let grad = c.createLinearGradient(0, 0, 0, 1080);
     [
       [0, "#120d29b0"],

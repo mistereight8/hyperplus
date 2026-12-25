@@ -119,9 +119,11 @@ window.NFC.illustrate = [
       c.drawImage(N.fissa ? N.fissa(cached, "image/jpeg") : cached, Math.round(65 + d * x), y + 12, 1920, h, 0, y, 1920, h);
     };
     layer(0, 800, 15);
+    if (N.vita) N.vita(c, s, cached, 15 * x);
     // Prospettiva del piano calpestabile
     for (let j = 0; j < 14; j++) layer(800 + j * 20, 20, 16 + j * 3);
-    if (water.includes(id)) {
+    if (N.pubblico) N.pubblico(c, s, 16 * x);
+    if (water.includes(id) && !(N.vita && N.regia && N.regia.dettaglio > 1)) {
       for (let j = 0; j < 16; j++) {
         let y = 560 + j * 11,
           u = 890 + 230 * Math.sin(j * 17) + 44 * Math.sin(t * 0.013 + j);

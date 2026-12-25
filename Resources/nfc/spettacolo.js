@@ -247,7 +247,7 @@
     c.translate(x, y);
     c.rotate((caso(seme) - 0.5) * 0.2 - 0.05);
     c.scale(s, s);
-    c.font = "900 92px 'Arial Black',Impact,Arial,sans-serif";
+    c.font = "900 92px NFC,'Arial Black',Impact,Arial,sans-serif";
     c.textAlign = "center";
     c.textBaseline = "middle";
     const w = Math.min(980, c.measureText(str).width),
@@ -968,7 +968,7 @@
       }
       c.save();
       c.globalAlpha = al * (1 - u);
-      c.font = "900 54px 'Arial Black',Impact,Arial";
+      c.font = "900 54px NFC,'Arial Black',Impact,Arial";
       c.textAlign = "center";
       c.lineWidth = 11;
       c.strokeStyle = "#120a18";
@@ -1049,7 +1049,7 @@
   };
   function note(c, e, E, al) {
     c.save();
-    c.font = "900 78px Arial";
+    c.font = "900 78px NFC,Arial";
     c.textAlign = "center";
     for (let j = 0; j < 12; j++) {
       const t = (e + caso(j) * 40) % 40,
@@ -1248,7 +1248,7 @@
       c.fill();
     }
     c.fillStyle = "#fff4d0";
-    c.font = "900 50px 'Arial Black',Impact,Arial";
+    c.font = "900 50px NFC,'Arial Black',Impact,Arial";
     c.textAlign = "center";
     c.lineWidth = 12;
     c.strokeText("SCIA IN SANATORIA", 0, 20, 660);
@@ -1276,7 +1276,7 @@
       c.strokeRect(-300, -84, 600, 168);
       c.lineWidth = 5;
       c.strokeRect(-280, -64, 560, 128);
-      c.font = "900 92px 'Arial Black',Impact,Arial";
+      c.font = "900 92px NFC,'Arial Black',Impact,Arial";
       c.textAlign = "center";
       c.textBaseline = "middle";
       c.fillText("DA PAGARE", 0, 5, 530);
@@ -1390,7 +1390,7 @@
     c.strokeStyle = c.fillStyle = "#e01e28";
     c.lineWidth = 9;
     c.strokeRect(-140, -42, 280, 84);
-    c.font = "900 64px 'Arial Black',Impact,Arial";
+    c.font = "900 64px NFC,'Arial Black',Impact,Arial";
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillText("BOZZA", 0, 4, 250);
@@ -1808,27 +1808,6 @@
     c.restore();
   };
 
-  // ------------------------------------------------------------------ balletti della vittoria
-  // t = tick, da = coordinate: disegna il vincitore che balla in (x, terra). k = scala della scena
-  const B = {
-    twist: (b, q) => ({ lean: 0.2 * Math.sin(b), x: 22 * Math.sin(b), sy: 1 - 0.09 * Math.abs(Math.sin(b)), piega: 2.5 + 2.5 * Math.sin(b * 0.5), passi: b * 38, and: 5 }),
-    discoteca: (b) => ({ lean: 0.12 * Math.sin(b), x: 60 * Math.sin(b * 0.5), y: 14 * Math.abs(Math.sin(b)), passi: b * 38, and: 6, ballo: 1, verso: Math.sin(b * 0.25) > 0 ? 1 : -1 }),
-    robot: (b) => { const s = Math.floor(b / (PI / 2)); return { lean: [0.16, 0, -0.16, 0.05][s & 3], x: [30, 30, -30, -30][s & 3], y: s & 1 ? 0 : 6, piega: [0, 3, 0, 5][s & 3], az: (s & 3) === 1 ? 0 : -1, quando: 0.5, verso: s & 4 ? 1 : -1 }; },
-    moonwalk: (b) => { const u = (b / (2 * PI)) % 4, d = u < 2 ? u : 4 - u; return { x: (d - 1) * -210 * (u < 2 ? 1 : 1), passi: b * 44, and: 6, lean: 0.09, verso: u < 2 ? 1 : -1 }; },
-    valzer: (b) => ({ x: 110 * Math.cos(b * 0.5), z: Math.sin(b * 0.5), sx: Math.cos(b * 0.5 + 0.4), lean: 0.08 * Math.sin(b), y: 10 * Math.abs(Math.sin(b)), passi: b * 40, and: 4, ballo: 1 }),
-    headbang: (b) => ({ lean: 0.3 * Math.pow(Math.max(0, Math.sin(b)), 0.6), y: 0, piega: 2 + 2 * Math.max(0, Math.sin(b)), az: Math.floor(b / (2 * PI)) % 2 ? 0 : -1, quando: 0.4 + 0.2 * Math.sin(b * 2) }),
-    cancan: (b) => { const s = Math.floor(b / PI); return { az: 1, quando: ((b / PI) % 1) * 1, y: 26 * Math.abs(Math.sin(b)), verso: Math.floor(s / 4) % 2 ? 1 : -1 }; },
-    breakdance: (b) => { const f = (b / (2 * PI)) % 4; return f < 2 ? { giro: b * 1.5, alto: 150 } : { lean: 0.15 * Math.sin(b * 2), piega: 6, passi: b * 60, and: 6, x: 90 * Math.sin(b) }; },
-    giravolta: (b) => { const f = (b / (2 * PI)) % 3; return { sx: Math.cos(b * (f > 2 ? 2 : 1)), y: 40 * Math.abs(Math.sin(b * 0.5)), lean: 0.1 * Math.sin(b), ballo: 1 }; },
-    pogo: (b) => ({ y: 130 * Math.abs(Math.sin(b * 0.5)), sy: 1 + 0.1 * Math.cos(b), lean: 0.12 * Math.sin(b * 0.5), piega: 5 * Math.pow(1 - Math.abs(Math.sin(b * 0.5)), 3), ballo: 1 }),
-    marcia: (b) => ({ x: 150 * Math.sin(b * 0.14), passi: b * 38, and: 6, y: 9 * Math.abs(Math.sin(b)), lean: -0.05, verso: Math.cos(b * 0.14) > 0 ? 1 : -1, ballo: 1 }),
-    barcolla: (b) => ({ x: 120 * Math.sin(b * 0.31) + 30 * Math.sin(b * 0.9), lean: 0.24 * Math.sin(b * 0.62), passi: b * 24, and: 5, piega: 2 + 2 * Math.sin(b * 0.4) }),
-    pugile: (b) => ({ x: 26 * Math.sin(b * 0.5), y: 20 * Math.abs(Math.sin(b)), az: Math.floor(b / PI) % 3 ? 0 : -1, quando: (b / PI) % 1, passi: b * 30, and: 4 }),
-    budino: (b) => ({ sy: 1 + 0.13 * Math.sin(b), sx2: 1 - 0.1 * Math.sin(b), x: 40 * Math.sin(b * 0.5), lean: 0.1 * Math.sin(b * 0.5), y: 22 * Math.max(0, Math.sin(b)) }),
-    fantasma: (b) => ({ y: 60 + 34 * Math.sin(b), x: 170 * Math.sin(b * 0.4), lean: 0.14 * Math.cos(b * 0.4), sx: Math.cos(b * 0.4) > 0 ? 1 : -1, alfa: 0.75 + 0.25 * Math.sin(b * 1.7) }),
-    criceto: (b) => ({ x: 0, passi: b * 95, and: 6, y: 12 * Math.abs(Math.sin(b * 2)), lean: 0.12, ruota: b * 0.7 }),
-    ventaglio: (b) => ({ x: 70 * Math.sin(b * 0.5), lean: 0.16 * Math.sin(b * 0.5), sx: Math.cos(b * 0.25) > 0 ? 1 : -1, piega: 2 + 2 * Math.sin(b), y: 8 * Math.abs(Math.sin(b)), ballo: 1, passi: b * 28, and: 4 })
-  };
   // Frasi di chi vince, due a testa. Quelle in veneto sono detti raccolti in rete o parole trovate nei dizionari
   // (dialetto-veneto.it, veja.it, aforisticamente.com, asparagobranco.it, babbel.com, barcon.it), qualcuna con la coda.
   const FRASI = {
@@ -1934,44 +1913,148 @@
   Object.keys(COLPI).forEach((id) => COLPI[id].forEach((nome, k) => (N.dati[id].mosse[k].nome = nome)));
   [["nfc11", 3, "Morso alla caviglia"], ["nfc12", 2, "Rimbalzo di pancia"], ["nfc33", 2, "Nebbia gelata"], ["nfc46", 2, "Pedale Sbrega a ritorno"]].forEach(([id, k, nome]) => (N.dati[id].mosse[k].nome = nome));
 
-  S.balla = (c, s, n, x, t, k) => {
-    const g = s.giocatori[n],
-      q = scheda(g.id),
-      b = (2 * PI * t) / q.tempo,
-      p = B[q.ballo](b),
-      m0 = N.tempi[g.id][0],
-      m1 = N.tempi[g.id][1];
-    const az = p.az === undefined ? -1 : p.az,
-      m = az === 0 ? m0 : az === 1 ? m1 : null;
-    const f = Object.assign({}, g, {
-      azione: az, t: m ? Math.floor(m.fine * p.quando) : 0, pose: 0, stordito: 0, colpito: 0, guardia: 0, difesa: 0, basso: false, inv: 0, slow: 0, rete: 0, nodo: 0, collante: 0, cotone: 0, te: 0, mirino: 0,
-      atterra: 0, connesso: null, vy: 0, y: p.y || 0, x: 0, passi: p.passi || 0, passoDir: 1, andatura: p.and || 0, piega: p.piega || 0, verso: p.verso || g.verso, scatto: 0, rialzo: 0, tenta: 0, senzaOmbra: true, senzaScia: true, vita: Math.max(1, g.vita)
-    });
-    if (p.ballo) { f.ballo = 0.001; f.andatura = Math.max(2, f.andatura); }
-    const px = x + (p.x || 0) * k,
-      sx = p.sx === undefined ? 1 : Math.max(0.5, Math.abs(p.sx)) * (p.sx < 0 ? -1 : 1);
-    if (p.ruota) ruotaCriceto(c, px, k, p.ruota);
-    c.save();
-    c.translate(px, T0());
-    c.scale(k, k);
-    c.save();
-    c.globalAlpha = 0.45 * (1 - cl((p.y || 0) / 400));
-    c.fillStyle = "#0a0510";
-    c.beginPath();
-    c.ellipse(0, 4, 165, 24, 0, 0, 7);
-    c.fill();
-    c.restore();
-    if (p.alfa) c.globalAlpha = p.alfa;
-    if (p.giro) {
-      c.translate(0, -p.alto);
-      c.rotate(p.giro);
-      c.scale(1, -1);
-      c.translate(0, p.alto + 60);
+  // ------------------------------------------------------------------ scena della vittoria
+  // Il vincitore piomba sul palco e balla per pose: una posa a battuta, presa di scatto e tenuta, come nei picchiaduro.
+  // Non si volta mai: una figura disegnata di lato, se si ribalta, sembra di cartone.
+  // posa = [x, fianchi, ginocchia, busto, salto, colpo]   (colpo: -1 niente, 0 pugno, 1 calcio)
+  const B = {
+    twist: [[-70, 0.13, 4, 0.05, 0, -1], [70, -0.13, 1, -0.05, 0, -1], [-70, 0.15, 5, 0.06, 0, -1], [0, 0, 0, -0.04, 0, 0], [70, -0.13, 4, -0.05, 0, -1], [-70, 0.13, 1, 0.05, 0, -1], [0, -0.06, 6, 0.06, 0, -1], [0, 0, 0, 0, 230, 1]],
+    discoteca: [[60, 0.1, 3, 0.05, 0, -1], [120, -0.1, 0, -0.04, 0, 0], [60, 0.1, 3, 0.05, 0, -1], [0, -0.1, 0, -0.05, 0, 0], [-60, 0.1, 3, 0.05, 0, -1], [-120, -0.1, 0, -0.04, 0, 0], [-60, 0.08, 6, 0.07, 0, -1], [0, 0, 0, 0, 220, -1]],
+    robot: [[0, 0.09, 0, 0, 0, -1], [0, 0.09, 6, 0, 0, -1], [70, 0, 0, 0, 0, 0], [70, -0.1, 0, 0, 0, -1], [0, -0.1, 6, 0, 0, -1], [-70, 0, 0, 0, 0, 0], [-70, 0.1, 3, 0, 0, 1], [0, 0, 6, 0.03, 0, -1]],
+    moonwalk: [[-60, 0.1, 1, 0.07, 0, -1], [-120, -0.06, 3, 0.02, 0, -1], [-180, 0.1, 1, 0.07, 0, -1], [-180, 0, 0, -0.05, 0, 1], [-90, -0.1, 3, -0.03, 0, -1], [20, 0.08, 1, 0.05, 0, -1], [20, 0, 6, 0.05, 0, -1], [0, 0, 0, -0.04, 170, 0]],
+    valzer: [[-90, 0.09, 1, 0.03, 30, -1], [-30, -0.05, 4, 0, 0, -1], [-30, 0.05, 1, -0.03, 0, -1], [90, -0.09, 1, -0.03, 30, -1], [30, 0.05, 4, 0, 0, -1], [30, -0.05, 1, 0.03, 0, 0], [0, 0.06, 6, 0.08, 0, -1], [0, 0, 0, -0.03, 120, -1]],
+    headbang: [[0, 0.07, 5, 0.15, 0, -1], [0, -0.04, 0, -0.07, 0, -1], [0, 0.07, 5, 0.16, 0, -1], [0, -0.04, 0, -0.08, 0, 0], [40, 0.07, 5, 0.15, 0, -1], [40, -0.04, 0, -0.07, 0, -1], [0, 0.09, 6, 0.17, 0, -1], [0, 0, 0, -0.06, 260, 1]],
+    cancan: [[0, 0.04, 2, 0, 50, 1], [0, -0.06, 4, 0, 0, -1], [50, 0.04, 2, 0, 60, 1], [50, -0.06, 4, 0, 0, -1], [0, 0.04, 2, 0, 50, 1], [-50, -0.06, 4, 0, 0, -1], [0, 0.06, 6, 0.05, 0, -1], [0, 0, 0, 0, 240, 1]],
+    breakdance: [[-110, 0.12, 6, 0.08, 0, -1], [110, -0.12, 6, -0.04, 0, -1], [-60, 0.1, 6, 0.08, 0, 1], [60, -0.1, 6, 0, 0, 1], [0, 0.1, 2, 0.05, 0, 0], [0, -0.1, 2, -0.05, 0, 0], [0, 0, 6, 0.08, 0, -1], [0, 0, 0, 0, 280, 1]],
+    giravolta: [[70, 0.12, 2, 0.03, 0, -1], [-70, -0.13, 2, -0.04, 0, -1], [70, 0.14, 4, 0.04, 0, -1], [0, 0, 0, -0.05, 40, 0], [-70, -0.13, 2, -0.04, 0, -1], [70, 0.13, 2, 0.04, 0, -1], [0, 0.1, 6, 0.07, 0, -1], [0, -0.04, 0, -0.04, 190, 0]],
+    pogo: [[-40, 0.04, 0, 0.04, 150, -1], [40, -0.04, 0, -0.04, 150, -1], [-40, 0.04, 0, 0.04, 170, -1], [0, 0, 3, 0.05, 0, 0], [40, -0.04, 0, -0.04, 150, -1], [-40, 0.04, 0, 0.04, 150, -1], [0, 0, 6, 0.08, 0, -1], [0, 0, 0, 0, 320, 1]],
+    marcia: [[60, 0.05, 1, -0.02, 14, -1], [120, -0.05, 1, 0.02, 14, -1], [180, 0.05, 1, -0.02, 14, -1], [180, 0, 0, -0.05, 0, 0], [90, 0.05, 1, 0.02, 14, -1], [0, -0.05, 1, -0.02, 14, -1], [0, 0, 6, 0.05, 0, -1], [0, 0, 0, -0.05, 150, 1]],
+    barcolla: [[-80, 0.2, 2, 0.08, 0, -1], [30, -0.18, 4, -0.07, 0, -1], [120, 0.2, 1, 0.09, 0, -1], [60, -0.2, 5, -0.08, 0, -1], [-50, 0.16, 2, 0.05, 0, 0], [-110, -0.2, 4, -0.09, 0, -1], [0, 0.18, 6, 0.1, 0, -1], [0, -0.05, 0, -0.05, 90, 0]],
+    pugile: [[30, 0.06, 2, 0.05, 26, -1], [30, 0, 0, 0.03, 0, 0], [-30, -0.06, 2, 0, 26, -1], [-30, 0, 0, 0.03, 0, 0], [40, 0.05, 3, 0.05, 0, 0], [70, 0, 0, 0.05, 0, 0], [0, -0.06, 6, 0, 0, -1], [0, 0, 0, -0.06, 200, 0]],
+    budino: [[-50, 0.14, 6, 0, 0, -1], [50, -0.14, 0, 0, 34, -1], [-50, 0.16, 6, 0, 0, -1], [50, -0.16, 0, 0, 40, -1], [0, 0.1, 6, 0.04, 0, -1], [0, -0.06, 0, -0.05, 0, 0], [0, 0.04, 6, 0.04, 0, -1], [0, 0, 0, 0, 200, -1]],
+    fantasma: [[-120, 0.16, 0, 0.08, 40, -1], [-40, -0.1, 0, 0, 70, -1], [90, -0.16, 0, -0.08, 40, -1], [90, 0, 0, 0, 80, 0], [0, 0.14, 0, 0.06, 40, -1], [-90, 0.1, 0, 0.08, 70, -1], [0, 0, 4, 0.06, 10, -1], [0, 0, 0, -0.06, 210, 0]],
+    criceto: [[0, 0.04, 1, 0.07, 0, -1], [0, -0.02, 3, 0.05, 0, -1], [0, 0.04, 1, 0.07, 0, -1], [0, -0.02, 3, 0.05, 0, -1], [0, 0.04, 1, 0.07, 0, -1], [0, -0.02, 3, 0.05, 0, -1], [0, 0.04, 1, 0.07, 0, -1], [0, -0.02, 3, 0.05, 0, -1]],
+    ventaglio: [[60, 0.14, 3, 0.05, 0, -1], [-20, -0.12, 1, -0.04, 0, 0], [-90, 0.12, 4, 0.06, 0, -1], [-20, 0, 0, -0.04, 30, 0], [60, -0.14, 3, 0, 0, -1], [0, 0.12, 1, 0.05, 0, 1], [0, -0.06, 6, 0.04, 0, -1], [0, 0, 0, -0.05, 180, 0]]
+  };
+  const ARRIVO = 20,                                     // fotogrammi di caduta prima di toccare il palco
+    PRIMA = 46;                                          // da qui parte la musica del ballo
+  const batte = (q) => cl(q.tempo * 0.9, 24, 40);
+  const scatto = (u) => { const a = cl(u / 0.42) - 1; return 1 + 2.6 * a * a * a + 1.6 * a * a; };  // arriva deciso, supera appena e torna
+  // colpi di scena: quando atterra e a ogni posa forte. Restituisce da quanti fotogrammi e' successo e quanto pesa
+  function accento(q, t) {
+    if (t < ARRIVO) return [99, 0];
+    if (t < PRIMA + 4) return [t - ARRIVO, 1];
+    const T = batte(q),
+      n = Math.floor((t - PRIMA) / T),
+      p = B[q.ballo][n % 8],
+      e = t - PRIMA - n * T;
+    if (p[4] > 100 && e > T * 0.78) return [e - T * 0.78, 0.8];     // ricade
+    if (n % 8 === 0 && n && B[q.ballo][7][4] > 100) return [e + T * 0.22, 0.8];
+    return p[5] >= 0 ? [e - 6, 0.45] : [99, 0];
+  }
+  function posa(id, q, t) {
+    if (t < ARRIVO) return { x: 0, y: 1150 * Math.pow(1 - t / ARRIVO, 1.25), piega: 0, busto: 0, fianchi: 0, sy: 1.1, az: -1, passi: 0, and: 0 };
+    if (t < PRIMA) {
+      const e = t - ARRIVO, giu = Math.exp(-e / 7) * Math.cos(e * 0.24);
+      return { x: 0, y: 0, piega: 6 * cl(1 - e / 24), busto: 0.05 * giu, fianchi: 0, sy: 1 - 0.13 * giu, az: -1, passi: 0, and: 0 };
     }
-    c.rotate(p.lean || 0);
-    c.scale(sx * (p.sx2 || 1), p.sy || 1);
+    const T = batte(q), n = Math.floor((t - PRIMA) / T), e = t - PRIMA - n * T, u = e / T, L = B[q.ballo],
+      a = n ? L[(n + 7) % 8] : [0, 0, 0, 0, 0, -1], b = L[n % 8], k = scatto(u), mix = (j) => a[j] + (b[j] - a[j]) * k,
+      volo = b[4] ? 4 * cl(u / 0.78) * (1 - cl(u / 0.78)) : 0, m = b[5] >= 0 ? N.tempi[id][b[5]] : null;
+    // il colpo si distende in un lampo, resta fermo a lungo e si ritira
+    let tc = 0;
+    if (m) {
+      const f0 = m.attive[0][0] + 1;
+      tc = u < 0.22 ? f0 * (u / 0.22) : u < 0.74 ? f0 : f0 + ((u - 0.74) / 0.26) * (m.fine - 1 - f0);
+    }
+    const molla = Math.sin(PI * cl(u / 0.5)) * 0.045 * (b[4] ? -1.4 : 1), ricade = b[4] > 100 && u > 0.78 ? Math.sin(PI * (u - 0.78) / 0.22) : 0;
+    return {
+      x: mix(0), fianchi: mix(1), piega: cl(mix(2) + 5 * ricade, 0, 6), busto: mix(3), y: b[4] * volo,
+      sy: 1 - molla - 0.1 * ricade + 0.012 * Math.sin((2 * PI * t) / T), az: m && tc >= 1 ? b[5] : -1, tc: Math.floor(tc),
+      passi: mix(0) * 1.6 + (b[0] === a[0] ? 0 : 0), and: Math.abs(b[0] - a[0]) > 20 && u < 0.5 && !b[4] ? 6 * Math.sin(PI * u / 0.5) : 0
+    };
+  }
+  // copia piccola del vincitore, tinta di un colore: serve per il contorno, le scie e le ombre giganti
+  const copie = { id: "", t: -1, l: [] };
+  const LC = 460, AC = 470, KC = 0.5;                    // misure della copia; il piede sta a (LC / 2, AC - 40)
+  function copia(fn, col, j) {
+    let o = copie.l[j];
+    if (!o) {
+      o = copie.l[j] = { c: document.createElement("canvas") };
+      o.c.width = LC;
+      o.c.height = AC;
+    }
+    const c = o.c.getContext("2d");
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = "source-over";
+    c.globalAlpha = 1;
+    c.clearRect(0, 0, LC, AC);
+    c.save();
+    c.translate(LC / 2, AC - 40);
+    c.scale(KC, KC);
+    fn(c);
+    c.restore();
+    c.globalCompositeOperation = "source-in";
+    c.fillStyle = col;
+    c.fillRect(0, 0, LC, AC);
+    return o;
+  }
+  const incolla = (c, o, x, y, k) => c.drawImage(o.c, x - (LC / 2) * k / KC, y - (AC - 40) * k / KC, (LC * k) / KC, (AC * k) / KC);
+  function figuraFinale(c, s, n, t, p) {
+    const g = s.giocatori[n];
+    const f = Object.assign({}, g, {
+      azione: p.az, t: p.tc || 0, pose: 0, stordito: 0, colpito: 0, guardia: 0, difesa: 0, basso: false, inv: 0, slow: 0, rete: 0, nodo: 0, collante: 0, cotone: 0, te: 0, mirino: 0,
+      atterra: 0, connesso: null, vy: 0, y: 0, x: 0, passi: p.passi, passoDir: 1, andatura: p.and, piega: p.piega, verso: 1, scatto: 0, rialzo: 0, tenta: 0, senzaOmbra: true, senzaScia: true, vita: Math.max(1, g.vita)
+    });
+    c.save();
+    c.transform(1, 0, -p.fianchi, 1, 0, 0);              // i piedi restano a terra, il corpo ondeggia
+    c.rotate(p.busto);
+    c.scale(2 - p.sy, p.sy);
     c.translate(0, -T0());
     N.figura(c, Object.assign({}, s, { fase: "lotta", tick: t, lancio: null }), f, n);
+    c.restore();
+  }
+  const vicino = (c, q, t, x) => {                       // la camera stringe un poco sui colpi di scena
+    const [e, forza] = accento(q, t);
+    const z = 1 + 0.055 * forza * Math.exp(-Math.max(0, e) / 7) * (e >= 0 ? 1 : 0), tr = e >= 0 && forza > 0.7 ? 9 * Math.exp(-e / 4) : 0;
+    c.translate(x + tr * Math.sin(e * 2.3), 640 + tr * Math.cos(e * 3.1));
+    c.scale(z, z);
+    c.translate(-x, -640);
+  };
+  S.scala = (id) => 1.16 * cl(108 / (N.dati[id].h || 108), 1, 1.32);      // sul palco i piccoli si vedono bene quanto i grandi
+  S.balla = (c, s, n, x, t, k) => {
+    const g = s.giocatori[n], q = scheda(g.id), p = posa(g.id, q, t), T = batte(q), ricca = !N.regia || N.regia.dettaglio > 0;
+    if (q.ballo === "criceto" && t >= PRIMA) { p.passi = (t - PRIMA) * 15; p.and = 6; }
+    const px = x + p.x * k, py = T0() - p.y * k;
+    c.save();
+    vicino(c, q, t, x);
+    if (q.ballo === "criceto" && t >= PRIMA) ruotaCriceto(c, px, k, (t - PRIMA) * 0.11);
+    // ombra a terra, piu' piccola quando e' in aria
+    c.globalAlpha = 0.55 * cl(1 - p.y / 700);
+    c.fillStyle = "#05020c";
+    c.beginPath();
+    c.ellipse(px, T0() + 5, 178 * k * cl(1 - p.y / 1400), 25 * k, 0, 0, 7);
+    c.fill();
+    if (ricca) {
+      // scie colorate: dove si trovava pochi fotogrammi fa
+      if (t > ARRIVO - 12)
+        [[9, 0.2], [5, 0.34]].forEach(([d, a], j) => {
+          const v = posa(g.id, q, Math.max(0, t - d)), dx = v.x - p.x, dy = v.y - p.y, via = Math.abs(dx) + Math.abs(dy);
+          if (via < 14) return;
+          const o = copia((w) => figuraFinale(w, s, n, t - d, v), j ? q.col : q.col2, 1 + j);
+          c.globalAlpha = a * cl(via / 60);
+          incolla(c, o, x + v.x * k, T0() - v.y * k, k);
+        });
+      // contorno luminoso, come un adesivo
+      const o = copia((w) => figuraFinale(w, s, n, t, p), q.col, 0);
+      c.globalAlpha = p.az >= 0 ? 0.9 : 0.6;
+      const r = 5 + 2 * Math.sin((2 * PI * t) / T);
+      for (let j = 0; j < 8; j++) incolla(c, o, px + r * Math.cos(j * PI / 4), py + r * Math.sin(j * PI / 4), k);
+    }
+    c.globalAlpha = q.ballo === "fantasma" ? 0.86 : 1;
+    c.translate(px, py);
+    c.scale(k, k);
+    figuraFinale(c, s, n, t, p);
     c.restore();
   };
   function ruotaCriceto(c, x, k, a) {
@@ -2001,85 +2084,161 @@
     });
     c.restore();
   }
-  // Palco: faro, luci colorate a tempo, coriandoli e gli oggetti del vincitore che saltano a ritmo
+  // Palco: raggi del colore del vincitore, nome gigante che scorre, ombre alte che ballano con lui, lampi e oggetti a ogni posa forte
+  const quinte = {};
+  function scuro(col, k) {
+    const v = parseInt(col.slice(1, 7), 16);
+    return "rgb(" + [v >> 16, (v >> 8) & 255, v & 255].map((w) => Math.round(w * k)).join(",") + ")";
+  }
+  function retino(col) {                                 // puntini da fumetto, sempre piu' grossi verso il basso
+    if (quinte.col === col) return quinte.c;
+    const o = document.createElement("canvas"), c = o.getContext("2d");
+    o.width = 960;
+    o.height = 300;
+    c.fillStyle = col;
+    for (let r = 0; r < 17; r++)
+      for (let j = -1; j < 54; j++) {
+        c.beginPath();
+        c.arc(j * 18 + (r & 1) * 9, r * 18, 0.6 + r * 0.5, 0, 7);
+        c.fill();
+      }
+    quinte.col = col;
+    return (quinte.c = o);
+  }
   S.palco = (c, id, x, t, strato, alfa) => {
-    const q = scheda(id),
-      b = (2 * PI * t) / q.tempo,
-      cols = ["#ff3c7a", "#ffc23c", "#3cd8ff", "#7aff5a", "#b05aff"];
+    const q = scheda(id), T = batte(q), [e, forza] = accento(q, t), caldo = N.regia ? N.regia.dettaglio > 0 : true,
+      b = t < PRIMA ? 0 : ((t - PRIMA) % T) / T, colpo = Math.exp(-b * 5) * (t < PRIMA ? 0 : 1);
     c.save();
     if (strato < 0) {
-      c.globalCompositeOperation = "lighter";
-      for (let j = 0; j < 6; j++) {
-        const px = x + (j - 2.5) * 260;
+      c.globalAlpha = alfa;
+      const f = c.createRadialGradient(x, 600, 60, x, 600, 1250);
+      f.addColorStop(0, scuro(q.col, 0.62));
+      f.addColorStop(0.45, scuro(q.col, 0.26));
+      f.addColorStop(1, "#080312");
+      c.fillStyle = f;
+      c.fillRect(-20, -60, 1960, 1200);
+      vicino(c, q, t, x);
+      // raggi che girano piano e respirano sul tempo
+      c.fillStyle = q.col;
+      c.globalAlpha = (0.12 + 0.1 * colpo) * alfa;
+      c.beginPath();
+      for (let j = 0; j < 14; j++) {
+        const a = t * 0.004 + (j * 2 * PI) / 14;
+        c.moveTo(x, 600);
+        c.lineTo(x + 1700 * Math.cos(a), 600 + 1700 * Math.sin(a));
+        c.lineTo(x + 1700 * Math.cos(a + 0.2), 600 + 1700 * Math.sin(a + 0.2));
+      }
+      c.fill();
+      c.globalAlpha = 0.34 * alfa;
+      c.drawImage(retino(q.col), -20, 560, 1960, 580);
+      if (caldo) {
+        // nome gigante, solo contorno, che scorre dietro
         c.save();
-        c.translate(px, -60);
-        c.rotate(0.42 * Math.sin(b * 0.5 + j * 1.3) + (x - px) * 0.0003);
-        const g = c.createLinearGradient(0, 0, 0, 1080);
-        g.addColorStop(0, cols[(j + Math.floor(b / PI)) % 5]);
-        g.addColorStop(1, cols[(j + Math.floor(b / PI)) % 5] + "00");
-        c.globalAlpha = 0.34 * alfa;
-        c.fillStyle = g;
-        c.beginPath();
-        c.moveTo(-14, 0);
-        c.lineTo(14, 0);
-        c.lineTo(150, 1080);
-        c.lineTo(-150, 1080);
-        c.fill();
+        c.translate(x, 330);
+        c.rotate(-0.1);
+        c.font = 'italic 900 250px NFC, "Arial Black", Arial, sans-serif';
+        c.textBaseline = "middle";
+        c.lineWidth = 5;
+        c.strokeStyle = q.col2;
+        const nome = N.dati[id].nome.toUpperCase() + "   ";
+        if (quinte.nome !== nome) { quinte.nome = nome; quinte.l = Math.max(200, c.measureText(nome).width); }
+        c.globalAlpha = 0.2 * alfa;
+        for (let r = 0; r < 2; r++) {
+          let u = -900 - ((((r ? -1 : 1) * t * 2.2) % quinte.l) + quinte.l) % quinte.l;
+          for (; u < 1500; u += quinte.l) c.strokeText(nome, u, r * 270 - 60);
+        }
         c.restore();
       }
-      const g = c.createLinearGradient(0, 0, 0, T0());
-      g.addColorStop(0, "rgba(255,246,214,.5)");
-      g.addColorStop(1, "rgba(255,246,214,.12)");
-      c.globalAlpha = 0.75 * alfa;
+      // pedana: bordo acceso e onde che partono a ogni battuta
+      const y = T0() + 18;
+      c.globalAlpha = 0.92 * alfa;
+      c.fillStyle = "#0b0518";
+      c.beginPath();
+      c.ellipse(x, y + 26, 520, 70, 0, 0, 7);
+      c.fill();
+      const lu = c.createRadialGradient(x, y, 20, x, y, 500);
+      lu.addColorStop(0, scuro(q.col, 0.95));
+      lu.addColorStop(1, scuro(q.col, 0.16));
+      c.fillStyle = lu;
+      c.beginPath();
+      c.ellipse(x, y, 520, 66, 0, 0, 7);
+      c.fill();
+      c.lineWidth = 5;
+      c.strokeStyle = q.col2;
+      c.globalAlpha = (0.55 + 0.45 * colpo) * alfa;
+      c.stroke();
+      c.lineWidth = 7 * (1 - b);
+      c.globalAlpha = 0.6 * (1 - b) * alfa * (t < PRIMA ? 0 : 1);
+      c.beginPath();
+      c.ellipse(x, y, 160 + 350 * b, (160 + 350 * b) * 0.127, 0, 0, 7);
+      if (b < 0.98) c.stroke();
+      // fascio di luce dall'alto
+      const g = c.createLinearGradient(0, -60, 0, T0());
+      g.addColorStop(0, "rgba(255,250,230,.42)");
+      g.addColorStop(1, "rgba(255,250,230,.04)");
+      c.globalAlpha = alfa;
       c.fillStyle = g;
       c.beginPath();
-      c.moveTo(x - 46, -40);
-      c.lineTo(x + 46, -40);
-      c.lineTo(x + 290, T0() + 20);
-      c.lineTo(x - 290, T0() + 20);
+      c.moveTo(x - 70, -80);
+      c.lineTo(x + 70, -80);
+      c.lineTo(x + 370, T0() + 20);
+      c.lineTo(x - 370, T0() + 20);
       c.fill();
-      // pista a quadri che lampeggia
-      c.translate(x, T0() + 16);
-      for (let r = 0; r < 3; r++)
-        for (let j = -5; j < 5; j++) {
-          const on = (j + r + Math.floor(b / PI)) & 1,
-            y0 = -20 + r * 26,
-            y1 = y0 + 24,
-            k0 = 1 + y0 * 0.006,
-            k1 = 1 + y1 * 0.006;
-          c.globalAlpha = (on ? 0.6 : 0.16) * alfa;
-          c.fillStyle = cols[(j + 10 + r * 2 + Math.floor(b / PI)) % 5];
-          c.beginPath();
-          c.moveTo(j * 86 * k0 + 3, y0);
-          c.lineTo((j + 1) * 86 * k0 - 3, y0);
-          c.lineTo((j + 1) * 86 * k1 - 3, y1);
-          c.lineTo(j * 86 * k1 + 3, y1);
-          c.fill();
+      // lampo a stella dietro la posa
+      if (e >= 0 && e < 16) {
+        const u = e / 16, r = (260 + 420 * Math.sqrt(u)) * (0.6 + 0.6 * forza), xs = x + posa(id, q, t).x * S.scala(id);
+        c.globalAlpha = (1 - u) * 0.85 * alfa;
+        c.fillStyle = q.col2;
+        c.beginPath();
+        for (let j = 0; j < 28; j++) {
+          const a = (j * PI) / 14 + 0.1, w = j & 1 ? r * 0.52 : r * (0.85 + 0.3 * caso(j + Math.floor(t / 40)));
+          c.lineTo(xs + w * Math.cos(a), 640 + w * Math.sin(a) * 0.9);
         }
-    } else {
-      c.globalAlpha = alfa;
-      for (let j = 0; j < 8; j++) {
-        const lato = j % 2 ? 1 : -1,
-          px = x + lato * (300 + 74 * Math.floor(j / 2)),
-          salto = Math.abs(Math.sin(b * 0.5 + j * 0.7));
-        ogg(c, q.o, t / 3 + j * 2, px, T0() - 40 - 190 * salto, 44, 0.3 * Math.sin(b + j), alfa);
+        c.fill();
       }
-      for (let j = 0; j < 70; j++) {
-        const v = 4 + 4 * caso(j),
-          y = ((caso(j * 3) * 1100 + t * v) % 1100) - 30,
-          px = x + (caso(j) - 0.5) * 1700 + 40 * Math.sin(t * 0.05 + j);
-        c.save();
-        c.translate(px, y);
-        c.rotate(t * 0.08 * (j % 2 ? 1 : -1) + j);
-        c.scale(1, Math.cos(t * 0.13 + j * 2));
-        c.fillStyle = cols[j % 5];
-        if (j % 4) c.fillRect(-9, -5, 18, 10);
-        else {
+    } else {
+      vicino(c, q, t, x);
+      // atterraggio: onda e polvere
+      if (e >= 0 && e < 26 && forza > 0.7) {
+        const u = e / 26;
+        c.globalAlpha = (1 - u) * alfa;
+        c.strokeStyle = "#fff";
+        c.lineWidth = 16 * (1 - u);
+        c.beginPath();
+        c.ellipse(x, T0() + 8, 120 + 560 * Math.sqrt(u), 16 + 74 * Math.sqrt(u), 0, 0, 7);
+        c.stroke();
+        c.fillStyle = q.col2;
+        for (let j = 0; j < 16; j++) {
+          const l = j & 1 ? 1 : -1, d = (90 + 420 * caso(j)) * Math.sqrt(u);
+          c.globalAlpha = 0.5 * (1 - u) * alfa;
           c.beginPath();
-          c.arc(0, 0, 8, 0, 7);
+          c.arc(x + l * (70 + d), T0() - 60 * caso(j * 3) * Math.sin(PI * u), (14 + 26 * caso(j * 7)) * (0.5 + u), 0, 7);
           c.fill();
         }
-        c.restore();
+      }
+      // gli oggetti del vincitore schizzano fuori a fontana quando atterra
+      if (t > ARRIVO) {
+        const giro = T * 8, tt = t < PRIMA + T * 7.78 ? t - ARRIVO : (t - PRIMA - T * 7.78) % giro;
+        if (tt < 78)
+          for (let j = 0; j < 14; j++) {
+            const vx = (j - 6.5) * 1.5 + 2 * (caso(j) - 0.5), vy = 23 + 9 * caso(j * 5);
+            const oy = T0() - 60 - vy * tt + 0.42 * tt * tt;
+            if (oy < T0() + 30) ogg(c, q.o, tt / 3 + j * 2, x + vx * tt * 1.15, oy, 40 + 16 * caso(j * 11), tt * 0.07 * (j & 1 ? 1 : -1) + j, cl((78 - tt) / 14) * alfa);
+          }
+      }
+      // scintille lente che salgono
+      c.fillStyle = q.col2;
+      for (let j = 0; j < 26; j++) {
+        const v = 1.2 + 2 * caso(j), y = T0() + 30 - ((caso(j * 3) * 1000 + t * v) % 1000), r = 2 + 4 * caso(j * 9);
+        c.globalAlpha = 0.75 * alfa * cl((y - 40) / 300) * (0.6 + 0.4 * Math.sin(t * 0.1 + j));
+        c.beginPath();
+        c.arc(x + (caso(j) - 0.5) * 1050 + 26 * Math.sin(t * 0.03 + j), y, r, 0, 7);
+        c.fill();
+      }
+      if (t >= ARRIVO && t < ARRIVO + 7) {
+        c.globalAlpha = 0.8 * (1 - (t - ARRIVO) / 7) * alfa;
+        c.fillStyle = "#fff";
+        c.fillRect(-60, -100, 2040, 1300);
       }
     }
     c.restore();
@@ -2173,5 +2332,27 @@
       }
       c.restore();
     }
+  };
+})(window.NFC);
+
+// I tiri escono dalla mano: nei primi istanti si vedono partire da li', poi raggiungono la loro traiettoria. Solo disegno.
+(function (N) {
+  "use strict";
+  const tiri = N.regiaTiri;
+  if (!tiri) return;
+  N.regiaTiri = function (c, s) {
+    const volo = [];
+    s.proiettili.forEach((p) => {
+      const da = s.giocatori[p.da], m = N.manoVista && N.manoVista[p.da];
+      if (p.pedal || p.originale || !m || p.eta >= 9 || !da || !N.dati[da.id].num || N.dati[da.id].key === "laser") return volo.push(p);
+      const u = p.eta / 9, e = u * u * (3 - 2 * u), k = 0.57 + 0.43 * e;
+      c.save();
+      c.translate(m[0] + (p.x - m[0]) * e, N.terra - (m[1] + (p.y - m[1]) * e));
+      c.scale(k, k);
+      c.translate(-p.x, p.y - N.terra);
+      tiri(c, Object.assign({}, s, { proiettili: [p] }));
+      c.restore();
+    });
+    if (volo.length) tiri(c, volo.length === s.proiettili.length ? s : Object.assign({}, s, { proiettili: volo }));
   };
 })(window.NFC);

@@ -4,6 +4,7 @@ curve.js
 ia.js
 motore.js
 personaggi.js
+carattere.js
 scene.js
 interfaccia.js
 cast.js
@@ -14,10 +15,12 @@ stili.js
 costume.js
 treviso.js
 fondali.js
+cielo.js
+vita.js
 taratura.js
 oggetti.js
 spettacolo.js
 regia.js
 schermo.js
 hyper.js
-musica.js
+battute.js

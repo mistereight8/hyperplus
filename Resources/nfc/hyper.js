@@ -42,7 +42,7 @@
       d[k + 2] = 255 * (b * t0 + A[2] * colore + G[2] * grigio);
     }
     if (!giro) {
-      const R = acceso ? 8 : 3;
+      const R = (acceso ? 8 : 3) * (w >= 400 && w / h < 0.9 ? 2 : 1);
       [[1, w, h, w, P1, P2], [w, h, w, 1, P2, P1]].forEach(([passo, lung, righe, salto, da, a]) => {
         for (let y = 0; y < righe; y++) {
           let somma = 0;
@@ -64,6 +64,8 @@
       const a = document.createElement("canvas");
       a.width = img.width;
       a.height = img.height;
+      a.lw = img.lw;
+      a.lh = img.lh;
       const c = a.getContext("2d");
       c.drawImage(img, 0, 0);
       // secondo costume, come nei picchiaduro veri: il pelo resta del suo colore, cambiano i vestiti

@@ -184,10 +184,14 @@
       for (let i of [43]) {
         let d = N.immagini[ids[i]],
           a = document.createElement("canvas");
-        a.width = 256;
-        a.height = 320;
+        const den = d.posa.width / 256;
+        a.width = 256 * den;
+        a.height = 320 * den;
+        a.lw = 256;
+        a.lh = 320;
         let c = a.getContext("2d");
-        c.drawImage(d.posa, 0, 0);
+        c.scale(den, den);
+        c.drawImage(d.posa, 0, 0, 256, 320);
         c.globalCompositeOperation = "destination-out";
         c.beginPath();
         let contour =
@@ -361,54 +365,6 @@
         treccia(c, g, s.giocatori[1 - n], s, true);
     });
   };
-  function ventaglio(g, t) {
-    let k = g.azione,
-      z = k === 4 ? (t < 17 ? t : t < 31 ? t - 14 : t - 28) : t,
-      p = ease((z - 3) / 10) * (1 - ease((z - 15) / 10));
-    return {
-      x: 116 + 93 * p,
-      y: 268 + (k === 4 && t > 29 ? 110 : 74) * Math.sin((z - 10) * 0.22),
-      r: 105 + 65 * p,
-      open: 0.49 + 0.75 * ease(z / 8),
-      a: 0.3 + (z - 11) * 0.155
-    };
-  }
-  function fan(c, x, y, theta, r, w) {
-    c.save();
-    c.translate(x, y);
-    c.rotate(theta);
-    for (let j = 0; j < 16; j++) {
-      let a = -w + (j * w) / 8,
-        b = a + w / 8;
-      c.beginPath();
-      c.moveTo(0, 0);
-      c.arc(0, 0, r, a, b + 0.006);
-      c.closePath();
-      c.fillStyle = j % 2 ? "#a00f25" : "#df2235";
-      c.fill();
-      line(c, "#f8b65b", 2, 0, 0, r * Math.cos(a), r * Math.sin(a));
-      line(c, "#532123", 5, 0, 0, 0.39 * r * Math.cos(a), 0.39 * r * Math.sin(a));
-      c.beginPath();
-      c.arc(0, 0, r - 2, a, b);
-      c.strokeStyle = "#ffd68b";
-      c.lineWidth = 4;
-      c.stroke();
-      if (j % 2) {
-        c.save();
-        c.rotate(a);
-        c.translate(r * (0.64 + 0.1 * Math.sin(j)), 0);
-        for (let z = 0; z < 5; z++) {
-          c.rotate((2 * pi) / 5);
-          c.fillStyle = "#ffe094";
-          c.beginPath();
-          c.ellipse(6, 0, 5, 3, 0, 0, 7);
-          c.fill();
-        }
-        c.restore();
-      }
-    }
-    c.restore();
-  }
   N.accessori = (c, g, b, s, n) => {
     let i = id(g),
       k = g.azione,
@@ -418,32 +374,6 @@
       c.save();
       c.translate(g.x, N.terra - g.y + (g.basso ? 95 : 0));
       c.scale(g.verso, 1);
-      if (k >= 3) {
-        let q = ventaglio(g, t);
-        if (k === 3 && t > 21) {
-          let v = ease((t - 21) / 15);
-          q.a = q.a * (1 - v) - 1.08 * v;
-          q.y += v * (271 - q.y);
-        }
-        if (s.fase === "gioia") q.a = s.tick * 0.26;
-        let arm = c.createLinearGradient(0, -q.y - 16, 0, -q.y + 16);
-        arm.addColorStop(0, "#ffb96a");
-        arm.addColorStop(1, "#994720");
-        line(c, "#47202a", 33, 123, -266, q.x, -q.y);
-        line(c, arm, 27, 123, -267, q.x, -q.y);
-        for (let z = 0; z < 5; z++) line(c, "#e58d47", 1.2, 124, -276 + z * 4, q.x, -q.y - 8 + z * 4);
-        if (t < 45 || s.fase === "gioia") {
-          for (let j = 3; j >= 0; j--) {
-            c.globalAlpha = j ? 0.1 : 1;
-            fan(c, q.x, -q.y, q.a - j * 0.19, q.r, q.open);
-          }
-          for (let z = -2; z <= 2; z++) {
-            line(c, "#652e22", 10, q.x - 10, -q.y + z * 6, q.x + 7, -q.y + z * 5);
-            line(c, "#e2904d", 7, q.x - 10, -q.y + z * 6, q.x + 7, -q.y + z * 5);
-          }
-          if (k === 4) fan(c, 4, -262, 2.1 - 0.78 * Math.cos(t * 0.32), 151, 1.08);
-        } else fan(c, 131, -272, -1, 118, 0.95);
-      }
       if (k === 2) {
         for (let z of [-1, 1])
           line(c, "#ffca75", 7, -5, -268, 168, -307 + z * (9 + 6 * Math.cos(t * 0.56)));

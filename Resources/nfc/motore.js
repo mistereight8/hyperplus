@@ -86,6 +86,10 @@
       down: -100,
       link: -100,
       toccoD: 0, toccoT: -100, corsa: 0, scatto: 0, scattoD: 0,
+      scudo: -100,
+        tocP: -100,                                      // ultimi tocchi di pugno e calcio, per la presa
+        tocK: -200,
+        vuole: 0, scudoOk: 0,
       pose: 0,
       connesso: null,
       box: [0, 438]
@@ -107,6 +111,7 @@
     let s = {
       scelte: scelte.map((p, i) => ({ personaggio: p.personaggio, nome: String(p.nome || "P" + (i + 1)) })),
       seme: op.seme >>> 0,
+      partita: op.seme >>> 0,                        // non cambia mai: seme invece avanza a ogni scelta della CPU
       cpu: op.cpu === 1 || op.cpu === 2 ? op.cpu : null,
       difficolta: limite(op.difficolta | 0 || 2, 1, 3),
       modo: op.modo || "partita",
@@ -124,6 +129,7 @@
       effetti: [],
       suoni: [],
       danni: { p1: 0, p2: 0 },
+      spareggio: 0,
       risultato: null
     };
     if (
@@ -142,6 +148,14 @@
       s.proiettili = [];
       s.lancio = null;
       s.tempo = durata;
+      if (s.spareggio) {
+        // spareggio: poca vita, mezzo minuto e speciale gia' carica per tutti e due
+        s.tempo = 30 * 60;
+        s.giocatori.forEach((g) => {
+          g.vita = 300;
+          g.super = 100;
+        });
+      }
       s.gelo = 0;
       s.scossa = 0;
       s.fase = s.modo === "allenamento" ? "lotta" : "round";
@@ -156,12 +170,21 @@
       if (s.scossa) s.scossa--;
     }
     // I fronti di pressione restano in memoria anche durante la pausa d'impatto.
-    // P+K. I due fronti possono arrivare a distanza di due tick.
-    function preparaPresa(g, c) {
+    // P+K. Le dita non arrivano mai insieme: i due tocchi valgono come uno solo se stanno entro 5 tick, anche se il primo tasto e' gia' stato lasciato.
+    function insieme(g, c) {
       const bordo = c & ~g.ultimo;
-      if ((c & 48) !== 48 || !(bordo & 48) || (c & 68) || g.y || g.vy ||
+      if (bordo & 16) g.tocP = s.tick;
+      if (bordo & 32) g.tocK = s.tick;
+      return !!(bordo & 48) && !(c & 64) && Math.abs(g.tocP - g.tocK) <= 5;
+    }
+    // Chiesta un attimo troppo presto (sto ancora finendo un colpo o una parata) la presa aspetta 9 tick e parte appena si puo'.
+    function preparaPresa(g, c) {
+      if (insieme(g, c) && !(c & 4) && !g.y && !g.vy) g.vuole = 9;
+      else if (g.vuole) g.vuole--;
+      if (!g.vuole || g.y || g.vy ||
           g.stordito || g.rete || g.nodo || g.inv || g.tenta || g.difesa > 1 ||
-          (g.azione >= 0 && (g.azione > 1 || g.t > 2))) return false;
+          (g.azione >= 0 && (g.azione > 1 || g.t > 5))) return false;
+      g.vuole = 0;
       g.azione = -1;
       g.t = g.scade = g.difesa = g.guardia = 0;
       g.ultimo = c;
@@ -196,7 +219,7 @@
         }
         if (b.tenta) { libera(); return; }
         const verso=a.x<b.x?1:-1;
-        s.lancio={i,t:0,dir:a.inverso?-verso:verso,verso,x:a.x,dx:b.x-a.x,
+        s.lancio={i,t:0,tregua:9,dir:a.inverso?-verso:verso,verso,x:a.x,dx:b.x-a.x,
           alto:ruolo==="potenza"?350:ruolo==="mobile"?290:235};
         coppia.forEach(g=>{
           g.azione=-1;
@@ -212,11 +235,12 @@
     function proietta(c) {
       const p=s.lancio, a=s.giocatori[p.i], b=s.giocatori[1-p.i];
       const input=c[1-p.i];
-      const uscita=(input&48)===48 && (input & ~b.ultimo & 48) && !(input&64);
+      const uscita=insieme(b,input);
       a.ultimo=c[p.i];
       b.ultimo=input;
+      if (p.t<=9 && uscita) { libera(); return; }
+      if (p.t===9 && p.tregua) { p.tregua--; return; }   // un terzo di secondo per liberarsi: il tempo di accorgersene
       const t=++p.t;
-      if (t<=10 && uscita) { libera(); return; }
       const u=limite(t-10,0,24), d=p.dir;
       const partenza=p.verso*158;
       const arrivo=limite(p.x+d*475,210,1710);
@@ -257,6 +281,22 @@
         g.toccoT = s.tick;
       } else if (tasti) g.toccoD = 0;
       if (tasti & 8) g.down = s.tick;
+      // Parata perfetta: vale il primo tocco del tasto, non chi lo martella.
+      if (tasti & 128) {
+        g.scudoOk = s.tick - g.scudo > 22 ? 1 : 0;
+        g.scudo = s.tick;
+      }
+      // SPEC. e PUGNO non arrivano mai nello stesso istante: se il secondo tasto segue di poco, la speciale diventa super.
+      if (c & 64 && c & 48 && tasti & 112 && (g.azione === 2 || g.azione === 3) && g.t <= 4 && !g.y) {
+        g.azione = 4;
+        g.t = 0;
+        g.finestra = -1;
+        g.scade = 0;
+        g.preso = false;
+        s.scossa = 8;
+        s.suoni.push("super");
+        return;
+      }
       if (tasti & (g.verso === 1 ? 2 : 1) && s.tick - g.down < 19) g.link = s.tick;
       if (tasti & 112) {
         // Un comando SPEC a barra vuota non prenota il prossimo attacco.
@@ -268,7 +308,7 @@
           g.link = -100;
           g.down = -100;
         }
-        g.scade = 9;
+        g.scade = g.coda >= 2 ? 16 : 9;
       }
     }
     function avanza(g, altro) {
@@ -286,13 +326,20 @@
       if (g.rete > 0) g.rete--;
       if (g.difesa > 1) g.difesa--;
       else g.difesa = 0;
-      if (g.azione >= 0 && ++g.t >= mosse[g.id][g.azione].fine) {
+      // colpo in volo: la gamba resta tesa finche' non tocca lui o terra, come in ogni picchiaduro
+      const teso = g.pose === 2 && g.y > 0 && (g.azione === 0 || g.azione === 1) && g.finestra < 0 && g.t === mosse[g.id][g.azione].attive[0][1] - 1;
+      if (g.azione >= 0 && !teso && ++g.t >= mosse[g.id][g.azione].fine) {
         g.connesso = null;
         g.azione = -1;
         g.t = 0;
         g.preso = false;
       }
-      if (g.tenta) { g.piega=2; g.andatura=g.scatto=g.corsa=0; return; }
+      if (g.tenta) {
+        // un passo lungo in avanti: la presa va a cercare l'altro, non serve stargli addosso
+        const manca = Math.abs(altro.x - g.x) - 240;
+        if (manca > 0 && manca < 190 && !altro.y) g.x = limite(g.x + g.verso * Math.min(32, manca), 210, 1710);
+        g.piega=2; g.andatura=g.scatto=g.corsa=0; return;
+      }
       if (g.stordito > 0) {
         g.stordito--;
         g.scatto = g.corsa = 0;
@@ -319,7 +366,7 @@
           g.scade = 0;
         if (
           g.scade &&
-          (g.azione < 0 || concatena) &&
+          (g.azione < 0 || concatena || (g.coda === 4 && g.azione < 2 && g.t <= 5 && !g.y)) &&
           g.difesa < 2 &&
           (!g.scatto || (g.scattoD === g.verso ? g.scatto < 11 : g.scatto < 2)) &&
           (!g.y || g.coda < 2) &&
@@ -330,7 +377,7 @@
           g.connesso = null;
           g.azione = g.coda;
           g.quotaColpo = 0;
-          g.t = 0;
+          g.t = g.pose === 2 ? (g.azione ? 4 : 2) : 0;   // in volo il colpo parte prima
           g.finestra = -1;
           g.preso = false;
           g.scade = 0;
@@ -387,13 +434,18 @@
       }
       N.passoStile(g, altro);
       if (g.scade) g.scade--;
-      if (g.y && !g.stordito) g.vx = ((c & 2 ? 1 : 0) - (c & 1 ? 1 : 0)) * 8;
+      if (g.y && !g.stordito) {
+        const lato = (c & 2 ? 1 : 0) - (c & 1 ? 1 : 0);
+        g.vx = lato * 8;
+        if (g.azione >= 0 && g.azione < 2 && g.pose === 2 && lato !== -g.verso) g.vx = g.verso * (lato ? 11 : 6);
+      }
       if (g.y || g.vy) {
         g.y += g.vy;
         g.vy -= 2;
         if (g.y <= 0) {
           g.y = g.vy = 0;
           g.atterra = 6;
+          if (g.pose === 2 && g.azione >= 0 && g.azione < 2) g.t = Math.max(g.t, mosse[g.id][g.azione].fine - 9);
           effetto("polvere", g.x, 0, 1, 19);
           s.suoni.push("terra");
         }
@@ -477,7 +529,7 @@
             if (
               m.geometria
                 ? N.tocca(g, b, j)
-                : d >= -55 &&
+                : d >= (g.pose === 2 ? -140 : -55) &&
                   d <= m.r &&
                   (k > 1 ? Math.abs(b.y - g.y) < 260 : g.y + m.alt >= b.box[0] && g.y + m.alt <= b.box[1])
             ) {
@@ -523,7 +575,11 @@
         const raffica = tiro && m.attive.length > 1;
         const calo = tiro ? Math.min(30, Math.max(0, h.volo - 12) * 2) : 0;
         const base = Math.floor((m.danno * (100 - calo)) / 100);
-        const danno = Math.min(
+        const perfetta = h.parato && b.scudoOk && s.tick - b.scudo <= 8 &&
+          (s.cpu !== 2 - h.i || (s.difficolta === 3 && s.seme % 4 === 0));
+        // Colpo d'incontro: chi viene preso mentre sta caricando resta stordito piu' a lungo. Il danno non cambia.
+        const contro = !h.parato && h.k < 2 && b.azione >= 0 && b.t < mosse[b.id][b.azione].attive[0][0];
+        const danno = perfetta ? 0 : Math.min(
           b.vita,
           h.parato
             ? h.k >= 2
@@ -533,13 +589,24 @@
         );
         b.vita -= danno;
         s.danni[h.i ? "p2" : "p1"] += danno;
-        if (h.parato) {
+        if (perfetta) {
+          b.difesa = 1;
+          b.super = Math.floor((Math.min(7, Math.floor((b.super * 7 + 50) / 100) + 1) * 100) / 7);
+          if (!h.volo && a.azione >= 0 && !a.y) {
+            a.azione = -1;
+            a.t = 0;
+            a.preso = false;
+            a.connesso = null;
+            a.stordito = Math.max(a.stordito, 20);
+          }
+          s.suoni.push("perfetta");
+        } else if (h.parato) {
           b.difesa = raffica ? 4 : 9;
           s.suoni.push("parata");
         } else {
           b.serie++;
           b.respiro = 24 + m.stop;
-          b.stordito = m.stop;
+          b.stordito = m.stop + (contro ? 7 : 0);
           b.colpito = 11;
           b.connesso = null;
           b.azione = -1;
@@ -560,6 +627,7 @@
           a.combo++;
           a.catena = 40;
           s.suoni.push(h.k === 4 ? "botto" : "colpo");
+          if (contro) s.suoni.push("contro");
         }
         if (!h.parato && b.serie >= 6) {
           b.inv = 24;
@@ -573,14 +641,14 @@
         // Sette tacche esatte. Soltanto un normale a segno, mai una parata.
         if (h.k < 2 && !h.parato && danno > 0)
           a.super = Math.floor((Math.min(7, Math.floor((a.super * 7 + 50) / 100) + 1) * 100) / 7);
-        s.gelo = Math.max(s.gelo, h.parato ? 3 : h.k === 4 ? 9 : 5);
+        s.gelo = Math.max(s.gelo, perfetta ? 10 : h.parato ? 3 : h.k === 4 ? 9 : contro ? 9 : 5);
         s.scossa = Math.max(s.scossa, h.parato ? 2 : h.k === 4 ? 16 : 8);
         effetto(
-          h.parato ? "blocco" : "colpo",
+          perfetta ? "perfetta" : h.parato ? "blocco" : contro ? "contro" : "colpo",
           b.x - h.dir * 105,
           h.quota || (m.alt ? a.y + m.alt : a.quotaColpo || b.y + 225),
           h.dir,
-          16
+          perfetta ? 26 : 16
         );
       });
     }
@@ -662,10 +730,14 @@
         if (--s.attesa === 0) {
           const a = s.punti[0],
             b = s.punti[1];
-          if (s.modo === "bonus-plotter" || a === 2 || b === 2 || s.round.length === 3) {
+          if (s.modo !== "bonus-plotter" && a === b && s.round.length === 3) {
+            s.spareggio = 1;
+            nuovoRound();
+          } else if (s.modo === "bonus-plotter" || a === 2 || b === 2 || s.round.length >= 3) {
             s.fase = "fine";
             s.risultato = {
-              vincitore: a === b ? 0 : a > b ? 1 : 2,
+              // pari anche allo spareggio: decide chi ha fatto piu' danni in tutto l'incontro
+              vincitore: a !== b ? (a > b ? 1 : 2) : !s.spareggio || s.danni.p1 === s.danni.p2 ? 0 : s.danni.p1 > s.danni.p2 ? 1 : 2,
               round: s.round.map((r, i) => ({
                 round: i + 1,
                 vincitore: r.vincitore,
@@ -688,7 +760,10 @@
       }
       s.giocatori.forEach((g, i) => {
         if (g.tenta) g.ultimo=c[i];
-        else if (s.gelo || !preparaPresa(g,c[i])) leggi(g,c[i]);
+        else if (s.gelo || !preparaPresa(g,c[i])) {
+          leggi(g,c[i]);
+          if (g.vuole && g.coda < 2) g.scade = 0;        // sta aspettando la presa: niente pugno al suo posto
+        }
       });
       if (s.gelo) {
         s.gelo--;
@@ -706,6 +781,7 @@
           if (!g.vita || (!g.stordito && g.vita < 1000)) g.vita = 1000;
         });
       } else if (--s.tempo === 0 || s.giocatori.some((g) => !g.vita)) esito();
+      else if (s.tempo <= 600 && s.tempo % 60 === 0) s.suoni.push("tic");
     }
     return {
       carica: (d) => {

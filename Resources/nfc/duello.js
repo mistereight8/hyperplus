@@ -179,12 +179,12 @@
       c.fillStyle = "#110d22ea";
       c.fillRect(960 - w / 2, y - 43, w, 76);
       c.fillStyle = col;
-      c.font = "italic 900 42px Arial";
+      c.font = "italic 900 42px NFC,Arial";
       c.textAlign = "center";
       c.fillText(txt, 960, y + 9, w - 36);
     }
     if (s.fase === "chiudi")
-      label(320, "P" + (s.win + 1) + "   •   PREMI SPECIALE   " + Math.ceil(s.attesa / 60), 810, "#ffda63");
+      if (!N.regia) label(320, "P" + (s.win + 1) + "   •   PREMI SPECIALE   " + Math.ceil(s.attesa / 60), 810, "#ffda63");
     if (s.fase === "gioia") {
       c.save();
       if (N.regia) N.regia.inquadra(c);

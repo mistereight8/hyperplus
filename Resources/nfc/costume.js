@@ -2,9 +2,13 @@
   // Il costume segue le stesse articolazioni delle gambe.
   function vesti(sprite, menu) {
     const a = document.createElement("canvas");
-    a.width = 256;
-    a.height = 320;
+    const den = Math.max(1, sprite.width / 256);
+    a.width = 256 * den;
+    a.height = 320 * den;
+    a.lw = 256;
+    a.lh = 320;
     const c = a.getContext("2d");
+    c.scale(den, den);
     c.drawImage(sprite, 0, 0, 256, 320);
     const gambe = menu
       ? [

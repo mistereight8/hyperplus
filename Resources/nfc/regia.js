@@ -73,7 +73,7 @@
     "tv4":["865e5c","64444a",0.44],
     "tv5":["693e27","654649",0.32]
   };
-  const lucidi = ["00-palestra", "c2", "c13", "c15", "c19", "c24", "c25", "c29", "c30", "c37", "c40", "c43", "c46", "03-tempesta"];
+  const lucidi = ["00-palestra", "c2", "c13", "c15", "c19", "c24", "c25", "c29", "c30", "c37", "c40", "c43", "c46", "03-tempesta", "c6", "c10", "c23", "c32", "tv1", "tv3"];
   let M = null,
     tela = null;
 
@@ -127,7 +127,7 @@
   // ------------------------------------------------------------------ memoria visiva
   function nuova(s) {
     return {
-      seme: s.seme, tick: s.tick, fase: s.fase, inizio: s.tick, round: s.round.length,
+      partita: s.partita, tick: s.tick, fase: s.fase, inizio: s.tick, round: s.round.length,
       cam: { x: 960, y: 540, z: 1, urto: 0 },
       g: s.giocatori.map((g) => ({ x: g.x, y: g.y, vy: 0, off: 0, vita: g.vita, prima: g.vita, ultima: 0, ferma: 0, combo: 0, scatto: 0, quando: -99, scia: [], colpito: 0, speciale: null, piatto: 0 })),
       effetti: {}, polvere: [], eventi: [], onde: [], steso: ["", ""]
@@ -138,7 +138,7 @@
     if (M.polvere.length > 14) M.polvere.shift();
   }
   function aggiorna(s) {
-    if (!M || M.seme !== s.seme || s.tick < M.tick || s.tick - M.tick > 120 || M.round > s.round.length) M = nuova(s);
+    if (!M || M.partita !== s.partita || s.tick < M.tick || s.tick - M.tick > 120 || M.round > s.round.length) M = nuova(s);
     if (M.fase !== s.fase) {
       if (s.fase === "round") {
         const cam = M.cam;
@@ -260,8 +260,8 @@
         forza = s.scossa >= 11 || s.gelo >= 8 ? 2 : s.giocatori[1 - c1].azione === 1 ? 1 : 0;
       M.effetti[k2] = { off: e.tipo === "polvere" ? 0 : M.g[c1].off, forza, visto: s.tick };
       if (e.tipo !== "polvere")
-        M.onde.push({ x: e.x + M.g[c1].off, y: N.terra - e.y, nato: s.tick, forza: e.tipo === "colpo" ? [0.2, 0.42, 1][forza] : 0.16, col: e.tipo === "colpo" ? "#ffb45a" : "#7ab8ff" });
-      if (e.tipo === "colpo") cam.urto = Math.max(cam.urto, [0.014, 0.026, 0.06][forza]);
+        M.onde.push({ x: e.x + M.g[c1].off, y: N.terra - e.y, nato: s.tick, forza: e.tipo === "perfetta" ? 0.8 : e.tipo === "contro" ? 0.7 : e.tipo === "colpo" ? [0.2, 0.42, 1][forza] : 0.16, col: e.tipo === "colpo" ? "#ffb45a" : e.tipo === "contro" ? "#ff5a3a" : "#7ab8ff" });
+      if (e.tipo !== "polvere" && e.tipo !== "blocco") cam.urto = Math.max(cam.urto, e.tipo === "colpo" ? [0.014, 0.026, 0.06][forza] : 0.045);
     });
     Object.keys(M.effetti).forEach((q) => {
       if (s.tick - M.effetti[q].visto > 30) delete M.effetti[q];
@@ -467,7 +467,7 @@
       c.beginPath();
       c.rect(-300, N.terra + 2, 2600, 200);
       c.clip();
-      c.globalAlpha = 0.13;
+      c.globalAlpha = N.bagnate && N.bagnate[s.scena] ? 0.22 : 0.13;
       c.setTransform(1, 0, 0, -1, 0, 2 * riga);
       c.drawImage(tela, px, py, pw, ph, px, py, pw, ph);
       c.restore();
@@ -537,6 +537,35 @@
           const v = j % 2 ? 1 : -1;
           macchia(c, "226,202,170", v * (30 + q * (70 + 150 * caso(j + seme))), -10 - q * (14 + 34 * caso(j * 3 + seme)), 60 + 110 * q, 40 + 70 * q, 0.36 * (1 - u));
         }
+      } else if (e.tipo === "perfetta") {
+        // scudo di luce a esagono che si spalanca, raggi netti e scritta
+        const v = e.verso || 1;
+        c.globalCompositeOperation = "lighter";
+        macchia(c, "150,235,255", 0, 0, 520 + 260 * q, 520 + 260 * q, 1.1 * (1 - u) * (1 - u));
+        for (let j = 0; j < 3; j++) {
+          const r = 70 + 62 * j + 170 * q;
+          c.globalAlpha = Math.pow(1 - u, 1.4) * (1 - j * 0.22);
+          c.strokeStyle = j ? "#58d6ff" : "#ffffff";
+          c.lineWidth = (17 - 5 * j) * (1 - u) + 1;
+          c.beginPath();
+          for (let i = 0; i < 6; i++) c.lineTo(r * 0.62 * Math.cos((i * PI) / 3 + PI / 6), r * Math.sin((i * PI) / 3 + PI / 6));
+          c.closePath();
+          c.stroke();
+        }
+        c.fillStyle = "#e9fdff";
+        for (let j = 0; j < 12; j++) {
+          const a = (j * PI) / 6 + 0.26, r0 = 90 + 330 * q, r1 = r0 + 170 * (1 - u) * (0.6 + 0.6 * caso(j + seme));
+          c.globalAlpha = 1 - u;
+          c.beginPath();
+          c.moveTo(r0 * Math.cos(a - 0.03), r0 * Math.sin(a - 0.03));
+          c.lineTo(r1 * Math.cos(a), r1 * Math.sin(a));
+          c.lineTo(r0 * Math.cos(a + 0.03), r0 * Math.sin(a + 0.03));
+          c.fill();
+        }
+        c.globalCompositeOperation = "source-over";
+        scintille(c, seme, 14, u, -v, 1, ["#ffffff", "#8feaff", "#ffe98a"]);
+        const k = 1 + 0.7 * Math.pow(1 - clamp(u * 5), 2);
+        testo(c, "PARATA PERFETTA!", -v * 60, -250 - 26 * q, 54 * k, "#baf6ff", "center", 760, clamp((1 - u) * 3));
       } else if (e.tipo === "blocco") {
         c.globalCompositeOperation = "lighter";
         macchia(c, "70,190,255", 0, 0, 260 + 90 * q, 260 + 90 * q, 0.75 * (1 - u));
@@ -579,6 +608,22 @@
           c.restore();
         }
         scintille(c, seme, 9 + 7 * f, u, e.verso || 1, f, ["#fff7d6", "#ffc34d", "#ff7a2a"]);
+        if (e.tipo === "contro") {
+          // colpo d'incontro: lama rossa di traverso e scritta
+          c.save();
+          c.rotate(-0.32 * (e.verso || 1));
+          c.globalAlpha = Math.pow(1 - u, 1.6);
+          c.fillStyle = "#ff3d2a";
+          c.beginPath();
+          c.ellipse(0, 0, 420 * q + 60, 26 * (1 - u), 0, 0, 7);
+          c.fill();
+          c.fillStyle = "#fff";
+          c.beginPath();
+          c.ellipse(0, 0, 360 * q + 40, 10 * (1 - u), 0, 0, 7);
+          c.fill();
+          c.restore();
+          testo(c, "CONTRO!", 0, -230 - 30 * q, 60 * (1 + 0.8 * Math.pow(1 - clamp(u * 5), 2)), "#ff8a5a", "center", 600, clamp((1 - u) * 3));
+        }
       }
       c.restore();
     });
@@ -623,7 +668,7 @@
   };
 
   // ------------------------------------------------------------------ scritte e barre
-  const CARATTERE = '"Arial Black","Impact",Arial,sans-serif';
+  const CARATTERE = 'NFC,"Arial Black","Impact",Arial,sans-serif';
   function testo(c, str, x, y, size, colore, align, max, alfa) {
     c.save();
     if (alfa !== undefined) c.globalAlpha = alfa;
@@ -643,6 +688,7 @@
   // Annuncio grande: entra di colpo, resta, esce. t in tick dall'inizio, durata totale.
   function annuncio(c, str, t, durata, size, c1, c2, y) {
     if (t < 0 || t > durata) return;
+    str = str.split("").join("\u200a");              // un filo d'aria: col bordo doppio le lettere non devono toccarsi
     const e = clamp(t / 7),
       esce = clamp((t - durata + 8) / 8),
       k = 1 + 1.5 * Math.pow(1 - e, 2) + 0.03 * Math.sin(clamp((t - 7) / 9) * PI) + 0.5 * esce * esce,
@@ -675,16 +721,18 @@
     c.scale(k, k);
     c.transform(1, 0, -0.16, 1, 0, 0);
     c.globalAlpha = a;
-    c.font = "900 " + size + "px " + CARATTERE;
+    c.font = "900 " + size * 1.12 + "px " + CARATTERE;
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.lineJoin = "round";
-    c.lineWidth = size * 0.2;
+    c.lineWidth = size * 0.17;
     c.strokeStyle = "#0d0a18";
     c.strokeText(str, 0, size * 0.05, 1640);
-    c.lineWidth = size * 0.07;
-    c.strokeStyle = "#ffffff";
-    c.strokeText(str, 0, 0, 1640);
+    if (size > 120) {
+      c.lineWidth = size * 0.035;
+      c.strokeStyle = "#ffffff";
+      c.strokeText(str, 0, 0, 1640);
+    }
     const g = c.createLinearGradient(0, -size * 0.5, 0, size * 0.5);
     g.addColorStop(0, "#fffbe0");
     g.addColorStop(0.48, c1);
@@ -865,6 +913,17 @@
         d = N.dati[g.id],
         lato = i ? "right" : "left";
       barre(c, s, i);
+      // speciale chiesta a barra vuota: la barra trema e dice quanto manca (solo per chi ha premuto)
+      const vuota = N.vuota && N.vuota.g === i ? performance.now() - N.vuota.t : 1e9;
+      if (vuota < 1100 && g.super < 100 && s.fase === "lotta") {
+        const manca = 7 - Math.round((g.super * 7) / 100), a = clamp((1100 - vuota) / 300);
+        c.save();
+        c.globalAlpha = 0.75 * a * (0.6 + 0.4 * Math.sin(vuota * 0.03));
+        c.fillStyle = "#ff3b2a";
+        c.fillRect((i ? 1920 - 574 : 52) + (vuota < 260 ? 9 * Math.sin(vuota * 0.09) : 0), 984, 522, 38);
+        c.restore();
+        testo(c, manca > 1 ? "ANCORA " + manca + " COLPI" : "ANCORA UN COLPO", i ? 1590 : 330, 1005, 32, "#fff", "center", 480, a);
+      }
       if (g.combo > 1) {
         const k = 1 + 0.8 * Math.pow(1 - clamp((s.tick - m.quando) / 8), 2);
         c.save();
@@ -901,10 +960,40 @@
       ult = s.round[s.round.length - 1];
     if (s.fase === "round") {
       const t = 85 - s.attesa;
-      annuncio(c, s.punti[0] === 1 && s.punti[1] === 1 ? "ROUND FINALE" : "ROUND " + (s.round.length + 1), t, 50, 176, "#ffe9b8", "#ffb93c");
+      annuncio(c, s.spareggio ? "SPAREGGIO!" : s.punti[0] === 1 && s.punti[1] === 1 ? "ROUND FINALE" : "ROUND " + (s.round.length + 1), t, 50, 176, s.spareggio ? "#ffd0c0" : "#ffe9b8", s.spareggio ? "#ff4a26" : "#ffb93c");
+      if (s.spareggio) annuncio(c, "PARI FIN DESSO: CHI VINCE QUESTO, VINCE TUTO", t - 6, 44, 50, "#fff", "#ffb93c", 170);
       annuncio(c, "COMBATTI!", t - 52, 60, 190, "#ffd23c", "#ff6a2a");
     }
     if (s.fase === "lotta" && s.tempo > 99 * 60 - 18 && s.modo !== "allenamento") annuncio(c, "COMBATTI!", 33 + (99 * 60 - s.tempo), 51, 190, "#ffd23c", "#ff6a2a");
+    // ultimi dieci secondi: numeri enormi dietro ai pugni e bordo rosso che pulsa
+    if (s.fase === "lotta" && s.modo !== "allenamento" && s.tempo <= 600 && s.tempo > 0) {
+      const sec = Math.ceil(s.tempo / 60), u = 1 - (s.tempo - (sec - 1) * 60) / 60, k = 1 + 0.9 * Math.pow(1 - clamp(u * 4), 3), rosso = clamp((11 - sec) / 8);
+      c.save();
+      const g = c.createRadialGradient(960, 540, 560, 960, 540, 1130);
+      g.addColorStop(0, "rgba(255,30,10,0)");
+      g.addColorStop(1, "rgba(255,30,10,.7)");
+      c.globalAlpha = (0.16 + 0.5 * rosso) * (1 - 0.7 * u);
+      c.fillStyle = g;
+      c.fillRect(0, 0, 1920, 1080);
+      c.restore();
+      testo(c, String(sec), 960, 330, (210 + 90 * rosso) * k, sec > 5 ? "#fff3cf" : sec > 3 ? "#ffb93c" : "#ff4a2e", "center", 900, (sec > 3 ? 0.72 : 0.92) * clamp((1 - u) * 2.4));
+    }
+    // colpo di grazia: l'avversario barcolla, tre secondi per finirlo con la super
+    if (s.fase === "chiudi") {
+      const t = 170 - s.attesa, sec = Math.ceil(s.attesa / 60), u = 1 - (s.attesa - (sec - 1) * 60) / 60, e = uscita(t / 9), q = 0.5 + 0.5 * Math.sin(t * 0.32);
+      c.save();
+      c.globalAlpha = 0.5 * clamp(t / 12);
+      const g = c.createRadialGradient(960, 560, 260, 960, 560, 1150);
+      g.addColorStop(0, "rgba(60,0,10,0)");
+      g.addColorStop(1, "rgba(60,0,10,1)");
+      c.fillStyle = g;
+      c.fillRect(0, 0, 1920, 1080);
+      c.restore();
+      const mossa = t < 40 ? (40 - t) * 0.22 * Math.sin(t * 2.3) : 0;
+      testo(c, "DAGHE EL COLPO DE GRASSIA!", 960 + mossa, 296, 118 + 90 * (1 - e), q > 0.5 ? "#ffef9a" : "#ff5a34", "center", 1640, clamp(t / 6));
+      testo(c, "PREMI SPECIALE", 960, 394, 48, "#fff", "center", 900, clamp((t - 14) / 8) * (0.6 + 0.4 * q));
+      testo(c, String(sec), 960, 520, 130 * (1 + 0.6 * Math.pow(1 - clamp(u * 4), 3)), "#ffd23c", "center", 400, 0.9 * clamp((1 - u) * 2.5));
+    }
     if (s.fase === "esito" && ult) {
       const ko = ult.ko;
       if (eta < 5 && ko) {
@@ -916,6 +1005,7 @@
       }
       annuncio(c, ko ? "K.O.!" : "TEMPO!", eta, 46, 230, "#ffe05a", "#ff4a26");
       const perfetto = ult.vincitore && s.giocatori[ult.vincitore - 1].vita === 1000;
+      if (!ult.vincitore) annuncio(c, s.round.length >= 3 && s.punti[0] === s.punti[1] && !s.spareggio ? "PARI! SI VA ALLO SPAREGGIO" : "PARI!", eta - 48, 66, 92, "#eafff9", "#38d6c4", 236);
       if (perfetto) annuncio(c, "PERFETTO!", eta - 48, 60, 96, "#eafff9", "#38d6c4", 236);
       else if (ult.vincitore && eta > 50) testo(c, N.dati[s.giocatori[ult.vincitore - 1].id].nome.toUpperCase() + " VINCE IL ROUND", 960, 262, 62, "#ffe9a8", "center", 1500, clamp((eta - 50) / 8));
     }
@@ -936,7 +1026,7 @@
         c.save();
         c.translate(0, 40);
         N.spettacolo.palco(c, g.id, px, eta, -1, u);
-        N.spettacolo.balla(c, s, v - 1, px, eta, 1.16);
+        N.spettacolo.balla(c, s, v - 1, px, eta, N.spettacolo.scala(g.id));
         N.spettacolo.palco(c, g.id, px, eta, 1, u);
         c.restore();
       }
@@ -998,7 +1088,7 @@
       c.save();
       c.globalAlpha = a * 0.92;
       let w = 0;
-      c.font = "bold 25px Arial,sans-serif";
+      c.font = "900 25px NFC,Arial,sans-serif";
       const voci = N.comandi.map(([t, v]) => [t, v, c.measureText(t).width + 26, c.measureText(v).width]);
       voci.forEach((q) => (w += q[2] + q[3] + 40));
       let x = 960 - w / 2 + 15;
@@ -1052,6 +1142,16 @@
       sup: chi ? clamp(chi.t / 5) * clamp((40 - chi.t) / 8) * M.eventi.reduce((a, q) => (q.nato >= s.tick - chi.t - 45 ? Math.min(a, clamp(1 - (s.tick - q.nato) / 4)) : a), 1) : 0,
       onde: M.onde.map((q) => ({ x: tx + v.z * q.x, y: ty + v.z * q.y, eta: s.tick - q.nato, forza: q.forza, col: q.col }))
     };
+    // a scena finale aperta l'arena e' tutta coperta: non la si disegna piu'
+    if (s.fase === "fine" && s.risultato && s.risultato.vincitore && N.spettacolo && M.finale && performance.now() - M.finale > 320) {
+      R.scena.sup = 0;
+      R.scena.onde = [];
+      c.restore();
+      if (R.dettaglio > 0 && !(N.schermo && N.schermo.attivo)) vignetta(c, z, ox, oy);
+      scritte(c, s);
+      c.restore();
+      return;
+    }
     N.fondale(c, s, N.immagini);
     if (R.misura) R.misura("fondale", c);
 
@@ -1134,6 +1234,7 @@
       const l = s.lancio;
       testo(c, l.t <= 10 ? "LIBERATI!  PUGNO + CALCIO" : l.dir === l.verso ? "LANCIO!" : "ROVESCIATA!", 960, 232, 52, l.t <= 10 ? "#7af5ff" : "#ffdc77", "center", 900);
     }
+    if (N.pubblico) N.pubblico.voci(c, s);
     scritte(c, s);
     c.restore();
   };

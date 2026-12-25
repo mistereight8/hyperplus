@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Nutria Fight Club – prova</title>
+<meta name="claude:search" content="Picchiaduro arcade in stile anni Novanta con nutrie umanoidi a Treviso. Si gioca da soli contro la CPU: si scelgono personaggio, avversario e livello, poi si combatte in due round. Comandi a schermo per il telefono e tastiera per il computer. Street fighter style fighting game.">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; touch-action: none;
+    font-family: Arial, Helvetica, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  #palco { position: fixed; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; background: #000; }
+  #palco canvas { display: block; width: 100%; height: 100%; }
+  #msg { position: absolute; left: 0; right: 0; top: 10px; text-align: center; color: #fff; font-size: 14px; z-index: 12; text-shadow: 0 1px 3px #000, 0 0 8px #000; pointer-events: none; }
+  #msg b { color: #ffb347; }
+  #intro { display: none !important; }
+  #sigla { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 11; background: #000; object-fit: contain; display: none; }
+  #menu { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 20; background: #0f0e1c url(copertina.jpg) center/cover; display: flex; align-items: flex-end; justify-content: center; }
+  #menu div { width: 100%; padding: 60px 16px 16px; text-align: center; background: linear-gradient(rgba(15,14,28,0), rgba(15,14,28,.95) 60%); color: #fff4d8; font-size: 14px; }
+  button { font: italic 900 18px Arial, Helvetica, sans-serif; border: 0; padding: 14px 22px; margin: 5px; color: #191020; background: #ffce42; cursor: pointer; }
+  button.due { background: #ff9167; }
+  button:disabled { opacity: .45; }
+  button:focus-visible { outline: 3px solid #6affef; }
+  #menu p { margin: 8px 0 0; }
+  #tocco { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 9; pointer-events: none; display: none; }
+  #croce, #tocco i { position: absolute; pointer-events: auto; touch-action: none; background: rgba(15,14,28,.42); border: 2px solid rgba(255,244,216,.5); border-radius: 50%; }
+  #croce { left: 12px; bottom: 16px; width: 142px; height: 142px; }
+  #croce svg { width: 100%; height: 100%; }
+  #tocco i { width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; color: #fff; font: italic 900 11px Arial, Helvetica, sans-serif; text-shadow: 0 1px 2px #000; }
+  #tocco i.giu, #croce.giu { background: rgba(255,206,66,.55); }
+  /* speciali: il bordo si riempie colpo dopo colpo, a carica piena si accendono */
+  #tocco i.spec { width: 62px; height: 62px; border-color: rgba(255,244,216,.22); color: rgba(255,255,255,.62); }
+  #tocco i.super { width: 72px; height: 72px; font-size: 13px; }
+  #tocco i.spec svg { position: absolute; left: -4px; top: -4px; width: calc(100% + 8px); height: calc(100% + 8px); pointer-events: none; transform: rotate(-90deg); }
+  #tocco i.spec circle { fill: none; stroke: #6affef; stroke-width: 7; stroke-dasharray: 0 400; transition: stroke-dasharray .2s; }
+  #tocco i.pronta { color: #1a1028; text-shadow: none; background: #ffce42; border-color: #fff4d8; animation: batte .5s infinite alternate; }
+  #tocco i.super.pronta { background: #ff6a3c; color: #fff; text-shadow: 0 1px 2px #000; }
+  #tocco i.pronta circle { stroke: #fff; }
+  @keyframes batte { from { box-shadow: 0 0 0 0 rgba(255,206,66,.75); } to { box-shadow: 0 0 0 12px rgba(255,206,66,0); } }
+  #tocco i.no { animation: scuoti .3s; border-color: #ff4a2e; }
+  @keyframes scuoti { 25% { transform: translateX(-5px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }
+  #manca { position: absolute; right: 18px; bottom: 268px; padding: 5px 12px; color: #fff; background: #c22c1c; font: italic 900 14px Arial, Helvetica, sans-serif; opacity: 0; transition: opacity .2s; }
+  #fine { position: absolute; left: 0; right: 0; bottom: 14px; z-index: 13; text-align: center; display: none; }
+  #carico { position: absolute; left: 0; right: 0; top: 45%; z-index: 8; text-align: center; color: #ffce42; font: italic 900 24px Arial, Helvetica, sans-serif; display: none; }
+  #pausa { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 14; display: none; align-items: center; justify-content: center; background: rgba(8,5,20,.78); color: #fff4d8; font-style: italic; }
+  #pausa > div { max-height: 96%; overflow: auto; padding: 18px 46px 20px; background: linear-gradient(160deg, #2a1f4a, #120d26 70%); border: 3px solid #ffce42; transform: skewX(-5deg); box-shadow: 0 14px 60px rgba(0,0,0,.6); }
+  #pausa > div > * { transform: skewX(5deg); }
+  #pausa h1 { margin: 0; font: italic 900 46px "Arial Black", Impact, Arial, sans-serif; color: #ffce42; letter-spacing: 2px; text-shadow: 3px 4px 0 #a83215; }
+  #pausa h2 { margin: 0 0 8px; font: italic 900 20px Arial, Helvetica, sans-serif; color: #6affef; text-transform: uppercase; }
+  #pausa table { border-spacing: 0 5px; font-size: 16px; font-weight: 700; } #pausa td:first-child { padding-right: 26px; white-space: nowrap; }
+  #pausa kbd { display: inline-block; min-width: 20px; padding: 2px 8px; margin-right: 2px; text-align: center; font: 800 14px Arial, Helvetica, sans-serif; color: #15102a; background: #fff4d8; border-bottom: 3px solid #b9a67c; border-radius: 4px; }
+  #pausa p { margin: 8px 0 0; font-size: 14px; color: #cfc6ea; } #pausa p b { color: #ffce42; }
+  #ferma { position: absolute; left: 50%; top: 17%; width: 40px; height: 30px; margin-left: -20px; z-index: 10; display: none; padding: 0; background: rgba(15,14,28,.5); color: #fff4d8; font-size: 14px; border: 1px solid rgba(255,244,216,.5); }
+</style>
+</head>
+<body>
+<div id="palco">
+  <canvas id="c"></canvas><canvas id="intro"></canvas>
+  <div id="carico">Carico le nutrie…</div>
+  <video id="sigla" playsinline preload="none"></video>
+  <div id="tocco">
+    <div id="croce"><svg viewBox="0 0 100 100" fill="#fff4d8"><path d="M50 8l11 16H39zM50 92L39 76h22zM8 50l16-11v22zM92 50L76 61V39z"/></svg></div>
+    <i data-k="KeyJ" style="right:84px;bottom:14px">PUGNO</i><i data-k="KeyK" style="right:12px;bottom:46px">CALCIO</i>
+    <i data-k="KeyJ KeyK" style="right:158px;bottom:8px">PRESA</i><i data-k="Space" style="right:128px;bottom:84px">PARATA</i><i data-k="KeyL" class="spec" style="right:52px;bottom:116px">SPEC. 1</i>
+    <i data-k="KeyO" class="spec" style="right:120px;bottom:156px">SPEC. 2</i><i data-k="KeyU" class="spec super" style="right:30px;bottom:188px">SUPER</i>
+  </div>
+  <button id="ferma" aria-label="Pausa">II</button>
+  <div id="msg"></div>
+  <div id="pausa"></div>
+  <div id="fine"><button id="ancora">Gioca ancora</button><button id="esci" class="due">Menu</button></div>
+  <div id="menu"><div><button id="scuola" disabled>Scuola di rissa</button><button id="cpu" disabled>Gioca contro la CPU</button><button id="torneo" disabled>Torneo</button><button id="plotter" class="due" disabled>Livello bonus: Plotterone</button><p id="nota">Carico le nutrie… 0%</p></div></div>
+</div>
+<script src="hyper-intro.js"></script>
+<script src="suono.js"></script>
+<script src="hyper-scelta.js"></script>
+<script src="hyper-torneo.js"></script>
+<script src="hyper-scuola.js"></script>
+<script src="tocco.js"></script>
+</body>
+</html>

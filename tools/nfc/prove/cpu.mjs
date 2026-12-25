@@ -1,0 +1,4 @@
+import pw from '/opt/npm-tools/node_modules/playwright/index.js';
+const b=await pw.chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--allow-file-access-from-files']});
+const p=await b.newPage(); p.on('pageerror',e=>console.log('ERR',e.message)); await p.goto('file:///tmp/nfcm/prova-sincronia.html'); await p.waitForFunction(()=>window.NFC&&NFC.caricato,null,{timeout:90000});
+console.log(await p.evaluate(()=>{const cv=document.createElement('canvas');cv.width=480;cv.height=270;const g=NFC.crea({seme:41,modo:'partita',scena:'c1',cpu:2,difficolta:2,p1:{personaggio:'nfc46',nome:'A'},p2:{personaggio:'nfc22',nome:'B'}});const semi=new Set(),folle=new Set();for(let i=0;i<900;i++){g.passo(i%40<4?16:2,0);const s=g.stato();semi.add(s.seme);if(i%3===0){NFC.disegna(cv,s);folle.add(NFC.pubblico.stato().l.join());}}return ['semi diversi',semi.size,'pubblici diversi',folle.size];}));await b.close();
