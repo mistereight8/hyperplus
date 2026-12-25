@@ -918,7 +918,7 @@
     const chi = s.fase === "lotta" && s.giocatori.find((g) => g.azione === 4 && g.t < 40);
     R.scena = {
       z, ox, oy, sx: chi ? tx + v.z * chi.x : 960, sy: ty + v.z * 640, scossa: s.scossa ? Math.min(3.2, s.scossa * 0.24) : 0,
-      sup: chi ? clamp(chi.t / 5) * clamp((40 - chi.t) / 8) * M.eventi.reduce((a, q) => (q.nato >= s.tick - chi.t ? Math.min(a, clamp(1 - (s.tick - q.nato) / 4)) : a), 1) : 0,
+      sup: chi ? clamp(chi.t / 5) * clamp((40 - chi.t) / 8) * M.eventi.reduce((a, q) => (q.nato >= s.tick - chi.t - 45 ? Math.min(a, clamp(1 - (s.tick - q.nato) / 4)) : a), 1) : 0,
       onde: M.onde.map((q) => ({ x: tx + v.z * q.x, y: ty + v.z * q.y, eta: s.tick - q.nato, forza: q.forza, col: q.col }))
     };
     N.fondale(c, s, N.immagini);
