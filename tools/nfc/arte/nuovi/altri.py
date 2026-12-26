@@ -1,4 +1,4 @@
-# pose e ritratti di Marco Saeame, Simone Limone, Gio Prosiuto, Gil Stecchetto e Rosanna Fonghi dai disegni (guardia + ritratto)
+# pose e ritratti di Marco Saeame, Simon Limon, Gio Prosiuto, Gil Stecchetto e Rosanna Fonghi dai disegni (guardia + ritratto)
 from fai import *
 def togli(f,rett,prova,r=9):          # toglie disegni e strisce da un vestito: ci va la stoffa li' attorno, con la sua grana
     a=pulita(f);m=np.zeros(a.shape[:2],np.uint8)

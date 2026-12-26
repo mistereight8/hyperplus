@@ -808,7 +808,7 @@
         effetto(
           perfetta ? "perfetta" : h.parato ? "blocco" : contro ? "contro" : "colpo",
           b.x - h.dir * 105,
-          h.quota || (m.alt ? a.y + m.alt : a.quotaColpo || b.y + 225),
+          Math.min(h.quota || (m.alt ? a.y + m.alt : a.quotaColpo || b.y + 225), b.y + 4 * ((N.dati && N.dati[b.id].h) || 100)),   // sui piccoli la botta si vede addosso, non sopra alla testa
           h.dir,
           perfetta ? 26 : 16
         );

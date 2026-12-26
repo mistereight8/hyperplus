@@ -1788,7 +1788,7 @@
     const strato = (k) => {
       if (!sp) return;
       if (s.fase === "lotta") s.giocatori.forEach((g, n) => sp.carica(c, g, g.x + M.g[n].off, s.tick, k));
-      M.eventi.forEach((q) => sp.impatto(c, Object.assign({}, q, { x: s.giocatori[q.vittima].x + M.g[q.vittima].off }), s.tick, k));
+      M.eventi.forEach((q) => sp.impatto(c, Object.assign({}, q, { x: s.giocatori[q.vittima].x + M.g[q.vittima].off, h: N.dati[s.giocatori[q.vittima].id].h }), s.tick, k));
     };
     strato(-1);
     attori(c, s, [z * v.z, ox + z * tx, oy + z * ty]);

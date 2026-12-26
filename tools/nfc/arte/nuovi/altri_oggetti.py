@@ -1,4 +1,4 @@
-# oggetti di Marco, Simone, Gio, Gil e Rosanna: resi da r.c, piu' il pallone ritagliato dal disegno
+# oggetti di Marco, Simon, Gio, Gil e Rosanna: resi da r.c, piu' il pallone ritagliato dal disegno
 from altri import *;from PIL import Image,ImageDraw;import io,base64,subprocess
 from oggetti import png
 if __name__=='__main__':

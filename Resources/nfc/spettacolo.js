@@ -2105,6 +2105,13 @@
     if (e < 0 || e >= fine || !F[nome]) return;
     const E = { x: ev.x, dir: ev.dir, o: PEZZI[ev.id] ? PEZZI[ev.id][ev.k - 2] : q.o, col: q.col, col2: q.col2, seme: ev.seme, q: ev.k === 4 ? 1 : 0.45, fine };
     c.save();
+    if (ev.h && ev.h < 78) {
+      // chi e' piccolo si prende una scena piccola: secchi, pentole e salami gli arrivano in testa, non sopra
+      const z = cl((ev.h + 12) / 90, 0.6, 1);
+      c.translate(E.x, T0());
+      c.scale(z, z);
+      c.translate(-E.x, -T0());
+    }
     F[nome](c, e, E, strato);
     c.restore();
   };

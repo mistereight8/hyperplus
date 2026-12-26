@@ -52,9 +52,9 @@ Gian Oseo|Scaìmetro volante|Fora scaea|Svoeo de osei|bird|sh|ffcf5a|9|108
 Laura Picchio|Sfonda tastiera|Toc toc toc|Picchio pneumatico|keys|pf|ff8a2a|9|103
 Diego Biscottin|Cuor de sùcaro|Fora dal Piano|Variante generàe|heart|sh|ff4a5e|9|105
 Marco Saeame|Canoeo volante|Saeame in testa|Canoi e saeame|cannolo|sh|e2703a|8|112
-Simone Limone|Limon volante|Taio a man verta|Spremuda finàe|lemon|pf|ffd21a|11|99
-Gio Prosiuto|Ciucio volante|Pianto disperà|Prosiuto in testa|pacifier|sw|b8dc18|8|79
-Gil Stecchetto|Tiro in porta|Scivoeada|Fulmine blu|ball|wd|3f74ff|11|86
+Simon Limon|Limon volante|Taio a man verta|Spremuda finàe|lemon|pf|ffd21a|11|99
+Gio Prosiuto|Ciucio volante|Pianto disperà|Prosiuto in testa|pacifier|sw|b8dc18|8|54
+Gil Stecchetto|Tiro in porta|Scivoeada|Fulmine blu|ball|wd|3f74ff|11|76
 Rosanna Fonghi|Pasticio coi fonghi|Rostbif al sangue|Go fato el ragù!|lasagna|sh|f0b02a|7|98`.split("\n"),
     old = N.figura,
     ready = [N.pronto],
