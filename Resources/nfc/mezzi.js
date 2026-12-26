@@ -336,19 +336,30 @@
   }
   const piu = (p, k) => [p[0] + M.ax * k, p[1] + M.ay * k],
     legno = (r, v, b, l) => "rgb(" + Math.round(r * l) + "," + Math.round(v * l) + "," + Math.round(b * l) + ")";
-  function mulino(c, id, t, m, x, y) {
-    M = MULINI[id];
-    const legni = img.c22, sin = M.ax < 0, q = sin ? 1 : -1, giro = M.verso * t * 0.011, passo = (2 * PI) / PALE;
-    c.save();
-    c.translate(x, y);
-    c.scale(sx, sy);
-    c.drawImage(m.muro.i, m.muro.x, m.muro.y);
-    if (m.muro2) c.drawImage(m.muro2.i, m.muro2.x, m.muro2.y);
-    c.save();
-    // si muove solo cio' che sta dietro alla cascata, al pilastro e al muschio
-    c.beginPath();
-    M.taglio.forEach((v, j, l) => { if (j % 2 === 0) c.lineTo(v, l[j + 1]); });
-    c.clip();
+  // Tamburo e pale sono centinaia di tracciati: si disegnano una volta in POSE figure (una pala intera di giro, poi si ripete)
+  // e a ogni fotogramma se ne posa una sola. Restano solo quelle della ruota in scena.
+  const POSE = 9;
+  let ruote = { id: "", l: [] };
+  function tamburo(id, n) {
+    if (ruote.id !== id) {
+      ruote.l.forEach((o) => { if (o) o.width = 0; });
+      ruote = { id, l: [] };
+    }
+    let o = ruote.l[n];
+    if (o) return o;
+    const x0 = Math.floor(M.cx - 1.12 * M.a + Math.min(0, M.ax) - 6), x1 = Math.ceil(M.cx + 1.12 * M.a + Math.max(0, M.ax) + 6), y0 = Math.floor(M.cy - 1.12 * M.d - 8), y1 = Math.min(M.sy + 4, Math.ceil(M.cy + 1.12 * M.d + 14));
+    o = ruote.l[n] = document.createElement("canvas");
+    o.width = x1 - x0;
+    o.height = y1 - y0;
+    o.x = x0;
+    o.y = y0;
+    const c = o.getContext("2d");
+    c.translate(-x0, -y0);
+    pale(c, (M.verso * n * 2 * PI) / PALE / POSE);
+    return o;
+  }
+  function pale(c, giro) {
+    const sin = M.ax < 0, q = sin ? 1 : -1, passo = (2 * PI) / PALE;
     // tamburo in ombra fra i due cerchi
     c.fillStyle = M.vivo === 1 ? "#17100f" : "#0c0809";
     c.beginPath();
@@ -365,13 +376,13 @@
     }
     lista.sort((p, r) => Math.abs(r[0] - 0.1) - Math.abs(p[0] - 0.1));
     lista.forEach((v) => {
-      const z = v[0], a = (sin ? PI : 0) + q * z, su = Math.max(0, Math.sin(z)), l = (0.5 + 0.5 * Math.max(0, Math.sin(z + 0.5))) * (0.88 + 0.24 * caso(v[1])) * M.vivo, e = q * 0.036, f = q * 0.115,
+      const z = v[0], a = (sin ? PI : 0) + q * z, su = Math.max(0, Math.sin(z)), l = (0.5 + 0.5 * Math.max(0, Math.sin(z + 0.5))) * M.vivo, e = q * 0.036, f = q * 0.115,
         i0 = suM(0.99, a), i1 = suM(1.1, a), s1 = suM(1.1, a + e), s0 = suM(0.99, a + e), g1 = suM(1.055, a - f), g0 = suM(0.99, a - f), u1 = suM(1.1, a + e * 1.35);
       quadro(c, [i1, g1, piu(g1, 1), piu(i1, 1)], legno(47, 34, 31, (0.75 + 0.35 * su) * M.vivo));             // la faccia in ombra della cassetta
       quadro(c, [i0, i1, piu(i1, 1), piu(i0, 1)], legno(60, 44, 36, (0.7 + 0.5 * su) * M.vivo));
       c.lineWidth = 1.3;                                  // venature e acqua sull'asse
       for (let k = 0; k < 5; k++) {
-        const w = caso(v[1] * 7 + k), n = 0.08 + 0.75 * caso(v[1] * 11 + k * 3), p0 = [i1[0] + (g1[0] - i1[0]) * w, i1[1] + (g1[1] - i1[1]) * w], r0 = piu(p0, n), r1 = piu(p0, Math.min(1, n + 0.1 + 0.3 * caso(k + v[1])));
+        const w = caso(7 + k), n = 0.08 + 0.75 * caso(11 + k * 3), p0 = [i1[0] + (g1[0] - i1[0]) * w, i1[1] + (g1[1] - i1[1]) * w], r0 = piu(p0, n), r1 = piu(p0, Math.min(1, n + 0.1 + 0.3 * caso(k + 5)));
         c.strokeStyle = k < 3 ? "rgba(10,6,10,.55)" : "rgba(150,170,200," + 0.28 * M.vivo + ")";
         c.beginPath();
         c.moveTo(r0[0], r0[1]);
@@ -380,7 +391,7 @@
       }
       quadro(c, [i1, s1, piu(s1, 1), piu(i1, 1)], legno(150, 110, 78, l));                                     // il taglio dell'asse, in luce
       for (let k = 0; k < 3; k++) {
-        const n = 0.1 + 0.8 * caso(v[1] * 5 + k * 9), r0 = piu(i1, n), r1 = piu(s1, n + 0.05);
+        const n = 0.1 + 0.8 * caso(5 + k * 9), r0 = piu(i1, n), r1 = piu(s1, n + 0.05);
         c.strokeStyle = "rgba(30,18,16,.6)";
         c.beginPath();
         c.moveTo(r0[0], r0[1]);
@@ -401,7 +412,7 @@
       c.lineTo(s1[0], s1[1]);
       c.stroke();
     });
-    // dentro alla ruota: buio, le pale viste da dietro e l'acqua che cola
+    // dentro alla ruota: buio e le pale viste da dietro
     c.save();
     c.beginPath();
     for (let j = 0; j < 48; j++) { const p = suM(0.85, (j * PI) / 24); c.lineTo(p[0], p[1]); }
@@ -416,13 +427,6 @@
       quadro(c, [p, i0, piu(i0, 1), piu(p, 1)], "#231a1b");
       quadro(c, [i0, i1, piu(i1, 1), piu(i0, 1)], "#3a2b24");
     }
-    c.fillStyle = "#c2d6e6";
-    for (let j = 0; j < 20; j++) {
-      const u = (t * 0.024 + caso(j)) % 1;
-      c.globalAlpha = 0.26 * Math.sin(PI * u);
-      c.fillRect(M.cx + (caso(j * 3) - 0.5) * 1.5 * M.a, M.cy + M.d * (1.6 * u - 0.88), 1.5, M.d * (0.09 + 0.09 * caso(j * 7)));
-    }
-    c.globalAlpha = 1;
     c.restore();
     if (M.vivo < 1) {
       c.strokeStyle = "#0c0807";
@@ -434,6 +438,29 @@
       c.stroke();
       c.restore();
     }
+  }
+  function mulino(c, id, t, m, x, y) {
+    M = MULINI[id];
+    // tutta la ruota va a scatti di mezzo grado abbondante (30 al secondo): cerchio, raggi e pale restano sempre insieme
+    const legni = img.c22, q = M.ax < 0 ? 1 : -1, scatto = (2 * PI) / PALE / POSE, n = Math.floor((t * 0.011) / scatto), giro = M.verso * n * scatto, o = tamburo(id, n % POSE);
+    c.save();
+    c.translate(x, y);
+    c.scale(sx, sy);
+    c.drawImage(m.muro.i, m.muro.x, m.muro.y);
+    if (m.muro2) c.drawImage(m.muro2.i, m.muro2.x, m.muro2.y);
+    c.save();
+    // si muove solo cio' che sta dietro alla cascata, al pilastro e al muschio
+    c.beginPath();
+    M.taglio.forEach((v, j, l) => { if (j % 2 === 0) c.lineTo(v, l[j + 1]); });
+    c.clip();
+    c.drawImage(o, o.x, o.y);
+    c.fillStyle = "#c2d6e6";                              // l'acqua che cola dentro alla ruota
+    for (let j = 0; j < 20; j++) {
+      const u = (t * 0.024 + caso(j)) % 1, e = (caso(j * 3) - 0.5) * 1.5, alto = 0.78 * Math.sqrt(1 - (e * e) / 0.7);
+      c.globalAlpha = 0.26 * Math.sin(PI * u);
+      c.fillRect(M.cx + e * M.a, M.cy + M.b * e + M.d * alto * (1.8 * u - 1), 1.5, M.d * alto * (0.1 + 0.1 * caso(j * 7)));
+    }
+    c.globalAlpha = 1;
     // raggi: prima il fianco in ombra, poi l'asse dipinta; vanno dal mozzo al cerchio
     for (let f = 0; f < 2; f++)
       for (let j = 0; j < 8; j++) {
