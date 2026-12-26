@@ -4,7 +4,7 @@ import json, os, re, sys
 
 d = sys.argv[1]
 qui = os.path.dirname(os.path.abspath(__file__))
-manca = [f for f in ("hyper-host.html", "hyper-intro.js", "hyper-scelta.js", "hyper-invito.html", "hyper-rifiuto.html", "demo/Sile.mp4",
+manca = [f for f in ("hyper-host.html", "hyper-menu.js", "demo/copertina.jpg", "hyper-intro.js", "hyper-scelta.js", "hyper-invito.html", "hyper-rifiuto.html", "demo/Sile.mp4",
                      "demo/suoni/AlBanco.mp3", "demo/suoni/RissaSulSile.mp3") if not os.path.isfile(os.path.join(d, f))]
 script = [r.strip() for r in open(os.path.join(d, "hyper-scripts.txt"), encoding="utf-8") if r.strip() and not r.startswith("#")]
 manca += [f for f in script if not os.path.isfile(os.path.join(d, f))]

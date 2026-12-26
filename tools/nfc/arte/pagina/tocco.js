@@ -3,20 +3,21 @@
   "use strict";
   var SCRIPT = ["dati.js", "curve.js", "ia.js", "motore.js", "personaggi.js", "carattere.js", "scene.js", "interfaccia.js", "cast.js", "sblocchi.js", "luoghi.js", "duello.js", "stili.js", "costume.js", "treviso.js", "fondali.js", "cielo.js", "mezzi.js", "vita.js", "taratura.js", "oggetti.js", "spettacolo.js", "regia.js", "schermo.js", "hyper.js", "battute.js", "cronista.js", "sfonda.js", "nonna.js"], TUTTI = ["01-nane", "02-bepi", "nfc10", "nfc11", "nfc12", "nfc13", "nfc14", "nfc15", "nfc16", "nfc17", "nfc18", "nfc19", "nfc20", "nfc21", "nfc22", "nfc23", "nfc24", "nfc25", "nfc26", "nfc27", "nfc28", "nfc29", "nfc3", "nfc30", "nfc31", "nfc32", "nfc33", "nfc34", "nfc35", "nfc36", "nfc37", "nfc38", "nfc39", "nfc4", "nfc40", "nfc41", "nfc42", "nfc43", "nfc44", "nfc45", "nfc46", "nfc47", "nfc48", "nfc5", "nfc6", "nfc7", "nfc8", "nfc9"];
   function $(i) { return document.getElementById(i); }
-  var palco = $("palco"), girato = false, L = 0, A = 0, via = false, tocca = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+  var inizio = null, palco = $("palco"), girato = false, L = 0, A = 0, via = false, tocca = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
 
   // telefono in verticale: il palco si gira da solo, basta ruotare il telefono in mano
   function sistema() {
     var w = innerWidth, h = innerHeight;
     girato = tocca && h > w; L = girato ? h : w; A = girato ? w : h;
     palco.style.width = L + "px"; palco.style.height = A + "px";
-    // copertina: nutrie e titolo (640 x 505 punti attorno al centro dell'immagine) stanno nello spazio sopra ai tasti
-    var giu = palco.querySelector("#menu .giu"), cop = palco.querySelector("#menu .cop"), alto = A - giu.offsetHeight - Math.max(14, A * 0.04), k = Math.min(L / 1230, (alto + 2) / 510);
-    cop.style.width = 1280 * k + "px"; cop.style.height = 720 * k + "px"; cop.style.left = (L - 1280 * k) / 2 + "px"; cop.style.top = (alto - 505 * k) / 2 - 126 * k + "px";
     palco.style.transform = girato ? "translateX(" + w + "px) rotate(90deg)" : "none";
+    if (inizio) inizio.sistema();
   }
   function punto(e) { return girato ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY]; }
+  // prima schermata: un tocco (serve al telefono per dare l'audio), poi sigla, menu e gioco li fa host.js come nell'app
+  inizio = HyperMenu.crea({ dove: palco });
   sistema(); addEventListener("resize", sistema);
+  inizio.mostra(); inizio.invito("Carico le nutrie… 0%");
 
   function tasto(giu, code) { window.dispatchEvent(new KeyboardEvent(giu ? "keydown" : "keyup", { code: code, cancelable: true })); }
   function info() { return window.NFCHost ? NFCHost.info() : null; }
@@ -26,42 +27,39 @@
   Object.defineProperty(HTMLImageElement.prototype, "src", { configurable: true, get: pr.get, set: function (v) { pr.set.call(this, (window.NFC_IMG && window.NFC_IMG[String(v).replace(/^\.\//, "")]) || v); } });
   function pacco(n, volte) {
     var x = document.createElement("script"); x.src = "immagini-" + n + ".js";
-    x.onload = function () { fatti++; $("nota").textContent = fatti < PACCHI ? "Carico le nutrie… " + Math.round(fatti / PACCHI * 100) + "%" : "";
-      if (fatti === PACCHI) $("cpu").disabled = $("torneo").disabled = $("plotter").disabled = $("scuola").disabled = false; };
-    x.onerror = function () { if (volte < 3) setTimeout(function () { pacco(n, volte + 1); }, 1500); else $("nota").textContent = "Una parte del gioco non si è caricata: ricarica la pagina."; };
+    x.onload = function () { fatti++; if (fatti < PACCHI) inizio.invito("Carico le nutrie… " + Math.round(fatti / PACCHI * 100) + "%"); else inizio.invito(tocca ? "Tocca per iniziare" : "Premi Invio per iniziare", true); };
+    x.onerror = function () { if (volte < 3) setTimeout(function () { pacco(n, volte + 1); }, 1500); else inizio.invito("Una parte non si è caricata: ricarica la pagina"); };
     document.body.appendChild(x);
   }
   for (var n = 1; n <= PACCHI; n++) pacco(n, 0);
 
-  function parti(plotter, torneo, scuola) {
-    if (via) return;
+  function parti() {
+    if (via || fatti < PACCHI) return;
     via = true;
     HyperIntro.tono(880, 0.08, "square", 0.05);                 // il tocco sblocca l'audio del telefono
     var s = $("sigla"); s.src = "demo/Sile.mp4"; var q = s.play(); if (q && q.catch) q.catch(function () {});
-    $("menu").style.display = "none"; $("carico").style.display = "block";
-    var sfidante = "nfc" + (3 + Math.floor(Math.random() * 28)), scelta = { p1: TUTTI };
-    if (!plotter) scelta.p2 = TUTTI;
+    inizio.nascondi();
+    var io = { personaggio: "nfc46", nome: "Tu" }, cpu = { personaggio: "nfc" + (3 + Math.floor(Math.random() * 28)), nome: "CPU" }, tutti = { p1: TUTTI, p2: TUTTI };
     window.NFC_SCRIPTS = SCRIPT;
-    window.NFC_MATCH = { seme: 1 + Math.floor(Math.random() * 2e9), me: 1, online: false, cpu: 2, difficolta: 2, modo: plotter ? "bonus-plotter" : "partita",
-      p1: { personaggio: "nfc46", nome: "Tu" }, p2: { personaggio: plotter ? "nfc31" : sfidante, nome: "CPU" }, scelta: scelta, come: {}, torneo: !!torneo, tocco: tocca };
-    if (scuola) { var g = window.NFC_MATCH; g.scuola = true; g.dopo = scelta; g.scelta = null; g.scena = "00-palestra"; g.p2 = { personaggio: "nfc12", nome: "Manichino" }; }
+    window.NFC_MATCH = { seme: 1 + Math.floor(Math.random() * 2e9), me: 1, online: false, cpu: 2, difficolta: 2, modo: "partita", p1: io, p2: cpu, come: {}, tocco: tocca,
+      menu: { cpu: { modo: "partita", p1: io, p2: cpu, scelta: tutti }, torneo: { modo: "partita", p1: io, p2: cpu, scelta: tutti, torneo: true },
+        plotter: { modo: "bonus-plotter", p1: io, p2: { personaggio: "nfc31", nome: "CPU" }, scelta: { p1: TUTTI } },
+        scuola: { modo: "partita", p1: io, p2: { personaggio: "nfc12", nome: "Manichino" }, scuola: true, dopo: tutti, scena: "00-palestra" } } };
     var h = document.createElement("script"); h.src = "host.js"; document.body.appendChild(h);
     setInterval(aggiorna, 200);
   }
-  $("cpu").onclick = function () { parti(false); };
-  $("torneo").onclick = function () { parti(false, true); };
-  $("scuola").onclick = function () { parti(false, false, true); };
+  inizio.el.addEventListener("click", parti);
+  addEventListener("keydown", function (e) { if (!via && !e.repeat && (e.code === "Enter" || e.code === "Space" || e.code === "NumpadEnter")) parti(); });
   $("ferma").onclick = function () { tasto(true, "KeyP"); };
-  $("plotter").onclick = function () { parti(true); };
   $("ancora").onclick = function () { tasto(true, "Enter"); tasto(false, "Enter"); };
-  $("esci").onclick = function () { location.reload(); };
+  $("esci").onclick = function () { NFCHost.menu(); };
 
   var NOMI = { KeyJ: ["PUGNO", "OK"], KeyK: ["CALCIO", ""], KeyL: ["SPEC. 1", "A CASO"], KeyO: ["SPEC. 2", ""], KeyU: ["SUPER", ""], Space: ["PARATA", "INDIETRO"], "KeyJ KeyK": ["PRESA", ""] };
   function aggiorna() {
     var i = info();
     if (!i) return;
     if (!$("manca")) { var m = document.createElement("div"); m.id = "manca"; $("tocco").appendChild(m); }
-    if (i.stato) $("carico").style.display = "none";
+    $("carico").style.display = i.intro && !i.stato ? "block" : "none";
     $("tocco").style.display = tocca && i.intro && i.stato && !i.finita && !i.torneo && !i.pausa && !(NFCHost.scuola() && NFCHost.scuola().finito) ? "block" : "none";
     var parlano = i.incontro && i.stato.s && i.stato.s.fase === "round" && i.stato.s.attesa > 85;      // mentre si beccano niente pulsante sopra al fumetto
     $("ferma").style.display = i.incontro && !NFCHost.scuola() && !parlano && !i.finita && !i.torneo && !i.pausa ? "block" : "none";

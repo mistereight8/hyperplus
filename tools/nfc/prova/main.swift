@@ -184,9 +184,17 @@ func misura(_ poi: @escaping () -> Void) {
 func resto(_ poi: @escaping () -> Void) {
     let a = Pagina("invito", "hyper-invito.html", NSRect(x: 20, y: 200, width: 520, height: 324), "window.INVITO={modo:'invito',da:'Flavia',palio:1,secondi:40};")
     let b = Pagina("rifiuto", "hyper-rifiuto.html", NSRect(x: 560, y: 200, width: 640, height: 360), "window.RIFIUTO={da:'Flavia'};")
-    pagine += [a, b]
-    fra(3.5) { a.foto("invito"); b.foto("rifiuto") }
-    fra(6) { poi() }
+    // da soli: senza sigla si apre subito il menu; si sceglie Plotterone e deve arrivare la scelta dei personaggi
+    let script = ((try? String(contentsOf: dir.appendingPathComponent("hyper-scripts.txt"), encoding: .utf8)) ?? "").split(separator: "\n").map(String.init).filter { !$0.hasPrefix("#") }
+    let io = ["personaggio": "nfc46", "nome": "Giulio"], bonus: [String: Any] = ["modo": "bonus-plotter", "p1": io, "p2": ["personaggio": "nfc31", "nome": "CPU"], "scelta": ["p1": ["nfc46", "nfc3"]]]
+    let m: [String: Any] = ["seme": 1, "me": 1, "online": false, "sigla": false, "muto": true, "cpu": 2, "modo": "partita", "p1": io, "p2": io, "menu": ["cpu": bonus, "plotter": bonus]]
+    let c = Pagina("menu", "hyper-host.html", NSRect(x: 300, y: 100, width: 640, height: 360), "window.NFC_MATCH=\(json(m));window.NFC_SCRIPTS=\(json(script));")
+    pagine += [a, b, c]
+    fra(3.5) { a.foto("invito"); b.foto("rifiuto"); c.foto("menu") }
+    fra(5) { c.js("document.querySelector('[data-modo=plotter]').click()") }
+    fra(12) { c.foto("dopo-menu"); c.js("(function(){var i=NFCHost.info();return [i.menu,i.intro,!!(i.stato&&i.stato.c)].join()})()") { r in
+        di("menu: \(r ?? "?")"); if r as? String != "false,true,true" { errori.append("menu") } } }
+    fra(14) { poi() }
 }
 
 let app = NSApplication.shared

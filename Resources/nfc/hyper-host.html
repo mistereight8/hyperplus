@@ -36,9 +36,11 @@
 <script src="hyper-scuola.js"></script>
 <script src="replay.js"></script>
 <script src="hyper-sfascia.js"></script>
+<script src="hyper-menu.js"></script>
 <script>
 /* Ospite di Hyper+ per Nutria Fight Club (questo file è di Hyper+, non del gioco).
  * Sequenza: animazione di apertura -> sigla -> scelta dei personaggi (hyper-scelta.js) -> incontro (window.NFC).
+ * Da soli: sigla -> menu (hyper-menu.js, se arriva M.menu) -> scelta -> incontro; Esc riporta al menu, e dal menu si chiude.
  * Da soli contro il computer l'apertura non c'è (collega due Mac) e nella scelta si decide anche il livello.
  * Legge la tastiera e fa avanzare scelta e incontro a passi sincronizzati:
  * - ogni Mac applica i propri comandi con RITARDO fotogrammi di ritardo, così quelli dell'altro arrivano in tempo;
@@ -91,7 +93,7 @@
     if (g && g.super < 100) window.NFC.vuota = { g: M.me - 1, t: performance.now() };
   }
   function tenuti() { var b = 0; for (var k in giu) if (giu[k]) b |= bit(k); return b; }
-  var escT = 0, muto = !!M.muto;
+  var escT = 0, muto = !!M.muto, premuto = "";
   addEventListener("keydown", function (e) {
     if (e.metaKey || e.ctrlKey) return;                // le scorciatoie del Mac restano del Mac
     Suono.avvia();                                     // il primo tasto o tocco sblocca l'audio
@@ -100,6 +102,8 @@
     if (MAPPA[e.code]) e.preventDefault();
     if (e.code === "KeyM") return zittisci(!muto);
     if (e.code === "KeyC" && !e.repeat && incontro() && window.NFC.cronista) { var zitto = window.NFC.cronista.muto(!window.NFC.cronista.muto()); try { localStorage.setItem("nfc-cronista", zitto ? "0" : "1"); } catch (x) { /* si ricorda solo per stavolta */ } return avviso(zitto ? "Cronista a riposo: <b>C</b> per richiamarlo." : "El cronista xe tornà.", 1800); }
+    if (inMenu) { if (!e.repeat) { menuTasto(e.code); if (!inMenu) premuto = e.code; } return; }
+    if (e.repeat && e.code === premuto) return;        // il tasto che ha scelto dal menu e' ancora giu': non deve scegliere anche la nutria
     if (siglaInCorso) { if (!e.repeat) saltaSigla(); return; }
     if (!introFinita) { if (intro && !e.repeat) intro.salta(); return; }
     if (inPausa) { if (!e.repeat && (e.code === "KeyP" || e.code === "Enter" || e.code === "NumpadEnter" || e.code === "KeyJ")) pausa(false); return; }
@@ -116,7 +120,7 @@
     if (MAPPA[e.code]) { giu[e.code] = true; if (!e.repeat) { toccati |= bit(e.code); avvisa(e.code); } }
     musica();
   });
-  addEventListener("keyup", function (e) { giu[e.code] = false; });
+  addEventListener("keyup", function (e) { giu[e.code] = false; if (e.code === premuto) premuto = ""; });
   ["mousedown", "touchend"].forEach(function (t) { addEventListener(t, function () { Suono.avvia(); }); });
   if (muto) Suono.muto(true);
   addEventListener("blur", function () { giu = {}; toccati = 0; pausa(true); });
@@ -147,7 +151,7 @@
       if (t(4) || t(6)) b |= 128;
       if (t(9)) start = true;
     }
-    if (start && !avvio) { if (torneo && torneo.pagina()) battuta = true; else if (scuola && scuola.finito) dopoScuola(); else if (siRigioca()) torneo ? prosegui() : ancora(); else pausa(!inPausa); }
+    if (start && !avvio) { if (inMenu) menuTasto("Enter"); else if (torneo && torneo.pagina()) battuta = true; else if (scuola && scuola.finito) dopoScuola(); else if (siRigioca()) torneo ? prosegui() : ancora(); else pausa(!inPausa); }
     avvio = start;
     return b;
   }
@@ -155,9 +159,11 @@
 
   // Esc salta apertura e sigla; a incontro in corso va premuto due volte, perché chi si ritira perde il gettone
   function esc() {
+    if (inMenu) return invia({ t: "chiudi" });
     if (siglaInCorso) return saltaSigla();
     if (!introFinita && !finita) { if (intro) intro.salta(); return; }
     if (!inPausa && puoPausa()) return pausa(true);    // contro il computer il primo Esc mette in pausa
+    if (menu) return apriMenu();                       // il secondo riporta al menu
     if (finita || !M.online || Date.now() - escT < 3000) return invia({ t: "chiudi" });
     escT = Date.now();
     avviso(incontro() ? "Premi di nuovo <b>Esc</b> per ritirarti: perdi il gettone." : "Premi di nuovo <b>Esc</b> per annullare la sfida.", 3000);
@@ -312,13 +318,13 @@
       var righe = M.tocco ? [["SPEC. 1", m[2].nome], ["SPEC. 2", m[3].nome], ["SUPER", m[4].nome], ["PRESA", "afferra e lancia"], ["2 x AVANTI", "scatto"], ["2 x INDIETRO", "schivata"]].map(function (x) { return "<tr><td><kbd>" + x[0] + "</kbd></td><td>" + pulito(x[1]) + "</td></tr>"; })
         : [["L", m[2].nome], ["O", m[3].nome], ["U", m[4].nome + " (super)"], ["H", "presa (o J e K insieme)"], ["D D", "scatto in avanti"], ["A A", "schivata all’indietro"], ["Spazio", "parata"]].map(function (x) { return "<tr><td>" + k(x[0]) + "</td><td>" + pulito(x[1]) + "</td></tr>"; });
       pausaEl.innerHTML = "<div><h1>PAUSA</h1><h2>" + pulito(N.dati[q[0]].nome) + "</h2><table>" + righe.join("") + "</table><p>Le mosse speciali si caricano con 7 colpi a segno.</p><p>" +
-        (M.tocco ? "<b>Tocca per riprendere</b>" : "<b>Invio</b> per riprendere &nbsp;·&nbsp; <b>C</b> cronista &nbsp;·&nbsp; <b>Esc</b> per uscire") + "</p></div>";
+        (M.tocco ? "<b>Tocca per riprendere</b>" + (menu ? " &nbsp;·&nbsp; <kbd data-menu>Torna al menu</kbd>" : "") : "<b>Invio</b> per riprendere &nbsp;·&nbsp; <b>C</b> cronista &nbsp;·&nbsp; <b>Esc</b> per " + (menu ? "il menu" : "uscire")) + "</p></div>";
     }
     pausaEl.style.display = b ? "flex" : "none";
     Suono.suona(b ? "annulla" : "conferma");
     musica();
   }
-  if (pausaEl) pausaEl.addEventListener("click", function () { pausa(false); });
+  if (pausaEl) pausaEl.addEventListener("click", function (e) { if (e.target.hasAttribute("data-menu")) apriMenu(); else pausa(false); });
 
   var gioco = null, f = 0, mie = {}, sue = {}, impronte = {}, istantanee = {}, sueImpronte = {}, pezzi = {};
   var pronto = !M.online, suoPronto = !M.online, finita = false, fermo = 0, ultimoArrivo = Date.now(), riallineamenti = 0, iniziata = false;
@@ -333,7 +339,7 @@
 
   // --------------------------------------------------------------- animazione di apertura e sigla
   // la partita parte solo quando sono finite; intanto i due Mac si collegano
-  var introCv = document.getElementById("intro"), introFinita = false, intro = null;
+  var introCv = document.getElementById("intro"), introFinita = false, intro = null, menu = null, inMenu = false, modo = "", menuT = 0, menuP = 0, caricato = false;
   var SIGLE = window.NFC_SIGLA ? [window.NFC_SIGLA] : ["demo/Sile.mp4", "Sile.mp4"], siglaEl = document.getElementById("sigla"), siglaInCorso = false, siglaSaltata = false;
   siglaEl.muted = muto; siglaEl.volume = 0.6;
   function dopoIntro() {
@@ -367,10 +373,36 @@
     fineIntro();
   }
   function fineIntro() {
+    if (M.menu && !M.online && window.HyperMenu && !modo && !finita) return apriMenu(true);
     introFinita = true;
     if (intro && intro.ferma) intro.ferma();
     introCv.style.display = "none";
     musica();
+  }
+  // --------------------------------------------------------------- menu (solo da soli): dopo la sigla, e di nuovo a fine partita
+  function apriMenu(dalVideo) {
+    if (inPausa) pausa(false);
+    inMenu = true; introFinita = false; modo = "";
+    gioco = null; torneo = null; scuola = null; replay = null; azzera();
+    if (!menu) menu = window.HyperMenu.crea({ dove: document.getElementById("palco"), voci: window.HyperMenu.VOCI, scegli: scegliModo });
+    menu.mostra(dalVideo && !siglaSaltata);
+    try { Suono.folla(0); Suono.tensione(0); Suono.volume(1); Suono.musica("menu", M.seme); } catch (e) { /* senza musica */ }
+    clearInterval(menuT); menuP = -1;
+    menuT = setInterval(function () { var b = controller(), n = b & ~menuP; menuP = b; if (n & 3) menuTasto(n & 1 ? "ArrowLeft" : "ArrowRight"); else if (n & 48) menuTasto("Enter"); }, 60);     // il controller
+  }
+  function menuTasto(k) { var q = inMenu && menu && menu.tasto(k); if (q === "mosso") Suono.suona("muovi"); }
+  function scegliModo(id) {
+    var q = JSON.parse(JSON.stringify(M.menu[id] || {}));      // copia: scuola e torneo cambiano le impostazioni strada facendo
+    ["torneo", "scuola", "dopo", "scena", "scelta", "avversari"].forEach(function (k) { delete M[k]; });
+    for (var k in q) M[k] = q[k];
+    M.seme = 1 + Math.floor(Math.random() * 2000000000);
+    modo = id; inMenu = false; clearInterval(menuT); menu.nascondi();
+    Suono.suona("conferma");
+    invia({ t: "modo", m: id });
+    if (caricato) { try { gioco = creaPartita(); } catch (e) { return guasto("Partita non avviata: " + e.message); } }
+    else avviso("Carico le nutrie…", 20000);
+    giu = {}; toccati = 0;
+    fineIntro();
   }
   if (muto && window.HyperIntro && window.HyperIntro.zitto) window.HyperIntro.zitto(true);
   try {
@@ -435,7 +467,7 @@
       var q0 = f; setTimeout(function () { if (f === q0) prosegui(); }, 9000);
       return;
     }
-    if (!M.online) { setTimeout(function () { if (finita) avviso("<b>Invio</b> per giocare ancora, <b>Esc</b> per chiudere.", 600000); }, 1500); return; }
+    if (!M.online) { setTimeout(function () { if (finita) avviso("<b>Invio</b> per giocare ancora, <b>Esc</b> per " + (menu ? "il menu." : "chiudere."), 600000); }, 1500); return; }
     setTimeout(function () { avviso("<b>Esc</b> per chiudere.", 600000); }, 2500);
   }
   function dopoScuola() { M.scuola = false; M.p2.nome = "CPU"; M.scelta = M.dopo || M.scelta; scuola = null; invia({ t: "scuola", fatta: true }); ancora(); }      // diploma in mano, si va a combattere
@@ -497,10 +529,11 @@
   window.NFCHost = {
     recv: function (o) { ultimoArrivo = Date.now(); ricevi(o); },
     leggi: function (fn) { leggi = fn; },
+    menu: function () { if (M.menu && !M.online && !inMenu && introFinita) apriMenu(); },
     scuola: function () { return scuola; },
     tocca: function (x, y) { if (!scuola) return ""; if (scuola.finito) { dopoScuola(); return "fine"; } return scuola.tocca(x, y); },
     _altera: function (fn) { var s = gioco.stato(); fn(s); gioco.carica(s); },          // solo per le prove automatiche
-    info: function () { return { f: f, finita: finita, intro: introFinita, sigla: siglaInCorso, incontro: incontro(), pausa: inPausa, replay: !!(replay && replay.attivo()), torneo: torneo && torneo.pagina(), T: torneo && torneo.T, chi: gioco && gioco.chi(),
+    info: function () { return { f: f, finita: finita, intro: introFinita, sigla: siglaInCorso, menu: inMenu, incontro: incontro(), pausa: inPausa, replay: !!(replay && replay.attivo()), torneo: torneo && torneo.pagina(), T: torneo && torneo.T, chi: gioco && gioco.chi(),
       riallineamenti: riallineamenti, impronte: impronte, qualita: window.devicePixelRatio, tela: [cv.width, cv.height], stato: gioco && gioco.stato() }; }
   };
   function nomeAltro() { return (M.me === 1 ? M.p2 : M.p1).nome; }
@@ -605,8 +638,9 @@
     imposta();
     richiama();
     if (COMANDI && !M.tocco) window.NFC.comandi = COMANDI;
-    try { gioco = creaPartita(); } catch (e) { return guasto("Partita non avviata: " + e.message); }
-    pronto = true;
+    if (!M.menu || modo) try { gioco = creaPartita(); } catch (e) { return guasto("Partita non avviata: " + e.message); }
+    caricato = pronto = true;
+    if (modo) { avvisoFino = 0; msg.innerHTML = ""; }
     controllaPronti();
     if (M.online) {
       var t = setInterval(function () { if (suoPronto) { clearInterval(t); return; } rete({ t: "pronto" }); }, 250);

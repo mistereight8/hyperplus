@@ -218,20 +218,13 @@ final class NFCCenter: NSObject {
             }
             m.addItem(.separator())
         }
-        add("Da solo", nil)
-        add("Scuola di rissa, si impara giocando", #selector(menuSchool))
-        add("CPU", #selector(menuCPU))
-        add("Torneo, sette avversari", #selector(menuTournament))
-        add("Plotterone, livello bonus", #selector(menuPlotter))
+        add("Gioca da solo…", #selector(menuAlone))          // prima la sigla, poi si sceglie nel gioco: CPU, torneo, Plotterone, scuola
         m.addItem(.separator())
         add("Collezione dei personaggi…", #selector(menuCollection))
         return m
     }
     @objc private func menuPeer(_ i: NSMenuItem) { if let id = i.representedObject as? String { challenge(id) } }
-    @objc private func menuCPU() { training() }
-    @objc private func menuTournament() { training(tournament: true) }
-    @objc private func menuSchool() { training(school: true) }
-    @objc private func menuPlotter() { training(plotter: true) }
+    @objc private func menuAlone() { training(menu: true) }
     @objc private func menuCollection() { showCollection() }
 
     private func header(_ op: String, _ fields: [String: String]) -> WireHeader {
@@ -384,32 +377,37 @@ final class NFCCenter: NSObject {
         w.show()
     }
 
-    /// Da solo contro il computer (o nel livello bonus del plotter): parte subito, senza animazione di apertura.
-    /// Personaggio, avversario e livello si scelgono nel gioco.
-    func training(plotter: Bool = false, tournament: Bool = false, school: Bool = false) {
+    /// Da solo contro il computer: parte subito, senza animazione di apertura. Personaggio, avversario e livello si scelgono
+    /// nel gioco. Con `menu` anche il tipo di gioco: la pagina riceve le impostazioni di tutti e quattro (hyper-menu.js).
+    func training(plotter: Bool = false, menu: Bool = false) {
         guard NFCGame.installed else { core.alert("Nutria Fight Club non è ancora installato in questa versione di Hyper+."); return }
         if let w = gameWin { w.show(); return }
         let mine = NFCUnlocks.available(), pers = NFCGame.startCharacter()
         let rivals = NFCGame.characters().filter { c in !c.secret || mine.contains(where: { $0.id == c.id }) }
         let other = rivals.filter { $0.id != pers }
-        let opp = plotter ? NFCUnlocks.plotterone : (other.isEmpty ? pers : other[Int.random(in: 0..<other.count)].id)
-        var scelta: [String: Any] = ["p1": mine.map { $0.id }]
-        if !plotter && !tournament { scelta["p2"] = rivals.map { $0.id } }
+        let opp = other.isEmpty ? pers : other[Int.random(in: 0..<other.count)].id
+        let p1 = ["personaggio": pers, "nome": core.myShort]
+        let soloMine: [String: Any] = ["p1": mine.map { $0.id }], both: [String: Any] = ["p1": mine.map { $0.id }, "p2": rivals.map { $0.id }]
+        let cpu: [String: Any] = ["modo": "partita", "p1": p1, "p2": ["personaggio": opp, "nome": "CPU"], "scelta": both]
+        let bonus: [String: Any] = ["modo": "bonus-plotter", "p1": p1, "p2": ["personaggio": NFCUnlocks.plotterone, "nome": "CPU"], "scelta": soloMine]
         var cfg: [String: Any] = ["muto": !core.soundsOn, "come": NFCUnlocks.hints(), "seme": Int.random(in: 1...2_000_000_000),
-                                  "modo": plotter ? "bonus-plotter" : "partita", "me": 1, "online": false, "cpu": 2, "difficolta": NFCGame.level,
-                                  "p1": ["personaggio": pers, "nome": core.myShort],
-                                  "p2": ["personaggio": opp, "nome": "CPU"],
-                                  "scelta": scelta]
-        if tournament { cfg["torneo"] = true; cfg["avversari"] = NFCGame.characters().filter { !$0.secret }.map { $0.id } }
-        if school {                                             // lezioni col proprio personaggio, poi si sceglie e si combatte
-            cfg["scuola"] = true; cfg["dopo"] = scelta; cfg["scelta"] = nil; cfg["scena"] = "00-palestra"
-            cfg["p2"] = ["personaggio": pers == "nfc12" ? "nfc3" : "nfc12", "nome": "Manichino"]
+                                  "me": 1, "online": false, "cpu": 2, "difficolta": NFCGame.level]
+        cfg.merge(plotter ? bonus : cpu) { $1 }
+        if menu {
+            let tournament: [String: Any] = ["modo": "partita", "p1": p1, "p2": ["personaggio": opp, "nome": "CPU"], "scelta": soloMine, "torneo": true,
+                                             "avversari": NFCGame.characters().filter { !$0.secret }.map { $0.id }]
+            // lezioni col proprio personaggio, poi si sceglie e si combatte
+            let school: [String: Any] = ["modo": "partita", "p1": p1, "p2": ["personaggio": pers == "nfc12" ? "nfc3" : "nfc12", "nome": "Manichino"],
+                                         "scuola": true, "dopo": both, "scena": "00-palestra"]
+            cfg["menu"] = ["cpu": cpu, "torneo": tournament, "plotter": bonus, "scuola": school]
         }
-        let w = NFCWindowController(match: cfg, title: "Nutria Fight Club — " + (school ? "scuola di rissa" : plotter ? "livello bonus del plotter" : tournament ? "torneo" : "contro la CPU"))
+        var isBonus = plotter
+        let w = NFCWindowController(match: cfg, title: "Nutria Fight Club" + (menu ? "" : plotter ? " — livello bonus del plotter" : " — contro la CPU"))
         gameWin = w
         w.onMessage = { [weak w] o in
             switch o["t"] as? String {
             case "chiudi": w?.close()
+            case "modo": isBonus = (o["m"] as? String) == "plotter"       // scelto dal menu del gioco
             case "inizio":
                 NFCGame.remember(o["p1"])
                 if let l = o["livello"] as? Int { NFCGame.level = l }
@@ -418,7 +416,7 @@ final class NFCCenter: NSObject {
                 let level = ((o["chi"] as? [Any])?.last as? Int) ?? 2
                 let suffered = ((r["danni"] as? [String: Any])?["p2"] as? Int) ?? -1
                 NFCUnlocks.update { p in
-                    if plotter { p.plotter = true }
+                    if isBonus { p.plotter = true }
                     else if level == 3 { p.cpuHard += 1 }
                     if suffered == 0 && level >= 2 { p.perfect += 1 }
                 }
