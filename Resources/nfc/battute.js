@@ -61,7 +61,12 @@
     nfc50: ["Cavate e scarpe, che go pena lavà!", "Desso te passo el mocio in facia!", "Ocio, che te sbrissi!", "Go netà de pezo!", "Na passada e te sparissi!", "Qua xe tuto sporco, scominsio da ti!"],
     nfc51: ["Varda l'oseto!", "Te misuro mi, uno a un!", "Dio te varda, e mi anca!", "Te si do miimetri storto!", "Desso te indrisso!", "Prega in pressa, che scominsio!"],
     nfc52: ["Toc toc! Ghe xe calcun là dentro?", "Batto più forte dei tasti!", "Porta el casco, che desso picchio!", "Te sfondo come na tastiera!", "Mi co scominsio no me fermo più!", "Ga da essar pronto par geri!"],
-    nfc53: ["Vuto un dolseto? Ciapa!", "El Piano no te prevede!", "Te cambio destinasion d'uso!", "So dolse, ma fasso cariar i denti!", "Ti te si zona a riscio!", "Serve na variante: ti par tera!"]
+    nfc53: ["Vuto un dolseto? Ciapa!", "El Piano no te prevede!", "Te cambio destinasion d'uso!", "So dolse, ma fasso cariar i denti!", "Ti te si zona a riscio!", "Serve na variante: ti par tera!"],
+    nfc54: ["Vuto un canoeo? Ciapa!", "Bacio e mani... e papina!", "Te tajo a fete come un saeame!", "Mi so de Sicilia, ma e mane xe venete!", "Dolse el canoeo, dura a man!", "Desso te ligo co el spago!"],
+    nfc55: ["Te fasso na spremuda!", "Aspro mi? Speta e vedarè!", "Sintura nera, limon zalo!", "Na sercioeada e te dormi!", "Te struco come un limon!", "Inchino, e po te stendo!"],
+    nfc56: ["Bubù!", "Pappa! No? Alora bote!", "Nanna? Ti, desso!", "Uèèèèè!", "Mio prosiuto! Mio!", "Gnam gnam... ti!"],
+    nfc57: ["Tiro mi! E xe gol!", "Te fasso el tunel!", "Ciapa sta bomba soto l'incrose!", "Mama, varda che lo stendo!", "Fulmine e via!", "Dies a zero par mi!"],
+    nfc58: ["Un tochetin de pasticio? Ciapa tuta a tecia!", "Go fato el ragù: magna!", "El posto dei fonghi no te o digo gnanca morta!", "No se fa! No, no e no!", "Go trovà un porcin... ah no, te si ti!", "Metite a maja, che desso ciapi fredo!"]
   };
   // botta e risposta: la seconda frase risponde proprio alla prima. Vanno bene per chiunque
   var COPPIE = [

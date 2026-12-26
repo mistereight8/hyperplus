@@ -3,10 +3,10 @@
   const widths = [
     100, 100, 110, 80, 111, 105, 115, 85, 108, 92, 88, 123, 91, 94, 106, 114, 96, 115, 110, 92, 106, 89,
     117, 88, 105, 95, 82, 83, 98, 112, 119, 105, 87, 125, 117, 121, 112, 106, 85, 91, 90, 101, 94, 79, 113,
-    88, 84, 109, 104, 98, 106, 112, 110
+    88, 84, 109, 104, 98, 106, 112, 110, 112, 100, 88, 84, 112
   ];
   const hits =
-    "net quake return tax pull dizzy lift slide slow feint lift bounce tax bounce pull quake trap slide dizzy wind steal spin slow tax push spin slide lift dizzy tax trap bounce phase bounce push trap quake glitch trap stun push slow pull knot lift push spin slow slow spin lift quake tax".split(
+    "net quake return tax pull dizzy lift slide slow feint lift bounce tax bounce pull quake trap slide dizzy wind steal spin slow tax push spin slide lift dizzy tax trap bounce phase bounce push trap quake glitch trap stun push slow pull knot lift push spin slow slow spin lift quake tax quake spin slow push slow".split(
       " "
     );
   ids.forEach((id, i) => {
@@ -20,10 +20,10 @@
     d.h = [
       100, 100, 92, 82, 109, 89, 104, 111, 97, 102, 86, 96, 87, 99, 114, 97, 101, 110, 98, 105, 78, 97, 89,
       106, 103, 91, 108, 94, 103, 105, 118, 95, 111, 99, 121, 83, 111, 96, 91, 101, 96, 88, 104, 106, 114,
-      102, 93, 109, 107, 101, 109, 105, 107
+      102, 93, 109, 107, 101, 109, 105, 107, 111, 103, 79, 86, 97
     ][i];
     if (i >= 35)
-      d.build = [1.55, 1.42, 1.37, 1.35, 1.32, 1.31, 1.41, 1.41, 1.21, 1.44, 1.37, 1.28, 1.23, 1.41, 1.41, 1.41, 1.41, 1.41][i - 35];
+      d.build = [1.55, 1.42, 1.37, 1.35, 1.32, 1.31, 1.41, 1.41, 1.21, 1.44, 1.37, 1.28, 1.23, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41][i - 35];
     for (let k = 0; k < 4; k++) {
       let m = ms[k],
         off = ((i * 7 + k * 5) % 5) - 2;
@@ -33,7 +33,7 @@
         m.r +=
           Math.floor(
             (((i >= 35
-              ? [155, 142, 137, 135, 132, 131, 141, 141, 121, 144, 137, 128, 123, 141, 141, 141, 141, 141][i - 35]
+              ? [155, 142, 137, 135, 132, 131, 141, 141, 121, 144, 137, 128, 123, 141, 141, 141, 141, 141, 141, 141, 141, 141, 141][i - 35]
               : widths[i]) -
               100) *
               97 +
@@ -92,6 +92,7 @@
     if (i === 43 || i === 46) return;
     if (i >= 48) {                                     // Ludovic rallenta col formaggio, Diego col caramello; sul bagnato di Tania si salta per aria
       if ((i === 48 && k === 3) || (i === 52 && k === 2)) b.slow = Math.max(b.slow || 0, i === 48 ? 80 : 55);
+      if ((i === 55 || i === 57) && k === 3) b.slow = Math.max(b.slow || 0, i === 55 ? 75 : 34);      // il pianto di Gio e il rostbif di Rosanna: a pancia piena si rallenta
       if (i === 49 && k === 3) b.vy = 17;
       return;
     }
@@ -331,7 +332,7 @@
   const figura = N.figura;
   const stili = [
     1, 3, 2, 1, 3, 0, 3, 1, 0, 4, 1, 3, 4, 2, 0, 3, 1, 3, 2, 4, 0, 4, 0, 4, 2, 2, 1, 4, 0, 0, 5, 3, 5, 0, 3,
-    3, 0, 5, 4, 1, 4, 4, 3, 4, 3, 2, 4, 0, 3, 4, 0, 5, 1
+    3, 0, 5, 4, 1, 4, 4, 3, 4, 3, 2, 4, 0, 3, 4, 0, 5, 1, 0, 3, 2, 1, 5
   ];
   N.figura = function (c, s, g, n) {
     const ultimo = s.round[s.round.length - 1];

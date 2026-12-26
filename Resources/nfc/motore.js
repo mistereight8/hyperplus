@@ -135,7 +135,7 @@
     };
     if (
       !/^tv[0-5]$/.test(s.scena) &&
-      !/^c([0-9]|[1-3][0-9]|4[0-7])$/.test(s.scena) &&
+      !/^c([0-9]|[1-4][0-9]|5[0-4])$/.test(s.scena) &&
       s.scena !== "02-notte" &&
       s.scena !== "03-tempesta" &&
       s.scena !== "01-restera" &&
@@ -298,7 +298,8 @@
     }
     function accanto() {
       const l = ["01-restera", "02-notte", "03-tempesta"];
-      for (let i = 0; i < 48; i++) l.push("c" + i);
+      if (s.scena === "c52" || s.scena === "c53") return s.scena === "c52" ? "c53" : "c52";   // l'ufficio e il suo prato: si sfonda la vetrata
+      for (let i = 0; i < 55; i++) l.push("c" + i);
       for (let i = 0; i < 6; i++) l.push("tv" + i);
       let k = s.partita % l.length;
       if (l[k] === s.scena) k = (k + 7) % l.length;

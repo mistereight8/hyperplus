@@ -1,0 +1,43 @@
+{
+  "id": "nfc55",
+  "nome": "Simone Limone",
+  "num": 54,
+  "col": "#ffd21a",
+  "key": "lemon",
+  "h": 103,
+  "v": 11,
+  "segreto": true,
+  "sottotitolo": "Spremuda finàe",
+  "frasi": [
+    "Spremuda finàe!",
+    "Spremuda finàe!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Limon volante",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Taio a man verta",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Spremuda finàe",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 54,
+  "build": 1.41,
+  "angle": 0.16,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png",
+  "codice": true
+}

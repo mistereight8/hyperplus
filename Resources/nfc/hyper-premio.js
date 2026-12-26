@@ -40,7 +40,7 @@
     if (!apri(op)) return false;
     el.className = "hp hp-finale"; unico = true;
     el.querySelector("h1").textContent = "PREMIO FINALE!";
-    el.querySelector("p").textContent = "Le hai sbloccate tutte. Restavano loro quattro: adesso sono tue.";
+    el.querySelector("p").textContent = "Le hai sbloccate tutte. Anche loro quattro, adesso, sono tue.";
     el.querySelector(".poi").style.display = "none"; el.querySelector(".si").textContent = "Avanti";
     return true;
   }

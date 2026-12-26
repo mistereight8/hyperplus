@@ -35,7 +35,7 @@ G={ # nome: (id, immagine, K, sinistra)
  'laura':('nfc52',lambda:pulita('laura-guardia.png'),.444,29),'diego':('nfc53',lambda:pulita('diego-guardia.png'),.457,None)}
 Q={'tania':lambda:pulita('tania-ritratto.png'),'gianluca':lambda:senza_marchio('gianluca-ritratto.png',(625,365,675,415)),'laura':lambda:pulita('laura-ritratto.png'),'diego':lambda:pulita('diego-ritratto.png')}
 T={}
-if __name__=='__main__':
+def fai(G,Q):
     for n,(i,f,K,sx) in G.items():
         os.makedirs(R+i+'/parti',exist_ok=True);a=f();xs=np.where((a[...,3]>60).any(0))[0];ys=np.where((a[...,3]>60).any(1))[0]
         tx=(sx-xs.min()*K) if sx else 508-xs.max()*K;ty=626-ys.max()*K;p=nit(scala(a,K,512,640,tx,ty));tx,ty=round(tx),round(ty);T[n]=(K/2,tx/2,ty/2)
@@ -48,7 +48,8 @@ if __name__=='__main__':
         for u in(212,236):
             x=np.where(al[int(u*2.5)])[0];g=np.where(np.diff(x)>6)[0];j=max(g,key=lambda v:x[v+1]-x[v]);mz.append((round(x[j]*144/512,1),round(x[j+1]*144/512,1)))
         print(i,'K,tx,ty',[round(v,3) for v in T[n]],'ritratto k',round(k,3),round(162-(xs.min()+xs.max())/2*k),round(398-ys.max()*k),'\n stinco',st,'gambe',mz)
-    json.dump(T,open('/home/claude/ludo/T.json','w'))
+    json.dump(T,open('/home/claude/ludo/T-%s.json'%list(G)[0],'w'))
     o=[]
     for n in G:q=cv2.imread(R+G[n][0]+'/parti/posa.png',-1).astype(np.float32);m=q[...,3:]/255;o.append(np.clip(110*(1-m)+q[...,:3]*m,0,255).astype(np.uint8))
     cv2.imwrite('/home/claude/ludo/t5.png',np.hstack(o))
+if __name__=='__main__':fai(G,Q)

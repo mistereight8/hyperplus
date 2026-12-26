@@ -10,8 +10,8 @@
       return x - Math.floor(x);
     };
   // A acqua [x0,y0,x1,y1, forza] · D cose ferme davanti all'acqua, contorno di punti "x,y" (pali, pilastri, rive) · O ondeggia [centro x,y, largo, alto, perno t|b, gradi, ritardo, periodo]: col periodo dondola rigido attorno al perno, senza si piega · L luce [x,y,raggio,colore,modo]
-  //   modo: 0 respira, 1 fiamma, 2 neon che sfarfalla, 3 faro fermo
-  // F fumo [x,y,quanto,colore] · B fuoco [x,y,largo,alto] · V cascata [x,y,largo,alto]
+  //   modo: 0 respira, 1 fiamma, 2 neon che sfarfalla, 3 faro fermo, 4 lampeggiante da cantiere
+  // F fumo [x,y,quanto,colore] · B fuoco [x,y,largo,alto, quanto salgono le faville] · C bolle di sapone [x,y,quante] · V cascata [x,y,largo,alto]
   // U uccelli [y,quanti, da x, a x] · G luccichii [x0,y0,x1,y1,quanti,colore] · Z faro mobile [x,y,angolo,lungo,colore] · K galleggia [x,y,largo,alto]
   // S schermo [x,y,largo,alto,colore] · P cassa che batte [x,y,largo,alto] · R polvere nella luce [x0,y0,x1,y1] · W scintille [x,y]
   const T = {
@@ -63,6 +63,13 @@
     c45: ["Z .145 .05 78 .8 a860ff", "Z .195 .06 66 .8 c070ff", "Z .265 .1 100 .8 8a60ff", "A .535 .535 .845 .66 .7", "P .16 .53 .11 .36", "P .334 .53 .075 .13", "L .16 .03 .06 e0c0ff 3", "U .14 4 .32 .95"],
     c46: ["O .385 .21 .16 .44 t 1 0 280", "O .297 .36 .085 .18 t 1.4 2 240", "O .752 .3 .1 .2 t 1.4 3 250", "O .43 .43 .05 .1 t 1.8 1 210", "O .57 .4 .05 .1 t 1.8 2 220", "L .383 .13 .12 ff7a3a 0", "L .935 .06 .13 ff7a3a 0", "L .297 .35 .06 ff8a3a 0", "L .75 .28 .07 ff8a3a 0", "O .088 .46 .14 .54 t .6", "O .215 .42 .065 .44 t .7"],
     c47: ["O .895 .5 .15 .18 b .5", "O .045 .47 .11 .26 b .9", "O .95 .64 .07 .17 b 1", "U .1 4", "O .09 .22 .12 .34 t .9 0 260", "F .68 .2 .5 ffffff"],
+    c48: ["A .578 .507 1 .627 .9", "D .8215,.112 .824,.1 .838,.085 .853,.1 .8555,.112 .8555,.27 .8215,.27", "O .227 .2 .34 .2 t .6", "O .553 .33 .09 .13 t .7 1", "B .233 .4 .05 .05 0", "L .233 .405 .09 ff8a2a 1", "L .4 .185 .11 ffc860 0", "L .459 .342 .05 ffc860 0", "L .183 .305 .05 ffb860 0", "L .268 .322 .05 ffb860 0", "G .74 .515 .8 .62 14 fff0b0", "U .14 6 .585 .9"],
+    c49: ["D .2651,.1050 .2690,.1050 .2690,.3100 .2651,.3100", "D .3475,.1050 .3520,.1050 .3520,.3100 .3475,.3100", "D .3839,.1050 .3878,.1050 .3878,.3100 .3839,.3100", "D .4197,.1050 .4241,.1050 .4241,.3100 .4197,.3100", "D .4549,.1050 .4588,.1050 .4588,.3100 .4549,.3100", "D .5475,.1050 .5514,.1050 .5514,.3100 .5475,.3100", "D .5822,.1050 .5861,.1050 .5861,.3100 .5822,.3100", "D .6185,.1050 .6224,.1050 .6224,.3100 .6185,.3100", "D .6515,.1050 .6559,.1050 .6559,.3100 .6515,.3100", "D .6844,.1050 .6883,.1050 .6883,.3100 .6844,.3100", "D .7202,.1050 .7241,.1050 .7241,.3100 .7202,.3100", "D .7566,.1050 .7599,.1050 .7599,.3100 .7566,.3100", "D .2400,.0985 .3020,.0985 .3020,.1055 .2400,.1055", "D .2400,.1995 .3020,.1995 .3020,.2060 .2400,.2060", "D .3110,.0985 .4910,.0985 .4910,.1055 .3110,.1055", "D .3110,.1995 .4910,.1995 .4910,.2060 .3110,.2060", "D .5170,.0985 .7970,.0985 .7970,.1055 .5170,.1055", "D .5170,.1995 .7970,.1995 .7970,.2060 .5170,.2060", "C .055 .52 9", "C .957 .52 9", "L .354 .16 .1 ffe0a0 0", "L .647 .16 .1 ffe0a0 0", "L .803 .235 .08 ffe0a0 0", "L .171 .355 .06 ffe0a0 0", "L .824 .36 .06 ffe0a0 0", "L .24 .3 .1 ffe08a 0", "G .22 .62 .265 .9 12 ffe0a0", "G .35 .62 .38 .85 7 ffd8a0", "G .68 .62 .7 .85 7 ffd8a0", "G .81 .62 .835 .85 7 ffd8a0", "R .15 .15 .75 .75"],
+    c50: ["O .795 .365 .065 .13 t 1.6", "O .845 .525 .065 .14 t 1.4 1", "O .835 .65 .08 .055 t 1.5 2", "O .208 .773 .02 .036 b 3 0 90", "O .222 .77 .018 .036 b 3 2 110", "O .258 .776 .02 .035 b 4 1 74", "O .277 .776 .02 .035 b 4 2 88", "O .296 .774 .02 .035 b 3.5 3 100", "O .17 .358 .02 .035 b 3 1 110", "O .237 .318 .018 .03 b 3 2 95", "O .282 .291 .018 .03 b 3 0 120", "O .384 .127 .018 .032 b 3 0 105", "O .635 .137 .018 .03 b 3 1 100", "U .1 8 0 .33", "U .16 7 .665 .835", "U .43 4 0 .145", "L .104 .572 .1 fff0b0 0", "R .02 .4 .5 .85"],
+    c51: ["O .347 .37 .09 .27 t .5 0 260", "L .156 .496 .06 ffb030 4", "L .497 .492 .06 ffb030 4", "L .836 .493 .06 ffb030 4", "L .59 .443 .035 ffb030 4", "L .202 .278 .04 ffb030 4", "L .757 .452 .028 ffb030 4", "L .092 .257 .06 ffc060 0", "L .958 .227 .06 ffc060 0", "L .94 .37 .07 ffb860 0", "L .445 .22 .09 ffe08a 0", "F .152 .36 .22 6a6070", "F .365 .5 .16 c8a080", "U .12 5 .35 .6", "R .3 .3 .9 .7"],
+    c52: ["O .356 .535 .02 .056 b 3 0 160", "S .437 .522 .058 .046 6ad0ff", "S .315 .53 .04 .04 6ad0ff", "L .45 .465 .035 ffe8c0 0", "L .866 .457 .09 ffd070 0", "G .845 .74 .885 .95 9 ffe0a0", "G .1 .74 .13 .85 5 ffe0a0", "U .36 4 .845 .925", "R .45 .35 1 .85"],
+    c53: ["A .11 .607 .9 .688 .7", "D .355,.69 .365,.665 .395,.64 .42,.62 .435,.65 .447,.69", "D .1,.69 .1,.62 .14,.61 .165,.635 .19,.69", "D .888,.69 .9,.6 .905,.6 .905,.69", "O .06 .595 .12 .2 b 1.1", "O .15 .65 .09 .09 b 1.2 1", "O .41 .655 .09 .09 b 1.2 2", "O .95 .62 .1 .16 b 1.1 3", "L .215 .415 .06 ffc870 0", "L .4 .415 .06 ffc870 0", "L .467 .41 .04 ffd890 0", "L .627 .415 .06 ffc870 0", "L .227 .257 .1 ffe08a 0", "G .13 .62 .88 .68 14 ffe0a0", "G .02 .5 .97 .6 12 e8ff90", "U .13 6 .1 .36", "R .3 .4 .95 .75"],
+    c54: ["L .06 .335 .1 ffe0a0 0", "L .371 .44 .045 ffd070 0", "L .62 .47 .1 ffcf80 0", "G .43 .455 .78 .52 16 ffe6a0", "G .1 .72 .16 .92 9 ffe0a0", "G .04 .72 .07 .85 5 ffe0a0", "U .17 4 .105 .168", "R .02 .2 .5 .85", "R .1 .3 .95 .85"],
     "01-restera": ["A .14 .56 .55 .75", "A .55 .64 .9 .75", "V .885 .6 .05 .08", "K .24 .7 .24 .18", "F .81 .04 .35 e0d4d8", "L .35 .4 .14 ffc870 0", "O .5 .8 .8 .1 b 1.2", "O .955 .68 .12 .22 b .8", "U .2 6"],
     "02-notte": ["L .167 .11 .12 ffcf70 1", "L .272 .42 .06 ffcf70 0", "L .34 .43 .04 ffcf70 0", "A .575 .575 1 .72", "L .7 .1 .13 e8f0ff 0", "O .69 .74 .26 .1 b 1.4", "G .6 .4 1 .5 8 ffd070"],
     "03-tempesta": ["L .87 .12 .1 ffc060 1", "L .792 .36 .06 ffc060 0", "A .078 .57 .44 .8", "D .07,.835 .1,.82 .2,.79 .25,.783 .3,.773 .38,.738 .45,.712 .45,.83 .07,.86", "D .453,.6 .436,.66 .415,.695 .385,.728 .355,.74 .355,.755 .39,.75 .42,.715 .445,.68 .46,.62", "D .07,.74 .09,.76 .12,.785 .17,.81 .17,.825 .12,.805 .09,.785 .07,.765", "O .91 .53 .09 .13 b 1.5"],
@@ -142,7 +149,7 @@
       return v;
     });
     // i vapori vanno sopra a tutto, l'acqua sotto
-    const ordine = "AKDOPVLSGZBWRFU";
+    const ordine = "AKDOPVLSGZBWRFUC";
     voci.sort((a, b) => ordine.indexOf(a.k) - ordine.indexOf(b.k));
     return true;
   }
@@ -195,6 +202,7 @@
       const n = v.n, m = n[4], f = v.j * 2.3;
       const a = m === 1 ? 0.5 + 0.16 * Math.sin(t * 0.31 + f) + 0.14 * Math.sin(t * 0.47 + f * 3) + 0.1 * Math.sin(t * 0.83)
         : m === 2 ? (caso(Math.floor(t / 5) + v.j * 17) < 0.07 ? 0.12 : 0.52 + 0.12 * Math.sin(t * 0.09 + f))
+          : m === 4 ? 0.12 + 1.05 * Math.pow(Math.max(0, Math.sin(t * 0.105 + v.j * 1.3)), 3)
           : m === 3 ? 0.55 : 0.4 + 0.2 * Math.sin(t * 0.03 + f);
       c.globalCompositeOperation = "lighter";
       luce(c, n[3], X(n[0] * LAR), Y(n[1] * ALT), n[2] * LAR * (0.92 + 0.12 * a), a * 0.75);
@@ -248,9 +256,10 @@
         const u = (t * (0.018 + 0.012 * caso(k)) + caso(k * 9)) % 1, l = (caso(k * 3) - 0.5) * w * (1 - 0.6 * u);
         luce(c, u < 0.35 ? "ffd060" : "ff6a1a", x + l + 8 * Math.sin(t * 0.2 + k), y - u * h * 1.05, (w * 0.17) * (1 - 0.72 * u), 0.62 * (1 - u));
       }
-      for (let k = 0; k < 9; k++) {                      // faville
+      const fa = n[4] === undefined ? 330 : n[4];
+      for (let k = 0; k < 9 && fa; k++) {                // faville
         const u = (t * 0.007 + caso(k * 5)) % 1;
-        luce(c, "ffb040", x + (caso(k * 7) - 0.5) * w + 50 * Math.sin(u * 6 + k), y - h * 0.5 - u * 330, 7 * (1 - u) + 2, 1 - u);
+        luce(c, "ffb040", x + (caso(k * 7) - 0.5) * w + 50 * Math.sin(u * 6 + k), y - h * 0.5 - u * fa, 7 * (1 - u) + 2, 1 - u);
       }
     },
     V(c, v, t, base, X, Y) {
@@ -320,6 +329,29 @@
         c.quadraticCurveTo(x + l * 0.4, y - a * 0.3 - 3, x + l, y - a);
         c.stroke();
       }
+    }
+  };
+  // bolle di sapone che salgono dai secchi e scoppiano in alto
+  DISEGNI.C = (c, v, t, base, X, Y) => {
+    const n = v.n;
+    c.lineWidth = 1.6;
+    for (let k = 0; k < n[2]; k++) {
+      const g = t * (0.0022 + 0.0016 * caso(k * 7 + v.j)) + caso(k * 3 + v.j), u = g % 1, giro = Math.floor(g), r = (5 + 13 * caso(k * 5 + giro)) * Math.min(1, u * 9), a = Math.min(1, u * 8) * (u > 0.96 ? 0 : 1),
+        x = X(n[0] * LAR) + (caso(k + giro * 3) - 0.5) * 90 + 34 * Math.sin(u * 7 + k) * u * 2, y = Y(n[1] * ALT) - u * (260 + 240 * caso(k * 11));
+      if (a <= 0) continue;
+      c.globalAlpha = 0.16 * a;
+      c.fillStyle = "#bfe6ff";
+      c.beginPath();
+      c.arc(x, y, r, 0, 7);
+      c.fill();
+      c.globalAlpha = 0.7 * a;
+      c.strokeStyle = k % 2 ? "#ffd2f0" : "#c8f0ff";
+      c.stroke();
+      c.globalAlpha = 0.9 * a;
+      c.fillStyle = "#ffffff";
+      c.beginPath();
+      c.arc(x - r * 0.36, y - r * 0.4, r * 0.2, 0, 7);
+      c.fill();
     }
   };
   // si disegna in due tempi: prima del pavimento cio' che ricopia lo sfondo, dopo luci, vapori e riflessi,
@@ -403,7 +435,7 @@
 
   // ------------------------------------------------------------------ il pubblico
   // dove poggiano i piedi: in riva all'acqua il terreno comincia piu' in basso, e stanno appena dietro a chi combatte
-  const PIEDI = { c0: 884, c4: 846, c6: 852, c8: 868, c10: 866, c14: 850, c16: 872, c17: 866, c20: 858, c22: 850, c23: 850, c24: 858, c26: 858, c28: 872, c31: 880, c32: 882, c34: 880, c40: 850, c47: 872, "01-restera": 884, "02-notte": 880, "03-tempesta": 884 };
+  const PIEDI = { c0: 884, c4: 846, c6: 852, c8: 868, c10: 866, c14: 850, c16: 872, c17: 866, c20: 858, c22: 850, c23: 850, c24: 858, c26: 858, c28: 872, c31: 880, c32: 882, c34: 880, c40: 850, c47: 872, c50: 884, c53: 852, "01-restera": 884, "02-notte": 880, "03-tempesta": 884 };
   // dove da una parte c'e' solo acqua, il pubblico sta tutto dall'altra
   const RIVA = { "03-tempesta": 1, "02-notte": -1 };
   // posti gia' occupati da un oggetto in primo piano (0 e 1 a sinistra, 2 e 3 a destra; 1 e 3 sono i piu' esterni)

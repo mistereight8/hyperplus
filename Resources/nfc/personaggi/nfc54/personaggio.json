@@ -1,0 +1,43 @@
+{
+  "id": "nfc54",
+  "nome": "Marco Saeame",
+  "num": 53,
+  "col": "#e2703a",
+  "key": "cannolo",
+  "h": 111,
+  "v": 8,
+  "segreto": true,
+  "sottotitolo": "Canoi e saeame",
+  "frasi": [
+    "Canoi e saeame!",
+    "Canoi e saeame!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Canoeo volante",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Saeame in testa",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Canoi e saeame",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 53,
+  "build": 1.41,
+  "angle": 0.09,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png",
+  "codice": true
+}

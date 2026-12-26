@@ -47,23 +47,28 @@ Meta biancoverde|sport|Trasformazione
 Palco sul Sile|neon|Amplificatore rotto
 Corte delle lanterne|via|Cestello al vapore
 Malga del Taleggio|campo|Fonduta
-Piazza dei Signori|via|Briciole
-Cortile dei panni|via|Risciacquo
-Campanile alla sera|via|Fuori scala
-Scavi del sottopasso|gru|Buca chiusa
-Loggia dei ducati|via|Esproprio`
+Forno sul Sile|acqua|Briciole
+Studio lavato di fresco|studio|Risciacquo
+Sagrato dei piccioni|via|Fuori scala
+Buco in piazza|gru|Buca chiusa
+Ufficio del Piano|vetro|Esproprio
+Sagra del panino|via|Affettato misto
+Sala delle mappe|studio|Spremuta
+Fienile sul Piave|campo|Merenda finita
+Prato dietro l'ufficio|campo|Gol
+Radura dei richiami|bosco|Cestino pieno`
     .split("\n")
     .map((r) => r.split("|"));
   N.luoghi = rows;
   const ids = Object.keys(N.dati);
-  rows.forEach(([name], i) => {
-    if (i < 48) N.scene["c" + i] = name;                 // chi non ha un'arena sua gioca in una che c'e' gia'
-  });
+  // arena -> riga di chi ci sta di casa: fino a c52 e' la stessa posizione, poi c'e' chi gioca in una che c'era gia'
+  const CASA = { 53: 56, 54: 54 }, riga = (i) => (CASA[i] === undefined ? i : CASA[i]);
+  for (let i = 0; i < 55; i++) N.scene["c" + i] = rows[riga(i)][0];
   const prev = N.fondale;
   let last, cache;
   function make(i) {
-    let [name, type] = rows[i],
-      d = N.dati[ids[i]],
+    let [name, type] = rows[riga(i)],
+      d = N.dati[ids[riga(i)]] || {},
       col = d.col || "#ffb545",
       night = ["neon", "garage", "studio", "bar"].includes(type) || [28, 32, 33].includes(i),
       seed = i + 37;

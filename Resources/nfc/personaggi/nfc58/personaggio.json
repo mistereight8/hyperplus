@@ -1,0 +1,43 @@
+{
+  "id": "nfc58",
+  "nome": "Rosanna Fonghi",
+  "num": 57,
+  "col": "#f0b02a",
+  "key": "lasagna",
+  "h": 97,
+  "v": 7,
+  "segreto": true,
+  "sottotitolo": "Go fato el ragù!",
+  "frasi": [
+    "Go fato el ragù!",
+    "Go fato el ragù!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Pasticio coi fonghi",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Rostbif al sangue",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Go fato el ragù!",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 57,
+  "build": 1.41,
+  "angle": 0.29,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png",
+  "codice": true
+}

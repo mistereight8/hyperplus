@@ -19,8 +19,15 @@ INC={'c0':[(.8,0,.93,.52),(.93,0,1,.3),(.45,.28,.6,.5)],'c2':[(0,0,.1,.12),(.6,0
 'tv0':[(0,0,.4,.14),(0,.14,.23,.2),(.15,.3,.24,.6)],'tv1':[(.51,0,.56,.15),(.91,.15,.98,.55)],'tv2':[(.03,0,.29,.3),(.26,.28,.3,.55),(.46,.18,.51,.45),(.53,.4,.6,.55)],
 'tv3':[(.02,0,.36,.17),(0,.16,.12,.35),(.82,0,1,.35),(.17,.4,.25,.6),(.72,.45,.83,.6)],'tv4':[(0,0,.26,.08)],'tv5':[(0,0,.6,.14),(.02,.35,.09,.6),(.68,.03,.78,.25),(.9,.05,1,.5),(.34,.12,.39,.35)],
 '01-restera':[(.09,0,.62,.6),(.67,.12,.78,.34),(.555,.33,.63,.52),(.86,0,1,.12),(0,.02,.08,.35)],'02-notte':[(.22,0,.6,.3),(.33,.25,.5,.42)],'03-tempesta':[(0,0,.41,.21),(.03,.2,.1,.3)]}
-ESC={'c8':[(0,.15,.065,1)],'c5':[(0,.1,.055,1),(.05,.12,.16,1)],'c25':[(.05,.16,1,.17)],'c16':[(.17,.05,.2,.25)],'01-restera':[(.3,.34,.41,.44)],'02-notte':[(.25,.38,.295,.5)],'tv3':[(.125,.2,.17,1),(.84,.2,.885,1)],'c36':[(.14,0,.2,.08)],'c42':[(.85,0,1,1)],'c38':[(.43,0,.475,.13)],'c25':[(.14,.03,.21,.12)],'c40':[(.15,.2,.33,.33)]}
-AUT={'c2','c16','c32','c23'}; ROSA={'c20','c12','c41','c38','c46'}
+INC.update({'c48':[(0,0,.068,.32),(.068,0,.21,.112),(.2,0,.345,.08),(.31,0,.34,.17),(.43,.03,.53,.17),(.545,.05,.655,.28),(.55,.33,.62,.49),(.557,.49,.585,.63),(.35,.3,.385,.42),(.32,.41,.425,.54),(.78,.2,.9,.5),(.87,0,1,.56)],
+ 'c49':[(0,.14,.06,.4),(.825,.17,.905,.5)],
+ 'c50':[(.945,.55,.99,.68)],'c51':[(.08,0,.14,.11),(.18,.07,.22,.17),(.25,.14,.295,.24),(.43,.35,.48,.44)],
+ 'c52':[(.885,.09,.925,.27),(.945,.09,1,.32),(.69,.37,.76,.54)],'c53':[(0,.05,.102,.45),(.17,0,.53,.215),(.515,.05,.67,.34),(.6,0,.9,.38),(.88,0,1,.48),(.265,.37,.335,.47),(.12,.22,.225,.33)]})
+import sys
+SOLO=[a for a in sys.argv[1:] if a in INC]      # python3 fronde.py c48 c49: solo quelle
+if SOLO: INC={k:INC[k] for k in SOLO}
+ESC={'c53':[(.5,.17,.56,.4),(.55,.1,.6,.5),(.2,.2,.24,.28)],'c48':[(.815,.1,.86,.28)],'c49':[(.885,.36,.895,.5)],'c8':[(0,.15,.065,1)],'c5':[(0,.1,.055,1),(.05,.12,.16,1)],'c25':[(.05,.16,1,.17)],'c16':[(.17,.05,.2,.25)],'01-restera':[(.3,.34,.41,.44)],'02-notte':[(.25,.38,.295,.5)],'tv3':[(.125,.2,.17,1),(.84,.2,.885,1)],'c36':[(.14,0,.2,.08)],'c42':[(.85,0,1,1)],'c38':[(.43,0,.475,.13)],'c25':[(.14,.03,.21,.12)],'c40':[(.15,.2,.33,.33)]}
+AUT={'c2','c16','c32','c23'}; ROSA={'c20','c12','c41','c38','c46','c48','c51'}
 OUT={}; fogli=[]
 for k in sorted(INC):
     p=N+k+('/sfondo.jpg' if k[:2]=='tv' else '/arena.jpg')
@@ -30,10 +37,13 @@ for k in sorted(INC):
     verde=(hsv[...,0]>=20)&(hsv[...,0]<=92)&(hsv[...,1]>(55 if k!='c40' else 70))
     if k in AUT: verde|=((hsv[...,0]<20)|(hsv[...,0]>168))&(hsv[...,1]>115)
     if k in ROSA: verde|=(hsv[...,0]>135)&(hsv[...,0]<=179)&(hsv[...,1]>(50 if k!='c46' else 90))
+    if k=='c49': verde|=(hsv[...,0]>=15)&(hsv[...,0]<=100)&(hsv[...,1]>30)&(hsv[...,2]<150)
+    if k=='c53': verde|=(hsv[...,2]<118)&(np.indices(verde.shape)[1]<.102*w)
     if k=='c42': verde&=hsv[...,1]>85
     m=(verde&(var>(7 if k!='c40' else 4))).astype(np.uint8); z=np.zeros_like(m)
     for x0,y0,x1,y1 in INC[k]: z[int(y0*h):int(y1*h),int(x0*w):int(x1*w)]=1
     m*=z
+    if SOLO and os.path.exists('m/%s.png'%k): m[cv2.imread('m/%s.png'%k,0)>0]=0      # cio' che e' cielo non e' foglia
     for x0,y0,x1,y1 in ESC.get(k,[]): m[int(y0*h):int(y1*h),int(x0*w):int(x1*w)]=0
     m=cv2.morphologyEx(m,cv2.MORPH_CLOSE,np.ones((7,7),np.uint8)); m=cv2.morphologyEx(m,cv2.MORPH_OPEN,np.ones((4,4),np.uint8)); m*=z
     n,l,st,_=cv2.connectedComponentsWithStats(m)
@@ -41,5 +51,8 @@ for k in sorted(INC):
         if st[i,4]<220: m[l==i]=0
     q=cv2.resize(cv2.dilate(m,np.ones((3,3),np.uint8))*255,(300,round(300*h/w)),interpolation=cv2.INTER_AREA)
     P=Image.new('P',(q.shape[1],q.shape[0])); P.putdata((q>127).astype(np.uint8).ravel().tolist()); P.putpalette([255]*768); bio=io.BytesIO(); P.save(bio,'PNG',bits=1,transparency=bytes([0,255]),optimize=True)
+    v=b.copy(); v[m>0]=(v[m>0]*.45+np.array([255,0,255])*.55).astype(np.uint8); cv2.putText(v,k,(8,30),0,1,(255,255,255),3); fogli.append(v)
     OUT[k]=base64.b64encode(bio.getvalue()).decode()
-json.dump(OUT,open('/home/claude/cielo/fronde.json','w')); print(len(OUT),os.path.getsize('/home/claude/cielo/fronde.json'))
+json.dump(OUT,open('fronde.json','w')); print(len(OUT),os.path.getsize('fronde.json'))
+
+if SOLO: cv2.imwrite('/tmp/fronde.jpg',np.vstack([np.hstack((fogli+[fogli[0]*0+0]*(-len(fogli)%2))[i:i+2]) if all(q.shape==fogli[0].shape for q in fogli) else np.hstack([cv2.resize(q,(880,478)) for q in (fogli+[fogli[0]*0]*(-len(fogli)%2))[i:i+2]]) for i in range(0,len(fogli),2)]))

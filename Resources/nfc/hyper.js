@@ -85,7 +85,8 @@
     id,
     nome: N.dati[id].nome,
     segreto: !!N.dati[id].segreto,
-    doppio: !!N.dati[id].doppio
+    doppio: !!N.dati[id].doppio,
+    codice: !!N.dati[id].codice
   }));
   N.nomiScene = N.scene;
   N.scene = Object.keys(N.nomiScene).map((id) => ({ id, nome: N.nomiScene[id] }));

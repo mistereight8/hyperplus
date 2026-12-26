@@ -1,0 +1,43 @@
+{
+  "id": "nfc56",
+  "nome": "Gio Prosiuto",
+  "num": 55,
+  "col": "#b8dc18",
+  "key": "pacifier",
+  "h": 79,
+  "v": 8,
+  "segreto": true,
+  "sottotitolo": "Prosiuto in testa",
+  "frasi": [
+    "Prosiuto in testa!",
+    "Prosiuto in testa!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Ciucio volante",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Pianto disperà",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Prosiuto in testa",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 55,
+  "build": 1.41,
+  "angle": -0.23,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png",
+  "codice": true
+}

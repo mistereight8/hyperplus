@@ -1,0 +1,43 @@
+{
+  "id": "nfc57",
+  "nome": "Gil Stecchetto",
+  "num": 56,
+  "col": "#3f74ff",
+  "key": "ball",
+  "h": 86,
+  "v": 11,
+  "segreto": true,
+  "sottotitolo": "Fulmine blu",
+  "frasi": [
+    "Fulmine blu!",
+    "Fulmine blu!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Tiro in porta",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Scivoeada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Fulmine blu",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 56,
+  "build": 1.41,
+  "angle": -0.29,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png",
+  "codice": true
+}

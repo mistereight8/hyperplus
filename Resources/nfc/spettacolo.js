@@ -66,7 +66,12 @@
     nfc50: ["secia", "#2fd0c4", "#eafffb", ["SPLASH!", "XE BAGNÀ!", "NETO!"], ["secchiata", "schiuma", "mociada"], "bolle", "giravolta", 32],
     nfc51: ["scaimetro", "#ffcf5a", "#fff6d8", ["UNO A UN!", "FORA SCAEA!", "VARDA L'OSETO!"], ["esplode", "stelle", "stormo"], "orbita", "marcia", 36],
     nfc52: ["tasto", "#ff8a2a", "#fff0dc", ["INVIO!", "TOC TOC TOC!", "PICCHIO!"], ["esplode", "raffica", "picchio"], "scosse", "headbang", 24],
-    nfc53: ["cuore", "#ff4a5e", "#ffe0e6", ["CIUCIA!", "FORA DAL PIANO!", "ADOTÀ!"], ["esplode", "librata", "schianto"], "orbita", "twist", 34]
+    nfc53: ["cuore", "#ff4a5e", "#ffe0e6", ["CIUCIA!", "FORA DAL PIANO!", "ADOTÀ!"], ["esplode", "librata", "schianto"], "orbita", "twist", 34],
+    nfc54: ["canoeo", "#ff8a4a", "#fff3dc", ["CANÒEO!", "SAEAME!", "SAEAMADA!"], ["esplode", "schianto", "salumeria"], "orbita", "valzer", 40],
+    nfc55: ["limone", "#ffd21a", "#fffbd0", ["ASPRO!", "SCIAC!", "SPREMUDA!"], ["esplode", "tagli", "spremuta"], "orbita", "pugile", 24],
+    nfc56: ["ciucio", "#b8dc18", "#f6ffd0", ["CIUCIA!", "UÈÈÈÈÈ!", "PROSIUTO!"], ["esplode", "pianto", "schianto"], "bolle", "budino", 26],
+    nfc57: ["balon", "#4f8bff", "#fff6c0", ["GOOOL!", "SCIVOEADA!", "FULMINE!"], ["rimbalzi", "crepa", "fulmini"], "fulmini", "breakdance", 22],
+    nfc58: ["fongo", "#f0b02a", "#fff2cc", ["COI FONGHI!", "AL SANGUE!", "MAGNA!"], ["esplode", "schianto", "ragu"], "orbita", "twist", 34]
   };
   S.dati = TAB;
   const OBJ = (c, n, f, r) => {
@@ -1523,6 +1528,129 @@
       c.restore();
     }
   };
+  // piovono cannoli e salami, l'ultimo salame e' quello grosso
+  F.salumeria = (c, e, E, s) => {
+    F.pioggia(c, e, Object.assign({}, E, { o: "canoeo" }), s);
+    F.pioggia(c, e, Object.assign({}, E, { o: "saame", seme: E.seme + 50, q: 0.5 }), s);
+    if (e > 16) F.schianto(c, e - 16, Object.assign({}, E, { o: "saame", fine: E.fine - 16 }), s);
+  };
+  // pianto: urlo a cerchi e lacrime a fontana
+  F.pianto = (c, e, E, s) => {
+    getto(c, e, Object.assign({}, E, { col: "#4fb4f0", col2: "#e4f8ff" }), s, "acqua", 380);
+    if (s > 0) for (let j = 0; j < 4; j++) {
+      const t = e - j * 7;
+      if (t > 0 && t < 22) anello(c, j % 2 ? "#8fd8ff" : E.col2, E.x, T0() - 330, 50 + 330 * esce(t / 22), 22 * (1 - t / 22), cl(1 - t / 22), 1);
+    }
+  };
+  // spremuta: due mezzi colpi di mano strizzano un limone gigante sopra alla testa
+  F.spremuta = (c, e, E, s) => {
+    const strizza = (t) => Math.max(0, Math.sin((t - 8) * 0.42)), giu = esce(e / 7), y = T0() - 590, cala = cl((E.fine - e) / 9);
+    if (s < 0) {
+      // pozza di succo
+      const q = esce((e - 10) / 26);
+      if (q <= 0) return;
+      c.save();
+      c.globalAlpha = 0.85 * cala;
+      c.fillStyle = "#e8a800";
+      c.beginPath();
+      c.ellipse(E.x, T0() + 4, 330 * q, 36 * q, 0, 0, 7);
+      c.fill();
+      c.fillStyle = "#ffe24a";
+      c.beginPath();
+      c.ellipse(E.x - 6, T0() - 1, 300 * q, 28 * q, 0, 0, 7);
+      c.fill();
+      c.restore();
+      return;
+    }
+    const z = strizza(e);
+    c.save();
+    c.globalAlpha = cala;
+    if (e > 8) for (let j = 0; j < 46; j++) {
+      const t = (e - 8 - caso(j + E.seme) * 34);
+      if (t < 0 || t > 17) continue;
+      const x = E.x + (caso(j * 3) - 0.5) * (110 + 16 * t), y1 = y + 70 + 14 * t + 1.35 * t * t, r = 9 + 13 * caso(j + 2);
+      if (y1 > T0()) continue;
+      c.fillStyle = "#a86f00";
+      c.beginPath();
+      c.ellipse(x, y1, r + 4, (r + 4) * 1.5, 0, 0, 7);
+      c.fill();
+      c.fillStyle = j % 4 ? "#ffd21a" : "#fffbd0";
+      c.beginPath();
+      c.ellipse(x, y1, r, r * 1.5, 0, 0, 7);
+      c.fill();
+    }
+    c.translate(E.x + (z > 0.3 ? 5 * Math.sin(e * 2.4) : 0), y - 700 * (1 - giu));
+    c.scale(1 + 0.16 * z, 1 - 0.34 * z);
+    N.oggetto(c, "limone", 0, 128);
+    c.restore();
+    if (e > 40) F.stelle(c, e - 40, Object.assign({}, E, { fine: E.fine - 40 }), 1);
+  };
+  // "Go fato el ragu'": la pentola arriva, si rovescia e il ragu' copre tutto
+  F.ragu = (c, e, E, s) => {
+    const R = 176, gira = dolce((e - 9) / 9) * (1 - dolce((e - 46) / 8)), px = E.x - E.dir * 215, py = T0() - 640 - 700 * (1 - esce(e / 8)) - 800 * dolce((e - 50) / 12), q = esce((e - 16) / 24), cala = cl((E.fine - e) / 9);
+    const ragu = (x, y, rx, ry) => {
+      c.fillStyle = "#4a0d06";
+      c.beginPath();
+      c.ellipse(x, y, rx + 6, ry + 6, 0, 0, 7);
+      c.fill();
+      c.fillStyle = "#c8301a";
+      c.beginPath();
+      c.ellipse(x, y - ry * 0.12, rx, ry * 0.86, 0, 0, 7);
+      c.fill();
+      c.fillStyle = "rgba(255,170,110,.5)";
+      c.beginPath();
+      c.ellipse(x - rx * 0.25, y - ry * 0.45, rx * 0.4, ry * 0.18, -0.1, 0, 7);
+      c.fill();
+    };
+    c.save();
+    c.globalAlpha = cala;
+    if (s < 0) {
+      if (q > 0) ragu(E.x, T0() + 6, 390 * q, 50 * q);
+      c.restore();
+      return;
+    }
+    if (e > 14 && e < 52) {
+      // colata dal bordo della pentola alla testa
+      const w = 74 * dolce((e - 14) / 5) * (1 - dolce((e - 44) / 8)), x0 = px + E.dir * 150, y0 = T0() - 590, y1 = T0() - 470 + 90 * (1 - dolce((e - 14) / 5)) * -1;
+      for (const [k, col] of [[8, "#4a0d06"], [0, "#c8301a"], [-w * 0.55, "#ee6a3c"]]) {
+        if (w + k < 2) continue;
+        c.strokeStyle = col;
+        c.lineWidth = w + k;
+        c.lineCap = "round";
+        c.beginPath();
+        c.moveTo(x0, y0);
+        c.quadraticCurveTo(E.x - E.dir * 10, y0 + 6, E.x + 7 * Math.sin(e * 0.7), y1);
+        c.stroke();
+      }
+    }
+    if (q > 0) {
+      // calotta in testa, lingue che colano, polpettine
+      for (let j = 0; j < 7; j++) {
+        const a = (j - 3) / 3, l = (120 + 170 * caso(j + E.seme)) * esce((e - 18 - j) / 24);
+        c.strokeStyle = "#4a0d06"; c.lineCap = "round"; c.lineWidth = 46; c.beginPath(); c.moveTo(E.x + a * 118, T0() - 460 + 30 * a * a); c.lineTo(E.x + a * 132, T0() - 450 + 30 * a * a + l); c.stroke();
+      }
+      ragu(E.x, T0() - 470, 165 * q, 62 * q);
+      for (let j = 0; j < 16; j++) {
+        // carne trita
+        c.fillStyle = j % 3 ? "#7a2a12" : "#f08a4a";
+        c.beginPath();
+        c.ellipse(E.x + (caso(j) - 0.5) * 240 * q, T0() - 474 + (caso(j + 9) - 0.5) * 62 * q, 11, 7, j, 0, 7);
+        c.fill();
+      }
+      for (let j = 0; j < 7; j++) {
+        const a = (j - 3) / 3, l = (120 + 170 * caso(j + E.seme)) * esce((e - 18 - j) / 24);
+        c.strokeStyle = j % 2 ? "#c8301a" : "#b02413"; c.lineCap = "round"; c.lineWidth = 34; c.beginPath(); c.moveTo(E.x + a * 118, T0() - 462 + 30 * a * a); c.lineTo(E.x + a * 132, T0() - 450 + 30 * a * a + l); c.stroke();
+      }
+    }
+    for (let j = 0; j < 26; j++) {
+      const t = e - 17 - caso(j) * 22;
+      if (t < 0 || t > 22) continue;
+      const g = -PI * (0.08 + 0.84 * caso(j + E.seme)), w = 9 + 15 * caso(j * 3), x = E.x + Math.cos(g) * w * t, y = T0() - 480 + Math.sin(g) * w * t + 0.8 * t * t, r = 9 + 15 * caso(j * 7);
+      if (y < T0()) ragu(x, y, r, r * (j % 3 ? 0.8 : 1));
+    }
+    c.restore();
+    ogg(c, "pentola", 0, px, py, R, E.dir * 1.75 * gira, cala);
+  };
   // picchio: becca sempre nello stesso punto, poi cede il pavimento
   F.picchio = (c, e, E, s) => {
     if (s < 0) {
@@ -1962,7 +2090,7 @@
       c.restore();
     }
   };
-  const PEZZI = { nfc49: ["pancioco", "camembert", "baguette"], nfc50: ["secia", "secia", "mocio"], nfc51: ["scaimetro", "scaimetro", "oseo"], nfc52: ["tasto", "guanto", "tasto"], nfc53: ["cuore", "libro", "libro"] };      // chi lancia una cosa diversa per ogni speciale
+  const PEZZI = { nfc49: ["pancioco", "camembert", "baguette"], nfc50: ["secia", "secia", "mocio"], nfc51: ["scaimetro", "scaimetro", "oseo"], nfc52: ["tasto", "guanto", "tasto"], nfc53: ["cuore", "libro", "libro"], nfc54: ["canoeo", "saame", "saame"], nfc56: ["ciucio", "acqua", "persuto"], nfc58: ["fongo", "rostbif", "pentola"] };      // chi lancia una cosa diversa per ogni speciale
   const scheda = (id) => {
     const t = TAB[id];
     return { o: t[0], col: t[1], col2: t[2], t: t[3], i: t[4], carica: t[5], ballo: t[6], tempo: t[7] };
@@ -2054,7 +2182,12 @@
     nfc50: ["Desso te lustro come un specio!", "Go netà anca ti!"],
     nfc51: ["Varda l'oseto!", "Te si fora scaea!"],
     nfc52: ["Toc toc! Chi xe? So mi!", "Dai e dai, el muro casca!"],
-    nfc53: ["Dolse mi, amaro ti!", "Te si fora dal Piano!"]
+    nfc53: ["Dolse mi, amaro ti!", "Te si fora dal Piano!"],
+    nfc54: ["Dolse prima, saeà dopo!", "Baciamo le mani... e i denti!"],
+    nfc55: ["Te struco fin aea scorsa!", "Sintura nera, limon zalo!"],
+    nfc56: ["Bubù! Uèèèè!", "Mio prosiuto!"],
+    nfc57: ["Fulmine e gol!", "Dies a zero!"],
+    nfc58: ["Go fato el ragù: magna!", "El posto dei fonghi no se dixe!"]
   };
   Object.keys(FRASI).forEach((id) => (N.dati[id].frasi = FRASI[id]));
   // Nomi di pugno e calcio, uno per personaggio (Nane e Bepi li avevano gia'), e qualche speciale che ripeteva la super.
@@ -2109,7 +2242,12 @@
     nfc50: ["Colpo di mocio", "Calcio lucidante"],
     nfc51: ["Benedizione in scala", "Calcio 1:1"],
     nfc52: ["Pugno da cantiere", "Scarpone antinfortunistico"],
-    nfc53: ["Lecca lecca in testa", "Calcio in variante"]
+    nfc53: ["Lecca lecca in testa", "Calcio in variante"],
+    nfc54: ["Manada da Palermo", "Pedata da cantier"],
+    nfc55: ["Taglio aspro", "Calcio in kimono"],
+    nfc56: ["Prosiutada", "Calcetto"],
+    nfc57: ["Pugno col fulmine", "Calcio d'angolo"],
+    nfc58: ["No, no e no!", "Zavatada"]
   };
   Object.keys(COLPI).forEach((id) => COLPI[id].forEach((nome, k) => (N.dati[id].mosse[k].nome = nome)));
   [["nfc11", 3, "Morso alla caviglia"], ["nfc12", 2, "Rimbalzo di pancia"], ["nfc33", 2, "Nebbia gelata"], ["nfc46", 2, "Pedale Sbrega a ritorno"]].forEach(([id, k, nome]) => (N.dati[id].mosse[k].nome = nome));

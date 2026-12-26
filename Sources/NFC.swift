@@ -468,7 +468,7 @@ final class NFCCenter: NSObject {
     private func fromGame(_ o: [String: Any]) {
         switch o["t"] as? String {
         case "rete": if let d = o["d"] as? [String: Any] { link?.send(d) }
-        case "fine": if let r = o["r"] as? [String: Any] { finished(r) }
+        case "fine": if let r = o["r"] as? [String: Any] { finished(r, chi: (o["chi"] as? [Any]) ?? []) }
         case "inizio":
             guard var m = match else { return }
             m.started = true; match = m
@@ -489,7 +489,8 @@ final class NFCCenter: NSObject {
         }
     }
 
-    private func finished(_ r: [String: Any]) {
+    /// chi: personaggi di p1 e p2 (e livello), come li manda la pagina a fine partita.
+    private func finished(_ r: [String: Any], chi: [Any]) {
         guard var m = match, !m.over else { return }
         m.over = true; match = m
         let winner = (r["vincitore"] as? Int) ?? 0
@@ -505,8 +506,11 @@ final class NFCCenter: NSObject {
         } else if winner == m.me {
             core.systemLine("Nutria Fight Club: hai battuto " + peerName + " \(mine)–\(theirs). Il gettone in palio è tuo.", in: c)
             let peer = m.peer
+            let theirs2 = chi.count > 1 ? (chi[m.me == 1 ? 1 : 0] as? String) ?? "" : ""
             NFCUnlocks.update { p in
                 if !p.beaten.contains(peer) { p.beaten.append(peer) }
+                // chi gioca con un super segreto e perde lo fa sbloccare all'altro
+                if NFCUnlocks.doubleLocked.contains(theirs2), !(p.duels ?? []).contains(theirs2) { p.duels = (p.duels ?? []) + [theirs2] }
                 if theirDamage == 0 { p.perfect += 1 }
             }
         } else {
@@ -576,8 +580,10 @@ enum NFCUnlocks {
         ("nfc49", ["ludovic", "ludo"]),
     ]
     static let plotterone = "nfc31", ciccio = "nfc32", fantasma = "nfc33", babbo = "nfc34", granNutria = "nfc35"
-    /// Due lucchetti: escono tutti insieme solo quando si hanno tutti gli altri (premio finale).
+    /// Due lucchetti: escono tutti insieme quando si hanno tutti gli altri (premio finale), o uno alla volta battendo in 1 contro 1 chi li usa.
     static let doubleLocked = ["nfc50", "nfc51", "nfc52", "nfc53"]
+    /// Solo con un codice: niente torneo, niente diploma, e non contano per il premio finale.
+    static let codeOnly = ["nfc54", "nfc55", "nfc56", "nfc57", "nfc58"]
     static let cpuWinsNeeded = 10, giftsNeeded = 10, colleaguesNeeded = 5
 
     // --- progressi di questo Mac
@@ -592,6 +598,7 @@ enum NFCUnlocks {
         var gift: String?              // nutria scelta come premio del diploma
         var all: Bool?                 // codice di sblocco: tutte le nutrie (i progressi veri restano contati a parte)
         var codes: [String]?           // nutrie sbloccate con un codice
+        var duels: [String]?           // super segreti vinti in 1 contro 1 a chi li stava usando
         var tournament: [String]?      // personaggi dei colleghi battuti in torneo (facoltativo: i progressi gia' salvati non ce l'hanno)
     }
     static var progress: Progress {
@@ -669,8 +676,10 @@ enum NFCUnlocks {
         if p.perfect >= 1 { s.insert(fantasma) }
         if giftsGiven() >= giftsNeeded { s.insert(babbo) }
         if Set(p.beaten).count >= colleaguesNeeded { s.insert(granNutria) }
-        let others = Set(NFCGame.characters().map { $0.id }).subtracting(doubleLocked)
+        let others = Set(NFCGame.characters().map { $0.id }).subtracting(doubleLocked).subtracting(codeOnly)
         s.subtract(doubleLocked)
+        s.subtract(Set(codeOnly).subtracting(p.codes ?? []))
+        s.formUnion(Set(p.duels ?? []).intersection(doubleLocked))
         if others.count > 1 && others.isSubset(of: s) { s.formUnion(doubleLocked) }
         return s
     }
@@ -695,7 +704,7 @@ enum NFCUnlocks {
     /// Premio del diploma: "si" mai diplomato, "attesa" diplomato e premio da scegliere, "" gia' scelto.
     static var prize: String { let p = progress; return p.gift != nil ? "" : p.diploma == true ? "attesa" : "si" }
     static func takePrize(_ id: String) {
-        guard prize == "attesa", !doubleLocked.contains(id), !unlocked().contains(id), NFCGame.characters().contains(where: { $0.id == id }) else { return }
+        guard prize == "attesa", !doubleLocked.contains(id), !codeOnly.contains(id), !unlocked().contains(id), NFCGame.characters().contains(where: { $0.id == id }) else { return }
         update { $0.gift = id }
     }
 
@@ -723,9 +732,10 @@ enum NFCUnlocks {
             return "battilo in torneo, o batti il collega in una sfida (personaggio non ancora assegnato)"
         }
         if doubleLocked.contains(id) {
-            let others = NFCGame.characters().filter { !doubleLocked.contains($0.id) }, u = unlocked()
-            return "sblocca tutte le altre nutrie (\(others.filter { u.contains($0.id) }.count)/\(others.count))"
+            let others = NFCGame.characters().filter { !doubleLocked.contains($0.id) && !codeOnly.contains($0.id) }, u = unlocked()
+            return "batti in 1 contro 1 chi la sta usando, o sblocca tutte le altre nutrie (\(others.filter { u.contains($0.id) }.count)/\(others.count))"
         }
+        if codeOnly.contains(id) { return "serve un codice" }
         let p = progress
         switch id {
         case plotterone: return "battilo nel livello bonus del plotter"
