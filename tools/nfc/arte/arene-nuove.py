@@ -1,13 +1,15 @@
-"""Arene c48-c54 dai disegni di ChatGPT (1672x941, li ha Giulio: qui non ci sono): taglio, 1760 px, anteprima, scena.json, colori per regia.js.
-python3 arene-nuove.py CARTELLA_DISEGNI   (nomi: c48.png ... c54.png)"""
+"""Arene c48-c60 dai disegni di ChatGPT (1672x941, li ha Giulio: qui non ci sono): taglio, 1760 px, anteprima, scena.json, colori per regia.js.
+python3 arene-nuove.py CARTELLA_DISEGNI   (nomi: c48.png ... c60.png; si fanno solo quelle che ci sono)"""
 import sys, json, os
 import numpy as np
 from PIL import Image
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../Resources/nfc/scene/')
 # nome, righe tolte sopra e sotto (il pavimento deve cominciare sopra al pubblico, riga 0,77)
 A = {'c48': ('Forno sul Sile', 30, 0), 'c49': ('Studio lavato di fresco', 30, 0), 'c50': ('Sagrato dei piccioni', 4, 22), 'c51': ('Buco in piazza', 0, 34),
+     'c55': ('Buranelli al tramonto', 30, 0), 'c56': ('San Tomaso al tramonto', 6, 0), 'c57': ('Riviera sul Sile', 24, 0), 'c58': ('Outlet al tramonto', 34, 0), 'c59': ('Duomo di Treviso', 6, 0), 'c60': ("Piazzale all'ora blu", 30, 0),
      'c52': ('Ufficio del Piano', 34, 0), 'c53': ("Prato dietro l'ufficio", 34, 0), 'c54': ('Sala delle mappe', 30, 0)}
 for k, (nome, su, giu) in A.items():
+    if not os.path.exists('%s/%s.png' % (sys.argv[1], k)): continue
     im = Image.open('%s/%s.png' % (sys.argv[1], k)).convert('RGB'); w, h = im.size
     im = im.crop((0, su, w, h - giu)); o = im.resize((1760, round(im.height * 1760 / w)), Image.LANCZOS); os.makedirs(R + k, exist_ok=True)
     o.save(R + k + '/arena.jpg', quality=82, optimize=True, progressive=True, subsampling=2)

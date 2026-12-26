@@ -57,7 +57,10 @@ Gio Prosiuto|Ciucio volante|Pianto disperà|Prosiuto in testa|pacifier|sw|b8dc18
 Gil Stecchetto|Tiro in porta|Scivoeada|Fulmine blu|ball|wd|3f74ff|11|76
 Rosanna Fonghi|Pasticio coi fonghi|Rostbif al sangue|Go fato el ragù!|lasagna|sh|f0b02a|7|98
 Checco Peà|Twang secco|Controtempo|Super Peà|wave|wh|ffd21e|10|114
-Fede Babbamia|Slap sismico|Contrattempo|Terremoto in Mi|wave|ll|4f8dff|9|118`.split("\n"),
+Fede Babbamia|Slap sismico|Contrattempo|Terremoto in Mi|wave|ll|4f8dff|9|118
+Ale Battipentoe|Rullata|Piatto volante|Batteria de pentoe|wave|fw|ffb84a|11|108
+Combo|Delay|Riverbero infinito|Muro di suono|wave|ww|9b8cff|8|112
+Andrea Tastón|Arpeggiatore|Glissando|El Tastón|wave|pd|ffd52b|11|106`.split("\n"),
     old = N.figura,
     ready = [N.pronto],
     PI = Math.PI;
@@ -266,7 +269,7 @@ Fede Babbamia|Slap sismico|Contrattempo|Terremoto in Mi|wave|ll|4f8dff|9|118`.sp
     c.restore();
   }
   N.sparo = paintShot;
-  const VISI = { nfc49: [114, 62, 84], nfc50: [116, 50, 84], nfc51: [118, 48, 84], nfc52: [114, 46, 84], nfc53: [112, 46, 84], nfc54: [136, 58, 84], nfc55: [118, 62, 72], nfc56: [146, 84, 124], nfc57: [168, 68, 112], nfc58: [124, 82, 86], nfc59: [122, 78, 84], nfc60: [104, 91, 84] };
+  const VISI = { nfc49: [114, 62, 84], nfc50: [116, 50, 84], nfc51: [118, 48, 84], nfc52: [114, 46, 84], nfc53: [112, 46, 84], nfc54: [136, 58, 84], nfc55: [118, 62, 72], nfc56: [146, 84, 124], nfc57: [168, 68, 112], nfc58: [124, 82, 86], nfc59: [122, 78, 84], nfc60: [104, 91, 84], nfc61: [112, 82, 80], nfc62: [126, 84, 82], nfc63: [136, 92, 86] };
   function data(i, row) {
     let [nome, prima, seconda, supernome, key, style, hex, v, h] = row.split("|"),
       id = "nfc" + (i + 1),
@@ -411,7 +414,10 @@ Fede Babbamia|Slap sismico|Contrattempo|Terremoto in Mi|wave|ll|4f8dff|9|118`.sp
       [31, 46, 150, "onda"],
       [26, 47, 216, "ariete"],
       [40, 43, 196, "raffica"],
-      [900, 50, 20, "sisma"]
+      [900, 50, 20, "sisma"],
+      [400, 46, 20, "raffica"],
+      [30, 42, 200, "onda"],
+      [30, 48, 110, "sisma"]
     ];
     let [power, recovery, height, signature] = profiles[i - 2],
       spec = ms[2],
@@ -506,6 +512,21 @@ Fede Babbamia|Slap sismico|Contrattempo|Terremoto in Mi|wave|ll|4f8dff|9|118`.sp
       ms[3] = { kind: "q", terra: 40, attive: [[14, 16], [32, 36]], fine: 54, r: 760, danno: 62, stop: 13, spinta: 10 };
       ms[4] = { kind: "q", terra: 110, attive: [[18, 20], [28, 30], [38, 40], [48, 50]], fine: 70, r: 1700, danno: 84, stop: 14, spinta: 12 };
     }
+    if (i === 60) {                                                                             // Ale Battipentoe: bacchettate alternate, il piatto torna indietro come il pedale di Giulio (duello.js), sei colpi di batteria
+      ms[2] = { kind: "f", attive: [[8, 11], [15, 18], [22, 25], [29, 32]], fine: 47, r: 410, danno: 46, stop: 12, spinta: 9 };
+      ms[3] = { kind: "", lancio: 30, quota: 200, attive: [[13, 14]], fine: 46, r: 390, danno: 112, stop: 22, spinta: 34 };
+      ms[4] = { kind: "", attive: [[16, 18], [22, 24], [28, 30], [34, 36], [40, 42], [48, 51]], fine: 72, r: 900, danno: 66, stop: 13, spinta: 8 };
+    }
+    if (i === 61) {                                                                             // Combo: eco = tick dopo cui il colpo si ripete da solo; copia = lascia un fantasma (motore.js)
+      ms[2] = { kind: "w", eco: 32, lancio: 29, quota: 200, attive: [[13, 14]], fine: 44, r: 390, danno: 84, stop: 18, spinta: 20 };
+      ms[3] = { kind: "", copia: 1, attive: [[14, 15]], fine: 34, r: 420, danno: 90, stop: 18, spinta: 20 };
+      ms[4] = { kind: "w", crescendo: 1, lancio: 26, quota: 190, attive: [[16, 17], [25, 26], [34, 35], [43, 44]], fine: 64, r: 390, danno: 84, stop: 11, spinta: 24 };
+    }
+    if (i === 62) {                                                                             // Andrea: tasti alti e bassi, scivolata, pavimento a tastiera
+      ms[2] = { kind: "w", quota: 200, lancio: 29, attive: [[9, 10], [14, 15], [19, 20], [24, 25], [29, 30]], fine: 44, r: 390, danno: 39, stop: 10, spinta: 8 };
+      ms[3] = { kind: "d", scivola: 40, attive: [[9, 24]], fine: 46, r: 300, danno: 122, stop: 24, spinta: 96 };
+      ms[4] = { kind: "q", terra: 120, attive: [[16, 18], [25, 27], [36, 39]], fine: 61, r: 1700, danno: 112, stop: 14, spinta: 6 };
+    }
     if (ult.kind === "d") {
       ult.spinta = 100 + Number(h);
       ult.r = 320 + +v * 4;
@@ -560,7 +581,7 @@ Fede Babbamia|Slap sismico|Contrattempo|Terremoto in Mi|wave|ll|4f8dff|9|118`.sp
         };
         im.onerror = () => no(Error("Immagine " + i));
         im.src = "personaggi/" + id + "/parti/posa.png";
-        if (i === 55 || i === 58) {
+        if (i === 55 || i === 58 || i === 62) {
           const due = (set.extra.colpo = new Image());
           due.onload = () => { due.lw = due.width / 2; due.lh = due.height / 2; due.pronta = true; };
           due.src = "personaggi/" + id + "/parti/colpo.png";
@@ -640,7 +661,7 @@ Fede Babbamia|Slap sismico|Contrattempo|Terremoto in Mi|wave|ll|4f8dff|9|118`.sp
     "N000000 Cc08436 Lf3d9b3 Cffe6ca Cffedbc L673080 Cbb2420 Lce3772 " +
     "Cf8c132 Cffedd5 L292335 L252533 L696974 N000000 L56c7c1 Lb42c22 " +
     "L77662b C233263 L484146 L242124 L137981 Cfff5e0 Ldd5986 C385593 " +
-    "C283876 L28222b C165737 C221e22 Cae1523 C282533 Cc3222a Ce8e6ee C1f2747 C8fd0cc Lded8d4 Ca3ad86 Ce0dce4 La8bf1a C2338c4 Ld8940f L3aa892 L2557b8"
+    "C283876 L28222b C165737 C221e22 Cae1523 C282533 Cc3222a Ce8e6ee C1f2747 C8fd0cc Lded8d4 Ca3ad86 Ce0dce4 La8bf1a C2338c4 Ld8940f L3aa892 L2557b8 Lb9a27a L6b6470 L2a2826"
   ).split(" ");
   function closeUp(c, d, mode, t, pulse, def, hop, bend, mano, suo) {
     let i = d.num,
@@ -843,6 +864,10 @@ Fede Babbamia|Slap sismico|Contrattempo|Terremoto in Mi|wave|ll|4f8dff|9|118`.sp
     nfc59: [[132,177],[202,112], "M84 192 L88 176 98 167 122 158 133 142 142 136 151 138 156 146 154 151 190 106 213 76 214 66 244 44 256 50 256 64 236 82 226 84 214 99 218 113 218 124 222 140 217 154 200 169 182 173 170 171 180 174 181 181 175 189 159 202 149 217 137 230 121 237 104 231 93 217 86 203Z", { sopra: 1, angolo: 0.5, avanti: 20, mano: ["M80 162 L97 168 108 168 122 170 131 173 135 180 136 187 128 192 100 191 90 192 80 189Z", 82, 114], coperto: "#faba00", buco: ["M84 196 L84 172 96 165 120 157 134 139 144 133 156 137 163 150 166 172 172 184 172 202 120 208 86 206Z", "#15141a"], dietro: ["M85 200 L173 194 173 212 160 220 150 226 138 233 122 238 104 232 92 218Z", "#2f2f37"] }],
     nfc59b: [[0,0],[0,0], "M1 1 L3 1 3 3Z", { sopra: 1, tira: [1, 3], sopraY: 1, avanti: 0 }],
     nfc60: [[110,195],[196,132], "M51 215 L55 204 68 199 78 190 89 183 100 171 107 159 118 153 129 157 129 167 122 175 123 180 205 99 200 91 200 81 204 73 240 62 248 70 256 74 256 98 239 99 231 112 217 112 207 120 208 132 203 150 202 160 190 170 168 180 148 181 141 185 127 199 125 205 132 206 139 201 145 206 143 213 134 219 124 223 115 234 108 247 97 257 84 259 70 251 58 235Z", { sopra: 1, angolo: 0.5, avanti: 20, mano: ["M58 184 L70 179 78 189 88 198 98 208 98 214 89 221 78 218 70 211 62 201Z", 62, 80], coperto: "#e4d7c6", buco: ["M68 198 L74 185 90 179 102 167 110 156 122 152 130 160 126 172 130 184 139 194 147 205 130 208 90 208 70 206Z", "#0241a1"], dietro: ["M52 203 L72 202 148 202 150 213 130 226 118 238 100 246 84 251 70 247 58 233Z", "#46566a"] }],
+    nfc61: [[0,0],[0,0], "M148 118 L184 116 196 110 210 106 244 82 256 84 256 106 228 124 224 134 212 144 198 144 188 146 160 153 146 153Z", { sopra: 1, tira: [152, 186], avanti: 26, stecca: ["M50.5 106.5 L59 71 L66 71 L67 76 L58.6 107.4Z", 54, 109] }],
+    nfc62: [[118,190],[204,152], "M61 212 L64 194 76 184 88 178 106 176 122 168 130 159 140 154 148 157 148 166 143 176 190 151 191 142 200 138 208 134 213 131 215 127 220 121 256 118 256 142 243 143 232 152 219 151 213 155 213 166 205 179 190 189 170 192 157 189 149 183 142 190 142 197 147 204 148 212 140 219 124 223 114 230 108 238 98 243 86 243 74 235 65 224Z", { sopra: 1, angolo: 0.22, avanti: 20, mano: ["M80 186 L88 177 100 178 113 183 117 190 112 200 102 202 94 199 84 191Z", 82, 100], coperto: "#0b0a06", buco: ["M80 192 L88 176 106 172 122 166 134 154 144 152 150 160 148 176 152 190 150 206 120 208 84 206Z", "#4b413f"], dietro: ["M58 206 L70 196 152 196 162 200 160 216 142 224 118 231 104 242 88 243 72 235 62 218Z", "#1f1e1e"] }],
+    nfc63: [[0,0],[0,0], "M168 130 L180 134 193 126 191 114 190 100 220 96 222 118 212 138 186 158 172 155Z", { sopra: 1, tira: [169, 190], avanti: 28, stecca: ["M74 182 L90 183 98 180 134 179 176 177 196 175 203 177 216 196 214 210 211 217 140 221 76 224 69 214 69 198Z", 150, 200, 1, "M112 234 L112 210 190 206 204 222 200 232 150 234Z", "#28201d"], buco: ["M80 188 L98 179 160 179 184 186 184 206 84 208Z", "#1c1511"], dietro: ["M74 204 L186 202 194 217 140 220 78 222Z", "#28201d"] }],
+    nfc63b: [[0,0],[0,0], "M1 1 L3 1 3 3Z", { sopra: 1, tira: [1, 3], sopraY: 1, avanti: 0, stecca: ["M74 182 L90 183 98 180 134 179 176 177 196 175 203 177 216 196 214 210 211 217 140 221 76 224 69 214 69 198Z", 150, 200, 1, "M112 234 L112 210 190 206 204 222 200 232 150 234Z", "#28201d"], buco: ["M80 188 L98 179 160 179 184 186 184 206 84 208Z", "#1c1511"], dietro: ["M74 204 L186 202 194 217 140 220 78 222Z", "#28201d"] }],
     nfc53: [[0,0],[0,0], "M141.9 100.5 L153.8 110.8 L192.7 108 L194.9 94.8 L185.8 65 L185.8 0 L256 0 L256 170.2 L197.2 170.2 L197.2 139.3 L176.7 150.7 L149.2 150.7 L139.4 143.2 L139.6 133.6 L142.8 124.5 L143.3 110.8Z", { sopra: 1, tira: [158, 185], sopraY: 1, avanti: 24, arnese: ["M194.5 110.8 L194.9 94.8 L185.8 65 L185.8 0 L256 0 L256 170.2 L197.2 170.2 L202.3 134.1 L197.2 124.5Z", "M137.8 97 L191.7 107.1 L195.6 112.6 L204.1 133.1 L197.2 139.3 L197.2 154.2 L137.8 154.2Z"], mazza: [197.7, 124.5] }],
     // chi tiene qualcosa colpisce con quello che ha in mano (o col pugno libero)
     nfc4: [[146,204],[187,139], "M170 98 L206 98 206 170 160 212 138 212 126 190 134 172 160 160Z"],
@@ -979,7 +1004,7 @@ Fede Babbamia|Slap sismico|Contrattempo|Terremoto in Mi|wave|ll|4f8dff|9|118`.sp
     nfc19: [66,62], nfc20: [65,62], nfc21: [0,60], nfc23: [0,60], nfc25: [64,60], nfc26: [71,63], nfc27: [62,58], nfc28: [58,54],
     nfc30: [76,63], nfc31: [65,78], nfc32: [63,65], nfc33: [58,73], nfc34: [63,74], nfc35: [0,64], nfc36: [69,69], nfc37: [69,69],
     nfc38: [66,68], nfc39: [64,65], nfc40: [60,60], nfc41: [70,69], nfc42: [91,69], nfc43: [66,68], nfc44: [72,73], nfc45: [68,70],
-    nfc46: [70,70], nfc47: [90,92], nfc48: [64,63], nfc49: [62,60], nfc50: [64,61], nfc51: [65,60], nfc52: [65,62], nfc53: [60,55], nfc54: [62,58], nfc55: [54,53], nfc56: [71,70], nfc57: [74,67], nfc58: [55,61], nfc59: [66,64], nfc60: [60,58]
+    nfc46: [70,70], nfc47: [90,92], nfc48: [64,63], nfc49: [62,60], nfc50: [64,61], nfc51: [65,60], nfc52: [65,62], nfc53: [60,55], nfc54: [62,58], nfc55: [54,53], nfc56: [71,70], nfc57: [74,67], nfc58: [55,61], nfc59: [66,64], nfc60: [60,58], nfc61: [60,59], nfc62: [70,67], nfc63: [71,65]
   };
   // Calcio: dove si aprono le gambe (y), fin dove arriva la gamba d'appoggio, dove comincia quella che calcia sotto il ginocchio.
   const inguine = {
@@ -987,10 +1012,10 @@ Fede Babbamia|Slap sismico|Contrattempo|Terremoto in Mi|wave|ll|4f8dff|9|118`.sp
     nfc11: [188,67,82], nfc13: [188,62,83], nfc14: [183,59,92], nfc15: [190,65,84], nfc16: [186,66,83], nfc17: [190,66,83], nfc18: [197,54,78],
     nfc33: [203,75,75], nfc35: [205,66,84], nfc20: [183,64,85], nfc25: [191,66,79], nfc26: [191,79,84], nfc27: [183,69,88], nfc28: [183,59,79], nfc30: [184,73,91], nfc31: [183,59,90],
     nfc32: [183,71,92], nfc34: [183,65,93], nfc36: [197,68,88], nfc37: [194,70,92], nfc38: [194,62,88], nfc39: [183,56,92], nfc40: [183,51,86],
-    nfc41: [183,63,97], nfc43: [183,63,94], nfc44: [183,67,97], nfc45: [188,61,94], nfc46: [183,70,100], nfc47: [194,83,94], nfc48: [196,56,87], nfc49: [183,56,87], nfc50: [184,62,82], nfc51: [183,58,93], nfc52: [183,60,90], nfc53: [196,56,84], nfc54: [178,56,90], nfc55: [166,52,66], nfc56: [206,68,98], nfc57: [190,68,104], nfc58: [204,60,95], nfc59: [190,66,93], nfc60: [200,60,94]
+    nfc41: [183,63,97], nfc43: [183,63,94], nfc44: [183,67,97], nfc45: [188,61,94], nfc46: [183,70,100], nfc47: [194,83,94], nfc48: [196,56,87], nfc49: [183,56,87], nfc50: [184,62,82], nfc51: [183,58,93], nfc52: [183,60,90], nfc53: [196,56,84], nfc54: [178,56,90], nfc55: [166,52,66], nfc56: [206,68,98], nfc57: [190,68,104], nfc58: [204,60,95], nfc59: [190,66,93], nfc60: [200,60,94], nfc61: [174,60,96], nfc62: [193,70,104], nfc63: [183,71,106]
   };
   // Bordo davanti della gamba che calcia, dalla riga 176 alla 232 ogni 4: serve a raccordare la coscia al polpaccio senza gradino al ginocchio.
-  const stinco = {"nfc60":[100,103,106,108,109,109,110,110,111,112,113,114,112,114,117],"nfc59":[106,108,110,111,112,112,111,114,114,114,114,113,116,117,119],"nfc54":[110,111,113,114,114,115,115,116,117,118,117,118,120,121,124],"nfc55":[85,85,86,87,88,89,89,90,91,91,92,90,90,91,93],"nfc56":[116,116,116,117,118,119,119,121,122,122,123,127,128,131,135],"nfc57":[123,123,123,123,122,121,120,119,118,118,118,120,126,128,131],"nfc58":[114,115,116,116,117,118,118,118,119,120,122,122,123,126,129],"nfc50":[102,105,105,106,107,107,107,108,108,109,108,108,109,110,113],"nfc51":[115,114,114,114,114,113,113,113,113,113,112,111,112,112,114],"nfc52":[114,114,114,115,115,115,114,115,117,115,116,118,118,120,125],"nfc53":[104,106,106,107,107,108,107,107,106,107,108,107,108,109,112],"nfc49":[105,106,106,106,107,107,108,107,109,109,107,108,109,112,116],"nfc3":[122,124,124,123,122,120,118,116,116,115,116,112,114,118,132],"nfc4":[104,108,108,108,106,105,104,102,102,102,90,88,92,96,100],"nfc5":[117,120,120,120,118,117,116,114,113,114,114,109,112,122,130],"nfc6":[120,124,126,127,126,126,125,124,121,120,122,121,119,125,137],"nfc7":[116,118,120,121,120,118,117,116,115,116,115,114,112,112,112],"nfc8":[107,106,106,105,104,103,102,101,100,100,100,98,96,96,99],"nfc9":[116,117,118,120,120,120,118,117,116,114,112,110,110,110,108],"nfc11":[119,122,123,122,122,120,118,120,120,120,112,110,112,117,130],"nfc13":[112,116,120,122,121,120,120,119,117,114,114,114,112,110,115],"nfc14":[130,132,132,130,128,128,126,125,123,124,123,120,120,122,127],"nfc15":[116,119,122,123,122,122,120,120,119,118,112,112,110,112,116],"nfc17":[118,122,124,124,125,126,124,123,120,121,120,114,112,114,118],"nfc33":[132,130,128,122,121,118,110,106,105,108,118,126,130,130,42],"nfc35":[140,142,143,143,143,142,139,136,134,130,127,124,122,128,136],"nfc20":[124,126,126,125,124,124,122,121,120,121,117,114,116,119,126],"nfc25":[120,122,124,125,124,124,123,121,120,122,122,119,116,118,124],"nfc26":[136,135,130,130,132,132,134,134,126,126,126,125,118,119,125],"nfc27":[122,124,126,125,123,121,118,117,114,112,109,107,106,112,120],"nfc28":[112,114,116,116,115,114,112,112,110,110,110,109,106,104,108],"nfc30":[128,130,132,132,132,132,130,130,128,127,126,126,125,124,126],"nfc31":[134,132,130,128,126,124,123,122,121,126,132,141,143,143,134],"nfc32":[130,128,127,124,123,121,118,116,112,112,114,122,130,135,137],"nfc34":[138,136,135,135,135,134,132,128,121,121,125,136,140,142,138],"nfc36":[114,116,118,119,119,119,119,118,120,120,120,117,118,122,126],"nfc37":[116,119,121,122,122,121,121,120,120,120,120,121,121,124,128],"nfc38":[110,113,116,116,117,116,116,117,118,118,119,118,118,122,127],"nfc39":[114,114,114,114,116,117,116,116,117,116,116,117,118,122,131],"nfc41":[120,120,120,120,120,120,121,121,122,122,122,122,118,120,122],"nfc43":[114,115,115,116,115,116,116,116,118,119,119,120,121,124,128],"nfc44":[110,113,114,115,115,114,116,116,117,118,118,118,120,122,127],"nfc45":[114,115,115,116,116,117,118,118,118,118,118,122,126,129,138],"nfc46":[119,119,119,119,120,120,119,119,120,119,120,120,122,124,127],"nfc47":[104,105,106,107,109,110,111,112,113,114,116,117,119,120,122],"nfc48":[102,105,109,112,113,114,113,113,114,114,114,112,114,116,121]};
+  const stinco = {"nfc61":[100,101,102,103,104,105,107,108,109,112,114,113,116,120,124],"nfc62":[113,115,116,116,117,118,119,119,120,121,123,124,124,125,126],"nfc63":[113,118,120,120,120,120,120,120,122,123,124,124,126,127,132],"nfc60":[100,103,106,108,109,109,110,110,111,112,113,114,112,114,117],"nfc59":[106,108,110,111,112,112,111,114,114,114,114,113,116,117,119],"nfc54":[110,111,113,114,114,115,115,116,117,118,117,118,120,121,124],"nfc55":[85,85,86,87,88,89,89,90,91,91,92,90,90,91,93],"nfc56":[116,116,116,117,118,119,119,121,122,122,123,127,128,131,135],"nfc57":[123,123,123,123,122,121,120,119,118,118,118,120,126,128,131],"nfc58":[114,115,116,116,117,118,118,118,119,120,122,122,123,126,129],"nfc50":[102,105,105,106,107,107,107,108,108,109,108,108,109,110,113],"nfc51":[115,114,114,114,114,113,113,113,113,113,112,111,112,112,114],"nfc52":[114,114,114,115,115,115,114,115,117,115,116,118,118,120,125],"nfc53":[104,106,106,107,107,108,107,107,106,107,108,107,108,109,112],"nfc49":[105,106,106,106,107,107,108,107,109,109,107,108,109,112,116],"nfc3":[122,124,124,123,122,120,118,116,116,115,116,112,114,118,132],"nfc4":[104,108,108,108,106,105,104,102,102,102,90,88,92,96,100],"nfc5":[117,120,120,120,118,117,116,114,113,114,114,109,112,122,130],"nfc6":[120,124,126,127,126,126,125,124,121,120,122,121,119,125,137],"nfc7":[116,118,120,121,120,118,117,116,115,116,115,114,112,112,112],"nfc8":[107,106,106,105,104,103,102,101,100,100,100,98,96,96,99],"nfc9":[116,117,118,120,120,120,118,117,116,114,112,110,110,110,108],"nfc11":[119,122,123,122,122,120,118,120,120,120,112,110,112,117,130],"nfc13":[112,116,120,122,121,120,120,119,117,114,114,114,112,110,115],"nfc14":[130,132,132,130,128,128,126,125,123,124,123,120,120,122,127],"nfc15":[116,119,122,123,122,122,120,120,119,118,112,112,110,112,116],"nfc17":[118,122,124,124,125,126,124,123,120,121,120,114,112,114,118],"nfc33":[132,130,128,122,121,118,110,106,105,108,118,126,130,130,42],"nfc35":[140,142,143,143,143,142,139,136,134,130,127,124,122,128,136],"nfc20":[124,126,126,125,124,124,122,121,120,121,117,114,116,119,126],"nfc25":[120,122,124,125,124,124,123,121,120,122,122,119,116,118,124],"nfc26":[136,135,130,130,132,132,134,134,126,126,126,125,118,119,125],"nfc27":[122,124,126,125,123,121,118,117,114,112,109,107,106,112,120],"nfc28":[112,114,116,116,115,114,112,112,110,110,110,109,106,104,108],"nfc30":[128,130,132,132,132,132,130,130,128,127,126,126,125,124,126],"nfc31":[134,132,130,128,126,124,123,122,121,126,132,141,143,143,134],"nfc32":[130,128,127,124,123,121,118,116,112,112,114,122,130,135,137],"nfc34":[138,136,135,135,135,134,132,128,121,121,125,136,140,142,138],"nfc36":[114,116,118,119,119,119,119,118,120,120,120,117,118,122,126],"nfc37":[116,119,121,122,122,121,121,120,120,120,120,121,121,124,128],"nfc38":[110,113,116,116,117,116,116,117,118,118,119,118,118,122,127],"nfc39":[114,114,114,114,116,117,116,116,117,116,116,117,118,122,131],"nfc41":[120,120,120,120,120,120,121,121,122,122,122,122,118,120,122],"nfc43":[114,115,115,116,115,116,116,116,118,119,119,120,121,124,128],"nfc44":[110,113,114,115,115,114,116,116,117,118,118,118,120,122,127],"nfc45":[114,115,115,116,116,117,118,118,118,118,118,122,126,129,138],"nfc46":[119,119,119,119,120,120,119,119,120,119,120,120,122,124,127],"nfc47":[104,105,106,107,109,110,111,112,113,114,116,117,119,120,122],"nfc48":[102,105,109,112,113,114,113,113,114,114,114,112,114,116,121]};
   // Dove finisce il raccordo per chi ha stivali o piedi larghi: oltre, il bordo e' gia' quello della scarpa e la fascia diventerebbe una scheggia. Per loro la fascia si puo' stringere ma non allargare.
   const raccordo = { nfc31: 206, nfc32: 214, nfc33: 206, nfc34: 210, nfc54: 210, nfc56: 212 };
   // La Gran Nutria ha il ginocchio che sporge fino al bordo del disegno: girando con la gamba farebbe uno spuntone, quindi si arrotonda.
@@ -1004,7 +1029,7 @@ Fede Babbamia|Slap sismico|Contrattempo|Terremoto in Mi|wave|ll|4f8dff|9|118`.sp
     return v[j - 1][1] + (v[j][1] - v[j - 1][1]) * q;
   };
   // Quanto e' largo il raccordo dell'anca sotto alla coscia (26 x 21): meno per chi ci farebbe un bozzo.
-  const bacino = { nfc60: [14, 11, -4, 0], nfc59: [14, 11, -4, 0], nfc37: [15, 12, -4, 0], nfc46: [14, 11, -4, 0], nfc8: [11, 9, -3, 0], nfc30: [20, 13, -4, 0], nfc44: [18, 11, -4, 0], nfc50: [18, 13, -4, 0], nfc51: [12, 9, -4, 0], nfc52: [12, 9, -4, 0], nfc53: [17, 13, -3, -2], nfc54: [14, 11, -4, 0], nfc55: [12, 9, -4, 0], nfc56: [12, 9, -4, 0], nfc57: [14, 10, -4, 0], nfc58: [14, 11, -4, 0] };
+  const bacino = { nfc61: [14, 11, -4, 0], nfc62: [14, 11, -4, 0], nfc63: [14, 11, -4, 0], nfc60: [14, 11, -4, 0], nfc59: [14, 11, -4, 0], nfc37: [15, 12, -4, 0], nfc46: [14, 11, -4, 0], nfc8: [11, 9, -3, 0], nfc30: [20, 13, -4, 0], nfc44: [18, 11, -4, 0], nfc50: [18, 13, -4, 0], nfc51: [12, 9, -4, 0], nfc52: [12, 9, -4, 0], nfc53: [17, 13, -3, -2], nfc54: [14, 11, -4, 0], nfc55: [12, 9, -4, 0], nfc56: [12, 9, -4, 0], nfc57: [14, 10, -4, 0], nfc58: [14, 11, -4, 0] };
   // Gonne, tonaca e cappotto nel calcio: il panno resta intero e si apre a ventaglio, la gamba sale da sotto.
   // cima (0-256) e cerniera (0-144) del panno, contorno di quel che spunta sotto l'orlo e caviglia in pixel della posa, colore della gamba, quanto la segue il panno, fondo del panno
   // e quel che della gamba sta prima della cerniera (non deve restare a terra).
@@ -1164,6 +1189,9 @@ Fede Babbamia|Slap sismico|Contrattempo|Terremoto in Mi|wave|ll|4f8dff|9|118`.sp
   };
   snodi.nfc59 = [[146, 222], [180, 246], [190, 284], 28, 25, "M112 242 L160 226 172 218 186 222 215 232 256 250 256 320 162 320 160 258Z"];
   snodi.nfc60 = [[142, 226], [181, 240], [189, 290], 26, 24, "M150 256 L153 204 162 206 200 226 256 250 256 320 160 320 156 252Z", 16];
+  snodi.nfc61 = [[114, 200], [168, 214], [194, 288], 24, 20, "M114 226 L116 206 130 193 160 202 200 225 256 270 256 320 176 320 172 262 156 232 128 222Z", 13];
+  snodi.nfc62 = [[141, 217], [200, 230], [208, 286], 26, 23, "M152 248 L152 200 160 197 200 214 256 250 256 320 186 320 184 258 176 244 152 240Z", 15];
+  snodi.nfc63 = [[130, 222], [204, 232], [208, 290], 15, 22, "M144 242 L144 218 186 216 214 220 256 255 256 320 184 320 184 256 176 241 150 237Z", 14];
   const senzaGamba = new WeakMap();
   function monco(im, via) {
     let q = senzaGamba.get(im);
@@ -1380,6 +1408,29 @@ Fede Babbamia|Slap sismico|Contrattempo|Terremoto in Mi|wave|ll|4f8dff|9|118`.sp
       b.fill(via);
       b.restore();
     }
+    if (spec[15]) {
+      // la seconda bacchetta di Ale, che gira da sola sul polso dietro, e il synth di Andrea, che non si piega con le anche
+      const via = new Path2D(spec[15][0]);
+      parti.stecca = lastra(im);
+      const e = parti.stecca.getContext("2d");
+      e.clip(via);
+      e.drawImage(im,0,0,LW(im),LH(im));
+      if (spec[15][4]) {
+        // la coscia per il calcio, senza il pezzo di synth che ci sta davanti
+        parti.coscia = lastra(im);
+        const f = parti.coscia.getContext("2d");
+        f.drawImage(im,0,0,LW(im),LH(im));
+        f.globalCompositeOperation = "destination-out";
+        f.fill(via);
+        f.globalCompositeOperation = "destination-over";
+        f.fillStyle = spec[15][5];
+        f.fill(new Path2D(spec[15][4]));
+      }
+      b.save();
+      b.globalCompositeOperation = "destination-out";
+      b.fill(via);
+      b.restore();
+    }
     partiRigide.set(im,parti);
     return parti;
   }
@@ -1482,7 +1533,7 @@ Fede Babbamia|Slap sismico|Contrattempo|Terremoto in Mi|wave|ll|4f8dff|9|118`.sp
   // ---- prese: g.presa = {q, ang, est, lean, giu, punto, misto} la prepara la regia.
   // ang/est = dove va la mano vista dalla spalla (gradi, 0 avanti, 90 in alto, 180 dietro); punto = bersaglio in pixel dai piedi.
   // Chi ha un oggetto davanti aggancia con quello: qui il punto di contatto, in pixel della posa.
-  const ganci = { nfc60: [212, 118], nfc59: [216, 104], nfc18: [212, 196], nfc26: [200, 226], nfc37: [234, 120], nfc38: [238, 133], nfc40: [222, 104], nfc41: [226, 116], nfc42: [224, 122], nfc45: [228, 108], nfc46: [226, 94], nfc47: [220, 96], nfc48: [226, 132], nfc49: [228, 104], nfc50: [205.4, 124.3], nfc51: [227.3, 88.4], nfc52: [216.4, 87.9], nfc53: [212.1, 113], nfc54: [240, 98], nfc55: [242, 84], nfc56: [214, 136], nfc57: [222, 143], nfc58: [246, 112] };
+  const ganci = { nfc61: [222, 118], nfc62: [214, 146], nfc63: [214, 108], nfc60: [212, 118], nfc59: [216, 104], nfc18: [212, 196], nfc26: [200, 226], nfc37: [234, 120], nfc38: [238, 133], nfc40: [222, 104], nfc41: [226, 116], nfc42: [224, 122], nfc45: [228, 108], nfc46: [226, 94], nfc47: [220, 96], nfc48: [226, 132], nfc49: [228, 104], nfc50: [205.4, 124.3], nfc51: [227.3, 88.4], nfc52: [216.4, 87.9], nfc53: [212.1, 113], nfc54: [240, 98], nfc55: [242, 84], nfc56: [214, 136], nfc57: [222, 143], nfc58: [246, 112] };
   // Dove si afferra il corpo dell'altro (unita' della posa davanti all'asse): 22 va bene quasi per tutti, qui chi e' magro davanti o panciuto.
   // Quando il braccio e' teso in presa, questi avanzi del braccio disegnato (o della sua manica vuota) spariscono dal corpo.
   const avanzi = {
@@ -1496,10 +1547,10 @@ Fede Babbamia|Slap sismico|Contrattempo|Terremoto in Mi|wave|ll|4f8dff|9|118`.sp
   };
   // Omero in presa: raggio alla spalla e al gomito, per chi ha braccia piu' sottili del normale.
   const omeri = { nfc4: [9, 6.5], nfc8: [9, 8], nfc9: [13, 9], nfc13: [11, 8.5], nfc20: [12.5, 9], nfc22: [13, 8.5], nfc24: [12.5, 9], nfc28: [10, 8], nfc32: [13, 9.5], nfc44: [12.5, 11] };
-  const petti = { nfc60: 14, nfc59: 16, nfc4: 3, nfc7: 12, nfc8: -6, nfc11: 14, nfc12: 32, nfc13: 8, nfc21: 18, nfc26: 40, nfc27: 17, nfc28: 2, nfc31: 32, nfc33: 16, nfc34: 32, nfc35: 32, nfc39: 12, nfc40: 10, nfc41: 14, nfc42: 8, nfc46: 4, nfc47: 2, nfc48: 44, nfc49: 4, nfc50: 2, nfc51: 8, nfc52: 22, nfc53: 4, nfc54: 10, nfc55: 2, nfc56: 20, nfc57: 14, nfc58: 12 };
+  const petti = { nfc61: 14, nfc62: 14, nfc63: 12, nfc60: 14, nfc59: 16, nfc4: 3, nfc7: 12, nfc8: -6, nfc11: 14, nfc12: 32, nfc13: 8, nfc21: 18, nfc26: 40, nfc27: 17, nfc28: 2, nfc31: 32, nfc33: 16, nfc34: 32, nfc35: 32, nfc39: 12, nfc40: 10, nfc41: 14, nfc42: 8, nfc46: 4, nfc47: 2, nfc48: 44, nfc49: 4, nfc50: 2, nfc51: 8, nfc52: 22, nfc53: 4, nfc54: 10, nfc55: 2, nfc56: 20, nfc57: 14, nfc58: 12 };
   // Chi ha un oggetto in mano ci carica sopra l'altro con tutto il corpo: busto, braccia, mani e oggetto restano il disegno originale, un pezzo solo.
   // Qui il punto dell'oggetto su cui l'altro poggia, in pixel della posa.
-  const appoggi = { nfc60: [206, 122], nfc59: [212, 104], nfc49: [226, 104], nfc50: [205.4, 124.3], nfc51: [227.3, 88.4], nfc52: [216.4, 87.9], nfc53: [212.1, 113], nfc54: [240, 98], nfc55: [242, 84], nfc56: [214, 136], nfc57: [222, 143], nfc58: [246, 112], nfc48: [198, 114], nfc38: [238, 133], nfc26: [200, 226], nfc37: [228, 114], nfc41: [212, 82], nfc42: [208, 112], nfc45: [226, 104], nfc47: [214, 84], nfc11: [196, 146], nfc33: [200, 74], nfc16: [204, 140], nfc40: [198, 52] };
+  const appoggi = { nfc61: [214, 122], nfc62: [206, 150], nfc63: [204, 110], nfc60: [206, 122], nfc59: [212, 104], nfc49: [226, 104], nfc50: [205.4, 124.3], nfc51: [227.3, 88.4], nfc52: [216.4, 87.9], nfc53: [212.1, 113], nfc54: [240, 98], nfc55: [242, 84], nfc56: [214, 136], nfc57: [222, 143], nfc58: [246, 112], nfc48: [198, 114], nfc38: [238, 133], nfc26: [200, 226], nfc37: [228, 114], nfc41: [212, 82], nfc42: [208, 112], nfc45: [226, 104], nfc47: [214, 84], nfc11: [196, 146], nfc33: [200, 74], nfc16: [204, 140], nfc40: [198, 52] };
   // Ambra: busto e braccio un pezzo solo, il treppiede (con la mano che lo stringe) e' un pezzo a se' e fa leva sui puntali.
   // polso e puntali in pixel della posa; braccio = contorno di manica e avambraccio fino al polso.
   const leve = { nfc40: { polso: [186, 127], piede: [222, 305], braccio: "M101 116 L110 102 124 97 134 100 143 112 151 126 164 130 176 130 183 122 193 134 189 144 176 150 162 158 150 159 138 154 124 143 114 138 105 134Z", via: "M140 90 L180 110 178 128 189 143 189 151 160 170 140 170Z" } };
@@ -1776,12 +1827,12 @@ Fede Babbamia|Slap sismico|Contrattempo|Terremoto in Mi|wave|ll|4f8dff|9|118`.sp
     }
     if (i === 32) c.globalAlpha = 0.88;
     // Gio: quando mena passa alla seconda posa, col prosciutto in mano
-    const due = (i === 55 ? (k === 0 || k === 4) && t < m.fine - 2 : i === 58 && k === 4 && t < 17) && t > 0 && !P && N.immagini[g.id].extra.colpo.pronta, chi = due ? g.id + "b" : g.id;
+    const due = (i === 55 ? (k === 0 || k === 4) && t < m.fine - 2 : i === 58 ? k === 4 && t < 17 : i === 62 && (k === 2 || k === 4) && t < m.fine - 2) && t > 0 && !P && N.immagini[g.id].extra.colpo.pronta, chi = due ? g.id + "b" : g.id;
     if (due) im = N.immagini[g.id].extra.colpo;
     if (g.id === s.giocatori[1 - n].id && n === 1) im = N.specchio(chi, im);
     usa(g.id, im);
     const avam = avambracci[chi];
-    const spec = accessori[g.id] && !avam ? accessori[g.id] : avam && [0, 0, avam[2], avam[3] && avam[3].buco, avam[3] && avam[3].mano, avam[3] && avam[3].tira, avam[3] && avam[3].dietro, (avam[3] && avam[3].sopraY) || 0, { nfc16: 212, nfc18: 186 }[g.id], avam[3] && avam[3].arnese, avam[3] && avam[3].altri, avam[3] && avam[3].zampa, mezze[g.id] !== undefined && (!avam[3] || !avam[3].sopra) ? avam : null, avam[3] && avam[3].coperto, avam[3] && avam[3].altro];
+    const spec = accessori[g.id] && !avam ? accessori[g.id] : avam && [0, 0, avam[2], avam[3] && avam[3].buco, avam[3] && avam[3].mano, avam[3] && avam[3].tira, avam[3] && avam[3].dietro, (avam[3] && avam[3].sopraY) || 0, { nfc16: 212, nfc18: 186 }[g.id], avam[3] && avam[3].arnese, avam[3] && avam[3].altri, avam[3] && avam[3].zampa, mezze[g.id] !== undefined && (!avam[3] || !avam[3].sopra) ? avam : null, avam[3] && avam[3].coperto, avam[3] && avam[3].altro, avam[3] && avam[3].stecca];
     const parti = spec && separa(im, spec, avam && avam[0]), posa0 = im, intero = P && P.intero && parti && appoggi[g.id];
     // col busto che si piega tanto le rotazioni vanno fatte in proporzioni vere, o il disegno si deforma
     const BR = intero ? d.build : 1;
@@ -2273,6 +2324,16 @@ Fede Babbamia|Slap sismico|Contrattempo|Terremoto in Mi|wave|ll|4f8dff|9|118`.sp
           c.restore();
         }
         const danza = i === 46 && k >= 3;
+        if (parti.stecca) {
+          const px = (mod.stecca[1] * 144) / LW(im), py = (mod.stecca[2] * 256) / LH(im), batte = k === 2 || k === 4 ? 1.05 * (1 - pulse) * clamp(t / 6) * clamp((m.fine - t) / 8) : 0;
+          c.save();
+          c.translate(px, py);
+          c.scale(1 / B, 1);
+          if (!mod.stecca[3]) c.rotate(batte + 0.35 * esulta + 0.05 * respiro);
+          c.scale(B, 1);
+          ritaglio(c, parti.stecca, -px, -py, 144, 256);
+          c.restore();
+        }
         if (parti.altro) stira(parti.altro, mod.altro[1], mod.altro[2], inLa, inSu);
         stira(parti.pezzo, mod.tira[0], mod.tira[1], inLa, inSu, mod.sopraY, mod.sotto, danza);
         if (danza) ventaglione(c, parti.pezzo, inLa, inSu, t, k, B);
@@ -2359,7 +2420,7 @@ Fede Babbamia|Slap sismico|Contrattempo|Terremoto in Mi|wave|ll|4f8dff|9|118`.sp
       vivo(0, 0);
       const p0 = ganci[g.id] || appoggi[g.id], p1 = appoggi[g.id];
       segnaMano(((p0[0] + (p1[0] - p0[0]) * P.k) * 144) / LW(im), ((p0[1] + (p1[1] - p0[1]) * P.k) * 256) / LH(im));
-    } else if (avam && mod.sopra && !(kick && [15, 20, 39].includes(i))) braccio();
+    } else if (avam && mod.sopra && !(kick && [15, 20, 39, 62].includes(i))) braccio();
     if (parti && !avam) {
       const px = spec[0] * 144 / LW(im), py = spec[1] * 256 / LH(im);
       const attacco = k === 0 ? jab : i === 40 ? pulse*(k>=2 ? 0.8 : 0) : 0;
@@ -2489,7 +2550,7 @@ Fede Babbamia|Slap sismico|Contrattempo|Terremoto in Mi|wave|ll|4f8dff|9|118`.sp
       const [ax, ay, r] = attacco, dx = (snodata[0][0] * 144) / LW(im) - 72, sX = ax + dx * Math.cos(r), sY = ay + dx * Math.sin(r) * BR;
       const [xK, yK] = [snodata[1][0] - snodata[0][0], snodata[1][1] - snodata[0][1]], [xA, yA] = [snodata[2][0] - snodata[1][0], snodata[2][1] - snodata[1][1]], vx = (144 / LW(im)) * B, vy = 256 / LH(im);
       const [m1, m2] = g.pose === 1 ? [0.38, 0.2] : g.pose === 2 ? [0.16, 0.04] : [0, -0.16];          // dove puntano coscia e stinco a gamba distesa
-      const [fx, fy] = gambaSnodata(c, im, snodata, sX, sY, r, (m1 - r - Math.atan2(yK * vy, xK * vx)) * distendi - 0.3 * raccogli, (m2 - r - Math.atan2(yA * vy, xA * vx)) * distendi + 0.12 * raccogli, 1 + 0.14 * distendi, B, 252.5 - (suolo[g.id] || 0));
+      const [fx, fy] = gambaSnodata(c, (parti && parti.coscia) || im, snodata, sX, sY, r, (m1 - r - Math.atan2(yK * vy, xK * vx)) * distendi - 0.3 * raccogli, (m2 - r - Math.atan2(yA * vy, xA * vx)) * distendi + 0.12 * raccogli, 1 + 0.14 * distendi, B, 252.5 - (suolo[g.id] || 0));
       if (N.regia && !g.senzaScia && distendi > 0.05) {
         c.save();
         c.translate(sX, sY);
@@ -2618,7 +2679,7 @@ Fede Babbamia|Slap sismico|Contrattempo|Terremoto in Mi|wave|ll|4f8dff|9|118`.sp
         c.restore();
       }
     }
-    if (kick && avam && parti && [15, 20, 39].includes(i)) {
+    if (kick && avam && parti && [15, 20, 39, 62].includes(i)) {
       // pala, bastone e treppiede stanno davanti alla gamba, anche mentre calcia
       c.save();
       c.translate(72 + peso - 9 * hit - 5 * wind, 154 + bend);

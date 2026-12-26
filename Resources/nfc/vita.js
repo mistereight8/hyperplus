@@ -70,7 +70,12 @@
     c52: ["O .356 .535 .02 .056 b 3 0 160", "S .437 .522 .058 .046 6ad0ff", "S .315 .53 .04 .04 6ad0ff", "L .45 .465 .035 ffe8c0 0", "L .866 .457 .09 ffd070 0", "G .845 .74 .885 .95 9 ffe0a0", "G .1 .74 .13 .85 5 ffe0a0", "U .36 4 .845 .925", "R .45 .35 1 .85"],
     c53: ["A .11 .607 .9 .688 .7", "D .355,.69 .365,.665 .395,.64 .42,.62 .435,.65 .447,.69", "D .1,.69 .1,.62 .14,.61 .165,.635 .19,.69", "D .888,.69 .9,.6 .905,.6 .905,.69", "O .06 .595 .12 .2 b 1.1", "O .15 .65 .09 .09 b 1.2 1", "O .41 .655 .09 .09 b 1.2 2", "O .95 .62 .1 .16 b 1.1 3", "L .215 .415 .06 ffc870 0", "L .4 .415 .06 ffc870 0", "L .467 .41 .04 ffd890 0", "L .627 .415 .06 ffc870 0", "L .227 .257 .1 ffe08a 0", "G .13 .62 .88 .68 14 ffe0a0", "G .02 .5 .97 .6 12 e8ff90", "U .13 6 .1 .36", "R .3 .4 .95 .75"],
     c54: ["L .06 .335 .1 ffe0a0 0", "L .371 .44 .045 ffd070 0", "L .62 .47 .1 ffcf80 0", "G .43 .455 .78 .52 16 ffe6a0", "G .1 .72 .16 .92 9 ffe0a0", "G .04 .72 .07 .85 5 ffe0a0", "U .17 4 .105 .168", "R .02 .2 .5 .85", "R .1 .3 .95 .85"],
-    "01-restera": ["A .14 .56 .55 .75", "A .55 .64 .9 .75", "V .885 .6 .05 .08", "K .24 .7 .24 .18", "F .81 .04 .35 e0d4d8", "L .35 .4 .14 ffc870 0", "O .5 .8 .8 .1 b 1.2", "O .955 .68 .12 .22 b .8", "U .2 6"],
+    c55: ["A .37 .508 .68 .563 .5", "G .3 .52 .72 .715 18 ffdca8", "L .925 .4 .07 ffc070 0", "L .12 .13 .06 ffb0c8 0", "U .13 4 .47 .62", "R .1 .2 .7 .85"],
+    c60: ["L .073 .433 .05 ffe0b0 3", "L .973 .38 .05 ffe0b0 3", "L .348 .51 .07 ffb060 0", "L .475 .515 .07 ffb060 0", "L .588 .51 .07 ffb060 0", "L .72 .515 .07 ffb060 0", "L .058 .65 .03 ffd890 0", "L .943 .65 .03 ffd890 0", "G .02 .72 .98 .93 14 ffc890", "U .14 4 .3 .7"],
+    c56: ["A .11 .664 .92 .783 .8", "D .232,.66 .41,.66 .41,.722 .232,.715", "D .4,.66 .95,.66 .95,.706 .4,.7", "G .12 .69 .9 .775 18 ffdca0", "L .085 .377 .1 ffe0a0 0", "L .632 .5 .03 ff9a5a 1", "U .13 5 .2 .54"],
+    c57: ["A .08 .49 1 .612 .8", "D 0,.48 .235,.48 .225,.535 .1,.572 0,.575", "D .755,.48 .755,.527 .84,.54 1,.567 1,.48", "G .24 .5 .95 .71 20 ffc888", "L .275 .32 .12 ffd890 0", "U .12 5 .3 .52"],
+    c58: ["L .556 .26 .05 fff0c8 3", "L .16 .56 .12 ffb860 0", "L .29 .56 .1 ffb860 0", "L .38 .56 .08 ffb860 0", "L .9 .57 .1 ffb860 0", "L .1 .388 .03 fff0c8 0", "L .218 .42 .03 fff0c8 0", "G .02 .72 .98 .93 18 ffd0a0", "U .12 4 .48 .92", "R .3 .3 .9 .85"],
+    c59: ["L .055 .475 .13 ffe0a0 0", "G .02 .78 .3 .95 12 ffdca0", "U .12 5 .3 .95", "R .05 .3 .6 .85"],"01-restera": ["A .14 .56 .55 .75", "A .55 .64 .9 .75", "V .885 .6 .05 .08", "K .24 .7 .24 .18", "F .81 .04 .35 e0d4d8", "L .35 .4 .14 ffc870 0", "O .5 .8 .8 .1 b 1.2", "O .955 .68 .12 .22 b .8", "U .2 6"],
     "02-notte": ["L .167 .11 .12 ffcf70 1", "L .272 .42 .06 ffcf70 0", "L .34 .43 .04 ffcf70 0", "A .575 .575 1 .72", "L .7 .1 .13 e8f0ff 0", "O .69 .74 .26 .1 b 1.4", "G .6 .4 1 .5 8 ffd070"],
     "03-tempesta": ["L .87 .12 .1 ffc060 1", "L .792 .36 .06 ffc060 0", "A .078 .57 .44 .8", "D .07,.835 .1,.82 .2,.79 .25,.783 .3,.773 .38,.738 .45,.712 .45,.83 .07,.86", "D .453,.6 .436,.66 .415,.695 .385,.728 .355,.74 .355,.755 .39,.75 .42,.715 .445,.68 .46,.62", "D .07,.74 .09,.76 .12,.785 .17,.81 .17,.825 .12,.805 .09,.785 .07,.765", "O .91 .53 .09 .13 b 1.5"],
     "00-palestra": ["O .223 .33 .125 .68 t .8 0 260", "O .36 .32 .09 .66 t .8 1 240", "O .45 .32 .07 .62 t .8 2 220", "O .929 .285 .065 .17 t 2.2 0 120", "L .67 .11 .09 ffe0a0 0", "O .97 .58 .06 .22 t 1", "R .02 .05 .7 .85"]
@@ -435,7 +440,7 @@
 
   // ------------------------------------------------------------------ il pubblico
   // dove poggiano i piedi: in riva all'acqua il terreno comincia piu' in basso, e stanno appena dietro a chi combatte
-  const PIEDI = { c0: 884, c4: 846, c6: 852, c8: 868, c10: 866, c14: 850, c16: 872, c17: 866, c20: 858, c22: 850, c23: 850, c24: 858, c26: 858, c28: 872, c31: 880, c32: 882, c34: 880, c40: 850, c47: 872, c50: 884, c53: 852, "01-restera": 884, "02-notte": 880, "03-tempesta": 884 };
+  const PIEDI = { c0: 884, c4: 846, c6: 852, c8: 868, c10: 866, c14: 850, c16: 872, c17: 866, c20: 858, c22: 850, c23: 850, c24: 858, c26: 858, c28: 872, c31: 880, c32: 882, c34: 880, c40: 850, c47: 872, c50: 884, c53: 852, c56: 880, "01-restera": 884, "02-notte": 880, "03-tempesta": 884 };
   // dove da una parte c'e' solo acqua, il pubblico sta tutto dall'altra
   const RIVA = { "03-tempesta": 1, "02-notte": -1 };
   // posti gia' occupati da un oggetto in primo piano (0 e 1 a sinistra, 2 e 3 a destra; 1 e 3 sono i piu' esterni)
@@ -494,16 +499,20 @@
     } catch (e) { /* non leggibile: resta il riquadro intero */ }
     return o;
   }
+  // la band di Giulio sta tra il pubblico come gli altri; sul palco sul Sile due posti sono sempre suoi
+  const BAND = ["nfc59", "nfc60", "nfc61", "nfc62", "nfc63"];
   let platea = { k: "", l: [], ecc: 0, tick: -1, vita: [0, 0], voce: null, nonna: null, muti: 0 };
   N.pubblico = function (c, s, spostaX) {
     if ((N.regia && N.regia.dettaglio < 1) || !N.caricato) return;
     const k = s.partita + s.scena + s.giocatori[0].id + s.giocatori[1].id;
     if (platea.k !== k || s.tick < platea.tick) {
-      const ids = Object.keys(N.dati).filter((id) => !s.giocatori.some((g) => g.id === id) && !N.dati[id].segreto && id !== "02-bepi"), l = [];
+      const ids = Object.keys(N.dati).filter((id) => !s.giocatori.some((g) => g.id === id) && (!N.dati[id].segreto || BAND.indexOf(id) >= 0) && id !== "02-bepi"), l = [], casa = ids.filter((id) => BAND.indexOf(id) >= 0);
       let q = s.partita >>> 0;
       for (let j = 0; j < 4; j++) {
         q = (Math.imul(q, 1664525) + 1013904223) >>> 0;
-        l.push(ids.splice(q % ids.length, 1)[0]);
+        const da = s.scena === "c45" && j % 2 === 0 ? casa : ids, chi = da[q % da.length];
+        l.push(chi);
+        [ids, casa].forEach((e) => { if (e.indexOf(chi) >= 0) e.splice(e.indexOf(chi), 1); });
       }
       const prima = sagome;
       sagome = {};

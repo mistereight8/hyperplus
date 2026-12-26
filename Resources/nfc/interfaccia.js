@@ -148,7 +148,9 @@
       const id = p.originale || s.giocatori[p.da].id,
         im = N.immagini[id].extra[p.k];
       c.save();
-      c.translate(p.x, N.terra - p.y);
+      c.translate(p.x, N.terra - (p.fermo ? p.quota : p.y));
+      if (p.fermo) c.globalAlpha = 0.16 + 0.12 * Math.sin(p.fermo * 0.9);
+      if (p.forza && p.k === 4) c.scale(0.72 + p.forza / 190, 0.72 + p.forza / 130);
       c.scale(p.dir, 1);
       if (N.dati[id].num) N.sparo(c, N.dati[id], p.eta, p.j, p.k === 4, p.k);
       else if (p.k === 2) {

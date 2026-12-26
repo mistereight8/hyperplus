@@ -178,6 +178,142 @@
     s.suoni.push("parata");
     return true;
   };
+  // un tasto di pianoforte acceso, in piedi, centrato in basso
+  N.tasto = (c, w, h, nero, tinta) => {
+    c.lineJoin = "round";
+    c.shadowColor = tinta;
+    c.shadowBlur = 0;
+    c.fillStyle = tinta;
+    c.globalAlpha *= 0.45;
+    c.fillRect(-w - 9, -h - 9, 2 * w + 18, h + 18);
+    c.globalAlpha /= 0.45;
+    c.lineWidth = 9;
+    c.strokeStyle = "#120a18";
+    c.strokeRect(-w, -h, 2 * w, h);
+    const f = c.createLinearGradient(0, -h, 0, 0);
+    f.addColorStop(0, nero ? "#3a3444" : "#fffdf4");
+    f.addColorStop(0.75, nero ? "#15111c" : "#efe4cf");
+    f.addColorStop(1, tinta);
+    c.fillStyle = f;
+    c.fillRect(-w, -h, 2 * w, h);
+    c.fillStyle = nero ? "rgba(255,255,255,.35)" : "rgba(255,255,255,.9)";
+    c.fillRect(-w + 5, -h + 5, 6, h - 22);
+  };
+  // coperchio di pentola visto di taglio: r raggio, k quanto e' schiacciato
+  N.covercio = (c, r, k) => {
+    c.lineWidth = 8;
+    c.strokeStyle = "#120a18";
+    c.beginPath();
+    c.ellipse(0, 0, r, r * k, 0, 0, 7);
+    c.stroke();
+    const f = c.createLinearGradient(-r, -r * k, r, r * k);
+    f.addColorStop(0, "#fff6d2");
+    f.addColorStop(0.35, "#e0a32e");
+    f.addColorStop(0.6, "#fff0b0");
+    f.addColorStop(1, "#8a5a12");
+    c.fillStyle = f;
+    c.fill();
+    c.lineWidth = 2.5;
+    c.strokeStyle = "rgba(90,50,6,.55)";
+    for (let q = 1; q < 4; q++) {
+      c.beginPath();
+      c.ellipse(0, 0, (r * q) / 4, (r * k * q) / 4, 0, 0, 7);
+      c.stroke();
+    }
+    c.fillStyle = "#120a18";
+    c.beginPath();
+    c.ellipse(0, -r * k * 0.3, r * 0.2, r * 0.17, 0, 0, 7);
+    c.fill();
+    c.fillStyle = "#c98f2a";
+    c.beginPath();
+    c.ellipse(0, -r * k * 0.36, r * 0.13, r * 0.11, 0, 0, 7);
+    c.fill();
+  };
+  // sotto ai lottatori: la tastiera gigante di Andrea e il fantasma di Combo
+  N.pavimento = (c, s) => {
+    s.giocatori.forEach((g, n) => {
+      const b = s.giocatori[1 - n];
+      if (id(g) === 62 && g.azione === 4) {
+        const t = g.t, m = N.tempi[g.id][4], via = Math.max(0, t - m.fine + 10) / 10, su = 842, giu = 1092, passo = 158, pr = (x, y) => 960 + (x - 960) * (0.74 + (0.26 * (y - su)) / (giu - su));
+        const alto = (q) => {
+          // quanto e' schiacciato (positivo) o alzato (negativo) ogni tasto
+          const x = 960 + (q - 6.5) * passo;
+          let z = 0;
+          m.attive.forEach((f, j) => {
+            const u = t - f[0], sotto = Math.abs((b.x - 960) * 1.12 + 960 - x) < passo * 0.62;
+            if (j < 2 && u >= 0 && u < 9 && (q + j) % 2 === 0) z = Math.max(z, 17 * (1 - u / 9));
+            if (j === 2 && sotto) z = u < 0 && u > -9 ? 20 * (1 + u / 9) : u >= 0 && u < 24 ? -150 * Math.sin((pi * Math.min(24, u + 3)) / 27) : z;
+          });
+          return z;
+        };
+        c.save();
+        c.globalAlpha = 1 - via;
+        c.lineJoin = "round";
+        for (let q = 0; q < 14; q++) {
+          const nasce = Math.min(1, Math.max(0, (t - 2 - (g.verso > 0 ? q : 13 - q) * 0.8) / 5));
+          if (!nasce) continue;
+          const x0 = 960 + (q - 7) * passo, x1 = x0 + passo, z = alto(q) + 60 * (1 - nasce), su1 = su + z * 0.8, giu1 = giu - 34 + z;
+          if (z < 0) {
+            c.fillStyle = "#7d6f60";
+            c.fillRect(pr(x0, giu), giu1, pr(x1, giu) - pr(x0, giu), -z + 40);
+          }
+          c.beginPath();
+          c.moveTo(pr(x0, su), su1);
+          c.lineTo(pr(x1, su), su1);
+          c.lineTo(pr(x1, giu), giu1);
+          c.lineTo(pr(x0, giu), giu1);
+          c.closePath();
+          c.fillStyle = z > 3 ? "#ffd52b" : z < -3 ? "#fff3b0" : q % 2 ? "#f4ead8" : "#fdf6e8";
+          c.fill();
+          c.lineWidth = 7;
+          c.strokeStyle = "#120a18";
+          c.stroke();
+          c.fillStyle = z > 3 ? "#c98a10" : "#c9b9a0";
+          c.fillRect(pr(x0, giu) + 4, giu1, pr(x1, giu) - pr(x0, giu) - 8, 30);
+        }
+        for (let q = 0; q < 13; q++) {
+          if (q % 7 === 2 || q % 7 === 6 || t < 6 + (g.verso > 0 ? q : 12 - q) * 0.8) continue;
+          const x = 960 + (q - 6) * passo, y1 = su + 118, z = Math.min(alto(q), alto(q + 1), 0) * 0.8;
+          c.beginPath();
+          c.moveTo(pr(x - 40, su), su - 8 + z);
+          c.lineTo(pr(x + 40, su), su - 8 + z);
+          c.lineTo(pr(x + 40, y1), y1 + z);
+          c.lineTo(pr(x - 40, y1), y1 + z);
+          c.closePath();
+          c.fillStyle = "#1b1624";
+          c.fill();
+          c.lineWidth = 6;
+          c.strokeStyle = "#07040c";
+          c.stroke();
+          c.fillStyle = "rgba(255,255,255,.2)";
+          c.fillRect(pr(x - 28, su), su + 4 + z, 9, 84);
+        }
+        c.restore();
+      }
+      const q = g.copia;
+      if (q && s.fase === "lotta") {
+        const a = q.t < 0 && q.giri === 2 ? (12 + q.t) / 12 : q.giri === 1 && q.t > N.tempi[g.id][q.k].fine - 10 ? (N.tempi[g.id][q.k].fine - q.t) / 10 : 1, f = Object.assign({}, g, { x: q.x, y: 0, vy: 0, verso: q.verso, azione: q.t < 0 ? -1 : q.k, t: Math.max(0, q.t), pose: 0, basso: false, piega: 0, colpito: 0, stordito: 0, andatura: 0, guardia: 0, difesa: 0, inv: 0, rialzo: 0, tenta: 0, senzaOmbra: true, senzaScia: true, vita: 1000 });
+        c.save();
+        c.globalCompositeOperation = "lighter";
+        for (let z = 0; z < 3; z++) {
+          const u = ((s.tick + z * 14) % 42) / 42;
+          c.beginPath();
+          c.ellipse(q.x, N.terra + 4, 70 + 190 * u, 14 + 34 * u, 0, 0, 7);
+          c.lineWidth = 9 * (1 - u);
+          c.strokeStyle = "rgba(155,140,255," + 0.8 * a * (1 - u) + ")";
+          c.stroke();
+        }
+        c.restore();
+        [[-26, 0.16], [26, 0.16], [0, 0.55]].forEach(([dx, al]) => {
+          c.save();
+          c.globalAlpha = al * a;
+          N.figura(c, s, Object.assign({}, f, { x: q.x + dx * (1 + 0.4 * Math.sin(s.tick * 0.2)) }), n);
+          c.restore();
+        });
+      }
+    });
+    c.globalAlpha = 1;
+  };
   // Checco, Controtempo: mentre carica tiene la chitarra davanti. Chi lo colpisce in quel momento (non con la super) sbatte sul manico e si prende subito la risposta.
   N.controtempo = (a, b, h) => {
     if (id(b) !== 58 || b.azione !== 3 || h.k === 4 || b.verso !== -h.dir || b.stordito) return false;
@@ -185,7 +321,7 @@
     if (b.t < 3 || b.t >= via) return false;
     b.t = via - 1;
     b.riflesso = 24;
-    if (!h.volo && a.azione >= 0) {
+    if (!h.volo && !h.eco && a.azione >= 0) {
       a.azione = -1;
       a.t = 0;
       a.preso = false;
@@ -401,6 +537,58 @@
         c.fillText("RINVIO!", -75, -522);
       }
       c.restore();
+    }
+    if (i === 60 && k === 4) {
+      // batteria di pentole: cade dal cielo, ogni colpo ne fa saltare una, l'ultimo e' la grancassa
+      const att = N.tempi[g.id][4].attive, fine = N.tempi[g.id][4].fine;
+      c.save();
+      c.translate(g.x + g.verso * 205, N.terra - g.y + 22);
+      for (let q = 0; q < 6; q++) {
+        const p = [[-128, -196, 60], [128, -206, 60], [-88, -118, 70], [92, -116, 70], [0, -196, 56], [0, -74, 104]][q], f = att[q], u = t - f[0], bot = u >= 0 && u < 9 ? 1 - u / 9 : 0;
+        const giu = Math.min(1, Math.max(0, (t - q) / 9)), cade = (1 - giu * giu) * -900, via = Math.max(0, t - fine + 9) / 9;
+        c.save();
+        c.globalAlpha = 1 - via;
+        c.translate(p[0], p[1] + cade + 10 * bot);
+        if (q < 2) {
+          // coperchi sull'asta: sono i piatti
+          c.strokeStyle = "#120a18";
+          c.lineWidth = 11;
+          c.beginPath();
+          c.moveTo(0, 0);
+          c.lineTo(0, -p[1] - 4);
+          c.stroke();
+          c.strokeStyle = "#b9b4bd";
+          c.lineWidth = 5;
+          c.stroke();
+          c.rotate(0.3 * bot * Math.sin(t * 1.9) + (q ? 0.12 : -0.12));
+          N.covercio(c, p[2], 0.3);
+        } else {
+          c.scale(1 + 0.16 * bot, 1 - 0.2 * bot);
+          N.oggetto(c, "pentola", 0, p[2]);
+        }
+        c.restore();
+        if (bot) for (let z = 0; z < 2; z++) {
+          c.beginPath();
+          c.arc(p[0], p[1], p[2] * (0.8 + (u + z * 3) * 0.17), 0, 7);
+          c.lineWidth = 12 * bot;
+          c.strokeStyle = z ? "rgba(255,255,255," + 0.8 * bot + ")" : "rgba(255,184,74," + bot + ")";
+          c.stroke();
+        }
+      }
+      c.restore();
+    }
+    if (i === 62 && k === 3 && t > 6 && t < 42) {
+      // glissando: la scala di tasti che si lascia dietro
+      const n = Math.min(9, Math.floor((Math.min(t, 24) - 6) / 1.9)), a = t > 28 ? 1 - (t - 28) / 14 : 1;
+      for (let q = 0; q < n; q++) {
+        const x = g.x - g.verso * (70 + q * 74), y = N.terra + 14 - 26 * q * (t < 24 ? 0.5 : 0.5 + (t - 24) * 0.05);
+        c.save();
+        c.globalAlpha = Math.max(0, a * (1 - q * 0.07));
+        c.translate(x, y);
+        c.rotate(g.verso * (0.1 + 0.05 * Math.sin(t * 0.5 + q)));
+        N.tasto(c, 30, 104, q % 3 === 1, ["#ffd52b", "#ff8a3c", "#ff4f7a", "#b45cff", "#4f8dff", "#3ce0d0"][q % 6]);
+        c.restore();
+      }
     }
     if (i === 59 && k >= 2) {
       // lastre del pavimento che saltano: sotto all'altro, nella super in tutta l'arena a ritmo

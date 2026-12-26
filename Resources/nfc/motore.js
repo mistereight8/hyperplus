@@ -135,7 +135,7 @@
     };
     if (
       !/^tv[0-5]$/.test(s.scena) &&
-      !/^c([0-9]|[1-4][0-9]|5[0-4])$/.test(s.scena) &&
+      !/^c([0-9]|[1-5][0-9]|60)$/.test(s.scena) &&
       s.scena !== "02-notte" &&
       s.scena !== "03-tempesta" &&
       s.scena !== "01-restera" &&
@@ -299,7 +299,7 @@
     function accanto() {
       const l = ["01-restera", "02-notte", "03-tempesta"];
       if (s.scena === "c52" || s.scena === "c53") return s.scena === "c52" ? "c53" : "c52";   // l'ufficio e il suo prato: si sfonda la vetrata
-      for (let i = 0; i < 55; i++) l.push("c" + i);
+      for (let i = 0; i < 61; i++) l.push("c" + i);
       for (let i = 0; i < 6; i++) l.push("tv" + i);
       let k = s.partita % l.length;
       if (l[k] === s.scena) k = (k + 7) % l.length;
@@ -590,7 +590,7 @@
           g.t >= 7 &&
           g.t < step.attive[0][1]
         )
-          g.vx = (g.azione === 4 ? 39 : step.kind === "a" ? 18 : 26) * g.verso;
+          g.vx = (step.scivola || (g.azione === 4 ? 39 : step.kind === "a" ? 18 : 26)) * g.verso;
         if (step && step.kind === "f" && g.t < 15) g.vx = 5 * g.verso;
       }
       N.passoStile(g, altro);
@@ -652,6 +652,8 @@
           origine: p && p.originale,
           quota: p && p.y,
           volo: p ? p.eta : 0,
+          forza: (p && p.forza) || 100,
+          eco: !!(p && p.eco),
           parato:
             !(
               k < 2 &&
@@ -663,13 +665,50 @@
             b.verso === -dir
         });
       }
+      function ripeti(attesa) {
+        const p = s.proiettili[s.proiettili.length - 1];
+        s.proiettili.push(Object.assign({}, p, { fermo: attesa, j: p.j + 1 }));
+      }
+      s.giocatori.forEach(function (g, i) {
+        const q = g.copia, b = s.giocatori[1 - i];
+        if (!q) return;
+        if (!q.t || q.t < 0) q.verso = b.x < q.x ? -1 : 1;
+        const m = mosse[g.id][q.k];
+        if (++q.t >= m.fine) {
+          q.t = -10;
+          q.preso = false;
+          if (!--q.giri) delete g.copia;
+          return;
+        }
+        m.attive.forEach((f) => {
+          if (q.t < f[0] || q.t >= f[1] || q.preso) return;
+          if (m.lancio) {
+            q.preso = true;
+            s.proiettili.push({ da: i, k: q.k, dir: q.verso, x: q.x + 140 * q.verso, y: 218, quota: m.quota || 178, vel: m.lancio, j: 0, eta: 0, kind: m.kind || "", forza: 60, eco: true });
+            s.suoni.push("getto");
+            return;
+          }
+          const d = (b.x - q.x) * q.verso;
+          if (d >= -55 && d <= m.r && b.y < 260) {
+            q.preso = true;
+            contatto(i, q.k, q.verso, { eta: 0, y: q.k ? 180 : 269, forza: 60, eco: true });
+          }
+        });
+      });
       s.giocatori.forEach(function (g, i) {
         const k = g.azione,
           b = s.giocatori[1 - i];
         if (k < 0) return;
+        if (k < 3 && mosse[g.id][3].copia) g.prima = k;
         const m = N.move(g, k);
         m.attive.forEach(function (f, j) {
           if (g.t < f[0] || g.t >= f[1] || g.finestra === j) return;
+          if (m.copia) {                               // Combo: qui resta un fantasma che rifa' due volte l'ultima mossa
+            g.finestra = j;
+            g.copia = { x: g.x, verso: g.verso, k: g.prima || 0, t: -12, giri: 2, preso: false };
+            s.suoni.push("getto");
+            return;
+          }
           if (m.lancio) {
             g.finestra = j;
             s.proiettili.push({
@@ -684,6 +723,8 @@
               eta: 0,
               kind: m.kind || ""
             });
+            if (m.crescendo) s.proiettili[s.proiettili.length - 1].forza = 60 + 27 * j;
+            if (m.eco) ripeti(m.eco);
             s.suoni.push("getto");
           } else {
             const d = (b.x - g.x) * g.verso;
@@ -701,6 +742,10 @@
         });
       });
       s.proiettili = s.proiettili.filter(function (p) {
+        if (p.fermo) {                                 // l'eco aspetta il suo momento, poi parte come il primo
+          if (!--p.fermo) s.suoni.push("getto");
+          return true;
+        }
         p.x += p.dir * p.vel;
         p.eta++;
         if (p.kind === "w") p.y = p.quota;
@@ -742,7 +787,7 @@
         const tiro = h.k !== 4 && h.volo > 0;
         const raffica = tiro && m.attive.length > 1;
         const calo = tiro ? Math.min(30, Math.max(0, h.volo - 12) * 2) : 0;
-        const base = Math.floor((m.danno * (100 - calo)) / 100);
+        const base = Math.floor((Math.floor((m.danno * h.forza) / 100) * (100 - calo)) / 100);
         const perfetta = h.parato && b.scudoOk && s.tick - b.scudo <= 8 &&
           (s.cpu !== 2 - h.i || (s.difficolta === 3 && s.seme % 4 === 0));
         // Colpo d'incontro: chi viene preso mentre sta caricando resta stordito piu' a lungo. Il danno non cambia.
@@ -760,7 +805,7 @@
         if (perfetta) {
           b.difesa = 1;
           b.super = Math.floor((Math.min(7, Math.floor((b.super * 7 + 50) / 100) + 1) * 100) / 7);
-          if (!h.volo && a.azione >= 0 && !a.y) {
+          if (!h.volo && !h.eco && a.azione >= 0 && !a.y) {
             a.azione = -1;
             a.t = 0;
             a.preso = false;
@@ -791,7 +836,7 @@
             b.stordito = Math.min(b.stordito, 4);
             b.slow = Math.min(b.slow || 0, 9);
           }
-          if (!m.lancio && a.azione === h.k) a.preso = true;
+          if (!m.lancio && !h.eco && a.azione === h.k) a.preso = true;
           a.combo++;
           a.catena = 40;
           s.suoni.push(h.k === 4 ? "botto" : "colpo");

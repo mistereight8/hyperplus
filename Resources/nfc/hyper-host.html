@@ -183,7 +183,7 @@
     var r = cv.getBoundingClientRect(), z = Math.min(r.width / 1920, r.height / 1080);
     return [(e.clientX - r.left - (r.width - 1920 * z) / 2) / z, (e.clientY - r.top - (r.height - 1080 * z) / 2) / z];
   }
-  function casella(p) {                                // comando della casella sotto al punto: 1-60 nutrie, 201-203 livelli, 0 niente
+  function casella(p) {                                // comando della casella sotto al punto: 1-63 nutrie, 201-203 livelli, 0 niente
     if (!gioco || !introFinita || finita || inPausa || inMenu || incontro() || !window.HyperScelta) return 0;
     var s = gioco.stato().c; if (!s) return 0;
     if (s.fase === 3) { var l = window.HyperScelta.livello(p[0], p[1]); return l ? 200 + l : 0; }
@@ -234,7 +234,7 @@
   function musica() {                                  // "menu" durante la scelta, "lotta" durante l'incontro
     if (!introFinita || !gioco) return;
     var pagina = torneo && torneo.pagina();
-    try { Suono.volume(inPausa ? 0.3 : 1); if (incontro()) Suono.arena(gioco.stato().s.scena); Suono.musica(finita && !pagina ? "vittoria" : incontro() && !pagina ? "lotta" : "menu", M.seme); } catch (e) { /* senza musica */ }
+    try { Suono.volume(inPausa ? 0.3 : 1); if (incontro()) Suono.arena(gioco.stato().s.scena, gioco.stato().s.giocatori); Suono.musica(finita && !pagina ? "vittoria" : incontro() && !pagina ? "lotta" : "menu", M.seme); } catch (e) { /* senza musica */ }
   }
   // squillo di vittoria sopra alla musica di festa; tutti i suoni dell'incontro li decide suono.js leggendo il motore
   function vittoria() {
@@ -469,7 +469,24 @@
   } catch (e) { intro = null; }
   if (!intro) dopoIntro();
   function controllaPronti() { if (intro && pronto && suoPronto) intro.pronti(); }
-  if (M.online) setInterval(function () { if (!finita) rete({ t: "ping" }); }, 500);      // "ci sono", anche mentre si carica
+  // "ci sono", anche mentre si carica. Porta anche l'ora di questo Mac, per suonare insieme: o = adesso, e = ultima ora arrivata dall'altro, q = da quanto
+  // la si aveva in mano (cosi' chi riceve sa quanto ci mette la rete), m = brano in corso, detto dal giocatore 1
+  var suaOra = null, quandoOra = 0, viaggi = [];
+  function oraMia() { return performance.now(); }
+  if (M.online) setInterval(function () {
+    if (finita) return;
+    var p = { t: "ping", o: oraMia() }; if (suaOra !== null) { p.e = suaOra; p.q = oraMia() - quandoOra; }
+    if (M.me === 1 && Suono.detta) p.m = Suono.detta();
+    rete(p);
+  }, 500);
+  function sentiOra(o) {
+    if (typeof o.o !== "number") return;
+    var t = oraMia(); suaOra = o.o; quandoOra = t;
+    if (typeof o.e === "number") { var r = t - o.e - o.q; if (r >= 0 && r < 3000) { viaggi.push([r, o.o + r / 2 - t]); if (viaggi.length > 24) viaggi.shift(); } }      // vale il viaggio piu' breve
+    if (!Suono.insieme) return;
+    if (M.me === 1) Suono.insieme(0);
+    else if (viaggi.length) { var v = viaggi.slice().sort(function (a, b) { return a[0] - b[0]; })[0]; Suono.insieme(v[1] / 1000); Suono.segueAltro(o.m); }
+  }
 
   // --------------------------------------------------------------- passi sincronizzati
   function impronta(s) {                               // FNV-1a sullo stato in testo
@@ -623,6 +640,7 @@
       if (p.d[o.i] === undefined) { p.d[o.i] = o.d; p.q++; }
       if (p.q === o.q) { delete pezzi[o.n]; try { ricevi(JSON.parse(p.d.join(""))); } catch (e) { /* si richiede al prossimo controllo */ } }
     }
+    else if (o.t === "ping") sentiOra(o);
     else if (o.t === "h") { sueImpronte[o.f] = o.h; controlla(o.f); }
     else if (o.t === "pronto") { suoPronto = true; if (!o.eco) rete({ t: "pronto", eco: 1 }); controllaPronti(); }
     else if (o.t === "saltasigla") { siglaSaltata = true; fineSigla(); }
@@ -695,13 +713,19 @@
     while (accum >= PASSO_MS && n < massimo) { if (!avanza()) { accum = Math.min(accum, PASSO_MS); break; } accum -= PASSO_MS; n++; }
   }
   function ciclo(ts) {
+    requestAnimationFrame(ciclo);                      // prenotato subito: qualunque cosa succeda qui sotto, il gioco non si ferma
     ultimoCiclo = Date.now();
     misura(ts);
     passi(performance.now(), 4, 250);                  // se resta indietro rispetto all'altro recupera fino a 4 passi per volta
-    if (gioco && introFinita && !giroTorneo()) { gioco.disegna(cv); if (window.NFC.schermo) window.NFC.schermo.passa(cv); }
+    if (gioco && introFinita && !giroTorneo()) try { gioco.disegna(cv); if (window.NFC.schermo) window.NFC.schermo.passa(cv); } catch (e) { guasto(e); }
     if (finita || inPausa) controller();                          // solo per il tasto Start: la logica e' ferma
     stato();
-    requestAnimationFrame(ciclo);
+  }
+  var guasti = {};
+  function guasto(e) {                                 // un fotogramma venuto male si salta: si scrive nel registro una volta e si riparte da una tela pulita
+    var m = String(e && e.message || e).slice(0, 120);
+    if (!guasti[m]) { guasti[m] = 1; try { invia({ t: "log", m: "disegno: " + m + " " + String(e && e.stack || "").split("\n").slice(1, 4).join(" < ").replace(/https?:\S*\//g, "") }); } catch (x) { /* pazienza */ } }
+    cv.width = cv.width;
   }
   // finestra ridotta a icona o coperta: il disegno si ferma, ma la partita deve andare avanti (altrimenti si evita di perdere)
   setInterval(function () { if (gioco && ultimoCiclo && Date.now() - ultimoCiclo > 400) { passi(performance.now(), 150, 2500); stato(); } }, 200);

@@ -73,7 +73,10 @@
     nfc57: ["balon", "#4f8bff", "#fff6c0", ["GOOOL!", "SCIVOEADA!", "FULMINE!"], ["rimbalzi", "crepa", "fulmini"], "fulmini", "breakdance", 22],
     nfc58: ["fongo", "#f0b02a", "#fff2cc", ["COI FONGHI!", "AL SANGUE!", "MAGNA!"], ["esplode", "schianto", "ragu"], "orbita", "twist", 34],
     nfc59: ["nota", "#ffd21e", "#c8fff0", ["TWANG!", "CONTROTEMPO!", "SUPER PEÀ!"], ["sonoro", "stelle", "accordi"], "cerchi", "headbang", 24],
-    nfc60: ["nota", "#4f8dff", "#fff4dc", ["SLAP!", "CONTRATTEMPO!", "TERREMOTO IN MI!"], ["crepa", "crepa", "bassi"], "scosse", "pogo", 28]
+    nfc60: ["nota", "#4f8dff", "#fff4dc", ["SLAP!", "CONTRATTEMPO!", "TERREMOTO IN MI!"], ["crepa", "crepa", "bassi"], "scosse", "pogo", 28],
+    nfc61: ["pentola", "#ffb84a", "#fff0cf", ["RULLATA!", "PIATTO VOLANTE!", "BATTERIA DE PENTOE!"], ["raffica", "stelle", "pioggia"], "cerchi", "headbang", 24],
+    nfc62: ["nota", "#9b8cff", "#ffffff", ["DELAY... LAY... AY...", "RIVERBERO!", "MURO DI SUONO!"], ["sonoro", "vortice", "accordi"], "cerchi", "headbang", 32],
+    nfc63: ["nota", "#ffd52b", "#ffffff", ["ARPEGGIO!", "GLISSANDO!", "EL TASTÓN!"], ["stelle", "tagli", "bassi"], "bolle", "twist", 24]
   };
   S.dati = TAB;
   const OBJ = (c, n, f, r) => {
@@ -2212,7 +2215,10 @@
     nfc57: ["Fulmine e gol!", "Dies a zero!"],
     nfc58: ["Go fato el ragù: magna!", "El posto dei fonghi no se dixe!"],
     nfc59: ["Peà mi, spetenà ti!", "Bis? No, te ga xà ciapà bastansa!"],
-    nfc60: ["Babbamia che bota!", "Senti el Mi? Xe a to testa che sona!"]
+    nfc60: ["Babbamia che bota!", "Senti el Mi? Xe a to testa che sona!"],
+    nfc61: ["Concerto finìo: desso lava e pentoe!", "Bachete mie, ossi tui!"],
+    nfc62: ["Te go batuo... batuo... batuo...", "Bis? O ga za fato a copia!"],
+    nfc63: ["Te go sonà tuta a scaea!", "Bianco, nero e viola: el to ocio!"]
   };
   Object.keys(FRASI).forEach((id) => (N.dati[id].frasi = FRASI[id]));
   // Nomi di pugno e calcio, uno per personaggio (Nane e Bepi li avevano gia'), e qualche speciale che ripeteva la super.
@@ -2274,7 +2280,10 @@
     nfc57: ["Pugno col fulmine", "Calcio d'angolo"],
     nfc58: ["No, no e no!", "Zavatada"],
     nfc59: ["Manico in facia", "Calcio in levare"],
-    nfc60: ["Manico de basso", "Calcio in Mi"]
+    nfc60: ["Manico de basso", "Calcio in Mi"],
+    nfc61: ["Bacheta in fronte", "Gran cassa"],
+    nfc62: ["Manico storto", "Calcio in riverbero"],
+    nfc63: ["Pugno staccato", "Pedale de l'organo"]
   };
   Object.keys(COLPI).forEach((id) => COLPI[id].forEach((nome, k) => (N.dati[id].mosse[k].nome = nome)));
   [["nfc11", 3, "Morso alla caviglia"], ["nfc12", 2, "Rimbalzo di pancia"], ["nfc33", 2, "Nebbia gelata"], ["nfc46", 2, "Pedale Sbrega a ritorno"]].forEach(([id, k, nome]) => (N.dati[id].mosse[k].nome = nome));

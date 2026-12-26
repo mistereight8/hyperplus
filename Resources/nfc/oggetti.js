@@ -264,6 +264,31 @@
     }
     ,
     // Checco: il twang e' una corda che frusta dentro ai fronti dell'onda; nella super volano gli accordi
+    // Combo: onda che si allarga, con dentro la sua eco; nel muro di suono e' una parete di barre che cresce
+    nfc62: function (c, col, t, mossa, j) {
+      if (mossa === 4) {
+        for (let q = 0; q < 9; q++) {
+          const h = (70 + 120 * Math.abs(Math.sin(t * 0.31 + q * 1.3 + j))) * (0.55 + 0.45 * Math.sin((PI * (q + 1)) / 10));
+          c.fillStyle = "#120a18";
+          c.fillRect(-94 + q * 17, -h / 2 - 5, 15, h + 10);
+          c.fillStyle = q > 6 ? "#ffffff" : q % 2 ? "#6a5cff" : "#b9aeff";
+          c.fillRect(-91 + q * 17, -h / 2, 9, h);
+        }
+        for (let q = 0; q < 2; q++) falce(c, -10 + q * 34, 92 + q * 12, q ? "#ffffff" : col, 0.7, 24, t, q + j);
+        return;
+      }
+      for (let q = 0; q < 4; q++) {
+        c.globalAlpha = 0.95 - 0.2 * q;
+        falce(c, 26 - q * 42, 74 - q * 7, q % 2 ? "#ffffff" : col, 0.85 - 0.18 * q, 22 - 3 * q, t, q);
+      }
+    },
+    // Andrea: un tasto acceso per nota
+    nfc63: function (c, col, t, mossa, j) {
+      const TINTE = ["#ffd52b", "#ff8a3c", "#ff4f7a", "#b45cff", "#3ce0d0"];
+      c.rotate(-0.35 + 0.16 * Math.sin(t * 0.3 + j));
+      c.translate(0, 56);
+      N.tasto(c, 27, 112, j % 2 === 1, TINTE[j % 5]);
+    },
     nfc59: function (c, col, t, mossa, j) {
       const TINTE = ["#ffd21e", "#46d8bc", "#fff6c8"];
       if (mossa === 4) {
@@ -507,6 +532,19 @@
 
   // Pedalino di Giulio: tre modelli, cavo con jack, spia che lampeggia.
   N.pedale = function (c, p, s) {
+    if (s.giocatori[p.da].id === "nfc61") {
+      // il piatto di Ale: gira su se stesso e lascia la scia, sia all'andata che al ritorno
+      const f = p.eta || 0, k = 0.24 + 0.2 * Math.abs(Math.sin(f * 0.45));
+      for (let q = 4; q >= 0; q--) {
+        c.save();
+        c.globalAlpha = q ? 0.22 - 0.04 * q : 1;
+        c.translate(p.x - p.dir * q * 34, N.terra - p.y);
+        c.rotate(p.dir * (0.16 + 0.12 * Math.sin(f * 0.3)));
+        N.covercio(c, 86, k);
+        c.restore();
+      }
+      return;
+    }
     const g = s.giocatori[p.da],
       off = 0,
       x = g.x - 38 * g.verso + off,

@@ -241,18 +241,19 @@ def missa(P,uscita,meta=-14.):
         if k in S:S[k]=[x*(1-(.42 if k=="b" else .22)*d) for x in S[k]]
     man={"g":.05,"b":0,"dr":.1,"fi":.22,"ma":.26,"ot":.26,"gl":.28,"fx":.3,"hey":.4,"or":.2}
     rif={"g":-24 if Fe else -17.5,"b":-18.5,"dr":-14.5,"fi":-17,"ma":-20,"ot":-18,"gl":-19,"fx":-27,"hey":-22,"or":-23}
+    man["pu"]=.34;rif["pu"]=-18.5;man.update(getattr(P,"man",{}));rif.update(getattr(P,"rif",{}))   # chitarra pulita, e i livelli propri del pezzo
     M=T//4410*4410
     for k in list(S):                        # ogni strumento al suo livello medio, sulle parti in cui suona
         l,r=S.pop(k)
         if SENZA and k in("dr","hey","fx"):continue
         q=np.sqrt(((l[:M]**2+r[:M]**2)/2).reshape(-1,4410).mean(1));q=q[q>q.max()*.1];g=10**(rif[k]/20)/np.sqrt((q**2).mean());l=l*g;r=r*g
-        if k in("fi","ma","ot","gl"):
+        if k in("fi","ma","ot","gl","pu"):
             dl=int(3*P.sixt*SR);l2=l.copy();r2=r.copy();r2[dl:]+=.17*l[:-dl];l2[2*dl:]+=.1*r[:-2*dl];l,r=l2,r2
         tot[0]+=l;tot[1]+=r;rev[0]+=l*man[k];rev[1]+=r*man[k]
     for b0,b1,db in P.auto:                  # respiro: la pausa scende, il ritornello finale sale
         i,j=[int((P.intro+q)*P.bar*SR) for q in(b0,b1)];w=int(.12*SR);c=np.interp(np.arange(n),[i-w,i,j-w,j],[0,1,1,0]);g=10**(db*c/20).astype(f32)
         for z in tot+rev:z*=g
-    ir=riverbero(1.5,6500,3)
+    ir=riverbero(*getattr(P,"sala",(1.5,6500,3)))
     for c in(0,1):tot[c]+=fftconvolve(rev[c],ir[c])[:n].astype(f32)*1.6
     l,r=[np.ascontiguousarray(bq(bq(bq(x,"hp",32),"pk",190,.7,2.6),"hs",7500,.7,2.5)[:T],f32).copy() for x in tot]
     k=np.ascontiguousarray(bq((l+r)*.5,"hp",120),f32);L.comp(p(l),p(r),p(k),T,*F(SR,-17,2.2,.018,.16,8))

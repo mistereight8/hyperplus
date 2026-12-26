@@ -68,6 +68,11 @@
     "c52":["956c5c","b78681",0.48],
     "c53":["836346","a96f59",0.43],
     "c54":["845342","bd7960",0.4],
+    "c55":["976a59","a3726b",0.46],
+    "c56":["856364","9e6e5f",0.43],
+    "c57":["946757","ad7668",0.45],
+    "c58":["866370","8d616e",0.44],
+    "c59":["9e8380","a2726a",0.54],
     "c5":["855c52","9a604e",0.44],
     "c6":["774d3e","935c52",0.38],
     "c7":["795f57","915a41",0.42],
@@ -80,7 +85,7 @@
     "tv4":["865e5c","64444a",0.44],
     "tv5":["693e27","654649",0.32]
   };
-  const lucidi = ["00-palestra", "c2", "c13", "c15", "c19", "c24", "c25", "c29", "c30", "c37", "c40", "c43", "c46", "c49", "c52", "c54", "03-tempesta", "c6", "c10", "c23", "c32", "tv1", "tv3"];
+  const lucidi = ["00-palestra", "c2", "c13", "c15", "c19", "c24", "c25", "c29", "c30", "c37", "c40", "c43", "c46", "c49", "c52", "c54", "c58", "c60", "03-tempesta", "c6", "c10", "c23", "c32", "tv1", "tv3"];
   let M = null,
     tela = null;
 
@@ -948,6 +953,7 @@
     const lancio = s.lancio,
       l = luci[s.scena];
     atto = lancio ? scenaPresa(s) : null;
+    if (N.pavimento) N.pavimento(c, s);
     botta(c, s.tick);
     const fronte = lancio ? lancio.i : s.giocatori[1].tenta ? 1 : s.giocatori[0].tenta ? 0 : s.giocatori[0].azione >= 0 || s.giocatori[0].y ? 0 : 1;
     const balla = s.fase === "esito" && s.attesa < 78 && s.round.length ? s.round[s.round.length - 1].vincitore - 1 : -1;

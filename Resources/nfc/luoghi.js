@@ -57,15 +57,19 @@ Sala delle mappe|studio|Spremuta
 Fienile sul Piave|campo|Merenda finita
 Prato dietro l'ufficio|campo|Gol
 Radura dei richiami|bosco|Cestino pieno
-Palco sul Sile|neon|Bis
-Palco sul Sile|neon|Bis`
+Outlet al tramonto|neon|In levare
+Riviera sul Sile|acqua|Trema tuto
+Duomo di Treviso|via|Rullo finale
+Buranelli al tramonto|acqua|Eco lunga
+San Tomaso al tramonto|acqua|Ottava alta
+Piazzale all'ora blu|neon|Serranda`
     .split("\n")
     .map((r) => r.split("|"));
   N.luoghi = rows;
   const ids = Object.keys(N.dati);
   // arena -> riga di chi ci sta di casa: fino a c52 e' la stessa posizione, poi c'e' chi gioca in una che c'era gia'
-  const CASA = { 53: 56, 54: 54 }, riga = (i) => (CASA[i] === undefined ? i : CASA[i]);
-  for (let i = 0; i < 55; i++) N.scene["c" + i] = rows[riga(i)][0];
+  const CASA = { 53: 56, 54: 54, 55: 61, 56: 62, 57: 59, 58: 58, 59: 60, 60: 63 }, riga = (i) => (CASA[i] === undefined ? i : CASA[i]);
+  for (let i = 0; i < 61; i++) N.scene["c" + i] = rows[riga(i)][0];
   const prev = N.fondale;
   let last, cache;
   function make(i) {

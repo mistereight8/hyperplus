@@ -1,0 +1,43 @@
+{
+  "id": "nfc63",
+  "nome": "Andrea Tastón",
+  "num": 62,
+  "col": "#ffd52b",
+  "key": "wave",
+  "h": 106,
+  "v": 11,
+  "segreto": true,
+  "sottotitolo": "El Tastón",
+  "frasi": [
+    "El Tastón!",
+    "El Tastón!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Arpeggiatore",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Glissando",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "El Tastón",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 62,
+  "build": 1.41,
+  "angle": -0.23,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png",
+  "codice": true
+}
