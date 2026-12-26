@@ -180,9 +180,13 @@
       return !!(bordo & 48) && !(c & 64) && Math.abs(g.tocP - g.tocK) <= 5;
     }
     // Chiesta un attimo troppo presto (sto ancora finendo un colpo o una parata) la presa aspetta 9 tick e parte appena si puo'.
+    function chiedePresa(g, c) {
+      if (!insieme(g, c) || c & 4 || g.y || g.vy) return false;
+      g.vuole = 9;
+      return true;
+    }
     function preparaPresa(g, c) {
-      if (insieme(g, c) && !(c & 4) && !g.y && !g.vy) g.vuole = 9;
-      else if (g.vuole) g.vuole--;
+      if (!chiedePresa(g, c) && g.vuole) g.vuole--;
       if (!g.vuole || g.y || g.vy ||
           g.stordito || g.rete || g.nodo || g.inv || g.tenta || g.difesa > 1 ||
           (g.azione >= 0 && (g.azione > 1 || g.t > 5))) return false;
@@ -223,6 +227,7 @@
         const verso=a.x<b.x?1:-1;
         s.lancio={i,t:0,tregua:TREGUA,strappi:0,dir:a.inverso?-verso:verso,verso,x:a.x,dx:b.x-a.x,
           alto:ruolo==="potenza"?350:ruolo==="mobile"?290:235};
+        s.gelo=0;                                        // durante la presa il fermo non scorre: resterebbe acceso e la CPU non potrebbe liberarsi
         coppia.forEach(g=>{
           g.azione=-1;
           g.connesso=null;
@@ -302,7 +307,7 @@
     // il muro aspetta che il colpo sia finito, poi cede
     function cede() {
       const p = s.crepa, b = s.giocatori[p.i], a = s.giocatori[1 - p.i];
-      if (!b.vita || !a.vita) { s.crepa = null; return; }
+      if (!b.vita || !a.vita || s.tempo <= 1) { s.crepa = null; return; }     // K.O. o tempo scaduto: il muro resta su
       b.stordito = Math.max(b.stordito, 3);
       b.x = p.dir > 0 ? 1710 : 210;
       const f = a.azione >= 2 && mosse[a.id][a.azione].attive, finito = !f || a.t >= f[f.length - 1][1];
@@ -326,7 +331,7 @@
     }
     function volo(c) {
       const p = s.sfonda, d = p.dir, b = s.giocatori[p.i], a = s.giocatori[1 - p.i], t = ++p.t;
-      s.giocatori.forEach((g, i) => { g.ultimo = c[i]; });
+      s.giocatori.forEach((g, i) => { g.ultimo = c[i]; g.blocco = 0; });       // il volo dura piu' del limite di stordimento
       if (b.rialzo) b.rialzo--;
       if (a.atterra) a.atterra--;
       b.colpito = t < 66 ? 6 : 0;
@@ -921,8 +926,9 @@
         return;
       }
       s.giocatori.forEach((g, i) => {
-        if (g.tenta) g.ultimo=c[i];
-        else if (s.gelo || !preparaPresa(g,c[i])) {
+        if (g.tenta) { g.ultimo=c[i]; return; }
+        if (s.gelo && g.azione < 0) chiedePresa(g,c[i]);  // chiesta durante il fermo del colpo: parte appena finisce. Chi sta colpendo tiene la combo
+        if (s.gelo || !preparaPresa(g,c[i])) {
           leggi(g,c[i]);
           if (g.vuole && g.coda < 2) g.scade = 0;        // sta aspettando la presa: niente pugno al suo posto
         }

@@ -93,24 +93,39 @@ window.NFC.illustrate = [
   const nebbia = ["c32", "c38", "c34", "c5", "c1", "c39"];
   const neve = ["c33", "c35"];
   const luce = ["c13", "c19", "c24", "c25", "c30", "c37", "c40", "c43", "c45", "c46"];
-  let cached, source;
-  N.fondale = function (c, s, p) {
-    const id = s.scena,
-      im = imgs[id];
-    if (!im || !im.naturalWidth) return old(c, s, p);
-    if (source !== im) {
-      cached = document.createElement("canvas");
-      cached.width = 2050;
-      cached.height = 1104;
-      const k = cached.getContext("2d");
+  // Arene pronte: quella in corso e la prossima, se si sfonda. Le altre lasciano la memoria.
+  let pronte = [];
+  function pronta(id, im) {
+    let q = pronte.find((p) => p.im === im);
+    if (!q) {
+      const cv = document.createElement("canvas");
+      cv.width = 2050;
+      cv.height = 1104;
+      const k = cv.getContext("2d");
       k.drawImage(im, 0, 0, 2050, 1104);
       if (N.regia) {
         // lo sfondo arretra di mezzo tono: i personaggi si staccano
         k.fillStyle = "rgba(14,8,34,.13)";
         k.fillRect(0, 0, 2050, 1104);
       }
-      source = im;
+      pronte.push((q = { id, im, cv }));
+      if (pronte.length > 2) pronte.shift().cv.width = 0;
+    } else if (pronte[pronte.length - 1] !== q) {
+      pronte.splice(pronte.indexOf(q), 1);
+      pronte.push(q);
     }
+    return q.cv;
+  }
+  // inizio incontro: resta solo l'arena scelta
+  N.liberaArene = (id) => {
+    pronte = pronte.filter((p) => p.id === id || (p.cv.width = 0));
+  };
+  let velo = null;
+  N.fondale = function (c, s, p) {
+    const id = s.scena,
+      im = imgs[id];
+    if (!im || !im.naturalWidth) return old(c, s, p);
+    const cached = pronta(id, im);
     const t = s.tick,
       x = Math.max(-1, Math.min(1, (s.giocatori[0].x + s.giocatori[1].x - 1920) / 1340));
     c.save();
@@ -142,10 +157,12 @@ window.NFC.illustrate = [
         c.save();
         c.translate(u, v);
         c.scale(1, 0.21);
-        let g = c.createRadialGradient(0, 0, 0, 0, 0, 600);
-        g.addColorStop(0, "#ffe6bf27");
-        g.addColorStop(1, "#ffe6bf00");
-        c.fillStyle = g;
+        if (!velo) {
+          velo = c.createRadialGradient(0, 0, 0, 0, 0, 600);
+          velo.addColorStop(0, "#ffe6bf27");
+          velo.addColorStop(1, "#ffe6bf00");
+        }
+        c.fillStyle = velo;
         c.fillRect(-600, -600, 1200, 1200);
         c.restore();
       }

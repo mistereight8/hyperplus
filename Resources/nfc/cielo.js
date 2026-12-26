@@ -57,6 +57,34 @@
     const v = parseInt(h, 16), r = v >> 16, g = (v >> 8) & 255, b = v & 255, w = q, m = (x, y) => Math.round(x + (y - x) * w);
     return "rgb(" + m(r, k[0]) + "," + m(g, k[1]) + "," + m(b, k[2]) + ")";
   };
+  // Dove una sagoma ha davvero qualcosa: per ognuna delle n fasce [da x, a x] su 480 colonne (null se e' vuota) e l'ultima riga su 270.
+  // Il resto e' trasparente e non si disegna. "alta" = quanto e' alta la sagoma rispetto alla tela.
+  let prova = null;
+  function pieno(m, n, alta) {
+    const W = 480, H = 270, fasce = [];
+    let fondo = H;
+    try {
+      if (!prova) prova = tela(W, H);
+      const q = prova.getContext("2d");
+      q.clearRect(0, 0, W, H);
+      q.drawImage(m, 0, 0, W, H * alta);
+      const p = q.getImageData(0, 0, W, H).data;
+      fondo = 0;
+      for (let y = 0; y < H; y++)
+        for (let x = 0; x < W; x++)
+          if (p[(y * W + x) * 4 + 3]) {
+            fondo = y + 1;
+            for (let j = Math.max(0, Math.floor(((y - 2) * n) / H)); j <= Math.min(n - 1, Math.floor(((y + 3) * n) / H)); j++) {
+              const f = fasce[j] || (fasce[j] = [x, x]);
+              if (x < f[0]) f[0] = x;
+              if (x > f[1]) f[1] = x;
+            }
+          }
+    } catch (e) {
+      for (let j = 0; j < n; j++) fasce[j] = [0, W];
+    }
+    return { fasce, fondo };
+  }
   let cieloC = null, cieloK = "", cieloM = null, cieloMk = "";
   // x,y,w,h: dove cade l'illustrazione intera
   N.cielo = function (c, id, t, x, y, w, h) {
@@ -72,6 +100,8 @@
       for (let j = 0; j < 8; j++) q.drawImage(m, 1.7 * Math.cos((j * PI) / 4), 1.7 * Math.sin((j * PI) / 4), LC, HC);
       q.globalAlpha = 1;
       q.drawImage(m, 0, 0, LC, HC);
+      cieloC.height = Math.max(8, Math.min(HC, pieno(m, 1, 1).fondo + 6));      // sotto non c'e' cielo
+      cieloK = "";
     }
     const passo = temporale ? 2 : 4, k = id + "|" + Math.floor(t / passo);
     if (cieloK !== k) {                                  // le nuvole vanno piano: si rifanno una volta ogni 4 fotogrammi
@@ -98,7 +128,7 @@
     }
     c.save();
     c.globalAlpha = temporale ? 0.75 : scuro ? 0.55 : 0.78;
-    c.drawImage(cieloC, x, y, w, h);
+    c.drawImage(cieloC, x, y, w, (h * cieloC.height) / HC);
     const s = d[3];
     c.globalCompositeOperation = "lighter";
     c.fillStyle = "#fff";
@@ -130,7 +160,7 @@
     c.restore();
   };
   // ------------------------------------------------------------------ foglie al vento
-  let frondeC = null, frondeK = "", frondeOk = false;
+  let frondeC = null, frondeK = "", frondeOk = false, frondeF = null;
   // hm: altezza a cui cade la sagoma, se lo sfondo e' stirato (le arene di Treviso)
   N.fronde = function (c, id, t, base, x, y, w, h, hm) {
     const d = FRONDE[id], m = d && sagoma("f", id, d);
@@ -144,6 +174,7 @@
       o.drawImage(m, 0, 0, base.width, ((hm || h) * base.height) / h);
       o.globalCompositeOperation = "source-in";
       o.drawImage(base, 0, 0);
+      frondeF = pieno(m, 22, ((hm || h) * base.height) / h / alto).fasce;
       frondeK = id;
       frondeOk = true;
     }
@@ -151,8 +182,10 @@
     const raffica = 0.55 + 0.45 * Math.sin(t * 0.009) + 0.35 * Math.max(0, Math.sin(t * 0.0037 + 1)), forte = id === "03-tempesta" ? 2.4 : 1, n = 22, sh = alto / n, dh = (h * sh) / base.height;
     c.save();
     for (let j = 0; j < n; j++) {
+      if (!frondeF[j]) continue;
+      const a = Math.max(0, Math.floor(((frondeF[j][0] - 2) * base.width) / 480)), l = Math.min(base.width, Math.ceil(((frondeF[j][1] + 3) * base.width) / 480)) - a;
       const v = t * 0.034 * (forte > 1 ? 1.7 : 1), q = Math.sin(v - j * 0.42) + 0.5 * Math.sin(v * 1.9 - j * 0.9), dx = forte * raffica * (1.1 + 0.07 * j) * q * 1.5;
-      c.drawImage(frondeC, 0, j * sh, base.width, Math.min(sh + 1, alto - j * sh), x + dx, y + j * dh + 0.7 * forte * Math.cos(v * 1.2 - j * 0.6), w, dh + 1);
+      c.drawImage(frondeC, a, j * sh, l, Math.min(sh + 1, alto - j * sh), x + dx + (a * w) / base.width, y + j * dh + 0.7 * forte * Math.cos(v * 1.2 - j * 0.6), (l * w) / base.width, dh + 1);
     }
     c.restore();
   };
@@ -256,5 +289,6 @@
     c.restore();
   };
   // la sagoma del cielo per chi ritaglia pezzi di sfondo: 0 non c'e', null non e' ancora pronta
+  N.cieli = CIELI;                                       // mezzi.js rifa' la sagoma dove toglie una macchina dal cielo
   N.sagomaCielo = (id) => (CIELI[id] ? sagoma("c", id, CIELI[id][0]) : 0);
 })(window.NFC);

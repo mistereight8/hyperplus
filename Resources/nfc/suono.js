@@ -1561,9 +1561,9 @@
   function segui(l, s) {
     try {
       if (!s || !s.giocatori || !s.giocatori.length) return;
-      if (!P || P.seme !== s.seme || s.tick < P.tick) { P = { seme: s.seme, tick: s.tick, fase: "", sec: 99, sup: [0, 0], sp: [null, null], pieno: 1000, combo: [0, 0], cuore: 0 }; prepara(s.giocatori.map((g) => g.id)); folla(0.45); tensione(0); }
+      if (!P || P.partita !== s.partita || s.tick < P.tick) { P = { partita: s.partita, tick: s.tick, fase: "", sec: 99, sup: [0, 0], sp: [null, null], pieno: 1000, combo: [0, 0], cuore: 0 }; prepara(s.giocatori.map((g) => g.id)); folla(0.45); tensione(0); }
       const G2 = s.giocatori, nuovaFase = s.fase !== P.fase;
-      if (nuovaFase && (s.fase === "round" || s.fase === "lotta") && mu.nome !== "lotta") musica("lotta", s.seme, true);
+      if (nuovaFase && (s.fase === "round" || s.fase === "lotta") && mu.nome !== "lotta") musica("lotta", s.partita, true);
       if (nuovaFase && s.fase === "round") { P.sec = 99; P.pieno = Math.max(G2[0].vita, G2[1].vita); P.sup = [0, 0]; }
       G2.forEach((g, i) => {
         if (g.azione >= 2 && (!P.sp[i] || P.sp[i].k !== g.azione || g.t < P.sp[i].t)) {     // comincia una speciale: l'aria si carica

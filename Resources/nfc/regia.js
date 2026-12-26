@@ -98,15 +98,24 @@
     c.drawImage(alone(colore), x - w / 2, y - h / 2, w, h);
   }
   let bordo = null;
+  function senzaVignetta() {                           // la fa gia' la scheda video: la copia grande quanto lo schermo non serve
+    if (!bordo) return;
+    bordo.forEach((q) => (q[0].width = 0));
+    bordo = null;
+  }
   function vignetta(c, z, ox, oy) {
     const w = Math.max(1, Math.round(1920 * z)),
       h = Math.max(1, Math.round(1080 * z));
-    if (!bordo || bordo.width !== w || bordo.height !== h) {
-      bordo = document.createElement("canvas");
-      bordo.width = w;
-      bordo.height = h;
-      const b = bordo.getContext("2d");
-      b.scale(w / 480, h / 270);
+    if (!bordo || bordo.w !== w || bordo.h !== h) {
+      senzaVignetta();
+      // al centro la vignetta e' del tutto trasparente: si preparano solo i quattro lati, il buco non si disegna
+      const x0 = Math.ceil((w * 152) / 480), x1 = Math.floor((w * 328) / 480), y0 = Math.ceil((h * 61) / 270), y1 = Math.floor((h * 219) / 270);
+      bordo = [[0, 0, w, y0], [0, y1, w, h - y1], [0, y0, x0, y1 - y0], [x1, y0, w - x1, y1 - y0]].filter((q) => q[2] > 0 && q[3] > 0).map(([x, y, l, a]) => {
+      const cv = document.createElement("canvas");
+      cv.width = l;
+      cv.height = a;
+      const b = cv.getContext("2d");
+      b.setTransform(w / 480, 0, 0, h / 270, -x, -y);
       let g = b.createRadialGradient(240, 140, 120, 240, 140, 300);
       g.addColorStop(0, "rgba(8,4,20,0)");
       g.addColorStop(1, "rgba(8,4,20,.5)");
@@ -117,10 +126,14 @@
       g.addColorStop(1, "rgba(8,4,20,0)");
       b.fillStyle = g;
       b.fillRect(0, 0, 480, 60);
+      return [cv, x, y];
+      });
+      bordo.w = w;
+      bordo.h = h;
     }
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.drawImage(N.fissa(bordo), Math.round(ox), Math.round(oy));
+    bordo.forEach((q) => c.drawImage(N.fissa(q[0]), Math.round(ox) + q[1], Math.round(oy) + q[2]));
     c.restore();
   }
 
@@ -901,6 +914,9 @@
   }
   // Prima dell'incontro si disegnano in piccolo le pose dei due lottatori: ritagli e luci sono pronti al primo colpo.
   N.prepara = function (s) {
+    // incontro nuovo: si lascia la memoria di chi non combatte e delle arene di prima
+    if (N.liberaFigure) N.liberaFigure(s.giocatori.map((g) => g.id));
+    if (N.liberaArene) N.liberaArene(s.scena);
     try {
       const a = document.createElement("canvas");
       a.width = a.height = 48;
@@ -919,6 +935,7 @@
     }
   };
   let campo = null;
+  const tinte = {};                                    // la luce di ogni arena sui lottatori, preparata una volta
   function attori(c, s, matrice) {
     const lancio = s.lancio,
       l = luci[s.scena];
@@ -1000,12 +1017,15 @@
     });
     t.setTransform(matrice[0], 0, 0, matrice[0], matrice[1], matrice[2]);
     t.globalCompositeOperation = "source-atop";
-    const buio = clamp(0.62 - l[2]),
-      g1 = t.createLinearGradient(0, 380, 0, 930);
-    g1.addColorStop(0, "#" + l[0] + esa(0.1 + buio * 0.35));
-    g1.addColorStop(0.55, "#" + l[0] + esa(0.05 + buio * 0.3));
-    g1.addColorStop(0.86, "#" + l[1] + esa(0.16 + buio * 0.35));
-    g1.addColorStop(1, "#1c1020" + esa(0.3));
+    let g1 = tinte[s.scena];
+    if (!g1) {
+      const buio = clamp(0.62 - l[2]);
+      g1 = tinte[s.scena] = t.createLinearGradient(0, 380, 0, 930);
+      g1.addColorStop(0, "#" + l[0] + esa(0.1 + buio * 0.35));
+      g1.addColorStop(0.55, "#" + l[0] + esa(0.05 + buio * 0.3));
+      g1.addColorStop(0.86, "#" + l[1] + esa(0.16 + buio * 0.35));
+      g1.addColorStop(1, "#1c1020" + esa(0.3));
+    }
     t.fillStyle = g1;
     t.fillRect(bx, by, bw, bh);
     t.globalCompositeOperation = "source-over";
@@ -1452,8 +1472,11 @@
     c.setTransform(1, 0, 0, 1, 0, 0);
     FASCE.forEach(([y0, y1, a]) => {
       const sy = Math.round(a * z),
-        sh = Math.floor((y1 - y0) * z);
-      c.drawImage(p.cv, 0, sy, w, sh, Math.round(ox + 960 * z * i + scuoti), Math.round(oy + y0 * z), w, sh);
+        sh = Math.floor((y1 - y0) * z),
+        // in basso c'e' solo la barra dello speciale, dalla parte del bordo: il resto della fascia e' vuoto
+        l = a ? Math.ceil(640 * z) : w,
+        sx = a && i ? w - l : 0;
+      c.drawImage(p.cv, sx, sy, l, sh, Math.round(ox + 960 * z * i + scuoti) + sx, Math.round(oy + y0 * z), l, sh);
     });
     c.restore();
   }
@@ -1762,7 +1785,8 @@
     c.restore();
     if (R.misura) R.misura("impatti", c);
 
-    if (R.dettaglio > 0 && !(N.schermo && N.schermo.attivo)) vignetta(c, z, ox, oy);
+    if (N.schermo && N.schermo.attivo) senzaVignetta();
+    else if (R.dettaglio > 0) vignetta(c, z, ox, oy);
 
     if (R.misura) R.misura("vignetta", c);
     if (cine) {

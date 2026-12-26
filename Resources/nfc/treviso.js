@@ -7,7 +7,7 @@
     "Piazza dei Signori",
     "Fontana delle Tette"
   ];
-  let tavola, ultima;
+  let tavola, ultima, grad;
   const sfondi = [],
     old = N.fondale,
     pi = Math.PI,
@@ -258,14 +258,16 @@
       N.bagnato(c, s.scena, t, tavola, lx, 0, lw, 1080);
     }
     if (N.pubblico) N.pubblico(c, s, (s.giocatori[0].x + s.giocatori[1].x - 1920) * 0.03);
-    let grad = c.createLinearGradient(0, 0, 0, 1080);
-    [
-      [0, "#120d29b0"],
-      [0.24, "#1d103324"],
-      [0.55, "#240f303f"],
-      [0.78, "#1b102738"],
-      [1, "#130d28ad"]
-    ].forEach(([u, k]) => grad.addColorStop(u, k));
+    if (!grad) {
+      grad = c.createLinearGradient(0, 0, 0, 1080);
+      [
+        [0, "#120d29b0"],
+        [0.24, "#1d103324"],
+        [0.55, "#240f303f"],
+        [0.78, "#1b102738"],
+        [1, "#130d28ad"]
+      ].forEach(([u, k]) => grad.addColorStop(u, k));
+    }
     c.fillStyle = grad;
     c.fillRect(0, 0, 1920, 1080);
     c.restore();

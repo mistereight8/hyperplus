@@ -15,6 +15,7 @@ Regole ferme: non leggere ne' toccare `Sources/AdminKey.swift`; niente password 
 - `sfonda.js` disegno di quando si sfonda l'arena (le regole sono in `motore.js`: incrina, cede, volo; una volta per incontro)
 - `hyper-sfascia.js` livello bonus: 30 secondi per sfasciare il plotter, poi esce Plotterone. Si genera da `tools/nfc/arte/sfascia.src.js` + `plotter.py`: modificare quelli
 - `demo/Sile.mp4` nuovo ingresso con lo studio vero (script in `tools/nfc/arte/studio`); `tools/nfc/sigla.py` e' superato
+- `mezzi.js` macchine degli sfondi che lavorano: ruspa e nastro (c1), ruspetta e gancio (c15), benna della gru (c39), ruota del mulino intera (c22, 01-restera, prende il posto di N.ruota), bilancia (c3). Pezzi ritagliati con gli script in `tools/nfc/arte/mezzi`; non tenere mai `base` da un fotogramma all'altro
 - immagini: arene 1760 px, personaggi al doppio (ricostruite in locale con Real-ESRGAN, `tools/nfc/arte/tutto.py`)
 
 ## Regole di gioco cambiate
@@ -30,10 +31,11 @@ Regole ferme: non leggere ne' toccare `Sources/AdminKey.swift`; niente password 
 - La nonna tira salame o savata (`nonna.js`, motore `chiamaNonna`): Giulio non l'aveva chiesta, se non gli piace si toglie.
 - Idee ferme finche' Giulio non le sceglie: rabbia, un colpo e basta, scontro a scommessa, fantasma del collega, compare.
 - Frasi scritte da Claude e mai riviste da Giulio: cronista, battute nuove, scritte di sfonda, sfascia e nonna.
+- 26/12 revisione: 11 errori corretti (scatto a fine sfondamento, suoni ripetuti contro la CPU, presa chiesta durante il fermo, CPU che non poteva liberarsi, tempo scaduto mentre cede il muro, ultimi comandi in rete). Memoria: vivono solo le figure degli ultimi 8 personaggi e due arene (`N.liberaFigure`, `N.liberaArene`).
 - Mai provato: Mac dell'ufficio (Intel, Mojave), Safari vero, controller, partita vera fra due Mac.
 
 ## Prove
-Sono in `tools/nfc/prove` (Playwright, percorsi della macchina di sviluppo in testa ai file). `python3 tools/nfc/controlla.py Resources/nfc` controlla che non manchi niente.
+Regole: `casi.cjs`, `sincronia.cjs`, `invarianti.cjs`, `equilibrio.cjs` (solo Node, usano `lib.cjs`). Pagina vera: `ospite.mjs`. Sono in `tools/nfc/prove` (Playwright, percorsi della macchina di sviluppo in testa ai file). `python3 tools/nfc/controlla.py Resources/nfc` controlla che non manchi niente.
 
 ## Mai provato
 Mac Intel vero dell'ufficio, Mojave, Safari vero, controller vero, partita vera fra due Mac, audio a orecchio.

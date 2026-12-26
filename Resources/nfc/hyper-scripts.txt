@@ -16,6 +16,7 @@ costume.js
 treviso.js
 fondali.js
 cielo.js
+mezzi.js
 vita.js
 taratura.js
 oggetti.js

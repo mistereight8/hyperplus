@@ -495,8 +495,19 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
           // le pose sono al doppio della definizione: i disegni ragionano sempre sulle misure originali
           im.lw = im.width >= 400 ? im.width / 2 : im.width;
           im.lh = im.width >= 400 ? im.height / 2 : im.height;
-          let face = (set.parti[1] = canvas(324, 294));
-          face.getContext("2d").drawImage(im, im.width * 0.15, im.height * 0.012, im.width * 0.75, im.height * 0.38, 0, 0, 324, 294);
+          // il viso si ritaglia solo quando serve: prepararli tutti vuol dire decodificare tutte e 46 le pose
+          let face = null;
+          Object.defineProperty(set.parti, 1, {
+            enumerable: true,
+            configurable: true,
+            get() {
+              if (!face) {
+                face = canvas(324, 294);
+                face.getContext("2d").drawImage(im, im.width * 0.15, im.height * 0.012, im.width * 0.75, im.height * 0.38, 0, 0, 324, 294);
+              }
+              return face;
+            }
+          });
           ok();
         };
         im.onerror = () => no(Error("Immagine " + i));
@@ -812,6 +823,48 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
   // Disegna una porzione di immagine. WebKit prepara da capo ogni porzione a ogni disegno: qui le porzioni si tagliano una
   // volta, a pixel interi, e poi si disegnano sempre intere.
   const tagli0 = new WeakMap();
+  // Pezzi e porzioni pesano parecchi MB a personaggio: si tengono per gli ultimi che servono, gli altri si rifanno quando tornano.
+  let ultimi = [];                                     // [chi, immagini di partenza], il piu' recente in fondo
+  const VIVI = 8;                                      // alla scelta: i due sul palco, i vicini del cursore e chi si e' appena lasciato
+  // WebKit tiene la memoria di un canvas finche' non passa a pulire: a misura zero la rende subito
+  const vuota = (a) => a && a.getContext && (a.width = a.height = 0);
+  function scordaTagli(im) {
+    const q = im && tagli0.get(im);
+    if (!q) return;
+    tagli0.delete(im);
+    for (const k in q) vuota(q[k]);
+  }
+  function scorda(im) {
+    [partiRigide, panni].forEach((m) => {
+      const p = m.get(im);
+      if (!p) return;
+      m.delete(im);
+      const l = Object.keys(p).map((k) => p[k]);
+      if (p.leva) l.push(p.leva.braccio, p.leva.tre);
+      l.forEach((a) => {
+        if (!a || a === im || !a.getContext) return;
+        if (panni.has(a)) scorda(a);
+        scordaTagli(a);
+        vuota(a);
+      });
+    });
+    scordaTagli(im);
+  }
+  function usa(id, im) {
+    const j = ultimi.length - 1;
+    if (j >= 0 && ultimi[j][0] === id && ultimi[j][1].indexOf(im) >= 0) return;
+    const k = ultimi.findIndex((q) => q[0] === id), q = k >= 0 ? ultimi.splice(k, 1)[0] : [id, []];
+    if (q[1].indexOf(im) < 0) q[1].push(im);
+    ultimi.push(q);
+    if (ultimi.length > VIVI) ultimi.shift()[1].forEach(scorda);
+  }
+  // Libera i pezzi di tutti tranne "chi" (elenco di nomi). Solo disegno: chi manca si ricostruisce da solo.
+  N.liberaFigure = (chi) => {
+    const via = ultimi.filter((q) => chi.indexOf(q[0]) < 0);
+    ultimi = ultimi.filter((q) => chi.indexOf(q[0]) >= 0);
+    via.forEach((q) => q[1].forEach(scorda));
+  };
+  N.figureVive = () => ultimi.map((q) => q[0]);
   function ritaglio(c, im, sx, sy, sw, sh, dx, dy, dw, dh) {
     if (dh === undefined) return c.drawImage(fissa(im), sx, sy, sw, sh);
     if (N.senzaFette) { const d = DEN(im); return c.drawImage(fissa(im), sx * d, sy * d, sw * d, sh * d, dx, dy, dw, dh); }
@@ -1386,6 +1439,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     }
     if (i === 32) c.globalAlpha = 0.88;
     if (g.id === s.giocatori[1 - n].id && n === 1) im = N.specchio(g.id, im);
+    usa(g.id, im);
     const avam = avambracci[g.id];
     const spec = accessori[g.id] && !avam ? accessori[g.id] : avam && [0, 0, avam[2], avam[3] && avam[3].buco, avam[3] && avam[3].mano, avam[3] && avam[3].tira, avam[3] && avam[3].dietro, (avam[3] && avam[3].sopraY) || 0, { nfc16: 212, nfc18: 186 }[g.id], avam[3] && avam[3].arnese, avam[3] && avam[3].altri, avam[3] && avam[3].zampa, mezze[g.id] !== undefined && (!avam[3] || !avam[3].sopra) ? avam : null];
     const parti = spec && separa(im, spec), posa0 = im, intero = P && P.intero && parti && appoggi[g.id];

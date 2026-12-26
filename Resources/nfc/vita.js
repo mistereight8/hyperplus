@@ -18,7 +18,7 @@
     c0: ["A .34 .56 .58 .8", "A .58 .655 .885 .8", "D .405,.584 .439,.584 .443,.76 .441,.812 .404,.812 .402,.76", "D .797,.53 .811,.53 .812,.812 .796,.812", "D .848,.584 .88,.584 .884,.812 .846,.812", "O .115 .29 .11 .24 t 1.6 0 230", "O .247 .345 .07 .19 t 2 1 210", "L .353 .37 .13 ffd58a 0", "U .17 5 .24 .95", "K .775 .595 .15 .1"],
     c1: ["F .65 .6 .7 d8c9b0", "F .24 .45 .5 d8c9b0", "U .1 4", "R .3 .3 .9 .7"],
     c2: ["L .552 .15 .1 ffc765 1", "L .118 .15 .08 ffd98a 0", "L .316 .28 .07 ffcf7a 0", "L .72 .272 .07 fff0c0 0", "L .962 .505 .04 fff3c8 3", "F .13 .4 .3 ffffff"],
-    c3: ["O .438 .37 .085 .2 t 1.3 0 250", "O .57 .37 .09 .2 t 1.3 3 250", "O .05 .12 .13 .28 t .6", "G .16 .1 .36 .5 7 fff2b8", "G .62 .36 .92 .5 9 fff2b8", "L .42 .25 .13 8a7bff 0", "R .3 .1 .9 .7"],
+    c3: ["O .05 .12 .13 .28 t .6", "G .16 .1 .36 .5 7 fff2b8", "G .62 .36 .92 .5 9 fff2b8", "L .42 .25 .13 8a7bff 0", "R .3 .1 .9 .7"],
     c4: ["O .05 .24 .13 .5 t .8 0 300", "O .85 .17 .1 .36 t .8 1 260", "L .425 .145 .12 ffd88a 0", "A .66 .575 .83 .64 .5", "L .25 .75 .16 ffb45a 0", "W .87 .58", "R .1 .2 .6 .8"],
     c5: ["F .73 .33 .12 e8e0f0", "F .13 .12 .6 ffffff", "F .25 .13 .5 ffffff", "G .06 .15 .4 .5 9 ffe0b0"],
     c6: ["O .489 .3 .13 .18 t 1.1", "A .77 .565 .97 .645 .3", "D .848,.5 .879,.5 .882,.66 .846,.66", "D .933,.53 .944,.53 .944,.66 .933,.66", "D .908,.53 .915,.53 .915,.66 .908,.66", "D .8,.53 .806,.53 .806,.65 .8,.65", "D .82,.53 .826,.53 .826,.65 .82,.65", "D .782,.53 .788,.53 .788,.65 .782,.65", "L .24 .3 .08 ffc56a 0", "L .36 .3 .08 ffc56a 0", "U .1 4", "O .05 .56 .13 .17 b .9"],
@@ -54,7 +54,7 @@
     c36: ["L .19 .56 .1 ffe6b0 0", "L .4 .56 .13 fff0d0 0", "L .6 .56 .1 fff0d0 0", "L .83 .54 .05 ffe6b0 0", "L .955 .54 .05 ffe6b0 0", "S .46 .57 .03 .03 a0d0ff", "S .335 .58 .03 .03 a0d0ff", "O .93 .66 .15 .17 b 1.6", "G .1 .62 .95 .9 16 d8ff70"],
     c37: ["G .42 .42 .54 .66 22 4a9aff", "G .6 .42 .72 .66 22 4a9aff", "G .04 .4 .16 .5 8 4a9aff", "S .166 .54 .1 .08 9ad0ff", "S .312 .54 .08 .07 9ad0ff", "S .783 .545 .08 .08 9ad0ff", "S .911 .545 .075 .08 9ad0ff", "L .565 .6 .13 3a7aff 0"],
     c38: ["F .325 .4 .8 ffffff", "F .845 .3 .8 ffffff", "L .28 .25 .16 ffc060 0", "L .1 .58 .08 ffb040 1", "L .612 .55 .05 ffb040 1", "L .655 .55 .05 ffb040 1", "U .17 4", "L .45 .06 .04 ffc060 1"],
-    c39: ["O .736 .135 .06 .22 t 1.4 0 260", "L .927 .18 .04 ff3a2a 2", "F .3 .6 .6 d8c0a0", "W .52 .4", "U .22 4 .01 .9", "R .2 .2 .9 .7"],
+    c39: ["L .927 .18 .04 ff3a2a 2", "F .3 .6 .6 d8c0a0", "W .52 .4", "U .22 4 .01 .9", "R .2 .2 .9 .7"],
     c40: ["L .674 .1 .08 fff0c8 0", "L .773 .155 .08 fff0c8 0", "L .824 .18 .07 fff0c8 0", "A .34 .575 .502 .665 .6", "G .74 .1 1 .38 12 fff0c0", "O .627 .31 .13 .19 b .8"],
     c41: ["O .6 .36 .075 .36 t .8", "O .8 .36 .09 .36 t .8 1", "O .928 .33 .065 .32 t .8 2", "F .07 .36 .5 ffffff", "F .735 .46 .3 ffffff", "A .35 .535 .44 .575 .3", "U .16 3"],
     c42: ["B .235 .37 .2 .22", "L .235 .4 .3 ff8a2a 1", "L .885 .11 .08 ffc060 1", "O .885 .1 .075 .22 t 1.3 0 250", "A .71 .51 .82 .58 .6", "W .455 .43"],
@@ -361,10 +361,10 @@
       if (!fatti[m]) fatti[m] = ciuffo(m + 1, r, v, b);
       l.push([fatti[m], x, y, k * (0.85 + 0.4 * caso(i * 3.7)), caso(i * 8.1) > 0.5 ? 1 : -1, caso(i * 2.3) * 6.28]);
     }
-    prato = { id: id, base: base, l: l };
+    prato = { id: id, l: l };
   }
   function erba(c, id, t, base, x0) {
-    if (!prato || prato.id !== id || prato.base !== base) semina(id, base);
+    if (!prato || prato.id !== id) semina(id, base);
     const raf = 0.75 + 0.35 * Math.sin(t * 0.011) + 0.2 * Math.sin(t * 0.027 + 2);
     prato.l.forEach((o) => {
       const p = raf * (0.16 + 0.22 * Math.sin(t * 0.045 - o[1] * 0.0062 - o[2] * 0.004)) + 0.035 * Math.sin(t * 0.13 + o[5]);
@@ -385,11 +385,12 @@
       c.restore();
     };
     if (!dopo) {
+      if (N.mezzi && liv > 1) N.mezzi(c, s.scena, t, base, x0, -12, LAR, ALT, true);   // sfondo ricostruito dietro alle macchine
       if (N.cielo && liv > 1) N.cielo(c, s.scena, t, x0, -12, LAR, ALT);
       if (ok) voci.forEach((v) => { if (v.k === "A") fai(v); });
       if (N.cielo && liv > 1) {
         N.fronde(c, s.scena, t, base, x0, -12, LAR, ALT);
-        N.ruota(c, s.scena, t, base, x0, -12, LAR, ALT);
+        if (!N.mezzi || !N.mezzi(c, s.scena, t, base, x0, -12, LAR, ALT)) N.ruota(c, s.scena, t, base, x0, -12, LAR, ALT);
       }
       if (ok) voci.forEach((v) => { if ("KDOP".indexOf(v.k) >= 0) fai(v); });
       return;
@@ -416,10 +417,11 @@
   // la nonna spunta dall'angolo quando meno te lo aspetti
   const NONNA = ["MAGNA, CHE TE SI SECO!", "METITE A MAJETA!", "A TOEA, CHE XE PRONTO!", "CHE BEI TOSI!", "VARDA CHE TE SUI!"];
   // Nutrie che non combattono stanno in fondo e tifano: si dondolano, saltano ai colpi, esultano al K.O.
-  const sagome = {};
+  let sagome = {};
   function sagoma(id) {
     let o = sagome[id];
     if (o) return o;
+    const vivi = N.figureVive ? N.figureVive() : null;
     o = sagome[id] = document.createElement("canvas");
     o.width = 480;
     o.height = 530;
@@ -435,12 +437,29 @@
       N.figura(c, { fase: "lotta", tick: 40, giocatori: [g, { id: "" }], proiettili: [], effetti: [], lancio: null, round: [] }, g, 0);
     } catch (e) { /* senza spettatore */ }
     c.restore();
+    if (vivi && vivi.indexOf(id) < 0) N.liberaFigure(vivi);       // di chi guarda resta solo questa figura piccola
     // un velo d'ombra: stanno dietro e non devono confondersi con chi combatte
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = "source-atop";
     c.globalAlpha = 0.34;
     c.fillStyle = "#1a1036";
     c.fillRect(0, 0, 480, 530);
+    o.sx = o.sy = 0;
+    try {
+      // il bordo trasparente costa come il disegno: si tiene solo il riquadro pieno
+      const p = c.getImageData(0, 0, 480, 530).data;
+      let x0 = 480, y0 = 530, x1 = 0, y1 = 0;
+      for (let y = 0; y < 530; y++) for (let x = 0; x < 480; x++) if (p[(y * 480 + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      if (x1 > x0 && y1 > y0) {
+        x0 = Math.max(0, x0 - 2); y0 = Math.max(0, y0 - 2); x1 = Math.min(480, x1 + 3); y1 = Math.min(530, y1 + 3);
+        const q = document.createElement("canvas");
+        q.width = x1 - x0; q.height = y1 - y0;
+        q.getContext("2d").drawImage(o, -x0, -y0);
+        q.sx = x0; q.sy = y0;
+        o.width = 0;
+        o = sagome[id] = q;
+      }
+    } catch (e) { /* non leggibile: resta il riquadro intero */ }
     return o;
   }
   let platea = { k: "", l: [], ecc: 0, tick: -1, vita: [0, 0], voce: null, nonna: null, muti: 0 };
@@ -454,6 +473,9 @@
         q = (Math.imul(q, 1664525) + 1013904223) >>> 0;
         l.push(ids.splice(q % ids.length, 1)[0]);
       }
+      const prima = sagome;
+      sagome = {};
+      Object.keys(prima).forEach((id) => { if (l.indexOf(id) >= 0) sagome[id] = prima[id]; else prima[id].width = 0; });
       platea = { k, l, ecc: 0, tick: s.tick, vita: s.giocatori.map((g) => g.vita), voce: null, nonna: null, muti: 0, fase: s.fase, combo: 0 };
     }
     const n = cl(s.tick - platea.tick, 0, 20), persa = platea.vita[0] + platea.vita[1] - s.giocatori[0].vita - s.giocatori[1].vita;
@@ -490,7 +512,7 @@
       c.globalAlpha = 1;
       c.translate(x, y - salto);
       c.scale(-lato * h * (2 - giu), h * giu);
-      c.drawImage(o, -225, -512);
+      c.drawImage(o, o.sx - 225, o.sy - 512);
       c.restore();
     });
   };

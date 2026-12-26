@@ -36,7 +36,7 @@
   var spento = false, C = null;
   function caso(n) { var x = Math.sin(n * 78.233 + 12.9898) * 43758.5453; return x - Math.floor(x); }
   function nuovo(s) {
-    return { p: s.partita, tick: s.tick - 1, fase: "", usate: {}, voce: null, muti: 0, colpi: 0, ultimo: s.tick, vite: s.giocatori.map(function (g) { return g.vita; }), prima: null, basso: [0, 0], scarto: 0, n: 0, rounds: s.round.length };
+    return { p: s.partita, tick: s.tick - 1, fase: "", usate: {}, voce: null, muti: 0, colpi: 0, ultimo: s.tick, vite: s.giocatori.map(function (g) { return g.vita; }), prima: null, basso: [0, 0], scarto: 0, n: 0, rounds: s.round.length, lancio: -1 };
   }
   function nome(s, i) {
     var t = N.dati[s.giocatori[i].id].nome, p = t.split(" ");
@@ -63,9 +63,10 @@
     if (!C || C.p !== s.partita || s.tick < C.tick || s.tick - C.tick > 200) C = nuovo(s);
     if (s.tick === C.tick) return;
     C.tick = s.tick;
-    var g = s.giocatori, i, persa = [C.vite[0] - g[0].vita, C.vite[1] - g[1].vita], fase = C.fase;
+    var g = s.giocatori, i, persa = [C.vite[0] - g[0].vita, C.vite[1] - g[1].vita], fase = C.fase, preso = C.lancio;
     C.fase = s.fase;
     C.vite = [g[0].vita, g[1].vita];
+    C.lancio = s.lancio ? s.lancio.i : -1;                // il danno della presa arriva quando la presa e' gia' finita: serve sapere chi teneva
     if (s.fase !== fase && s.fase === "round") { C.basso = [0, 0]; C.prima = null; C.scarto = 0; }
     if (s.fase === "lotta" && fase === "round" && !s.round.length) di(s, "inizio", s.partita % 2);
     if (s.sfonda && !C.volo) di(s, "sfonda", 1 - s.sfonda.i);
@@ -78,7 +79,7 @@
         if (persa[i] > 0) {
           C.ultimo = s.tick;
           if (!C.prima && !s.round.length) { C.prima = 1; di(s, "primo", a); }
-          else if (s.lancio) di(s, "presa", a);
+          else if (preso === a && !s.lancio) di(s, "presa", a);
           else if (att.azione === 4) di(s, "super", a);
           else if (att.azione >= 2) di(s, "speciale", a);
           else if (att.combo >= 4) di(s, "combo", a);
@@ -89,6 +90,7 @@
           if (Math.abs(g[0].vita - g[1].vita) > 380) C.scarto = g[0].vita - g[1].vita;
         }
       }
+      if (preso >= 0 && !s.lancio && !persa[1 - preso]) di(s, "liberato", preso);
       s.effetti.forEach(function (e) {
         if (e.eta !== 0 && e.eta !== 1) return;
         var chi = Math.abs(e.x - g[0].x) < Math.abs(e.x - g[1].x) ? 0 : 1;

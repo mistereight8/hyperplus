@@ -147,7 +147,7 @@
       if (t(4) || t(6)) b |= 128;
       if (t(9)) start = true;
     }
-    if (start && !avvio) { if (torneo && torneo.pagina()) battuta = true; else if (siRigioca()) torneo ? prosegui() : ancora(); else pausa(!inPausa); }
+    if (start && !avvio) { if (torneo && torneo.pagina()) battuta = true; else if (scuola && scuola.finito) dopoScuola(); else if (siRigioca()) torneo ? prosegui() : ancora(); else pausa(!inPausa); }
     avvio = start;
     return b;
   }
@@ -300,6 +300,7 @@
     if (!torneo || !finita || torneo.pagina()) return;
     msg.innerHTML = ""; avvisoFino = 0; battuta = false;
     torneo.esito(gioco.finita(), f);
+    Suono.folla(0); Suono.tensione(0);                 // al tabellone il pubblico dell'arena non c'e' piu'
     musica();
   }
   function puoPausa() { return !M.online && introFinita && incontro() && !finita && !(torneo && torneo.pagina()); }
@@ -414,10 +415,10 @@
       pulisci(f);
     }
     f++;
-    var r = gioco.finita();
-    if (r && !finita) { finita = true; finitaAlle = Date.now(); fineIncontro(r); }
+    seFinita();
     return true;
   }
+  function seFinita() { var r = gioco.finita(); if (r && !finita) { finita = true; finitaAlle = Date.now(); fineIncontro(r); } }
   function fineIncontro(r) {                            // prima si rivede il K.O. al rallentatore, poi il ballo di chi ha vinto
     invia({ t: "fine", r: r, f: f, chi: gioco.chi() });
     // gli ultimi comandi restano in viaggio per un po': l'altro Mac deve arrivare allo stesso ultimo fotogramma
@@ -441,7 +442,7 @@
   function ancora() {                                  // da soli contro il computer: di nuovo dalla scelta
     var q = gioco.chi();
     M.seme = 1 + Math.floor(Math.random() * 2000000000);
-    M.p1.personaggio = q[0]; M.p2.personaggio = q[1]; M.difficolta = q[3];
+    M.p1.personaggio = q[0]; M.p2.personaggio = q[1]; M.difficolta = torneo ? torneo.T.livello : q[3];
     gioco = creaPartita();
     azzera();
     Suono.folla(0); Suono.tensione(0);
@@ -465,6 +466,7 @@
     riallineamenti++;
     annunciaInizio();
     invia({ t: "log", m: "riallineato dal fotogramma " + k });
+    seFinita();                                        // l'incontro puo' essere finito proprio nel pezzo rigiocato
   }
   function pulisci(k) {
     var vecchio = k - 900;
@@ -474,6 +476,7 @@
   function ricevi(o) {
     if (o.t === "i") {
       for (var j = 0; j < o.b.length; j++) { var k = o.f - (o.b.length - 1) + j; if (o.b[j] >= 0 && sue[k] === undefined) sue[k] = o.b[j]; }
+      if (finita && iniziata && o.f < f + RIT) mandaComandi();      // qui e' gia' finita ma di la' mancano gli ultimi comandi: si rispediscono
     } else if (o.t === "pz") {                         // pezzo di un messaggio lungo
       var p = pezzi[o.n] || (pezzi = {}, pezzi[o.n] = { q: 0, d: [] });
       if (p.d[o.i] === undefined) { p.d[o.i] = o.d; p.q++; }
