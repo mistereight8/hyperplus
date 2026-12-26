@@ -851,7 +851,7 @@ Rosanna Fonghi|Pasticio coi fonghi|Rostbif al sangue|Go fato el ragù!|lasagna|s
     nfc38: [[0,0],[0,0], "M84 148 L122 150 127 152 137 143 200 92 206 84 256 84 256 215 196 215 205 165 170 190 124 186 100 180 84 172Z", { sopra: 1, tira: [86, 124], avanti: 30, buco: ["M120 150 L164 116 174 150 170 190 124 186Z", 44, 0] }],
     nfc39: [[166,160],[205,165], "M194 20 L256 20 256 202 200 202 184 190 172 184 160 174 160 150 166 140 176 142 186 134 199 120 203 108 203 90 194 84Z", { angolo: 0.3 }],
     nfc42: [[0,0],[0,0], "M98 152 L116 136 130 128 137 139 145 144.5 156 145 156 136 164 130 165 112 172 103 184 101 196 104 204 88 256 88 256 164 200 164 184 164 168 167.5 152 170 130 171 116 169 103 159 97 154Z", { sopra: 1, tira: [116, 162], avanti: 30, altro: ["M153 135 L162 130 168 131 174 134 181 137 181 144 153 147Z", 155, 174] }],
-    nfc46: [[124,158],[206,94], "M84 158 L98 144 110 139 120 129 128 117 140 110 149 110 152 120 146 128 146 132 186 90 206 68 209 52 244 36 256 40 256 60 234 74 218 80 216 100 215 122 210 152 190 165 172 162 175 166 173 173 156 181 145 197 142 208 132 218 118 222 104 217 90 200 80 176Z", { sopra: 1, angolo: 0.5, avanti: 20, cavo: [86.8, 202.7, 116, 212.9], mano: ["M77 134 L88 129 100 141 112 146 126 149 133 155 133 176 110 176 77 166Z", 78, 108], coperto: "#17110f", buco: ["M80 176 L84 158 98 144 126 116 138 107 150 106 158 111 174 124 164 148 166 166 120 172 88 178Z", "#1b1819"], dietro: ["M80 172 L166 166 172 176 164 188 154 198 142 209 130 214 120 212 112 215 103 219 90 202Z", "#272324"] }],
+    nfc46: [[132,164],[213,108], "M90 162 L102 150 122 145 132 136 140 121 150 115 157 118 158 128 152 136 152 142 196 97 214 79 215 70 246 55 256 60 256 72 238 88 226 90 224 112 214 136 198 155 184 163 183 176 168 188 158 202 148 214 134 222 116 222 100 211 86 194 84 176Z", { sopra: 1, angolo: 0.5, avanti: 20, mano: ["M84 139 L98 135 108 151 126 154 140 159 142 164 139 181 116 181 84 169Z", 86, 116], coperto: "#17110f", buco: ["M84 178 L84 158 100 144 126 143 140 120 150 114 160 118 168 128 158 140 160 154 162 166 163 182 120 186 84 192Z", "#1b1819"], dietro: ["M83 184 L162 178 168 184 172 188 170 200 160 206 148 218 134 228 126 229 112 224 96 212 84 196Z", "#272324"] }],
     nfc48: [[0,0],[0,0], "M72 156 L122 168 130 132 157 97 176 93 256 88 256 205 240 222 212 222 205 190 160 208 136 206 116 197 84 178 72 171Z M158 93 H172 V98 H158 Z M165 190 H206 V208 H165 Z M163 206 H166 V209 H163 Z", { sopra: 1, tira: [74, 122], avanti: 26, buco: ["M118 126 L150 97 160 112 163 140 160 152 118 152Z", 46, -6], dietro: ["M116 130 L150 97 C164 106 170 134 166 162 L160 194 116 190Z", "#2a2528"], altri: [["M116 188 L160 192 158 206 116 201Z", "#3a231a"], ["M116 200 L158 205 160 214 116 212Z", "#332b30"]] }],
   };
   // WebKit copia un canvas ogni volta che lo si usa come sorgente: i ritagli, che non cambiano piu', diventano immagini.
@@ -962,7 +962,7 @@ Rosanna Fonghi|Pasticio coi fonghi|Rostbif al sangue|Go fato el ragù!|lasagna|s
     nfc19: [66,62], nfc20: [65,62], nfc21: [0,60], nfc23: [0,60], nfc25: [64,60], nfc26: [71,63], nfc27: [62,58], nfc28: [58,54],
     nfc30: [76,63], nfc31: [65,78], nfc32: [63,65], nfc33: [58,73], nfc34: [63,74], nfc35: [0,64], nfc36: [69,69], nfc37: [69,69],
     nfc38: [66,68], nfc39: [64,65], nfc40: [60,60], nfc41: [70,69], nfc42: [91,69], nfc43: [66,68], nfc44: [72,73], nfc45: [68,70],
-    nfc46: [66,66], nfc47: [90,92], nfc48: [64,63], nfc49: [62,60], nfc50: [64,61], nfc51: [65,60], nfc52: [65,62], nfc53: [60,55], nfc54: [62,58], nfc55: [54,53], nfc56: [71,70], nfc57: [74,67], nfc58: [55,61]
+    nfc46: [70,70], nfc47: [90,92], nfc48: [64,63], nfc49: [62,60], nfc50: [64,61], nfc51: [65,60], nfc52: [65,62], nfc53: [60,55], nfc54: [62,58], nfc55: [54,53], nfc56: [71,70], nfc57: [74,67], nfc58: [55,61]
   };
   // Calcio: dove si aprono le gambe (y), fin dove arriva la gamba d'appoggio, dove comincia quella che calcia sotto il ginocchio.
   const inguine = {
@@ -970,10 +970,10 @@ Rosanna Fonghi|Pasticio coi fonghi|Rostbif al sangue|Go fato el ragù!|lasagna|s
     nfc11: [188,67,82], nfc13: [188,62,83], nfc14: [183,59,92], nfc15: [190,65,84], nfc16: [186,66,83], nfc17: [190,66,83], nfc18: [197,54,78],
     nfc33: [203,75,75], nfc35: [205,66,84], nfc20: [183,64,85], nfc25: [191,66,79], nfc26: [191,79,84], nfc27: [183,69,88], nfc28: [183,59,79], nfc30: [184,73,91], nfc31: [183,59,90],
     nfc32: [183,71,92], nfc34: [183,65,93], nfc36: [197,68,88], nfc37: [194,70,92], nfc38: [194,62,88], nfc39: [183,56,92], nfc40: [183,51,86],
-    nfc41: [183,63,97], nfc43: [183,63,94], nfc44: [183,67,97], nfc45: [188,61,94], nfc46: [174,66,98], nfc47: [194,83,94], nfc48: [196,56,87], nfc49: [183,56,87], nfc50: [184,62,82], nfc51: [183,58,93], nfc52: [183,60,90], nfc53: [196,56,84], nfc54: [178,56,90], nfc55: [166,52,66], nfc56: [206,68,98], nfc57: [190,68,104], nfc58: [204,60,95]
+    nfc41: [183,63,97], nfc43: [183,63,94], nfc44: [183,67,97], nfc45: [188,61,94], nfc46: [183,70,100], nfc47: [194,83,94], nfc48: [196,56,87], nfc49: [183,56,87], nfc50: [184,62,82], nfc51: [183,58,93], nfc52: [183,60,90], nfc53: [196,56,84], nfc54: [178,56,90], nfc55: [166,52,66], nfc56: [206,68,98], nfc57: [190,68,104], nfc58: [204,60,95]
   };
   // Bordo davanti della gamba che calcia, dalla riga 176 alla 232 ogni 4: serve a raccordare la coscia al polpaccio senza gradino al ginocchio.
-  const stinco = {"nfc54":[110,111,113,114,114,115,115,116,117,118,117,118,120,121,124],"nfc55":[85,85,86,87,88,89,89,90,91,91,92,90,90,91,93],"nfc56":[116,116,116,117,118,119,119,121,122,122,123,127,128,131,135],"nfc57":[123,123,123,123,122,121,120,119,118,118,118,120,126,128,131],"nfc58":[114,115,116,116,117,118,118,118,119,120,122,122,123,126,129],"nfc50":[102,105,105,106,107,107,107,108,108,109,108,108,109,110,113],"nfc51":[115,114,114,114,114,113,113,113,113,113,112,111,112,112,114],"nfc52":[114,114,114,115,115,115,114,115,117,115,116,118,118,120,125],"nfc53":[104,106,106,107,107,108,107,107,106,107,108,107,108,109,112],"nfc49":[105,106,106,106,107,107,108,107,109,109,107,108,109,112,116],"nfc3":[122,124,124,123,122,120,118,116,116,115,116,112,114,118,132],"nfc4":[104,108,108,108,106,105,104,102,102,102,90,88,92,96,100],"nfc5":[117,120,120,120,118,117,116,114,113,114,114,109,112,122,130],"nfc6":[120,124,126,127,126,126,125,124,121,120,122,121,119,125,137],"nfc7":[116,118,120,121,120,118,117,116,115,116,115,114,112,112,112],"nfc8":[107,106,106,105,104,103,102,101,100,100,100,98,96,96,99],"nfc9":[116,117,118,120,120,120,118,117,116,114,112,110,110,110,108],"nfc11":[119,122,123,122,122,120,118,120,120,120,112,110,112,117,130],"nfc13":[112,116,120,122,121,120,120,119,117,114,114,114,112,110,115],"nfc14":[130,132,132,130,128,128,126,125,123,124,123,120,120,122,127],"nfc15":[116,119,122,123,122,122,120,120,119,118,112,112,110,112,116],"nfc17":[118,122,124,124,125,126,124,123,120,121,120,114,112,114,118],"nfc33":[132,130,128,122,121,118,110,106,105,108,118,126,130,130,42],"nfc35":[140,142,143,143,143,142,139,136,134,130,127,124,122,128,136],"nfc20":[124,126,126,125,124,124,122,121,120,121,117,114,116,119,126],"nfc25":[120,122,124,125,124,124,123,121,120,122,122,119,116,118,124],"nfc26":[136,135,130,130,132,132,134,134,126,126,126,125,118,119,125],"nfc27":[122,124,126,125,123,121,118,117,114,112,109,107,106,112,120],"nfc28":[112,114,116,116,115,114,112,112,110,110,110,109,106,104,108],"nfc30":[128,130,132,132,132,132,130,130,128,127,126,126,125,124,126],"nfc31":[134,132,130,128,126,124,123,122,121,126,132,141,143,143,134],"nfc32":[130,128,127,124,123,121,118,116,112,112,114,122,130,135,137],"nfc34":[138,136,135,135,135,134,132,128,121,121,125,136,140,142,138],"nfc36":[114,116,118,119,119,119,119,118,120,120,120,117,118,122,126],"nfc37":[116,119,121,122,122,121,121,120,120,120,120,121,121,124,128],"nfc38":[110,113,116,116,117,116,116,117,118,118,119,118,118,122,127],"nfc39":[114,114,114,114,116,117,116,116,117,116,116,117,118,122,131],"nfc41":[120,120,120,120,120,120,121,121,122,122,122,122,118,120,122],"nfc43":[114,115,115,116,115,116,116,116,118,119,119,120,121,124,128],"nfc44":[110,113,114,115,115,114,116,116,117,118,118,118,120,122,127],"nfc45":[114,115,115,116,116,117,118,118,118,118,118,122,126,129,138],"nfc46":[117,118,118,120,121,121,121,123,124,124,125,126,127,128,131],"nfc47":[104,105,106,107,109,110,111,112,113,114,116,117,119,120,122],"nfc48":[102,105,109,112,113,114,113,113,114,114,114,112,114,116,121]};
+  const stinco = {"nfc54":[110,111,113,114,114,115,115,116,117,118,117,118,120,121,124],"nfc55":[85,85,86,87,88,89,89,90,91,91,92,90,90,91,93],"nfc56":[116,116,116,117,118,119,119,121,122,122,123,127,128,131,135],"nfc57":[123,123,123,123,122,121,120,119,118,118,118,120,126,128,131],"nfc58":[114,115,116,116,117,118,118,118,119,120,122,122,123,126,129],"nfc50":[102,105,105,106,107,107,107,108,108,109,108,108,109,110,113],"nfc51":[115,114,114,114,114,113,113,113,113,113,112,111,112,112,114],"nfc52":[114,114,114,115,115,115,114,115,117,115,116,118,118,120,125],"nfc53":[104,106,106,107,107,108,107,107,106,107,108,107,108,109,112],"nfc49":[105,106,106,106,107,107,108,107,109,109,107,108,109,112,116],"nfc3":[122,124,124,123,122,120,118,116,116,115,116,112,114,118,132],"nfc4":[104,108,108,108,106,105,104,102,102,102,90,88,92,96,100],"nfc5":[117,120,120,120,118,117,116,114,113,114,114,109,112,122,130],"nfc6":[120,124,126,127,126,126,125,124,121,120,122,121,119,125,137],"nfc7":[116,118,120,121,120,118,117,116,115,116,115,114,112,112,112],"nfc8":[107,106,106,105,104,103,102,101,100,100,100,98,96,96,99],"nfc9":[116,117,118,120,120,120,118,117,116,114,112,110,110,110,108],"nfc11":[119,122,123,122,122,120,118,120,120,120,112,110,112,117,130],"nfc13":[112,116,120,122,121,120,120,119,117,114,114,114,112,110,115],"nfc14":[130,132,132,130,128,128,126,125,123,124,123,120,120,122,127],"nfc15":[116,119,122,123,122,122,120,120,119,118,112,112,110,112,116],"nfc17":[118,122,124,124,125,126,124,123,120,121,120,114,112,114,118],"nfc33":[132,130,128,122,121,118,110,106,105,108,118,126,130,130,42],"nfc35":[140,142,143,143,143,142,139,136,134,130,127,124,122,128,136],"nfc20":[124,126,126,125,124,124,122,121,120,121,117,114,116,119,126],"nfc25":[120,122,124,125,124,124,123,121,120,122,122,119,116,118,124],"nfc26":[136,135,130,130,132,132,134,134,126,126,126,125,118,119,125],"nfc27":[122,124,126,125,123,121,118,117,114,112,109,107,106,112,120],"nfc28":[112,114,116,116,115,114,112,112,110,110,110,109,106,104,108],"nfc30":[128,130,132,132,132,132,130,130,128,127,126,126,125,124,126],"nfc31":[134,132,130,128,126,124,123,122,121,126,132,141,143,143,134],"nfc32":[130,128,127,124,123,121,118,116,112,112,114,122,130,135,137],"nfc34":[138,136,135,135,135,134,132,128,121,121,125,136,140,142,138],"nfc36":[114,116,118,119,119,119,119,118,120,120,120,117,118,122,126],"nfc37":[116,119,121,122,122,121,121,120,120,120,120,121,121,124,128],"nfc38":[110,113,116,116,117,116,116,117,118,118,119,118,118,122,127],"nfc39":[114,114,114,114,116,117,116,116,117,116,116,117,118,122,131],"nfc41":[120,120,120,120,120,120,121,121,122,122,122,122,118,120,122],"nfc43":[114,115,115,116,115,116,116,116,118,119,119,120,121,124,128],"nfc44":[110,113,114,115,115,114,116,116,117,118,118,118,120,122,127],"nfc45":[114,115,115,116,116,117,118,118,118,118,118,122,126,129,138],"nfc46":[119,119,119,119,120,120,119,119,120,119,120,120,122,124,127],"nfc47":[104,105,106,107,109,110,111,112,113,114,116,117,119,120,122],"nfc48":[102,105,109,112,113,114,113,113,114,114,114,112,114,116,121]};
   // Dove finisce il raccordo per chi ha stivali o piedi larghi: oltre, il bordo e' gia' quello della scarpa e la fascia diventerebbe una scheggia. Per loro la fascia si puo' stringere ma non allargare.
   const raccordo = { nfc31: 206, nfc32: 214, nfc33: 206, nfc34: 210, nfc54: 210, nfc56: 212 };
   // La Gran Nutria ha il ginocchio che sporge fino al bordo del disegno: girando con la gamba farebbe uno spuntone, quindi si arrotonda.
@@ -1134,6 +1134,77 @@ Rosanna Fonghi|Pasticio coi fonghi|Rostbif al sangue|Go fato el ragù!|lasagna|s
     }
     panni.set(im, (q = { gonna, piede, fermo }));
     return q;
+  }
+  // Calcio a gamba snodata, per chi nella posa ha la gamba davanti tanto piegata: a fasce orizzontali il ginocchio si piegherebbe al contrario.
+  // Anca, ginocchio e caviglia in pixel della posa (256 x 320), mezze larghezze dentro e fuori, quello che si toglie dal corpo, e quanto si tiene nell'incavo del ginocchio (se e' piegato quasi ad angolo retto).
+  const snodi = {
+    nfc46: [[155, 210], [194, 220], [198, 288], 28, 22.5, "M149 238 L162 178 215 190 256 240 256 320 172 320 168 240Z", 15.5],
+    nfc49: [[138, 204], [170, 230], [181, 278], 28, 26, "M117 231 L158 180 215 205 256 240 256 320 155 320 146 245Z"],
+    nfc51: [[153, 190], [189, 218], [186, 288], 28, 26, "M134 214 L172 166 215 195 256 240 256 320 165 320 165 232Z"],
+    nfc52: [[154, 194], [182, 222], [194, 282], 30, 28, "M133 220 L173 170 215 190 256 240 256 320 170 320 156 236Z"],
+    nfc53: [[136, 210], [171, 238], [177, 293], 32, 28, "M111 241 L157 183 215 205 256 240 256 320 150 320 147 254Z"],
+    nfc54: [[136, 200], [182, 232], [195, 287], 28, 28, "M115 222 L157 181 215 205 256 240 256 320 163 320 158 250Z"]
+  };
+  const senzaGamba = new WeakMap();
+  function monco(im, via) {
+    let q = senzaGamba.get(im);
+    if (q) return q;
+    q = lastra(im);
+    const a = q.getContext("2d");
+    a.drawImage(im, 0, 0, LW(im), LH(im));
+    a.globalCompositeOperation = "destination-out";
+    a.fill(new Path2D(via));
+    senzaGamba.set(im, q);
+    return q;
+  }
+  // coscia e stinco restano rigidi, si piegano solo l'attacco e il ginocchio. (X, Y) attacco e r inclinazione del corpo; torna dov'e' il piede.
+  function gambaSnodata(c, im, v, X, Y, r, coscia, stinco, scala, B, terra) {
+    const ux = (144 / LW(im)) * B, uy = 256 / LH(im), pt = (p) => [p[0] * ux, p[1] * uy], P = pt(v[0]), K = pt(v[1]), A = pt(v[2]),
+      l1 = Math.hypot(K[0] - P[0], K[1] - P[1]), l2 = Math.hypot(A[0] - K[0], A[1] - K[1]), a1 = Math.atan2(K[1] - P[1], K[0] - P[0]), a2 = Math.atan2(A[1] - K[1], A[0] - K[0]),
+      w = Math.min(13, l1 * 0.45, l2 * 0.45), anca = Math.min(12, l1 - w), u1 = [Math.cos(a1), Math.sin(a1)], u2 = [Math.cos(a2), Math.sin(a2)], smooth = (x) => x * x * (3 - 2 * x);
+    const pezzi = [], n1 = 6, n2 = 12;                       // [x, y, direzione, lunghezza, quanto gira] lungo la gamba disegnata
+    for (let j = 0; j < n1; j++) { const q = (anca * j) / n1; pezzi.push([P[0] + u1[0] * q, P[1] + u1[1] * q, a1, anca / n1, coscia * smooth(j / n1)]); }
+    pezzi.push([P[0] + u1[0] * anca, P[1] + u1[1] * anca, a1, l1 - w - anca, coscia]);
+    let bx = K[0] - u1[0] * w, by = K[1] - u1[1] * w;
+    for (let j = 0; j < n2; j++) {
+      const q = (j + 1) / n2, m = 1 - q, x = m * m * (K[0] - u1[0] * w) + 2 * q * m * K[0] + q * q * (K[0] + u2[0] * w), y = m * m * (K[1] - u1[1] * w) + 2 * q * m * K[1] + q * q * (K[1] + u2[1] * w);
+      pezzi.push([bx, by, Math.atan2(y - by, x - bx), Math.hypot(x - bx, y - by), coscia + (stinco - coscia) * smooth((j + 0.5) / n2)]);
+      bx = x; by = y;
+    }
+    pezzi.push([bx, by, a2, l2 - w, stinco]);
+    let giu = 0;
+    for (const z of pezzi) giu += z[3] * Math.sin(z[2] + z[4] + r);
+    const posto = terra - Y - (LH(im) * uy - A[1]) * Math.max(0, Math.cos(stinco + r)), q = giu > 1 ? Math.min(scala, Math.max(0.7, posto / giu)) : scala;
+    let x = X, y = Y;
+    pezzi.forEach((z, j) => {
+      // dove la gamba gira, sul lato aperto le fasce si allontanano: ognuna sborda quanto basta sotto alla seguente
+      const ultimo = j === pezzi.length - 1, l = z[3] * q, dopo = pezzi[j + 1], sbordo = dopo ? Math.min(9, 1.3 + Math.abs(dopo[2] + dopo[4] - z[2] - z[4]) * 30) : 0;
+      c.save();
+      c.translate(x, y);
+      c.scale(1 / B, 1);
+      c.rotate(z[4] + r);
+      c.save();
+      c.rotate(z[2]);
+      c.beginPath();
+      const dentro = j > n1 && v[6] ? v[6] : v[3];
+      c.rect(j ? -0.6 : -3, -v[4], ultimo ? 14 : l + sbordo + (j ? 0.6 : 3), dentro + v[4]);
+      if (ultimo) c.rect(13, -v[4], 90, v[3] + v[4]);
+      if (ultimo) c.rect(l * 0.7, -v[4] - 12, 90, v[3] + v[4] + 24);
+      c.clip();
+      // lungo l'asse il disegno si allunga di q, di traverso resta com'e'
+      if (!ultimo) c.scale(q, 1);
+      else c.translate(l - z[3], 0);
+      c.rotate(-z[2]);
+      c.translate(-z[0], -z[1]);
+      c.scale(ux, uy);
+      c.drawImage(im, 0, 0, LW(im), LH(im));
+      c.restore();
+      c.restore();
+      const a = z[2] + z[4] + r;
+      x += (l * Math.cos(a)) / B;
+      y += l * Math.sin(a);
+    });
+    return [x, y];
   }
   N.manoVista = [null, null];
   const partiRigide = new WeakMap();
@@ -1392,7 +1463,7 @@ Rosanna Fonghi|Pasticio coi fonghi|Rostbif al sangue|Go fato el ragù!|lasagna|s
   // ---- prese: g.presa = {q, ang, est, lean, giu, punto, misto} la prepara la regia.
   // ang/est = dove va la mano vista dalla spalla (gradi, 0 avanti, 90 in alto, 180 dietro); punto = bersaglio in pixel dai piedi.
   // Chi ha un oggetto davanti aggancia con quello: qui il punto di contatto, in pixel della posa.
-  const ganci = { nfc18: [212, 196], nfc26: [200, 226], nfc37: [234, 120], nfc38: [238, 133], nfc40: [222, 104], nfc41: [226, 116], nfc42: [224, 122], nfc45: [228, 108], nfc46: [218, 78], nfc47: [220, 96], nfc48: [226, 132], nfc49: [228, 104], nfc50: [205.4, 124.3], nfc51: [227.3, 88.4], nfc52: [216.4, 87.9], nfc53: [212.1, 113], nfc54: [240, 98], nfc55: [242, 84], nfc56: [214, 136], nfc57: [222, 143], nfc58: [246, 112] };
+  const ganci = { nfc18: [212, 196], nfc26: [200, 226], nfc37: [234, 120], nfc38: [238, 133], nfc40: [222, 104], nfc41: [226, 116], nfc42: [224, 122], nfc45: [228, 108], nfc46: [226, 94], nfc47: [220, 96], nfc48: [226, 132], nfc49: [228, 104], nfc50: [205.4, 124.3], nfc51: [227.3, 88.4], nfc52: [216.4, 87.9], nfc53: [212.1, 113], nfc54: [240, 98], nfc55: [242, 84], nfc56: [214, 136], nfc57: [222, 143], nfc58: [246, 112] };
   // Dove si afferra il corpo dell'altro (unita' della posa davanti all'asse): 22 va bene quasi per tutti, qui chi e' magro davanti o panciuto.
   // Quando il braccio e' teso in presa, questi avanzi del braccio disegnato (o della sua manica vuota) spariscono dal corpo.
   const avanzi = {
@@ -1816,7 +1887,7 @@ Rosanna Fonghi|Pasticio coi fonghi|Rostbif al sangue|Go fato el ragù!|lasagna|s
       const u = clamp((y - hip) / Math.max(1, 214 - hip));
       return Math.round(split + (tagli[0] - split) * u);
     };
-    const hip = gonna ? gonna[0] : i === 46 ? 177 : skirt ? 207 : i === 11 ? 208 : i === 17 || i === 55 || (i === 34 && !kick) ? 197 : i === 54 ? 163 : i === 45 ? 170 : 183;
+    const hip = gonna ? gonna[0] : i === 46 ? 177 : skirt ? 207 : i === 11 ? 208 : i === 17 || i === 55 || (i === 34 && !kick) ? 197 : i === 54 ? 163 : 183;
     const forca = kick && inguine[g.id];
     const appoggio = (y) => {
       if (gonna) return split + 7;
@@ -1826,8 +1897,8 @@ Rosanna Fonghi|Pasticio coi fonghi|Rostbif al sangue|Go fato el ragù!|lasagna|s
       const u = (y - hip) / Math.max(1, forca[0] - hip);
       return t0 + Math.round(alza * (forca[1] + (103 - forca[1]) * Math.sqrt(Math.max(0, 1 - u * u)) - t0));
     };
-    let anca = null, sottana = null, punta = null;
-    const diSeta = kick && g.id === "nfc47" ? seta(im) : null;
+    let anca = null, sottana = null, punta = null, attacco = null;
+    const diSeta = kick && g.id === "nfc47" ? seta(im) : null, snodata = kick ? snodi[g.id] : null;
     const gambaSotto = (punto) => {
       const { piede } = panno(im, gonna), low = g.pose === 1;
       const theta = 0.3 * alza + distendi * (low ? 0.42 : 0.6);
@@ -1909,6 +1980,7 @@ Rosanna Fonghi|Pasticio coi fonghi|Rostbif al sangue|Go fato el ragù!|lasagna|s
       }
       if (kick && !anca) {
         anca = punto(hip);
+        if (snodata) attacco = punto((snodata[0][1] * 256) / LH(im));
         // la gamba passa dietro al panno e al resto del corpo
         if (gonna) gambaSotto(punto);
         if (diSeta) {
@@ -1940,18 +2012,18 @@ Rosanna Fonghi|Pasticio coi fonghi|Rostbif al sangue|Go fato el ragù!|lasagna|s
             continue;
           }
           x = 0;
-          w = kick ? Math.round(72 + (finoA(g.id, y) - 72) * alza + 72 * (1 - alza)) : 144;
+          w = kick && !snodata ? Math.round(72 + (finoA(g.id, y) - 72) * alza + 72 * (1 - alza)) : 144;
         } else {
           if (kick && f) break;
           const t0 = kick ? appoggio(y) : taglia(y);
           x = f ? t0 : 0;
-          w = f ? 144 - t0 : t0;
+          w = f ? 144 - t0 : snodata ? 144 : t0;
         }
         c.save();
         c.transform(Math.cos(r), Math.sin(r) * BR, (bx - ax) / h, (by - ay) / h, ax, ay);
         const over = Math.min(256 - y, h + Math.ceil(1.3 + Math.abs(r) * 6 + (intero ? (75 * Math.abs(r - r2)) / Math.max(0.2, (by - ay) / h) : 0))); // a passi interi: pochi ritagli diversi
         ritaglio(
-          c, gonna ? panno(im, gonna).fermo : diSeta ? diSeta.fermo : im,
+          c, gonna ? panno(im, gonna).fermo : diSeta ? diSeta.fermo : snodata ? monco(im, snodata[5]) : im,
           (x * LW(im)) / 144,
           (y * LH(im)) / 256,
           (w * LW(im)) / 144,
@@ -2107,27 +2179,6 @@ Rosanna Fonghi|Pasticio coi fonghi|Rostbif al sangue|Go fato el ragù!|lasagna|s
       c.restore();
       segnaMano(((ganci[g.id][0] + 6) * 144) / LW(im) + dx, (ganci[g.id][1] * 256) / LH(im) + dy);
     };
-    // Il cavo di Giulio: dai pedali alla cintura, che stanno fermi, alla presa della chitarra, che si muove. Riposo (ex, ey), ora in (X, Y) girata di giro.
-    const cavo = (ex, ey, X, Y, giro) => {
-      if (!mod.cavo) return;
-      const ux = 144 / LW(im), uy = 256 / LH(im), lx = (mod.cavo[2] * ux - ex) * B, ly = mod.cavo[3] * uy - ey, cs = Math.cos(giro), sn = Math.sin(giro),
-        px = mod.cavo[0] * ux, py = mod.cavo[1] * uy, jx = X + (cs * lx - sn * ly) / B, jy = Y + sn * lx + cs * ly,
-        gx = jx - (17 * sn + 2 * cs) / B, gy = jy + 17 * cs - 2 * sn;
-      c.save();
-      c.lineCap = "round";
-      for (const [col, w, d] of [["#0d0a0b", 2.5, 0], ["#2b2324", 1.7, 0], ["#8d7f7c", 0.45, -0.35]]) {
-        c.beginPath();
-        c.moveTo(px, py + d);
-        c.bezierCurveTo(px + 2.4, py + 11 + d, gx, gy + d, jx, jy);
-        c.save();
-        c.scale(1 / B, 1);
-        c.lineWidth = w;
-        c.strokeStyle = col;
-        c.stroke();
-        c.restore();
-      }
-      c.restore();
-    };
     // Braccio che afferra: due segmenti veri, spalla-gomito e gomito-pugno, con la mano che va dove dice la presa.
     const braccioPresa = () => {
       const ux = 144 / LW(im), uy = 256 / LH(im), q = P.q, magro = i === 7,
@@ -2170,7 +2221,6 @@ Rosanna Fonghi|Pasticio coi fonghi|Rostbif al sangue|Go fato el ragù!|lasagna|s
       ritaglio(c, parti.sfumato && q > 0.05 ? parti.sfumato : parti.pezzo, -ex, -ey, 144, 256);
       vivo(-ex, -ey);
       c.restore();
-      cavo(ex, ey, mx, my, giro);
       segnaMano(mx + (fx * Math.cos(giro) - fy * Math.sin(giro)) / B, my + fx * Math.sin(giro) + fy * Math.cos(giro));
       if (parti.mano) stira(parti.mano, mod.mano[1], mod.mano[2], mx - ex, my - ey);
     };
@@ -2242,7 +2292,6 @@ Rosanna Fonghi|Pasticio coi fonghi|Rostbif al sangue|Go fato el ragù!|lasagna|s
       ritaglio(c, parti.sfumato && dritto > 0.05 ? parti.sfumato : parti.pezzo, -ex, -ey, 144, 256);
       vivo(-ex, -ey);
       c.restore();
-      cavo(ex, ey, ex + avanti, ey + su, giro);
       const fx = (avam[1][0] - avam[0][0]) * ux * B, fy = (avam[1][1] - avam[0][1]) * uy;
       segnaMano(ex + avanti + (fx * Math.cos(giro) - fy * Math.sin(giro)) / B, ey + su + fx * Math.sin(giro) + fy * Math.cos(giro));
       if (parti.mano) stira(parti.mano, mod.mano[1], mod.mano[2], avanti, su);
@@ -2415,6 +2464,18 @@ Rosanna Fonghi|Pasticio coi fonghi|Rostbif al sangue|Go fato el ragù!|lasagna|s
         c.translate(punta[0], punta[1]);
         c.scale(1 / B, 1);
         N.regia.falce(c, Math.sqrt(punta[2] * punta[2] + punta[3] * punta[3]) + 12, Math.atan2(punta[3], punta[2]), 1.15 * distendi, distendi * clamp((finestra[1] + 2 - t) / 4), d.col);
+        c.restore();
+      }
+    } else if (snodata) {
+      const [ax, ay, r] = attacco, dx = (snodata[0][0] * 144) / LW(im) - 72, sX = ax + dx * Math.cos(r), sY = ay + dx * Math.sin(r) * BR;
+      const [xK, yK] = [snodata[1][0] - snodata[0][0], snodata[1][1] - snodata[0][1]], [xA, yA] = [snodata[2][0] - snodata[1][0], snodata[2][1] - snodata[1][1]], vx = (144 / LW(im)) * B, vy = 256 / LH(im);
+      const [m1, m2] = g.pose === 1 ? [0.38, 0.2] : g.pose === 2 ? [0.16, 0.04] : [0, -0.16];          // dove puntano coscia e stinco a gamba distesa
+      const [fx, fy] = gambaSnodata(c, im, snodata, sX, sY, r, (m1 - r - Math.atan2(yK * vy, xK * vx)) * distendi - 0.3 * raccogli, (m2 - r - Math.atan2(yA * vy, xA * vx)) * distendi + 0.12 * raccogli, 1 + 0.14 * distendi, B, 252.5 - (suolo[g.id] || 0));
+      if (N.regia && !g.senzaScia && distendi > 0.05) {
+        c.save();
+        c.translate(sX, sY);
+        c.scale(1 / B, 1);
+        N.regia.falce(c, Math.hypot((fx - sX) * B, fy - sY), Math.atan2(fy - sY, (fx - sX) * B), 1.15 * distendi, distendi * clamp((finestra[1] + 2 - t) / 4), d.col);
         c.restore();
       }
     } else if (kick) {
