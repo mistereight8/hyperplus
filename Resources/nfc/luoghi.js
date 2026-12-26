@@ -47,13 +47,17 @@ Meta biancoverde|sport|Trasformazione
 Palco sul Sile|neon|Amplificatore rotto
 Corte delle lanterne|via|Cestello al vapore
 Malga del Taleggio|campo|Fonduta
-Piazza dei Signori|via|Briciole`
+Piazza dei Signori|via|Briciole
+Cortile dei panni|via|Risciacquo
+Campanile alla sera|via|Fuori scala
+Scavi del sottopasso|gru|Buca chiusa
+Loggia dei ducati|via|Esproprio`
     .split("\n")
     .map((r) => r.split("|"));
   N.luoghi = rows;
   const ids = Object.keys(N.dati);
   rows.forEach(([name], i) => {
-    if (i < 48) N.scene["c" + i] = name;                 // Ludovic (49) gioca in casa in Piazza dei Signori, che c'e' gia'
+    if (i < 48) N.scene["c" + i] = name;                 // chi non ha un'arena sua gioca in una che c'e' gia'
   });
   const prev = N.fondale;
   let last, cache;

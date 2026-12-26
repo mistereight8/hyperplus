@@ -1,0 +1,43 @@
+{
+  "id": "nfc52",
+  "nome": "Laura Picchio",
+  "num": 51,
+  "col": "#ff8a2a",
+  "key": "keys",
+  "h": 105,
+  "v": 9,
+  "segreto": true,
+  "sottotitolo": "Picchio pneumatico",
+  "frasi": [
+    "Picchio pneumatico!",
+    "Picchio pneumatico!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Sfonda tastiera",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Toc toc toc",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Picchio pneumatico",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 51,
+  "build": 1.41,
+  "angle": -0.23,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png",
+  "doppio": true
+}

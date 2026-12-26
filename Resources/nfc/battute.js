@@ -57,7 +57,11 @@
     nfc46: ["Te si restà come capeo falà!", "Sbassa a cresta, che mi also el voeume!", "Te acordo a s-ciafe!", "Sta sonada no te a desmentighi!", "Ghe go dito al vissin de scusarme!", "Na schitarada e te si fora!"],
     nfc47: ["E scuseme se xe poco!", "Sera a porta, che vien corente!", "Mi parlo tre lengue e meno in tute!", "Pian pianeo te cusino!", "A pasiensa xe finia!", "Te meto a bagnomaria!"],
     nfc48: ["Te grato come un pecorin!", "Te si ont{o bisonto|a bisonta}!", "Te meto soto sal!", "Te lasso stagionar par tera!", "Spusso mi o spussi ti?", "Te fondo come na feta sora a poenta!"],
-    nfc49: ["Vuto un pan a chocolate? Ma coa merda!", "Mon Dieu, che spussa... xe el me formajo!", "Te dago na baguette sul cueo!", "Oh là là, varda che muso!", "Mi so pan duro, ti te si moeca!", "In Francia e in Veneto, te e ciapi listesso!"]
+    nfc49: ["Vuto un pan a chocolate? Ma coa merda!", "Mon Dieu, che spussa... xe el me formajo!", "Te dago na baguette sul cueo!", "Oh là là, varda che muso!", "Mi so pan duro, ti te si moeca!", "In Francia e in Veneto, te e ciapi listesso!"],
+    nfc50: ["Cavate e scarpe, che go pena lavà!", "Desso te passo el mocio in facia!", "Ocio, che te sbrissi!", "Go netà de pezo!", "Na passada e te sparissi!", "Qua xe tuto sporco, scominsio da ti!"],
+    nfc51: ["Varda l'oseto!", "Te misuro mi, uno a un!", "Dio te varda, e mi anca!", "Te si do miimetri storto!", "Desso te indrisso!", "Prega in pressa, che scominsio!"],
+    nfc52: ["Toc toc! Ghe xe calcun là dentro?", "Batto più forte dei tasti!", "Porta el casco, che desso picchio!", "Te sfondo come na tastiera!", "Mi co scominsio no me fermo più!", "Ga da essar pronto par geri!"],
+    nfc53: ["Vuto un dolseto? Ciapa!", "El Piano no te prevede!", "Te cambio destinasion d'uso!", "So dolse, ma fasso cariar i denti!", "Ti te si zona a riscio!", "Serve na variante: ti par tera!"]
   };
   // botta e risposta: la seconda frase risponde proprio alla prima. Vanno bene per chiunque
   var COPPIE = [

@@ -13,7 +13,7 @@ def scala(a,k,W,H,tx,ty):
     x0,y0=round(tx),round(ty);ax,ay=max(0,-x0),max(0,-y0);bx,by=min(n[0],W-x0),min(n[1],H-y0)
     o[y0+ay:y0+by,x0+ax:x0+bx]=q[ay:by,ax:bx]
     al=o[...,3:];o[...,:3]=np.where(al>0,o[...,:3]*255/np.maximum(al,1),0);return np.clip(o,0,255).astype(np.uint8)
-if __name__=='__main__':
+if 0 and __name__=='__main__':
     for f in('ritratto.png','guardia.png'):
         a=pulita(f);ys,xs=np.where(a[...,3]>60);print(f,xs.min(),xs.max(),ys.min(),ys.max())
         for v in((60,60,60),(230,120,40)):

@@ -1,0 +1,43 @@
+{
+  "id": "nfc53",
+  "nome": "Diego Biscottin",
+  "num": 52,
+  "col": "#ff4a5e",
+  "key": "heart",
+  "h": 107,
+  "v": 9,
+  "segreto": true,
+  "sottotitolo": "Variante generàe",
+  "frasi": [
+    "Variante generàe!",
+    "Variante generàe!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Cuor de sùcaro",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Fora dal Piano",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Variante generàe",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 52,
+  "build": 1.41,
+  "angle": -0.23,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png",
+  "doppio": true
+}

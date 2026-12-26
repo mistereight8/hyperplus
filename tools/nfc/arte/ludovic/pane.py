@@ -1,3 +1,4 @@
+import sys,os;sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),"../nuovi"))
 from figura import *
 from PIL import Image;import io,base64,json,subprocess,sys
 a=pulita('guardia.png');P=np.array([(946,433),(952,434),(962,440),(972,447),(979,451),(990,447.5),(1000,446),(1010,448),(1019,453),(1199,453),(1199,120),(946,120)])

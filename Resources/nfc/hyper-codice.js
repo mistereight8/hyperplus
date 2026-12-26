@@ -18,7 +18,7 @@
   var el = null, o = null, campo, scritta;
   function impronta(t) { t = String(t).toLowerCase().replace(/[^a-z0-9]/g, ""); for (var h = 2166136261, i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h; }
   function misura() { if (el) el.style.fontSize = Math.max(12, Math.min(28, el.offsetHeight * 0.03, el.offsetWidth * 0.022)) + "px"; }
-  function chiudi() { if (!el) return; campo.blur(); el.parentNode.removeChild(el); el = o = null; }
+  function chiudi() { if (!el) return; var q = o; campo.blur(); el.parentNode.removeChild(el); el = o = null; if (q.fine) q.fine(); }
   function dici(stato, t) { el.className = "hk " + stato; scritta.textContent = t; }
   function prova() {
     if (el.className === "hk si") return chiudi();

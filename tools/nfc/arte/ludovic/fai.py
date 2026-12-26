@@ -1,4 +1,5 @@
-from figura import *;import os
+import sys,os;sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),"../nuovi"))
+from figura import *
 D='/home/claude/hyperplus/Resources/nfc/personaggi/nfc49';os.makedirs(D+'/parti',exist_ok=True)
 a=pulita('guardia.png')
 # la baguette si raddrizza di 13 gradi (perno in cima al pugno): cosi' tutta la figura sta nel quadro, centrata come le altre

@@ -1,0 +1,43 @@
+{
+  "id": "nfc51",
+  "nome": "Gian Oseo",
+  "num": 50,
+  "col": "#ffcf5a",
+  "key": "bird",
+  "h": 109,
+  "v": 9,
+  "segreto": true,
+  "sottotitolo": "Svoeo de osei",
+  "frasi": [
+    "Svoeo de osei!",
+    "Svoeo de osei!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Scaìmetro volante",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Fora scaea",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Svoeo de osei",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 50,
+  "build": 1.41,
+  "angle": -0.23,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png",
+  "doppio": true
+}

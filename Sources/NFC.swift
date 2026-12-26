@@ -576,6 +576,8 @@ enum NFCUnlocks {
         ("nfc49", ["ludovic", "ludo"]),
     ]
     static let plotterone = "nfc31", ciccio = "nfc32", fantasma = "nfc33", babbo = "nfc34", granNutria = "nfc35"
+    /// Due lucchetti: escono tutti insieme solo quando si hanno tutti gli altri (premio finale).
+    static let doubleLocked = ["nfc50", "nfc51", "nfc52", "nfc53"]
     static let cpuWinsNeeded = 10, giftsNeeded = 10, colleaguesNeeded = 5
 
     // --- progressi di questo Mac
@@ -667,6 +669,9 @@ enum NFCUnlocks {
         if p.perfect >= 1 { s.insert(fantasma) }
         if giftsGiven() >= giftsNeeded { s.insert(babbo) }
         if Set(p.beaten).count >= colleaguesNeeded { s.insert(granNutria) }
+        let others = Set(NFCGame.characters().map { $0.id }).subtracting(doubleLocked)
+        s.subtract(doubleLocked)
+        if others.count > 1 && others.isSubset(of: s) { s.formUnion(doubleLocked) }
         return s
     }
 
@@ -690,7 +695,7 @@ enum NFCUnlocks {
     /// Premio del diploma: "si" mai diplomato, "attesa" diplomato e premio da scegliere, "" gia' scelto.
     static var prize: String { let p = progress; return p.gift != nil ? "" : p.diploma == true ? "attesa" : "si" }
     static func takePrize(_ id: String) {
-        guard prize == "attesa", !unlocked().contains(id), NFCGame.characters().contains(where: { $0.id == id }) else { return }
+        guard prize == "attesa", !doubleLocked.contains(id), !unlocked().contains(id), NFCGame.characters().contains(where: { $0.id == id }) else { return }
         update { $0.gift = id }
     }
 
@@ -716,6 +721,10 @@ enum NFCUnlocks {
                 return "batti " + AppCore.shared.displayName(who) + " in una sfida, o il suo personaggio in torneo"
             }
             return "battilo in torneo, o batti il collega in una sfida (personaggio non ancora assegnato)"
+        }
+        if doubleLocked.contains(id) {
+            let others = NFCGame.characters().filter { !doubleLocked.contains($0.id) }, u = unlocked()
+            return "sblocca tutte le altre nutrie (\(others.filter { u.contains($0.id) }.count)/\(others.count))"
         }
         let p = progress
         switch id {

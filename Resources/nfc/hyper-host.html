@@ -183,7 +183,7 @@
     var r = cv.getBoundingClientRect(), z = Math.min(r.width / 1920, r.height / 1080);
     return [(e.clientX - r.left - (r.width - 1920 * z) / 2) / z, (e.clientY - r.top - (r.height - 1080 * z) / 2) / z];
   }
-  function casella(p) {                                // comando della casella sotto al punto: 1-49 nutrie, 201-203 livelli, 0 niente
+  function casella(p) {                                // comando della casella sotto al punto: 1-53 nutrie, 201-203 livelli, 0 niente
     if (!gioco || !introFinita || finita || inPausa || inMenu || incontro() || !window.HyperScelta) return 0;
     var s = gioco.stato().c; if (!s) return 0;
     if (s.fase === 3) { var l = window.HyperScelta.livello(p[0], p[1]); return l ? 200 + l : 0; }
@@ -532,14 +532,23 @@
   // promossi: si sceglie una nutria da sbloccare. M.premio: "si" mai preso, "attesa" diploma preso ma premio ancora da scegliere, "" gia' usato
   var rimandato = false;
   function premia(poi) {
-    var chiusi = window.NFC.personaggi.map(function (p) { return p.id; }).filter(function (id) { return M.come && M.come[id]; });
+    var chiusi = window.NFC.personaggi.map(function (p) { return p.id; }).filter(function (id) { return M.come && M.come[id] && !window.NFC.dati[id].doppio; });
     if (!M.premio || rimandato || !chiusi.length) return false;
     giu = {}; toccati = 0;
     return window.HyperPremio.apri({ dove: document.getElementById("palco"), ids: chiusi, nome: function (id) { return window.NFC.dati[id].nome; }, fine: poi,
       scelto: function (id) { M.premio = ""; Suono.suona("vittoria"); invia({ t: "omaggio", id: id }); } });
   }
+  // aperte anche le ultime quattro (due lucchetti): si presentano una volta sola, al menu
+  function finale() {
+    var q = window.NFC.personaggi.filter(function (p) { return p.doppio; }).map(function (p) { return p.id; }), visto = "1";
+    if (M.online || !inMenu || M.premio === undefined || Tasti.aperta() || window.HyperCodice.aperta() || window.HyperPremio.aperta() || Object.keys(M.come || {}).length) return;
+    try { visto = localStorage.getItem("nfc-finale"); localStorage.setItem("nfc-finale", "1"); } catch (e) { /* senza memoria: niente schermata */ }
+    if (visto) return;
+    Suono.suona("vittoria");
+    window.HyperPremio.svela({ dove: document.getElementById("palco"), ids: q, nome: function (id) { return window.NFC.dati[id].nome; }, fine: function () {} });
+  }
   function apriCodice() {                              // codice giusto: le sue nutrie, subito qui e per sempre su questo Mac
-    window.HyperCodice.apri({ dove: document.getElementById("palco"), prova: function (premio) {
+    window.HyperCodice.apri({ dove: document.getElementById("palco"), fine: finale, prova: function (premio) {
       var tutte = window.NFC.personaggi.map(function (p) { return p.id; }), come = {}, nuove = [], k;
       for (k in M.come || {}) if (premio === "tutti" || premio.indexOf(k) >= 0) nuove.push(k); else come[k] = M.come[k];
       Suono.suona("vittoria"); invia({ t: "codice", v: premio });
@@ -602,6 +611,7 @@
     M.come = come || {}; if (premio !== undefined) M.premio = premio;
     if (inMenu && M.premio === "attesa" && !Tasti.aperta() && !window.HyperCodice.aperta()) premia(function () { rimandato = true; });     // premio lasciato li': lo si ripropone al menu
     if (torneo) torneo.aggiorna(Object.keys(M.come));
+    finale();
   }
   function ricevi(o) {
     if (o.t === "sbloccati") return M.online ? undefined : sbloccati(o.miei, o.come, o.premio);

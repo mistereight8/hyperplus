@@ -19,7 +19,7 @@ static float cil(V p,float R,float h,float r){float a=sqrtf(p.x*p.x+p.y*p.y)-R+r
 static float cap(V p,V a,V b,float r){V pa=su(p,a),ba=su(b,a);float h=cl(dt(pa,ba)/dt(ba,ba),0,1);return le(su(pa,mu(ba,h)))-r;}
 static H un(H a,float d,int m){if(d<a.d){a.d=d;a.m=m;}return a;}
 static int O,K; static float T; static unsigned char*TX[4];static int TW,TH;
-enum{PEDALE,MONETA,DISCO,RUOTA,COPERTONE,SALVAGENTE,SFERA,SASSO,PESCE,BERRETTO,CAMPANA,SQUADRA,CARTA,ROTOLO,PACCO,RUGBY,BAO,RAVIOLO,TALEGGIO,ANATRA,GONNA,BORSETTA,STINCO,CHIODO,BALLA,CATENA,MATTARELLO,CUBI,GOCCIA,PEPITA,COTONE,FUSO,SPUNTONE,PANCIOCO,CAMEMBERT};
+enum{PEDALE,MONETA,DISCO,RUOTA,COPERTONE,SALVAGENTE,SFERA,SASSO,PESCE,BERRETTO,CAMPANA,SQUADRA,CARTA,ROTOLO,PACCO,RUGBY,BAO,RAVIOLO,TALEGGIO,ANATRA,GONNA,BORSETTA,STINCO,CHIODO,BALLA,CATENA,MATTARELLO,CUBI,GOCCIA,PEPITA,COTONE,FUSO,SPUNTONE,PANCIOCO,CAMEMBERT,SECCHIO,OSEO,TASTIERA,TASTO};
 static float ang(V p){return atan2f(p.y,p.x);}
 static H map(V p){H h={1e3f,0};float a=ang(p),r=sqrtf(p.x*p.x+p.y*p.y);
 switch(O){
@@ -62,6 +62,21 @@ case CAMEMBERT:{ // forma intera meno una fetta, col cuore che cola
  float an=atan2f(p.z,p.x)-1.15f;while(an<-3.14159f)an+=6.28318f;float cu=rr*sinf(.55f-fabsf(an));if(fabsf(an)>1.9f)cu=-1;d=ma(d,cu);h=un(h,d*.7f,1);
  float cr=1e3f;for(int s=-1;s<2;s+=2)for(int i=0;i<4;i++){float a=1.15f+s*.5f,R=.25f+.19f*i;V q=v(R*cosf(a),.12f-.2f*ha(i,s+3,2),R*sinf(a));cr=smin(cr,ell(su(p,q),v(.15f,.13f+.07f*ha(i,s+5,1),.13f)),.12f);}
  cr=smin(cr,ell(su(p,v(.55f*cosf(1.15f),-.33f,.55f*sinf(1.15f))),v(.5f,.08f,.5f)),.12f);cr=smin(cr,cap(p,v(.95f*cosf(1.05f),-.3f,.95f*sinf(1.05f)),v(1.0f*cosf(1.05f),-.62f,1.0f*sinf(1.05f)),.08f),.1f);cr=smin(cr,cap(p,v(.93f*cosf(1.3f),-.3f,.93f*sinf(1.3f)),v(.98f*cosf(1.3f),-.48f,.98f*sinf(1.3f)),.07f),.1f);h=un(h,cr*.8f,2);break;}
+case SECCHIO:{ // secchio pieno di schiuma
+ float rr=sqrtf(p.x*p.x+p.z*p.z);float y=p.y+.12f;float R=.52f+.2f*(y+.6f);float d=ma(fabsf(rr-R)-.035f,fabsf(y+.05f)-.55f);d=mi(d,ma(rr-R,fabsf(y+.57f)-.04f));h=un(h,d*.8f,1);
+ h=un(h,tor(v(p.x,p.z,y-.5f),.75f,.045f),1);float mb=ma(fabsf(rr-R-.01f)-.035f,fabsf(y-.12f)-.045f);h=un(h,mb,1);
+ {V q=rx(su(p,v(0,.38f,0)),-.55f);float m=ma(fabsf(sqrtf(q.x*q.x+q.y*q.y)-.76f)-.02f,fabsf(q.z)-.02f);m=ma(m,-q.y);h=un(h,m*.8f,3);h=un(h,cap(q,v(-.16f,.75f,0),v(.16f,.75f,0),.055f),4);}
+ float f=1e3f;for(int i=0;i<15;i++){float a=i*2.4f,rd=.58f*sqrtf(ha(i,1,1));f=smin(f,le(su(p,v(rd*cosf(a),.34f+.16f*ha(i,2,2),rd*sinf(a))))-(.17f+.09f*ha(i,3,3)),.05f);}h=un(h,f,2);break;}
+case OSEO:{ // uccelletto tondo, ali che battono con T
+ float d=ell(rz(su(p,v(-.05f,-.05f,0)),.2f),v(.5f,.38f,.36f));d=smin(d,le(su(p,v(.36f,.26f,0)))-.27f,.12f);d=smin(d,ell(rz(su(p,v(-.62f,-.14f,0)),.25f),v(.34f,.06f,.15f)),.1f);h=un(h,d*.8f,1);
+ h=un(h,ma(cap(p,v(.58f,.26f,0),v(.8f,.21f,0),.075f-.0f),(p.x-.8f)),2);h=un(h,ell(su(p,v(.7f,.23f,0)),v(.19f,.065f,.06f)),2);
+ for(int s=-1;s<2;s+=2){h=un(h,le(su(p,v(.47f,.34f,s*.2f)))-.06f,3);float b=sinf(T)*.95f+.15f;V q=su(p,v(-.03f,.08f,s*.28f));q.z*=s;q=rx(q,-b);float w=ell(su(q,v(-.1f,0,.42f)),v(.34f,.05f,.5f));w+=.012f*sinf(q.x*26);h=un(h,w*.7f,4);}
+ for(int s=-1;s<2;s+=2)h=un(h,cap(p,v(-.1f,-.38f,s*.12f),v(-.24f,-.54f,s*.12f),.025f),2);break;}
+case TASTIERA:{ // tastiera con qualche tasto che salta via
+ h=un(h,box(p,v(1.0f,.075f,.42f),.05f),1);float gx=p.x/.137f,gz=(p.z+.0f)/.15f;int kx=(int)floorf(gx+.5f),kz=(int)floorf(gz+.5f);kx=kx<-6?-6:kx>6?6:kx;kz=kz<-2?-2:kz>2?2:kz;
+ for(int a=-1;a<2;a++)for(int b=-1;b<2;b++){int i=kx+a,j=kz+b;if(i<-6||i>6||j<-2||j>2)continue;float r1=ha(i+9,j+9,4);float y=r1>.9f?.34f:r1>.82f?.2f:.11f;float g=r1>.82f?(r1-.8f)*4:0;V q=su(p,v(i*.137f,y,j*.15f));q=rz(q,g);h.d=mi(h.d,1e3f);h=un(h,box(q,v(.058f,.05f,.064f),.018f)*.8f,r1>.93f?3:2);}break;}
+case TASTO:{h=un(h,box(v(p.x*(1+.18f*(p.y+.4f)),p.y,p.z*(1+.18f*(p.y+.4f))),v(.72f,.44f,.72f),.14f)*.8f,1);h.d=smin(h.d,1e3f,.01f);h.d=ma(h.d,-(le(su(p,v(0,2.0f,0)))-1.62f));
+ V q=v(p.x,p.y-.36f,p.z);float t=ma(fabsf(q.y)-.06f,mi(ma(fabsf(q.x+.06f)-.05f,fabsf(q.z)-.26f),ma(fabsf(q.z-.22f)-.05f,fabsf(q.x-.08f)-.18f)));h=un(h,t*.8f,2);break;}
 case GONNA:{float d=1e3f;for(int i=0;i<5;i++){float R=.3f+.19f*i;float w=.05f+.015f*i;float zz=.42f-.17f*i+(.035f+.02f*i)*sinf(a*(7+i*3)+i*1.7f+T*(i%2?1:-1)*0);float q=sqrtf((r-R)*(r-R)*.35f+(p.z-zz)*(p.z-zz))-w;q=ma(q,r-R-.12f-.03f*sinf(a*(7+i*3)+i));h=un(h,q*.55f,1+(i%2));}h=un(h,ell(su(p,v(0,0,.45f)),v(.24f,.24f,.16f))+.02f*sinf(a*6+r*20),3);break;}
 case BORSETTA:{float w=1-.18f*cl(p.y+.5f,0,1);h=un(h,box(v(p.x/w,p.y+.28f,p.z),v(.8f,.52f,.3f),.16f)*.85f,1);h=un(h,box(su(p,v(0,.24f,0)),v(.62f,.07f,.12f),.04f),2);h=un(h,le(su(p,v(-.07f,.36f,0)))-.075f,2);h=un(h,le(su(p,v(.07f,.36f,0)))-.075f,2);V q=su(p,v(0,.3f,0));float t=fabsf(sqrtf(q.x*q.x*1.1f+q.y*q.y)-.55f);h=un(h,ma(sqrtf(t*t+q.z*q.z)-.05f+.008f*sinf(ang(q)*40),-q.y),3);for(int i=0;i<7;i++)h=un(h,le(su(p,v(-.66f+i*.22f,-.82f,.12f)))-.055f,2);break;}
 case STINCO:{float d=ell(su(p,v(-.22f,-.05f,0)),v(.72f,.52f,.48f));d=smin(d,ell(su(p,v(.35f,.12f,0)),v(.42f,.26f,.26f)),.25f);d+=.05f*(fb(mu(p,5))-.45f);h=un(h,d*.75f,1);float o=cap(p,v(.5f,.2f,0),v(1.0f,.42f,0),.09f);o=smin(o,mi(le(su(p,v(1.06f,.36f,.0f)))-.12f,le(su(p,v(.98f,.52f,0)))-.12f),.05f);h=un(h,o,2);break;}
@@ -108,6 +123,10 @@ case TALEGGIO:{int in=m==2||(p.x>.55f&&fabsf(p.y)<.42f&&fabsf(p.z)<.54f);if(in){
 case ANATRA:if(m==1){V c=rgb(0x8a5a30);c=mu(c,.7f+.6f*ns(v(p.x*4,p.y*18,p.z*18)));if(p.x>.25f)c=mv(c,rgb(0x6b3a1c),.7f);SET(c,.35f,24,0);}else if(m==2)SET(rgb(0x1f6b3a),.8f,44,.1f);else if(m==3)SET(rgb(0xe0a12a),.5f,30,0);else if(m==4)SET(rgb(0x08080c),1,90,0);else if(m==5)SET(rgb(0xf2ead8),.3f,20,0);else{V c=rgb(0xa89072);c=mu(c,.65f+.55f*fabsf(sinf((p.x+.2f)*11-fabsf(p.y)*10)));if(p.x<-.1f&&p.x>-.35f)c=rgb(0x2d58a8);SET(c,.3f,20,0);}break;
 case PANCIOCO:if(m==2){SET(rgb(0x3a1a0c),.8f,40,0);}else{float f=atan2f(p.z*.72f,p.y+.04f)*7/3.14159f+.35f*p.x+.12f*sinf(p.x*5);float g=1-(f-floorf(f));g=g*g*ss(-.44f,-.2f,p.y);V c=mv(rgb(0xe89a35),rgb(0xb55a16),ss(.35f,.65f,fb(mu(p,2.8f))));c=mv(c,rgb(0x8a3c0c),.55f*g);c=mv(c,rgb(0xffdf9a),.8f*ss(.35f,.0f,g)*ss(.2f,.0f,g));SET(c,.75f,34,0);o.tr=.1f;}break;
 case CAMEMBERT:{if(m==2||(fabsf(n.y)<.5f&&sqrtf(p.x*p.x+p.z*p.z)<.88f)){SET(rgb(0xffdc6a),.9f,40,0);o.tr=.3f;}else{V c=mv(rgb(0xf6f1e2),rgb(0xd9ccaa),ss(.4f,.7f,fb(mu(p,3.4f))));float v1=ss(.6f,.72f,ns(mu(p,3.1f)));c=mv(c,rgb(0x7fa84a),.75f*v1);SET(c,.12f,10,0);}break;}
+case SECCHIO:if(m==1){SET(rgb(0x12a8a0),.8f,40,0);if(p.y<-.62f)o.c=mu(o.c,.8f);}else if(m==2){SET(rgb(0xf4fbff),.6f,40,0);o.tr=.35f;float b=ns(mu(p,13));if(b>.62f)o.c=mv(o.c,rgb(0xa9dcf2),.6f);}else if(m==3)SET(rgb(0xcfd6de),1,60,.6f);else SET(rgb(0xffcf2a),.5f,30,0);break;
+case OSEO:if(m==1){V c=mv(rgb(0x7a5232),rgb(0x9a6c42),ns(v(p.x*5,p.y*14,p.z*14)));float pe=ss(-.06f,.2f,p.x*.55f-p.y*.9f+.02f);c=mv(c,rgb(0xf0641e),pe*ss(-.2f,.1f,p.x));if(p.y<-.12f&&p.x<.1f)c=mv(c,rgb(0xf3e6cc),.8f);SET(c,.25f,16,0);}else if(m==2)SET(rgb(0xffb21e),.6f,30,0);else if(m==3)SET(rgb(0x120c12),1,120,.1f);else{V c=mv(rgb(0x5e3c24),rgb(0x8f623a),ss(-.4f,.1f,p.x));if(sinf(p.x*26)>.8f)c=mu(c,.7f);SET(c,.25f,16,0);}break;
+case TASTIERA:if(m==1){SET(rgb(0x2a2c36),.6f,30,.1f);}else if(m==2)SET(rgb(0xe9ebf0),.5f,30,0);else SET(rgb(0xff6a2a),.6f,30,0);break;
+case TASTO:if(m==1){SET(rgb(0xf0f1f5),.6f,34,0);if(p.y<-.2f)o.c=mu(o.c,.8f);}else SET(rgb(0x20222c),.3f,20,0);break;
 case GONNA:if(m==3)SET(rgb(0xf2b52e),.5f,30,.2f);else{V c=m==1?rgb(0xc8141c):rgb(0xe8352a);c=mu(c,.72f+.5f*ns(v(a*10,r*4,2)));float ru=fmodf((r-.3f)/.19f+5,1);if(ru>.5f&&ru<.62f)c=rgb(0xf6c14a);SET(c,.25f,18,0);}break;
 case BORSETTA:if(m==1){V c=rgb(0xeadbb8);for(int i=0;i<9;i++){V q=v(-.62f+.62f*(i%3)+.08f*sinf(i*3),-.62f+.33f*(i/3),0);float dx=p.x-q.x,dy=p.y-q.y;float an=atan2f(dy,dx),rr=sqrtf(dx*dx+dy*dy);if(rr<.12f+.035f*cosf(an*5))c=i%2?rgb(0xd0405a):rgb(0xe98a2a);if(rr<.045f)c=rgb(0xffe39a);float d2=le(v(dx-.17f,dy+.07f,0));if(fabsf(dx-.17f)+fabsf(dy+.07f)*2.2f<.09f&&d2<.1f)c=rgb(0x4d7f3a);}SET(c,.15f,12,0);o.c=mu(o.c,.75f+.45f*ns(mu(p,40)));}else if(m==2)SET(rgb(0xe0ad3a),1,60,.6f);else{SET(rgb(0x7a3f1a),.5f,30,0);}break;
 case STINCO:if(m==1){V c=mv(rgb(0x7a2f10),rgb(0xd87a2c),ss(.32f,.62f,fb(mu(p,3.2f))));if(fabsf(sinf(p.x*7+p.y*3))<.09f)c=mu(c,.35f);SET(c,1,34,0);}else SET(rgb(0xf4e6c8),.4f,20,0);break;
@@ -126,7 +145,7 @@ int main(int c,char**w){ // r oggetto variante fotogramma nfot asse(0 tomb y,1 r
  if(c>12){TW=atoi(w[10]);TH=atoi(w[11]);for(int i=12;i<c&&i<16;i++){FILE*f=fopen(w[i],"rb");TX[i-12]=malloc(TW*TH*3);if(fread(TX[i-12],1,TW*TH*3,f)){}fclose(f);}}
  T=6.28318f*F/NF;float A=giro*F/NF;int AA=3,n=N*AA;float*D=malloc(n*n*4),*C=malloc(n*n*12);float*NZ=malloc(n*n*12);
  V L=no(v(-.5f,.72f,.55f)),Ri=no(v(-.95f,.25f,-.35f)),Fi=no(v(.8f,-.1f,.5f));
- #define GI(q) (AS==0?ry(rx(q,O==BERRETTO||O==BALLA?-.34f:.32f),A+.45f):AS==1?rz(ry(rx(q,.28f),.62f),A):AS==3?ry(rx(rz(q,.25f),A+.4f),.5f):ry(rx(q,O==BAO||O==RAVIOLO||O==CAMPANA?-.3f:O==CAMEMBERT?-.62f:.35f),O==TALEGGIO?.85f:O==CAMEMBERT?.1f:.5f))
+ #define GI(q) (AS==0?ry(rx(q,O==BERRETTO||O==BALLA?-.34f:O==TASTO?-.62f:.32f),A+.45f):AS==1?rz(ry(rx(q,.28f),.62f),A):AS==3?ry(rx(rz(q,.25f),A+.4f),.5f):ry(rx(q,O==BAO||O==RAVIOLO||O==CAMPANA?-.3f:O==CAMEMBERT||O==SECCHIO||O==TASTIERA?-.62f:O==OSEO?-.3f:.35f),O==TALEGGIO?.85f:O==CAMEMBERT?.1f:O==OSEO||O==TASTIERA?-.35f:.5f))
  for(int j=0;j<n;j++)for(int i=0;i<n;i++){float x=((i+.5f)/n*2-1)*Z,y=(1-(j+.5f)/n*2)*Z;V ro=v(x,y,3);V rd=v(0,0,-1);float t=0;H h={1,0};int k;for(k=0;k<140;k++){V p=ad(ro,mu(rd,t));h=map(GI(p));if(h.d<.0012f||t>6)break;t+=h.d*.85f;}
   float*o=C+(j*n+i)*3;if(t>6||h.d>.01f){D[j*n+i]=99;continue;}D[j*n+i]=t;V p=ad(ro,mu(rd,t));float e=.004f;
   #define MD(q) map(GI(q)).d
