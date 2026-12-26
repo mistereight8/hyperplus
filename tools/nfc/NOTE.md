@@ -42,6 +42,10 @@ Regole: `casi.cjs`, `sincronia.cjs`, `invarianti.cjs`, `equilibrio.cjs` (solo No
 ## Mai provato
 Mac Intel vero dell'ufficio, Mojave, Safari vero, controller vero, partita vera fra due Mac, audio a orecchio.
 
+## Versione 3.0 (26 dicembre 2026)
+
+Etichetta 3.0.<compilazione>: gli aggiornamenti confrontano solo il numero di compilazione, quindi i Mac con 2.2 vedono la nuova versione (la loro scritta dice ancora 2.2.<numero>).
+
 ## Occhi, riflessi e scelta (26 dicembre 2026, pomeriggio)
 
 - `vivi.js`: `N.occhi` abbassa la palpebra (tabella `OCCHI`: angolo dietro, angolo davanti, un punto del bordo alto, uno del basso, colore; si rifa' con `arte/tabella-occhi.py`). Battito ogni 2-3 secondi, ognuno coi suoi tempi, da `s.tick`. Occhi strizzati quando si prende un colpo, chiusi a terra. Plotterone, Fantasma e Gran Nutria non battono: gli occhi respirano di luce.
