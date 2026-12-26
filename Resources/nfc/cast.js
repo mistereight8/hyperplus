@@ -546,6 +546,11 @@ Rosanna Fonghi|Pasticio coi fonghi|Rostbif al sangue|Go fato el ragù!|lasagna|s
         };
         im.onerror = () => no(Error("Immagine " + i));
         im.src = "personaggi/" + id + "/parti/posa.png";
+        if (i === 55) {
+          const due = (set.extra.colpo = new Image());
+          due.onload = () => { due.lw = due.width / 2; due.lh = due.height / 2; due.pronta = true; };
+          due.src = "personaggi/" + id + "/parti/colpo.png";
+        }
       })
     );
   }
@@ -816,8 +821,9 @@ Rosanna Fonghi|Pasticio coi fonghi|Rostbif al sangue|Go fato el ragù!|lasagna|s
     nfc52: [[0,0],[0,0], "M163.6 87.9 L200.9 86.1 L203.1 72.3 L229.7 72.3 L229.7 103.4 L206.4 109 L179.8 127.8 L164 122.9 L161.8 115.6 L162.2 103.4 L158.2 95Z", { sopra: 1, tira: [169, 198], sopraY: 1, avanti: 26 }],
     nfc54: [[0,0],[0,0], "M157 139 L163 128 177 112 186 118 193 122 214 112 213 90 224 87 236 88 242 78 256 78 256 110 236 122 206 150 192 154 176 153Z", { sopra: 1, tira: [180, 204], sopraY: 1, avanti: 26 }],
     nfc55: [[0,0],[0,0], "M136 86 L192 85 222 82 236 75 256 74 256 92 232 98 192 107 187 120 134 116Z", { sopra: 1, tira: [142, 182], sopraY: 1, avanti: 26 }],
-    // prosciutto: il gambetto si allunga dalla mano dietro, il resto avanza con la mano davanti; sotto resta la tuta
-    nfc56: [[0,0],[0,0], "M126 162 L150 162.5 172 161 188 156 198 153 220 153 240 163 252 188 256 205 250 218 236 228 226 238 206 243 194 236 176 230 154 216 138 200 126 186Z", { sopra: 1, tira: [130, 150], sopraY: 1, avanti: 24, buco: ["M126 186 C140 200 150 206 172 208 L176 213 C152 212 138 206 124 192Z M136 204 C152 214 168 216 186 214 L188 218 C166 221 148 219 134 209Z M150 172 C160 178 172 180 184 178 L184 182 C170 185 158 182 149 176Z", "#6c7004"], dietro: ["M140 221 C156 228 176 230 192 227 L193 236 C174 239 154 236 142 229Z", "#a5a90f"], altri: [["M122 158 L186 156 190 186 188 206 194 238 150 228 122 192Z", "#8d9108"]] }],
+    // guardia: il prosciutto sta sotto al braccio, libero c'e' il pugno davanti. nfc56b = posa del colpo (colpo.png): braccio teso, il prosciutto gira sul polso
+    nfc56: [[0,0],[0,0], "M176 144 L190 140 199 134 199 125 208 120 222 124 224 142 214 152 206 156 184 157 174 152Z", { sopra: 1, tira: [180, 200], sopraY: 1, avanti: 24 }],
+    nfc56b: [[0,0],[0,0], "M172 139 L200 141 232 146 256 143 256 180 236 178 200 180 172 178Z", { sopra: 1, tira: [178, 226], sopraY: 1, avanti: 24, clava: [248.3, 161.8] }],
     nfc57: [[0,0],[0,0], "M176 163 L181 160 197 148 208 147 206 136 216 126 226 127 234 138 236 150 230 158 216 162 206 173 194 177 182 174Z", { sopra: 1, tira: [186, 208], sopraY: 1, avanti: 26 }],
     nfc58: [[0,0],[0,0], "M162 113 L200 118 230 119 234 103 240 86 248 82 256 88 256 122 244 140 232 142 206 151 170 156 162 150Z", { sopra: 1, tira: [170, 210], sopraY: 1, avanti: 26 }],
     nfc53: [[0,0],[0,0], "M141.9 100.5 L153.8 110.8 L192.7 108 L194.9 94.8 L185.8 65 L185.8 0 L256 0 L256 170.2 L197.2 170.2 L197.2 139.3 L176.7 150.7 L149.2 150.7 L139.4 143.2 L139.6 133.6 L142.8 124.5 L143.3 110.8Z", { sopra: 1, tira: [158, 185], sopraY: 1, avanti: 24, arnese: ["M194.5 110.8 L194.9 94.8 L185.8 65 L185.8 0 L256 0 L256 170.2 L197.2 170.2 L202.3 134.1 L197.2 124.5Z", "M137.8 97 L191.7 107.1 L195.6 112.6 L204.1 133.1 L197.2 139.3 L197.2 154.2 L137.8 154.2Z"], mazza: [197.7, 124.5] }],
@@ -1366,7 +1372,7 @@ Rosanna Fonghi|Pasticio coi fonghi|Rostbif al sangue|Go fato el ragù!|lasagna|s
   // ---- prese: g.presa = {q, ang, est, lean, giu, punto, misto} la prepara la regia.
   // ang/est = dove va la mano vista dalla spalla (gradi, 0 avanti, 90 in alto, 180 dietro); punto = bersaglio in pixel dai piedi.
   // Chi ha un oggetto davanti aggancia con quello: qui il punto di contatto, in pixel della posa.
-  const ganci = { nfc18: [212, 196], nfc26: [200, 226], nfc37: [232, 112], nfc38: [238, 133], nfc40: [222, 104], nfc41: [226, 116], nfc42: [226, 122], nfc45: [228, 108], nfc46: [214, 92], nfc47: [218, 104], nfc48: [226, 132], nfc49: [228, 104], nfc50: [205.4, 124.3], nfc51: [227.3, 88.4], nfc52: [216.4, 87.9], nfc53: [212.1, 113], nfc54: [240, 98], nfc55: [242, 84], nfc56: [246, 190], nfc57: [222, 143], nfc58: [246, 112] };
+  const ganci = { nfc18: [212, 196], nfc26: [200, 226], nfc37: [232, 112], nfc38: [238, 133], nfc40: [222, 104], nfc41: [226, 116], nfc42: [226, 122], nfc45: [228, 108], nfc46: [214, 92], nfc47: [218, 104], nfc48: [226, 132], nfc49: [228, 104], nfc50: [205.4, 124.3], nfc51: [227.3, 88.4], nfc52: [216.4, 87.9], nfc53: [212.1, 113], nfc54: [240, 98], nfc55: [242, 84], nfc56: [214, 136], nfc57: [222, 143], nfc58: [246, 112] };
   // Dove si afferra il corpo dell'altro (unita' della posa davanti all'asse): 22 va bene quasi per tutti, qui chi e' magro davanti o panciuto.
   // Quando il braccio e' teso in presa, questi avanzi del braccio disegnato (o della sua manica vuota) spariscono dal corpo.
   const avanzi = {
@@ -1383,7 +1389,7 @@ Rosanna Fonghi|Pasticio coi fonghi|Rostbif al sangue|Go fato el ragù!|lasagna|s
   const petti = { nfc4: 3, nfc7: 12, nfc8: -6, nfc11: 14, nfc12: 32, nfc13: 8, nfc21: 18, nfc26: 40, nfc27: 17, nfc28: 2, nfc31: 32, nfc33: 16, nfc34: 32, nfc35: 32, nfc39: 12, nfc40: 10, nfc41: 14, nfc42: 8, nfc46: 4, nfc47: 2, nfc48: 44, nfc49: 4, nfc50: 2, nfc51: 8, nfc52: 22, nfc53: 4, nfc54: 10, nfc55: 2, nfc56: 20, nfc57: 14, nfc58: 12 };
   // Chi ha un oggetto in mano ci carica sopra l'altro con tutto il corpo: busto, braccia, mani e oggetto restano il disegno originale, un pezzo solo.
   // Qui il punto dell'oggetto su cui l'altro poggia, in pixel della posa.
-  const appoggi = { nfc49: [226, 104], nfc50: [205.4, 124.3], nfc51: [227.3, 88.4], nfc52: [216.4, 87.9], nfc53: [212.1, 113], nfc54: [240, 98], nfc55: [242, 84], nfc56: [246, 190], nfc57: [222, 143], nfc58: [246, 112], nfc48: [198, 114], nfc38: [238, 133], nfc26: [200, 226], nfc37: [226, 104], nfc41: [212, 82], nfc42: [208, 112], nfc45: [226, 104], nfc47: [214, 92], nfc11: [196, 146], nfc33: [200, 74], nfc16: [204, 140], nfc40: [198, 52] };
+  const appoggi = { nfc49: [226, 104], nfc50: [205.4, 124.3], nfc51: [227.3, 88.4], nfc52: [216.4, 87.9], nfc53: [212.1, 113], nfc54: [240, 98], nfc55: [242, 84], nfc56: [214, 136], nfc57: [222, 143], nfc58: [246, 112], nfc48: [198, 114], nfc38: [238, 133], nfc26: [200, 226], nfc37: [226, 104], nfc41: [212, 82], nfc42: [208, 112], nfc45: [226, 104], nfc47: [214, 92], nfc11: [196, 146], nfc33: [200, 74], nfc16: [204, 140], nfc40: [198, 52] };
   // Ambra: busto e braccio un pezzo solo, il treppiede (con la mano che lo stringe) e' un pezzo a se' e fa leva sui puntali.
   // polso e puntali in pixel della posa; braccio = contorno di manica e avambraccio fino al polso.
   const leve = { nfc40: { polso: [186, 127], piede: [222, 305], braccio: "M101 116 L110 102 124 97 134 100 143 112 151 126 164 130 176 130 183 122 193 134 189 144 176 150 162 158 150 159 138 154 124 143 114 138 105 134Z", via: "M140 90 L180 110 178 128 189 143 189 151 160 170 140 170Z" } };
@@ -1499,9 +1505,64 @@ Rosanna Fonghi|Pasticio coi fonghi|Rostbif al sangue|Go fato el ragù!|lasagna|s
     const a = avambracci[id], z = (2.1 * d.h) / 100;
     return { u: z, b: d.build, vecchio: 0, libero: a && !(a[3] && a[3].sopra) ? 1 : 0, ruolo: d.ruolo, massa: d.h * Math.min(1.2, d.build), forma: appoggi[id] ? 1 : 0, fondo: id === "nfc48" ? 1 : 0, leva: leve[id] ? 1 : 0, cavo: id === "nfc26" ? 1 : id === "nfc38" ? 2 : 0 };
   };
+  // Gil prima del via: palleggia e spara la palla in cielo (contatto al 40esimo passo). Solo disegno: il motore non ne sa niente.
+  function pallonata(c, s, g, u) {
+    const r = 46, z = (2.1 * N.dati[g.id].h) / 160, suolo = 38;
+    let x = 178, y = suolo, a = 0, k = 1;
+    if (u < 12) a = 0;
+    else if (u < 40) {
+      // la alza con la punta e la aspetta: su, giu', all'altezza del piede
+      const w = (u - 12) / 28;
+      x = 178 + 24 * w;
+      y = suolo + (140 - suolo) * w + 4 * 265 * w * (1 - w);
+      a = w * 5;
+    } else {
+      const w = u - 40;
+      x = 202 + 13 * w;
+      y = 140 + 52 * w;
+      a = 5 + w * 0.7;
+      k = Math.max(0.35, 1 - w * 0.022);
+    }
+    c.save();
+    c.translate(g.x, N.terra - g.y);
+    c.scale(g.verso * z, z);
+    if (u >= 40 && u < 58) {
+      // scia del tiro
+      const w = u - 40, l = Math.min(w, 6);
+      for (const [q, col] of [[34, "rgba(80,140,255,.35)"], [17, "rgba(255,255,255,.7)"]]) {
+        c.fillStyle = col;
+        c.beginPath();
+        c.moveTo(x - q * k, -y);
+        c.lineTo(x + q * k, -y + 6);
+        c.lineTo(x - 13 * l, -(y - 52 * l));
+        c.closePath();
+        c.fill();
+      }
+    }
+    if (u < 62) {
+      c.translate(x, -y);
+      c.rotate(a);
+      N.oggetto(c, "balon", 0, r * k);
+    } else if (u < 76) {
+      // lassu' resta un luccichio
+      const w = Math.sin((Math.PI * (u - 62)) / 14) * 58;
+      c.translate(420, -700);
+      c.rotate((u - 62) * 0.08);
+      c.fillStyle = "#ffffff";
+      c.beginPath();
+      for (let j = 0; j < 8; j++) c.lineTo(Math.cos((j * Math.PI) / 4) * (j % 2 ? w * 0.16 : w), Math.sin((j * Math.PI) / 4) * (j % 2 ? w * 0.16 : w));
+      c.fill();
+    }
+    c.restore();
+  }
   N.figura = function (c, s, g, n) {
     let d = N.dati[g.id],
       i = d.num;
+    if (i === 56 && s.fase === "round" && s.attesa > 0 && g.azione < 0 && !g.presa) {
+      const u = 85 - s.attesa, A = N.tempi[g.id][1].attive[0][0], t = u - 40 + A;
+      if (t > 0 && t < N.tempi[g.id][1].fine) g = Object.assign({}, g, { azione: 1, t });
+      pallonata(c, s, g, u);
+    }
     const P = g.presa;
     // Presa: "tiene" = quanto il braccio e' teso sull'avversario, "solleva" = quanto lo accompagna in alto.
     const la = s.lancio && s.lancio.i === n ? s.lancio : null, corsa = la ? clamp((la.t - 10) / 24) : 0;
@@ -1604,9 +1665,12 @@ Rosanna Fonghi|Pasticio coi fonghi|Rostbif al sangue|Go fato el ragù!|lasagna|s
       c.scale(d.build, 1);
     }
     if (i === 32) c.globalAlpha = 0.88;
-    if (g.id === s.giocatori[1 - n].id && n === 1) im = N.specchio(g.id, im);
+    // Gio: quando mena passa alla seconda posa, col prosciutto in mano
+    const due = i === 55 && (k === 0 || k === 4) && t > 0 && t < m.fine - 2 && !P && N.immagini[g.id].extra.colpo.pronta, chi = due ? "nfc56b" : g.id;
+    if (due) im = N.immagini[g.id].extra.colpo;
+    if (g.id === s.giocatori[1 - n].id && n === 1) im = N.specchio(chi, im);
     usa(g.id, im);
-    const avam = avambracci[g.id];
+    const avam = avambracci[chi];
     const spec = accessori[g.id] && !avam ? accessori[g.id] : avam && [0, 0, avam[2], avam[3] && avam[3].buco, avam[3] && avam[3].mano, avam[3] && avam[3].tira, avam[3] && avam[3].dietro, (avam[3] && avam[3].sopraY) || 0, { nfc16: 212, nfc18: 186 }[g.id], avam[3] && avam[3].arnese, avam[3] && avam[3].altri, avam[3] && avam[3].zampa, mezze[g.id] !== undefined && (!avam[3] || !avam[3].sopra) ? avam : null];
     const parti = spec && separa(im, spec, avam && avam[0]), posa0 = im, intero = P && P.intero && parti && appoggi[g.id];
     // col busto che si piega tanto le rotazioni vanno fatte in proporzioni vere, o il disegno si deforma
@@ -1952,7 +2016,7 @@ Rosanna Fonghi|Pasticio coi fonghi|Rostbif al sangue|Go fato el ragù!|lasagna|s
       c.save();
       c.translate(dx, dy);
       c.scale(ux, uy);
-      N.vivo(c, g.id, q, (ux * B) / uy, busto, busto ? im : null);
+      N.vivo(c, chi, q, (ux * B) / uy, busto, busto ? im : null);
       c.restore();
     };
     const conOggetto = [3, 5, 8, 10, 12, 13, 14, 16, 19, 27, 28, 29, 32, 38, 48, 49, 50, 52, 55].includes(i);
@@ -2068,7 +2132,22 @@ Rosanna Fonghi|Pasticio coi fonghi|Rostbif al sangue|Go fato el ragù!|lasagna|s
       segnaMano(mx + (fx * Math.cos(giro) - fy * Math.sin(giro)) / B, my + fx * Math.sin(giro) + fy * Math.cos(giro));
       if (parti.mano) stira(parti.mano, mod.mano[1], mod.mano[2], mx - ex, my - ey);
     };
+    // Prosciutto: parte alto e indietro, cala davanti; il braccio della seconda posa e' gia' teso e si allunga ancora un poco.
+    const clava = () => {
+      const ux = 144 / LW(im), uy = 256 / LH(im), px = mod.clava[0] * ux, py = mod.clava[1] * uy, alto = 1 - colpo,
+        dx = (mod.avanti * colpo - 16 * alto) / Math.sqrt(B), dy = -10 * alto + colpo * (g.pose === 1 ? 9 : g.pose === 2 ? 12 : 0),
+        gira = -1.45 * alto - 0.25 * wind * alto + 0.2 * colpo;
+      c.save();
+      c.translate(px + dx, py + dy);
+      c.scale(1 / B, 1);
+      c.rotate(gira);
+      N.oggetto(c, "clava", 0, 100);
+      c.restore();
+      stira(parti.pezzo, mod.tira[0], mod.tira[1], dx, dy, mod.sopraY);
+      segnaMano(px + dx + 40 * colpo, py + dy);
+    };
     const braccio = () => {
+      if (mod.clava) return clava();
       if (mod.mazza) return mazza();
       if (parti.arnese) return pala();
       if (mod.tira) {

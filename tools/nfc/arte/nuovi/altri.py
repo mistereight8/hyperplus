@@ -14,7 +14,16 @@ def rosanna(f):
     h,w=a.shape[:2];a[...,3]=(a[...,3]*(1-masc(h,w,[(596,948),(690,968),(758,921),(800,1060),(560,1060)])[...,0])).astype(np.uint8);return a   # il lembo rosso finiva fra le gambe
 occhi=lambda b,g,r:(b+g+r<215)|((r>g*1.05)&(r>150)&(g>105)&(b<90))
 bianco=lambda b,g,r:(b>105)
-def gio(f):return togli(f,[(538,495,748,556),(574,556,684,592),(684,556,740,597),(350,910,446,978)] if 'guardia' in f else [(428,508,638,612),(350,940,444,1006)],occhi,11)
+def gio(f):
+    r={'guardia':[(538,495,748,556),(574,556,684,592),(684,556,740,597),(350,910,446,978)],'colpo':[(466,412,622,502),(288,708,376,766)],'ritratto':[(428,508,638,612),(350,940,444,1006)]}
+    return togli(f,r[f[4:-4]],occhi,11)
+# seconda posa di Gio: il prosciutto e' un pezzo a parte (oggetti.js, "clava") che gira sul polso
+KC,XC,YC,PERNO=.558,-14,67,(915,460)
+def gio_colpo():
+    a=pre(gio('gio-colpo.png'));h,w=a.shape[:2];m=masc(h,w,[(902,340),(1030,340),(1100,330),(1536,320),(1536,660),(1150,660),(985,520),(936,506),(944,488),(951,466),(946,446),(938,424),(926,410),(908,408)]).astype(np.float32)
+    p=a*m;c=a*(1-m)
+    q=p.copy();z=p[424:500,956:1016][:,::-1];q[424:500,896:956]=sopra(z,q[424:500,896:956])          # sotto al pugno il gambetto continua
+    c=dis(c);c=coda_corta(c,[(0,530),(180,530),(180,600),(120,700),(182,752),(182,812),(0,820)],(182,780),.9);return c,q
 def gil(f):
     a=togli(f,[(766,1115,860,1186),(80,1145,132,1200)] if 'guardia' in f else [(776,1076,860,1124),(254,1284,300,1330)],bianco,7)
     if 'guardia' in f:                 # il pallone lo lancia: nella posa non c'e'
@@ -41,4 +50,5 @@ def rughe(f):
     a[...,:3]=np.clip(b,0,255);return a
 G={'marco':('nfc54',lambda:coda_corta(pulita('marco-guardia.png'),[(0,580),(250,580),(250,640),(120,760),(118,880),(166,926),(138,992),(0,1000)],(150,960),.86),.452,None),'simone':('nfc55',simone,.446,None),'gio':('nfc56',lambda:gio('gio-guardia.png'),.455,None),'gil':('nfc57',lambda:gil('gil-guardia.png'),.478,None),'rosanna':('nfc58',lambda:rosanna('rosanna-guardia.png'),.452,None)}
 Q={'marco':lambda:pulita('marco-ritratto.png'),'simone':lambda:pulita('simone-ritratto.png'),'gio':lambda:gio('gio-ritratto.png'),'gil':lambda:gil('gil-ritratto.png'),'rosanna':lambda:pulita('rosanna-ritratto.png')}
-if __name__=='__main__':fai(G,Q)
+if __name__=='__main__':
+    fai(G,Q);c,q=gio_colpo();cv2.imwrite(R+'nfc56/parti/colpo.png',nit(scala(c,KC,512,640,XC,YC)),[cv2.IMWRITE_PNG_COMPRESSION,9])

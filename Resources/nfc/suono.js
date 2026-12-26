@@ -1665,6 +1665,7 @@
         if (i >= 0) o = { x: G2[i].x, id: G2[i].id, k: G2[i].azione >= 0 ? G2[i].azione : 0 };
         suona(e, o);
       }
+      if (s.fase === "round" && s.attesa === 45) G2.forEach((g) => { if (g.id === "nfc57") { colpisci("calcio", { x: g.x }, 1); scena({ id: g.id, k: 2, x: g.x }, 0.5); } });      // Gil spara la palla in cielo
       if (nuovaFase && s.fase === "lotta" && P.fase === "round") suona("via");
       // chi ha vinto il round balla: squillo; se ha vinto l'incontro attacca subito la musica di festa, che continua fino alla fine
       const rr = s.round[s.round.length - 1];
