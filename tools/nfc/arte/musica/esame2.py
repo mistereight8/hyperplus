@@ -2,7 +2,7 @@ import json,subprocess,re,numpy as np
 from scipy.io import wavfile
 from pezzi import acc
 D="/home/claude/hyperplus/Resources/nfc/demo/suoni/";SR=44100
-N=dict(barufa="Barufa",festa="FestaDeSagra",polka="PolkaDeFero",tango="TangoDeLeBote",passegiada="Passegiada",valzer="ValzerDeLaVitoria",marcia="MarciaDeiCampioni")
+N=dict(barufa="Barufa",surf="SurfDeJeso",notte="NoteSulSile",disco="DiscoNeon",lanterne="Lanterne")
 for k,n in N.items():
     f=D+n+".mp3"
     if k not in("barufa","festa"):subprocess.run(["ffmpeg","-v","error","-y","-i",f"mus_{k}.wav","-c:a","libmp3lame","-b:a","144k","-joint_stereo","1",f],check=True)
@@ -20,13 +20,13 @@ for k,n in N.items():
             if not h:male.append(q+":"+z)
     print(n,"%.0fs"%(len(x)/SR),"giro %.4f-%.4f"%(J["da"],J["a"]),"giunta",round(cc,2),"accordi",ok,"/",tot,sp,"KB",__import__("os").path.getsize(f)//1024,male[:8])
 # note lunghe della melodia fuori dall'accordo, sui tempi forti
-import pezzi2
+import pezzi3 as pezzi2, pezzi2 as pz2
 from pezzi import *
 viste=[]
 orig=pezzi2.mel
 def spia(P,b0,bat,un,s):viste.append((P,b0,bat,un));orig(P,b0,[],un,s)
-pezzi2.mel=spia
-for q in("polka","tango","passegiada","valzer","marcia"):
+pezzi2.mel=spia;pz2.mel=spia
+for q in("surf","notte","disco","lanterne"):
     viste.clear();P=getattr(pezzi2,q)();fuori=set()
     for P,b0,bat,un in viste:
         for i,z in enumerate(bat):

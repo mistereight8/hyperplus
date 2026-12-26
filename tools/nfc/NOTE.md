@@ -66,3 +66,5 @@ Etichetta 3.0.<compilazione>: gli aggiornamenti confrontano solo il numero di co
 - Replay: rifa' il colpo di grazia, se c'e' stato, altrimenti l'ultimo colpo con la caduta.
 - Musica: cinque brani nuovi (`arte/musica/pezzi2.py`), mai due volte di fila; squillo a ogni round vinto e festa gia' durante il ballo dell'ultimo.
 - Arene: senza maschera di contrasto e mescolate all'originale (`arte/ammorbidisci.py`). Gli originali sono larghi solo 822 px.
+- Musica per arena: `LOTTA` in `suono.js` assegna un brano a ognuna delle 58 arene; quando si sfonda il muro si passa a quello dell'arena accanto (se e' lo stesso, al brano di riserva). Quattro brani nuovi in `arte/musica/pezzi3.py`. Arena nuova = una sigla in piu' in `LOTTA` (`prove/codice.mjs` controlla che non ne manchi nessuna).
+- Codici: `hyper-codice.js`, tasto "Codice" nel menu. Nei sorgenti solo le impronte, mai il testo dei codici; `NFCUnlocks.redeem` salva le nutrie sbloccate su quel Mac. Manca Ludovic (in arrivo): va aggiunto al gruppo dell'ultimo codice.

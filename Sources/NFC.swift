@@ -440,6 +440,9 @@ final class NFCCenter: NSObject {
             case "omaggio":                                       // premio del diploma: una nutria a scelta, una volta sola
                 if let id = o["id"] as? String { NFCUnlocks.takePrize(id) }
                 w?.deliver(NFCUnlocks.forPage())
+            case "codice":                                        // codice di sblocco scritto nel menu del gioco
+                NFCUnlocks.redeem(o["v"] as? String == "tutti" ? nil : (o["v"] as? [String]) ?? [])
+                w?.deliver(NFCUnlocks.forPage())
             case "elenco": w?.deliver(NFCUnlocks.forPage())               // a ogni ritorno al menu: vale per tutti i segreti e i colleghi
             case "log": if let m = o["m"] as? String { NSLog("Hyper+ NFC: %@", m) }
             default: break
@@ -584,6 +587,8 @@ enum NFCUnlocks {
         var paidInGame = 0             // gettoni pagati perdendo le sfide (non contano come regali)
         var diploma: Bool?             // promosso alla Scuola di rissa
         var gift: String?              // nutria scelta come premio del diploma
+        var all: Bool?                 // codice di sblocco: tutte le nutrie (i progressi veri restano contati a parte)
+        var codes: [String]?           // nutrie sbloccate con un codice
         var tournament: [String]?      // personaggi dei colleghi battuti in torneo (facoltativo: i progressi gia' salvati non ce l'hanno)
     }
     static var progress: Progress {
@@ -649,10 +654,12 @@ enum NFCUnlocks {
 
     static func unlocked() -> Set<String> {
         let p = progress, map = characterMap()
+        if p.all == true { return Set(NFCGame.characters().map { $0.id }) }
         var s = Set(NFCGame.characters().filter { !$0.secret }.map { $0.id })
         if let mine = map[AppCore.shared.myId] { s.insert(mine) }
         for b in p.beaten { if let c = map[b] { s.insert(c) } }
         s.formUnion(p.tournament ?? [])
+        s.formUnion(p.codes ?? [])
         if let g = p.gift { s.insert(g) }
         if p.plotter { s.insert(plotterone) }
         if p.cpuHard >= cpuWinsNeeded { s.insert(ciccio) }
@@ -684,6 +691,17 @@ enum NFCUnlocks {
     static func takePrize(_ id: String) {
         guard prize == "attesa", !unlocked().contains(id), NFCGame.characters().contains(where: { $0.id == id }) else { return }
         update { $0.gift = id }
+    }
+
+    /// Codice di sblocco (nil = tutte le nutrie). L'elenco lo mostra il gioco: qui niente avvisi, sarebbero uno per nutria.
+    static func redeem(_ ids: [String]?) {
+        var p = progress
+        if let ids = ids {
+            let known = Set(NFCGame.characters().map { $0.id })
+            p.codes = Set(p.codes ?? []).union(ids.filter { known.contains($0) }).sorted()
+        } else { p.all = true }
+        progress = p
+        publish()
     }
 
     /// Elenco aggiornato per una finestra del gioco gia' aperta.

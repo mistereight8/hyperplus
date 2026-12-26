@@ -1433,9 +1433,40 @@
   const BRANI = {
     sigla: [{ f: "Treviso.mp3", v: 1, una: true }],
     menu: [{ f: "AlBanco.mp3", v: 1, a: 47.6, da: 0.55, secco: true }, { f: "Passegiada.mp3", v: 0.72, da: 4.6154, a: 96.9231 }],
-    lotta: [{ f: "Barufa.mp3", v: 0.66, da: 6.3158, a: 107.3684 }, { f: "FurlanaDeFero.mp3", v: 0.66, da: 6.6667, a: 100 }, { f: "RissaSulSile.mp3", v: 0.92, a: 95.98, da: 0, secco: true }, { f: "PolkaDeFero.mp3", v: 0.66, da: 6, a: 90 }, { f: "TangoDeLeBote.mp3", v: 0.66, da: 7.6190, a: 83.8095 }],
+    lotta: [{ f: "Barufa.mp3", v: 0.66, da: 6.3158, a: 107.3684 }, { f: "FurlanaDeFero.mp3", v: 0.66, da: 6.6667, a: 100 }, { f: "RissaSulSile.mp3", v: 0.92, a: 95.98, da: 0, secco: true }, { f: "PolkaDeFero.mp3", v: 0.66, da: 6, a: 90 }, { f: "TangoDeLeBote.mp3", v: 0.66, da: 7.6190, a: 83.8095 },
+      { f: "SurfDeJeso.mp3", v: 0.66, da: 5.7143, a: 85.7143 }, { f: "NoteSulSile.mp3", v: 0.66, da: 7.2727, a: 94.5455 }, { f: "DiscoNeon.mp3", v: 0.66, da: 7.6190, a: 83.8095 }, { f: "Lanterne.mp3", v: 0.66, da: 6.9565, a: 90.4348 }],
     vittoria: [{ f: "FestaDeSagra.mp3", v: 0.62, da: 3.6364, a: 90.9091 }, { f: "ValzerDeLaVitoria.mp3", v: 0.62, da: 3.8710, a: 65.8065 }, { f: "MarciaDeiCampioni.mp3", v: 0.62, da: 3.8095, a: 80 }]
   };
+  // Ogni arena ha la sua musica. Sfondando il muro si passa a quella dell'arena accanto (se e' la stessa, al brano che le fa da riserva).
+  const LOTTA = {
+    Barufa: ["DiscoNeon", "00-palestra 03-tempesta c1 c4 c29 c35 c39 c44"],
+    FurlanaDeFero: ["PolkaDeFero", "c10 c14 c22 c42 c47 tv3"],
+    RissaSulSile: ["SurfDeJeso", "01-restera c2 c7 c27 c34 c36 c45 tv0 tv4"],
+    PolkaDeFero: ["RissaSulSile", "c5 c6 c11 c18 c20 c33 tv1 tv5"],
+    TangoDeLeBote: ["NoteSulSile", "c3 c8 c9 c12 c21 c23"],
+    SurfDeJeso: ["Barufa", "c0 c17 c24 c26 c31 tv2"],
+    NoteSulSile: ["Lanterne", "02-notte c15 c28 c30 c32"],
+    DiscoNeon: ["SurfDeJeso", "c13 c19 c25 c37 c40 c43"],
+    Lanterne: ["TangoDeLeBote", "c16 c38 c41 c46"]
+  };
+  const PERARENA = {};
+  Object.keys(LOTTA).forEach((n) => LOTTA[n][1].split(" ").forEach((a) => { PERARENA[a] = n; }));
+  const diLotta = (n) => BRANI.lotta.filter((b) => b.f === n + ".mp3")[0];
+  function brano(nome, l, seme) {
+    const n = nome === "lotta" && PERARENA[mu.scena];
+    return n ? diLotta(mu.cambiata === n ? LOTTA[n][0] : n) : scegli(nome, l, seme);
+  }
+  // arena in corso: se cambia a meta' incontro la musica la segue
+  function arena(a) {
+    try {
+      if (!a || a === mu.scena) return;
+      const prima = mu.scena; mu.scena = a;
+      if (mu.nome !== "lotta" || !mu.su || mu.nastro || mu.ferma) { mu.cambiata = ""; return; }
+      mu.cambiata = mu.su.b.f.replace(".mp3", "");
+      if (!prima || !PERARENA[a]) return;
+      attacca("lotta", brano("lotta", BRANI.lotta, mu.seme));
+    } catch (e) { guaio(e); }
+  }
   const MUSVOL = 0.5;
   // quale brano: lo stesso per tutto l'incontro, mai due volte di fila (si ricorda anche da una volta all'altra)
   const usciti = {};
@@ -1498,23 +1529,27 @@
       if (nome && !BRANI[nome]) return;
       if (mu.ferma && nome === "lotta" && !forza) return;                                // fermata dal K.O.: riparte col round nuovo
       mu.ferma = false;
+      if (nome !== "lotta") mu.cambiata = "";
       if (nome === mu.nome && (seme === undefined || seme === mu.seme) && (mu.su || !nome)) { if (mu.su && mu.su.q.a.paused && !mu.nastro && !(mu.su.b.una && mu.su.q.a.ended)) suonaEl(mu.su.q.a); return; }
       if (nome && nome === mu.nome && mu.su && !mu.nastro) { if (seme !== undefined) mu.seme = seme; return; }     // suona gia': non si cambia brano a meta'
       mu.nome = nome || null;
       if (seme !== undefined) mu.seme = seme;
       if (!W.Audio || !mu.sblocco) return;             // si parte al primo avvia()
-      const l = nome ? BRANI[nome] : null, b = l ? scegli(nome, l, mu.seme) : null;
-      if (b && mu.su && mu.su.b.f === b.f && !mu.nastro) { mu.su.b = b; mu.brano = b; return; }
-      if (mu.su) { mu.giu.push({ q: mu.su.q, v: mu.su.q.v, t: ora(), d: nome ? 420 : 700 }); if (mu.su.due) libera(mu.su.due); mu.su = null; }
-      mu.nastro = null; mu.brano = b;
-      if (b) {
-        const q = prendiEl(DIR + b.f);
-        vai(q, 0);
-        mu.su = { q, b, due: null, t0: ora(), sale: nome === "lotta" || nome === "vittoria" ? 60 : 350, fatto: 0 };
-        suonaEl(q.a);
-      }
-      gira();
+      const l = nome ? BRANI[nome] : null, b = l ? brano(nome, l, mu.seme) : null;
+      attacca(nome, b);
     } catch (e) { guaio(e); }
+  }
+  function attacca(nome, b) {
+    if (b && mu.su && mu.su.b.f === b.f && !mu.nastro) { mu.su.b = b; mu.brano = b; return; }
+    if (mu.su) { mu.giu.push({ q: mu.su.q, v: mu.su.q.v, t: ora(), d: nome ? 420 : 700 }); if (mu.su.due) libera(mu.su.due); mu.su = null; }
+    mu.nastro = null; mu.brano = b;
+    if (b) {
+      const q = prendiEl(DIR + b.f);
+      vai(q, 0);
+      mu.su = { q, b, due: null, t0: ora(), sale: nome === "lotta" || nome === "vittoria" ? 60 : 350, fatto: 0 };
+      suonaEl(q.a);
+    }
+    gira();
   }
   function gira() { if (!mu.t && typeof setInterval !== "undefined") mu.t = setInterval(passoMusica, 20); }
   function passoMusica() {
@@ -1583,6 +1618,7 @@
       if (!s || !s.giocatori || !s.giocatori.length) return;
       if (!P || P.partita !== s.partita || s.tick < P.tick) { P = { partita: s.partita, tick: s.tick, fase: "", sec: 99, sup: [0, 0], sp: [null, null], pieno: 1000, combo: [0, 0], cuore: 0 }; prepara(s.giocatori.map((g) => g.id)); folla(0.45); tensione(0); }
       const G2 = s.giocatori, nuovaFase = s.fase !== P.fase;
+      arena(s.scena);
       if (nuovaFase && (s.fase === "round" || s.fase === "lotta") && mu.nome !== "lotta") musica("lotta", s.partita, true);
       if (nuovaFase && s.fase === "round") { P.sec = 99; P.pieno = Math.max(G2[0].vita, G2[1].vita); P.sup = [0, 0]; }
       G2.forEach((g, i) => {
@@ -1673,7 +1709,7 @@
       fettaMassima: Math.round(misure.fetta * 10) / 10, lavoro: Math.round(misure.lavoro), fette: misure.fette, fettaDi: misure.lenta, errori: misure.errori, ultimoErrore: misure.ultimo, muto: muto_, volume: vol,
       musica: mu.nome, brano: mu.brano && mu.brano.f, secondi: mu.su ? mu.su.q.a.currentTime : 0, passo: mu.su ? mu.su.q.a.playbackRate : 0, volumeMusica: mu.su ? mu.su.q.v : 0, cambi: mu.cambi, scarto: mu.scarto, volumeBloccato: mu.bloccato, viaWebAudio: mu.web, tensione: mu.tensV, folla: bruV };
   }
-  W.NFCSuono = { avvia, suona, muto, volume, folla, musica, tensione, abbassa, ferma, segui, prepara, pronto, stato, rendi,
-    elenco: () => ({ suoni: Object.keys(R).map((n) => [n, R[n][1], R[n][2]]), scene: Object.keys(C), materiali: Object.keys(M), chi: CHI, eventi: Object.keys(EVENTI) }), _brani: BRANI };
+  W.NFCSuono = { avvia, suona, muto, volume, folla, musica, arena, tensione, abbassa, ferma, segui, prepara, pronto, stato, rendi,
+    elenco: () => ({ suoni: Object.keys(R).map((n) => [n, R[n][1], R[n][2]]), scene: Object.keys(C), materiali: Object.keys(M), chi: CHI, eventi: Object.keys(EVENTI) }), _brani: BRANI, _lotta: LOTTA };
   if (typeof module !== "undefined" && module.exports) module.exports = W.NFCSuono;
 })(typeof window !== "undefined" ? window : typeof globalThis !== "undefined" ? globalThis : this);
