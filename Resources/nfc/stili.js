@@ -178,6 +178,22 @@
     s.suoni.push("parata");
     return true;
   };
+  // Checco, Controtempo: mentre carica tiene la chitarra davanti. Chi lo colpisce in quel momento (non con la super) sbatte sul manico e si prende subito la risposta.
+  N.controtempo = (a, b, h) => {
+    if (id(b) !== 58 || b.azione !== 3 || h.k === 4 || b.verso !== -h.dir || b.stordito) return false;
+    const via = N.tempi[b.id][3].attive[0][0];
+    if (b.t < 3 || b.t >= via) return false;
+    b.t = via - 1;
+    b.riflesso = 24;
+    if (!h.volo && a.azione >= 0) {
+      a.azione = -1;
+      a.t = 0;
+      a.preso = false;
+      a.connesso = null;
+      a.stordito = Math.max(a.stordito, 9);
+    }
+    return true;
+  };
   // Le figure laterali hanno accessori separati durante l'azione.
   if (N.pronto)
     N.pronto = N.pronto.then(() => {
@@ -384,6 +400,56 @@
         c.scale(g.verso, 1);
         c.fillText("RINVIO!", -75, -522);
       }
+      c.restore();
+    }
+    if (i === 59 && k >= 2) {
+      // lastre del pavimento che saltano: sotto all'altro, nella super in tutta l'arena a ritmo
+      N.tempi[g.id][k].attive.forEach((f, j) => {
+        const u = t - f[0];
+        if (u < -7 || u > 15) return;
+        const largo = k === 4 ? 15 : 7, cx = k === 4 ? 960 : b.x, passo = k === 4 ? 128 : 74;
+        for (let q = 0; q < largo; q++) {
+          const m = q - (largo - 1) / 2, dopo = u - Math.abs(m) * (k === 4 ? 0.5 : 1), x = cx + m * passo, caso = Math.abs(Math.sin(q * 12.9 + j * 7.7 + k)), forte = k === 4 ? 1 : 1 - Math.abs(m) / 6;
+          if (u < 0) {
+            // avviso: la polvere balla prima della botta
+            c.fillStyle = "rgba(255,240,214," + 0.5 * (1 + u / 8) + ")";
+            c.beginPath();
+            c.arc(x + 20 * caso, N.terra + 8 - 16 * Math.abs(Math.sin(t * 1.3 + q * 2)), 4 + 4 * caso, 0, 7);
+            c.fill();
+            continue;
+          }
+          if (dopo < 0 || dopo > 13) continue;
+          const alto = Math.sin((pi * dopo) / 13) * (34 + 62 * caso) * forte, w = passo * 0.46, sotto = 26;
+          c.save();
+          c.translate(x, N.terra + 26 - alto);
+          c.rotate((caso - 0.5) * 0.5 * Math.sin((pi * dopo) / 13));
+          c.lineJoin = "round";
+          c.lineWidth = 7;
+          c.strokeStyle = "#120a18";
+          for (const [y, h, tinta] of [[-8, sotto + 8, "#5b4a63"], [-22, 22, j % 2 ? "#d9c7ae" : "#b9a6a0"]]) {
+            c.beginPath();
+            if (y === -8) { c.moveTo(-w, 0); c.lineTo(w, 0); c.lineTo(w * 0.92, h - 8); c.lineTo(-w * 0.86, h - 4); }
+            else { c.moveTo(-w, 0); c.lineTo(-w * 0.72, y); c.lineTo(w * 0.8, y); c.lineTo(w, 0); }
+            c.closePath();
+            c.stroke();
+            c.fillStyle = tinta;
+            c.fill();
+          }
+          c.restore();
+        }
+      });
+    }
+    if (i === 58 && g.riflesso) {
+      c.save();
+      c.translate(g.x, N.terra - g.y);
+      c.textAlign = "center";
+      c.font = "italic 900 46px NFC,Arial";
+      c.lineWidth = 10;
+      c.lineJoin = "round";
+      c.strokeStyle = "#120a18";
+      c.strokeText("CONTROTEMPO!", 0, -540);
+      c.fillStyle = "#ffe14a";
+      c.fillText("CONTROTEMPO!", 0, -540);
       c.restore();
     }
     if (N.addosso) return;

@@ -692,7 +692,7 @@
                 ? N.tocca(g, b, j)
                 : d >= (g.pose === 2 ? -140 : -55) &&
                   d <= m.r &&
-                  (k > 1 ? Math.abs(b.y - g.y) < 260 : g.y + m.alt >= b.box[0] && g.y + m.alt <= b.box[1])
+                  (m.terra ? b.y < m.terra : k > 1 ? Math.abs(b.y - g.y) < 260 : g.y + m.alt >= b.box[0] && g.y + m.alt <= b.box[1])
             ) {
               g.finestra = j;
               contatto(i, k, g.verso);
@@ -731,6 +731,13 @@
         const a = s.giocatori[h.i],
           b = s.giocatori[1 - h.i],
           m = N.move(h.origine ? { id: h.origine } : a, h.k);
+        if (N.controtempo(a, b, h)) {
+          s.gelo = Math.max(s.gelo, 8);
+          s.scossa = Math.max(s.scossa, 5);
+          s.suoni.push("perfetta");
+          effetto("perfetta", b.x - h.dir * 105, h.quota || b.y + 225, h.dir, 26);
+          return;
+        }
         // Distanza in passi di volo. Le raffiche lasciano una finestra di parata.
         const tiro = h.k !== 4 && h.volo > 0;
         const raffica = tiro && m.attive.length > 1;

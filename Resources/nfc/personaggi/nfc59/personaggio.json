@@ -1,0 +1,42 @@
+{
+  "id": "nfc59",
+  "nome": "Checco Peà",
+  "num": 58,
+  "col": "#ffd21e",
+  "key": "wave",
+  "h": 114,
+  "v": 10,
+  "segreto": true,
+  "sottotitolo": "Super Peà",
+  "frasi": [
+    "Super Peà!",
+    "Super Peà!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Twang secco",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Controtempo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Super Peà",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 58,
+  "build": 1.41,
+  "angle": 0.01,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

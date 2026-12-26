@@ -66,7 +66,9 @@
     nfc55: ["Te fasso na spremuda!", "Aspro mi? Speta e vedarè!", "Sintura nera, limon zalo!", "Na sercioeada e te dormi!", "Te struco come un limon!", "Inchino, e po te stendo!"],
     nfc56: ["Bubù!", "Pappa! No? Alora bote!", "Nanna? Ti, desso!", "Uèèèèè!", "Mio prosiuto! Mio!", "Gnam gnam... ti!"],
     nfc57: ["Tiro mi! E xe gol!", "Te fasso el tunel!", "Ciapa sta bomba soto l'incrose!", "Mama, varda che lo stendo!", "Fulmine e via!", "Dies a zero par mi!"],
-    nfc58: ["Un tochetin de pasticio? Ciapa tuta a tecia!", "Go fato el ragù: magna!", "El posto dei fonghi no te o digo gnanca morta!", "No se fa! No, no e no!", "Go trovà un porcin... ah no, te si ti!", "Metite a maja, che desso ciapi fredo!"]
+    nfc58: ["Un tochetin de pasticio? Ciapa tuta a tecia!", "Go fato el ragù: magna!", "El posto dei fonghi no te o digo gnanca morta!", "No se fa! No, no e no!", "Go trovà un porcin... ah no, te si ti!", "Metite a maja, che desso ciapi fredo!"],
+    nfc59: ["Speta che me sistemo i ociài... ecoeà!", "In levare, no in batare!", "Senti che twang!", "Peà sì, ma co a chitara!", "Te si fora tempo!", "Uno, do, tre... botte!"],
+    nfc60: ["Babbamia, che facia!", "Senti che basso, trema anca el Sil!", "Salta, salta... che po te speto soto!", "Quatro corde e te si in tera!", "El Mi basso no perdona!", "Rido mi, pianxi ti!"]
   };
   // botta e risposta: la seconda frase risponde proprio alla prima. Vanno bene per chiunque
   var COPPIE = [

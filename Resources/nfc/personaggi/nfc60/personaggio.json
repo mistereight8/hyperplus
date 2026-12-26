@@ -1,0 +1,42 @@
+{
+  "id": "nfc60",
+  "nome": "Fede Babbamia",
+  "num": 59,
+  "col": "#4f8dff",
+  "key": "wave",
+  "h": 118,
+  "v": 9,
+  "segreto": true,
+  "sottotitolo": "Terremoto in Mi",
+  "frasi": [
+    "Terremoto in Mi!",
+    "Terremoto in Mi!"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Slap sismico",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Contrattempo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Terremoto in Mi",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 59,
+  "build": 1.41,
+  "angle": -0.12,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

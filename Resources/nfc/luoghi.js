@@ -56,7 +56,9 @@ Sagra del panino|via|Affettato misto
 Sala delle mappe|studio|Spremuta
 Fienile sul Piave|campo|Merenda finita
 Prato dietro l'ufficio|campo|Gol
-Radura dei richiami|bosco|Cestino pieno`
+Radura dei richiami|bosco|Cestino pieno
+Palco sul Sile|neon|Bis
+Palco sul Sile|neon|Bis`
     .split("\n")
     .map((r) => r.split("|"));
   N.luoghi = rows;

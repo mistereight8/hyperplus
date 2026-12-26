@@ -262,6 +262,44 @@
       lampo(c, -128, 26, 68, 40, s + 60, 3.4, "#ffb52e");
       lampo(c, -96, 0, 76, 2, s + 120, 2.4, "#ff8a2e");
     }
+    ,
+    // Checco: il twang e' una corda che frusta dentro ai fronti dell'onda; nella super volano gli accordi
+    nfc59: function (c, col, t, mossa, j) {
+      const TINTE = ["#ffd21e", "#46d8bc", "#fff6c8"];
+      if (mossa === 4) {
+        falce(c, -30, 84, TINTE[j % 2], 0.75, 26, t, j);
+        c.save();
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.lineJoin = "round";
+        for (let q = 0; q < 5; q++) {
+          c.save();
+          c.translate(-70 + 34 * q + 6 * Math.sin(t * 0.3 + q), (q % 2 ? 1 : -1) * (12 + 26 * caso(q + j * 5)) + 9 * Math.sin(t * 0.25 + q * 2));
+          c.rotate(0.3 * Math.sin(t * 0.22 + q));
+          c.font = "900 " + (62 + 26 * caso(q + j)) + "px NFC,Arial";
+          c.lineWidth = 11;
+          c.strokeStyle = "#120a18";
+          const n = ["♪", "♫", "♬"][(q + j) % 3];
+          c.strokeText(n, 0, 0);
+          c.fillStyle = TINTE[(q + j) % 3];
+          c.fillText(n, 0, 0);
+          c.restore();
+        }
+        c.restore();
+        return;
+      }
+      for (let q = 0; q < 3; q++) falce(c, -54 + q * 38, 62 + q * 11, q === 1 ? "#46d8bc" : "#ffd21e", 0.55 + 0.2 * q, 18 + 6 * q, t, q);
+      for (const [lw, tinta] of [[11, "#120a18"], [6, "#ffe88a"], [2.4, "#ffffff"]]) {
+        c.beginPath();
+        for (let q = 0; q <= 40; q++) {
+          const u = q / 40;
+          c[q ? "lineTo" : "moveTo"](-150 + 200 * u, 34 * Math.sin(PI * u) * Math.sin(u * 17 - t * 1.1));
+        }
+        c.lineWidth = lw;
+        c.strokeStyle = tinta;
+        c.stroke();
+      }
+    }
   };
   // nebbia, vapore: sbuffi volumetrici
   function nube(c, t, tinta, quanti, raggio) {
@@ -386,7 +424,7 @@
     c.globalCompositeOperation = "source-over";
     c.globalAlpha = a0;
     const f = t / 2.4 + j * 2;
-    if (FORZE[id]) FORZE[id](c, col, t);
+    if (FORZE[id]) FORZE[id](c, col, t, mossa, j);
     else if (id === "nfc49" && mossa === 3) {
       // il camembert in mezzo alla sua puzza
       nube(c, t, "#5fae12", 9, 66);

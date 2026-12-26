@@ -71,7 +71,9 @@
     nfc55: ["limone", "#ffd21a", "#fffbd0", ["ASPRO!", "SCIAC!", "SPREMUDA!"], ["esplode", "tagli", "spremuta"], "orbita", "pugile", 24],
     nfc56: ["ciucio", "#b8dc18", "#f6ffd0", ["CIUCIA!", "UÈÈÈÈÈ!", "PROSIUTO!"], ["esplode", "pianto", "schianto"], "bolle", "budino", 26],
     nfc57: ["balon", "#4f8bff", "#fff6c0", ["GOOOL!", "SCIVOEADA!", "FULMINE!"], ["rimbalzi", "crepa", "fulmini"], "fulmini", "breakdance", 22],
-    nfc58: ["fongo", "#f0b02a", "#fff2cc", ["COI FONGHI!", "AL SANGUE!", "MAGNA!"], ["esplode", "schianto", "ragu"], "orbita", "twist", 34]
+    nfc58: ["fongo", "#f0b02a", "#fff2cc", ["COI FONGHI!", "AL SANGUE!", "MAGNA!"], ["esplode", "schianto", "ragu"], "orbita", "twist", 34],
+    nfc59: ["nota", "#ffd21e", "#c8fff0", ["TWANG!", "CONTROTEMPO!", "SUPER PEÀ!"], ["sonoro", "stelle", "accordi"], "cerchi", "headbang", 24],
+    nfc60: ["nota", "#4f8dff", "#fff4dc", ["SLAP!", "CONTRATTEMPO!", "TERREMOTO IN MI!"], ["crepa", "crepa", "bassi"], "scosse", "pogo", 28]
   };
   S.dati = TAB;
   const OBJ = (c, n, f, r) => {
@@ -1121,6 +1123,19 @@
     ["pedale0", "pedale1", "pedale2"].forEach((o, j) => F.pioggia(c, e, Object.assign({}, E, { o, q: 0.22, seme: E.seme + j * 40 }), 1));
     note(c, e, E, cl(e / 5) * cl((E.fine - e) / 10));
   };
+  // raffica di accordi: casse e fari dietro, note grosse che piovono, nessun pedalino
+  F.accordi = (c, e, E, s) => {
+    if (s < 0) return F.concerto(c, e, E, s);
+    F.sonoro(c, e, E, s);
+    note(c, e + 17, Object.assign({}, E, { col: E.col2 }), cl(e / 5) * cl((E.fine - e) / 10));
+    if (e > 34) F.stelle(c, e - 34, Object.assign({}, E, { fine: E.fine - 34 }), 1);
+  };
+  // terremoto in Mi: crepe, casse a tutto volume e note basse
+  F.bassi = (c, e, E, s) => {
+    if (s < 0) { F.crepa(c, e, E, s); return F.sonoro(c, e, E, s); }
+    F.crepa(c, e, E, s);
+    note(c, e, E, cl(e / 5) * cl((E.fine - e) / 10));
+  };
   F.raggi = (c, e, E, s) => {
     if (s < 0) return;
     const n = E.q > 0.6 ? 7 : 3,
@@ -2092,7 +2107,8 @@
   };
   const PEZZI = { nfc49: ["pancioco", "camembert", "baguette"], nfc50: ["secia", "secia", "mocio"], nfc51: ["scaimetro", "scaimetro", "oseo"], nfc52: ["tasto", "guanto", "tasto"], nfc53: ["cuore", "libro", "libro"], nfc54: ["canoeo", "saame", "saame"], nfc56: ["ciucio", "acqua", "persuto"], nfc58: ["fongo", "rostbif", "pentola"] };      // chi lancia una cosa diversa per ogni speciale
   const scheda = (id) => {
-    const t = TAB[id];
+    // visto una volta sola, su un Mac Intel di prova: senza scheda l'effetto si disegna lo stesso, la partita non si ferma, e resta scritto nel registro
+    const t = TAB[id] || (N.avviso && N.avviso("effetti senza scheda: " + id), TAB.nfc3);
     return { o: t[0], col: t[1], col2: t[2], t: t[3], i: t[4], carica: t[5], ballo: t[6], tempo: t[7] };
   };
   S.durata = (k) => (k === 4 ? 62 : 38);
@@ -2194,7 +2210,9 @@
     nfc55: ["Te struco fin aea scorsa!", "Sintura nera, limon zalo!"],
     nfc56: ["Bubù! Uèèèè!", "Mio prosiuto!"],
     nfc57: ["Fulmine e gol!", "Dies a zero!"],
-    nfc58: ["Go fato el ragù: magna!", "El posto dei fonghi no se dixe!"]
+    nfc58: ["Go fato el ragù: magna!", "El posto dei fonghi no se dixe!"],
+    nfc59: ["Peà mi, spetenà ti!", "Bis? No, te ga xà ciapà bastansa!"],
+    nfc60: ["Babbamia che bota!", "Senti el Mi? Xe a to testa che sona!"]
   };
   Object.keys(FRASI).forEach((id) => (N.dati[id].frasi = FRASI[id]));
   // Nomi di pugno e calcio, uno per personaggio (Nane e Bepi li avevano gia'), e qualche speciale che ripeteva la super.
@@ -2254,7 +2272,9 @@
     nfc55: ["Taglio aspro", "Calcio in kimono"],
     nfc56: ["Prosiutada", "Calcetto"],
     nfc57: ["Pugno col fulmine", "Calcio d'angolo"],
-    nfc58: ["No, no e no!", "Zavatada"]
+    nfc58: ["No, no e no!", "Zavatada"],
+    nfc59: ["Manico in facia", "Calcio in levare"],
+    nfc60: ["Manico de basso", "Calcio in Mi"]
   };
   Object.keys(COLPI).forEach((id) => COLPI[id].forEach((nome, k) => (N.dati[id].mosse[k].nome = nome)));
   [["nfc11", 3, "Morso alla caviglia"], ["nfc12", 2, "Rimbalzo di pancia"], ["nfc33", 2, "Nebbia gelata"], ["nfc46", 2, "Pedale Sbrega a ritorno"]].forEach(([id, k, nome]) => (N.dati[id].mosse[k].nome = nome));
