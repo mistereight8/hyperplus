@@ -16,6 +16,7 @@ Regole ferme: non leggere ne' toccare `Sources/AdminKey.swift`; niente password 
 - `hyper-sfascia.js` livello bonus: 30 secondi per sfasciare il plotter, poi esce Plotterone. Si genera da `tools/nfc/arte/sfascia.src.js` + `plotter.py`: modificare quelli
 - `demo/Sile.mp4` nuovo ingresso con lo studio vero (script in `tools/nfc/arte/studio`); `tools/nfc/sigla.py` e' superato
 - `hyper-menu.js` menu del gioco da soli, dopo la sigla (`M.menu` = impostazioni di cpu, torneo, plotter, scuola; le manda `NFCCenter.training(menu:)`). Esc a fine partita o in pausa torna qui, Esc qui chiude. La copertina e' l'ultimo fotogramma della sigla (`tools/nfc/arte/sigla/edizione.py`)
+- `vivi.js` oggetti vivi in mano e addosso (vapore, fumo, formaggio che cola, condensa, tastiera, vino, woofer...). Fumo e gocce non sono piu' nelle pose: le toglie `tools/nfc/arte/oggetti-vivi.py`, che fa anche nero il battipenna di Giulio
 - `mezzi.js` macchine degli sfondi che lavorano: ruspa e nastro (c1), ruspetta e gancio (c15), benna della gru (c39), ruota del mulino intera (c22, 01-restera, prende il posto di N.ruota), bilancia (c3). Pezzi ritagliati con gli script in `tools/nfc/arte/mezzi`; non tenere mai `base` da un fotogramma all'altro
 - immagini: arene 1760 px, personaggi al doppio (ricostruite in locale con Real-ESRGAN, `tools/nfc/arte/tutto.py`)
 
@@ -36,7 +37,7 @@ Regole ferme: non leggere ne' toccare `Sources/AdminKey.swift`; niente password 
 - Mai provato: Mac dell'ufficio (Intel, Mojave), Safari vero, controller, partita vera fra due Mac.
 
 ## Prove
-Regole: `casi.cjs`, `sincronia.cjs`, `invarianti.cjs`, `equilibrio.cjs` (solo Node, usano `lib.cjs`). Pagina vera: `ospite.mjs`. Sono in `tools/nfc/prove` (Playwright, percorsi della macchina di sviluppo in testa ai file). `python3 tools/nfc/controlla.py Resources/nfc` controlla che non manchi niente.
+Regole: `casi.cjs`, `sincronia.cjs`, `invarianti.cjs`, `equilibrio.cjs` (solo Node, usano `lib.cjs`). Pagina vera: `ospite.mjs`, `menu.mjs`. **Dopo ogni modifica a cast.js guardare tutti e 48 in grande**: `tutti48.mjs calcio` e `tutti48.mjs pugno`, poi `zoom48.mjs` sui sospetti: in miniatura il ginocchio di Liming non si vedeva. Sono in `tools/nfc/prove` (Playwright, percorsi della macchina di sviluppo in testa ai file). `python3 tools/nfc/controlla.py Resources/nfc` controlla che non manchi niente.
 
 ## Mai provato
 Mac Intel vero dell'ufficio, Mojave, Safari vero, controller vero, partita vera fra due Mac, audio a orecchio.

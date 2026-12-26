@@ -13,6 +13,7 @@ luoghi.js
 duello.js
 stili.js
 costume.js
+vivi.js
 treviso.js
 fondali.js
 cielo.js

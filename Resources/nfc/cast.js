@@ -922,6 +922,20 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
   };
   // Bordo davanti della gamba che calcia, dalla riga 176 alla 232 ogni 4: serve a raccordare la coscia al polpaccio senza gradino al ginocchio.
   const stinco = {"nfc3":[122,124,124,123,122,120,118,116,116,115,116,112,114,118,132],"nfc4":[104,108,108,108,106,105,104,102,102,102,90,88,92,96,100],"nfc5":[117,120,120,120,118,117,116,114,113,114,114,109,112,122,130],"nfc6":[120,124,126,127,126,126,125,124,121,120,122,121,119,125,137],"nfc7":[116,118,120,121,120,118,117,116,115,116,115,114,112,112,112],"nfc8":[107,106,106,105,104,103,102,101,100,100,100,98,96,96,99],"nfc9":[116,117,118,120,120,120,118,117,116,114,112,110,110,110,108],"nfc11":[119,122,123,122,122,120,118,120,120,120,112,110,112,117,130],"nfc13":[112,116,120,122,121,120,120,119,117,114,114,114,112,110,115],"nfc14":[130,132,132,130,128,128,126,125,123,124,123,120,120,122,127],"nfc15":[116,119,122,123,122,122,120,120,119,118,112,112,110,112,116],"nfc17":[118,122,124,124,125,126,124,123,120,121,120,114,112,114,118],"nfc33":[132,130,128,122,121,118,110,106,105,108,118,126,130,130,42],"nfc35":[140,142,143,143,143,142,139,136,134,130,127,124,122,128,136],"nfc20":[124,126,126,125,124,124,122,121,120,121,117,114,116,119,126],"nfc25":[120,122,124,125,124,124,123,121,120,122,122,119,116,118,124],"nfc26":[136,135,130,130,132,132,134,134,126,126,126,125,118,119,125],"nfc27":[122,124,126,125,123,121,118,117,114,112,109,107,106,112,120],"nfc28":[112,114,116,116,115,114,112,112,110,110,110,109,106,104,108],"nfc30":[128,130,132,132,132,132,130,130,128,127,126,126,125,124,126],"nfc31":[134,132,130,128,126,124,123,122,121,126,132,141,143,143,134],"nfc32":[130,128,127,124,123,121,118,116,112,112,114,122,130,135,137],"nfc34":[138,136,135,135,135,134,132,128,121,121,125,136,140,142,138],"nfc36":[114,116,118,119,119,119,119,118,120,120,120,117,118,122,126],"nfc37":[112,115,118,119,120,120,119,119,120,120,120,121,120,123,127],"nfc38":[110,113,116,116,117,116,116,117,118,118,119,118,118,122,127],"nfc39":[114,114,114,114,116,117,116,116,117,116,116,117,118,122,131],"nfc41":[120,120,120,120,120,120,121,121,122,122,122,122,118,120,122],"nfc43":[114,115,115,116,115,116,116,116,118,119,119,120,121,124,128],"nfc44":[110,113,114,115,115,114,116,116,117,118,118,118,120,122,127],"nfc45":[114,115,115,116,116,117,118,118,118,118,118,122,126,129,138],"nfc46":[100,104,104,104,104,104,104,104,104,106,104,104,106,108,112],"nfc47":[102,104,106,106,108,109,110,112,112,112,114,116,117,120,122],"nfc48":[102,105,109,112,113,114,113,113,114,114,114,112,114,116,121]};
+  // Dove finisce il raccordo per chi ha stivali o piedi larghi: oltre, il bordo e' gia' quello della scarpa e la fascia diventerebbe una scheggia. Per loro la fascia si puo' stringere ma non allargare.
+  const raccordo = { nfc31: 206, nfc32: 214, nfc33: 206, nfc34: 210 };
+  // La Gran Nutria ha il ginocchio che sporge fino al bordo del disegno: girando con la gamba farebbe uno spuntone, quindi si arrotonda.
+  const ginocchio = { nfc35: [[164, 129], [174, 123], [183, 118], [191, 124], [200, 127], [209, 125], [218, 120], [232, 118]] };
+  const finoA = (id, y) => {
+    const v = ginocchio[id];
+    if (!v || y < v[0][0]) return 144;
+    let j = 1;
+    while (j < v.length - 1 && v[j][0] < y) j++;
+    const q = Math.max(0, (y - v[j - 1][0]) / (v[j][0] - v[j - 1][0]));
+    return v[j - 1][1] + (v[j][1] - v[j - 1][1]) * q;
+  };
+  // Quanto e' largo il raccordo dell'anca sotto alla coscia (26 x 21): meno per chi ci farebbe un bozzo.
+  const bacino = { nfc8: [11, 9, -3, 0], nfc30: [20, 13, -4, 0], nfc44: [18, 11, -4, 0] };
   // Gonne, tonaca e cappotto nel calcio: il panno resta intero e si apre a ventaglio, la gamba sale da sotto.
   // cima (0-256) e cerniera (0-144) del panno, contorno di quel che spunta sotto l'orlo e caviglia in pixel della posa, colore della gamba, quanto la segue il panno, fondo del panno
   // e quel che della gamba sta prima della cerniera (non deve restare a terra).
@@ -1677,7 +1691,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       c.scale(1 / B, 1);
       c.save();
       c.rotate(Math.atan2(qy, qx));
-      const lungo = Math.hypot(qx, qy), r1 = 15, r2 = g.id === "nfc10" || g.id === "nfc19" ? 14 : g.id === "nfc42" ? 12 : 9.5;
+      const lungo = Math.hypot(qx, qy), r1 = g.id === "nfc42" ? 11 : 15, r2 = g.id === "nfc10" || g.id === "nfc19" ? 14 : g.id === "nfc42" ? 9 : 9.5;
       const sf = c.createLinearGradient(0, -r2 - 2, 0, r2 + 2);
       sf.addColorStop(0, "#170d13");
       sf.addColorStop(0.2, gonna[4]);
@@ -1774,7 +1788,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
             continue;
           }
           x = 0;
-          w = 144;
+          w = kick ? 72 + (finoA(g.id, y) - 72) * alza + 72 * (1 - alza) : 144;
         } else {
           if (kick && f) break;
           const t0 = kick ? appoggio(y) : taglia(y);
@@ -1852,15 +1866,26 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       // sotto "sotto" c'e' solo l'attrezzo (pala, gomma): anche quello avanza intero
       const w = LW(im), uh = 256 / LH(im), h = sotto || LH(im), ux = 144 / w, l = (a - da) * ux;
       if (sotto) ritaglio(c, pezzo, 0, h - 1, a + 1, LH(im) - h + 1, dx, (h - 1) * uh + dy, (a + 1) * ux, (LH(im) - h + 1) * uh);
-      ritaglio(c, pezzo, 0, alto || 0, da, h - (alto || 0), 0, (alto || 0) * uh, da * ux, (h - (alto || 0)) * uh);
+      const su = alto ? 1 : 0;                             // un pixel di sovrapposizione: senza, fra un pezzo e l'altro resta una righina
+      ritaglio(c, pezzo, 0, (alto || 0) - su, da + 1, h - (alto || 0) + su, 0, ((alto || 0) - su) * uh, (da + 1) * ux, (h - (alto || 0) + su) * uh);
       c.save();
       c.transform((l + dx) / l, dy / l, 0, 1, da * ux, 0);
       const y0 = alto || 0, uy = uh;
-      ritaglio(c, pezzo, da, y0, a - da, h - y0, 0, y0 * uy, l, (h - y0) * uy);
+      ritaglio(c, pezzo, da, y0 - su, a - da, h - y0 + su, 0, (y0 - su) * uy, l, (h - y0 + su) * uy);
       c.restore();
       if (y0 && !senza) ritaglio(c, pezzo, 0, 0, a + 1, y0, dx, dy, (a + 1) * ux, y0 * uy);
       const y1 = senza ? y0 : 0;
       ritaglio(c, pezzo, a, y1, w - a, LH(im) - y1, a * ux + dx - 0.3, y1 * uh + dy, 144 - a * ux, 256 - y1 * uh);
+    };
+    // Cio' che si muove da solo sull'oggetto (vivi.js), nei pixel della posa. dx, dy: dove cade l'angolo della posa.
+    const vivo = (dx, dy, busto) => {
+      if (!N.vivo || c === muta || ko > 0.6) return;
+      const ux = 144 / LW(im), uy = 256 / LH(im);
+      c.save();
+      c.translate(dx, dy);
+      c.scale(ux, uy);
+      N.vivo(c, g.id, q, (ux * B) / uy, busto, busto ? im : null);
+      c.restore();
     };
     const conOggetto = [3, 5, 8, 10, 12, 13, 14, 16, 19, 27, 28, 29, 32, 38].includes(i);
     const alLancio = k >= 2 && m.lancio && avam && i !== 35 && i !== 43 ? pulse : 0,
@@ -1955,6 +1980,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       c.rotate(giro);
       c.scale(B, 1);
       ritaglio(c, parti.sfumato && q > 0.05 ? parti.sfumato : parti.pezzo, -ex, -ey, 144, 256);
+      vivo(-ex, -ey);
       c.restore();
       segnaMano(mx + (fx * Math.cos(giro) - fy * Math.sin(giro)) / B, my + fx * Math.sin(giro) + fy * Math.cos(giro));
       if (parti.mano) stira(parti.mano, mod.mano[1], mod.mano[2], mx - ex, my - ey);
@@ -1975,6 +2001,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
         const danza = i === 46 && k >= 3;
         stira(parti.pezzo, mod.tira[0], mod.tira[1], inLa, inSu, mod.sopraY, mod.sotto, danza);
         if (danza) ventaglione(c, parti.pezzo, inLa, inSu, t, k, B);
+        vivo(inLa, inSu);
         if (P && ganci[g.id]) return segnaMano((ganci[g.id][0] * 144) / LW(im) + inLa, (ganci[g.id][1] * 256) / LH(im) + inSu);
         segnaMano(((mod.tira[1] + 16) * 144) / LW(im) + (mod.avanti * colpo) / Math.sqrt(B), 122 - 16 * inAlto);
         return;
@@ -2007,6 +2034,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       c.rotate(giro);
       c.scale(B, 1);
       ritaglio(c, parti.sfumato && dritto > 0.05 ? parti.sfumato : parti.pezzo, -ex, -ey, 144, 256);
+      vivo(-ex, -ey);
       c.restore();
       const fx = (avam[1][0] - avam[0][0]) * ux * B, fy = (avam[1][1] - avam[0][1]) * uy;
       segnaMano(ex + avanti + (fx * Math.cos(giro) - fy * Math.sin(giro)) / B, ey + su + fx * Math.sin(giro) + fy * Math.cos(giro));
@@ -2015,6 +2043,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     if (avam && !mod.sopra) braccio();
     const end = 151;
     ritaglio(c, im, 0, 0, LW(im), (end * LH(im)) / 256, 0, 0, 144, end);
+    vivo(0, 0, true);
     if (leva) {
       const ux = 144 / LW(im), uy = 256 / LH(im), wx = leva.polso[0] * ux, wy = leva.polso[1] * uy, ca = Math.cos(P.leva.a), sa = Math.sin(P.leva.a),
         p0 = ganci[g.id], p1 = appoggi[g.id], px = (p0[0] + (p1[0] - p0[0]) * P.k) * ux - wx, py = (p0[1] + (p1[1] - p0[1]) * P.k) * uy - wy;
@@ -2045,6 +2074,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       } else sopra();
     } else if (intero) {
       ritaglio(c, intera(parti, posa0, spec, P.capo && capi[g.id]), 0, 0, LW(im), LH(im), 0, 0, 144, 256);
+      vivo(0, 0);
       const p0 = ganci[g.id] || appoggi[g.id], p1 = appoggi[g.id];
       segnaMano(((p0[0] + (p1[0] - p0[0]) * P.k) * 144) / LW(im), ((p0[1] + (p1[1] - p0[1]) * P.k) * 256) / LH(im));
     } else if (avam && mod.sopra && !(kick && [15, 20, 39].includes(i))) braccio();
@@ -2187,8 +2217,8 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       c.save();
       c.beginPath();
       // chi ha le gambe sottili piega al ginocchio: il raccordo grande farebbe un bozzo
-      if (i === 7) c.ellipse(px - 3, py, 11, 9, 0, 0, PI * 2);
-      else c.ellipse(px - 5, py + 1, 26, 21, 0, 0, PI * 2);
+      const largoB = bacino[g.id] || [26, 21, -5, 1];
+      c.ellipse(px + largoB[2], py + largoB[3], largoB[0], largoB[1], 0, 0, PI * 2);
       c.clip();
       ritaglio(
         c, im,
@@ -2216,13 +2246,13 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
         if (giu > posto && giu > 1) corta = Math.max(0.62, posto / giu);
       }
       // Il bordo davanti va dritto dall'orlo del bacino a mezzo polpaccio: le fasce che stanno in mezzo si allargano o si stringono fino a quella linea.
-      const bordo = stinco[g.id], tela = (y) => {
+      const bordo = ginocchio[g.id] ? null : stinco[g.id], tela = (y) => {
         const v = clamp((y - 176) / 56) * 14, j = Math.min(13, Math.floor(v));
         return bordo[j] + (bordo[j + 1] - bordo[j]) * (v - j);
       };
       let filo = null;
       if (bordo) {
-        const fine = Math.min(caviglia - 3, hip + 40);
+        const fine = Math.min(caviglia - 3, hip + 40, raccordo[g.id] || 256);
         let qx = px, qy = py, ultimo = null;
         for (let y = hip; y < fine; y++) {
           const u = (y - hip) / (256 - hip), a = piega(u), q = corta * (poldoBasso ? 1 - (1 - distendi) * 0.18 : 1) * (1 + (0.24 + (hip - 183) * 0.011) * distendi) * (1 - bend * 0.008 * (1 - distendi) - 0.22 * raccogli);
@@ -2260,10 +2290,10 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
           const nx = Math.cos(angle), ny = Math.sin(angle) * B, det = nx * filo[3] - ny * filo[2], reale = tela(y) - pivot;
           if (Math.abs(det) > 0.01 && reale > 3) {
             const l = ((filo[0] - px) * filo[3] - (filo[1] - py) * filo[2]) / det;
-            largo = 1 + (Math.max(i === 7 ? 0.2 : 0.55, Math.min(l / reale, 1.05 + 1.05 * distendi)) - 1) * alza;
+            largo = 1 + (Math.max(i === 7 ? 0.2 : 0.55, Math.min(l / reale, raccordo[g.id] ? 1.03 : 1.05 + 1.05 * distendi)) - 1) * alza;
           }
         }
-        const pezzi = Math.abs(largo - 1) < 0.02 || inner >= pivot ? [[inner, 144, 1]] : [[inner, pivot, 1], [pivot, 144, largo]];
+        const pezzi = Math.abs(largo - 1) < 0.02 || inner >= pivot ? [[inner, scarpa ? 144 : finoA(g.id, y), 1]] : [[inner, pivot, 1], [pivot, 144, largo]];
         for (const [da, a, q] of pezzi)
           ritaglio(
             c, im,
