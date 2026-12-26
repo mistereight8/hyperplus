@@ -269,7 +269,18 @@
     braccio(false);
     parte(3, centro, inclinazione, origine);
     const urlo = (k >= 2 && t >= 7 && t < 37) || colpo > 0.3 || ko;
-    parte(urlo ? 2 : 1, punto("collo"), inclinazione * 0.38 + fiato * 0.019 - 0.19 * colpo - 0.16 * piena);
+    const testa = inclinazione * 0.38 + fiato * 0.019 - 0.19 * colpo - 0.16 * piena;
+    parte(urlo ? 2 : 1, punto("collo"), testa);
+    if (!urlo && N.occhi) {                                // le palpebre, attaccate alla testa
+      const p = punto("collo"), o = sn[1].attacco;
+      c.save();
+      c.translate(p[0], p[1]);
+      c.rotate(testa);
+      c.translate(-o[0], -o[1]);
+      N.occhi(c, g.id, s.tick, 0, 1);
+      if (!b) N.pipa(c, s.tick, k >= 2 ? Math.max(1 - t / 7, Math.min(1, (t - 36) / 14)) : 1 - colpo / 0.3);
+      c.restore();
+    }
     braccio(true);
     parte(20, presa, a);
     parte(10, polso2, 0.05 + difesa * 0.21);

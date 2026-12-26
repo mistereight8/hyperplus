@@ -41,3 +41,11 @@ Regole: `casi.cjs`, `sincronia.cjs`, `invarianti.cjs`, `equilibrio.cjs` (solo No
 
 ## Mai provato
 Mac Intel vero dell'ufficio, Mojave, Safari vero, controller vero, partita vera fra due Mac, audio a orecchio.
+
+## Occhi, riflessi e scelta (26 dicembre 2026, pomeriggio)
+
+- `vivi.js`: `N.occhi` abbassa la palpebra (tabella `OCCHI`: angolo dietro, angolo davanti, un punto del bordo alto, uno del basso, colore; si rifa' con `arte/tabella-occhi.py`). Battito ogni 2-3 secondi, ognuno coi suoi tempi, da `s.tick`. Occhi strizzati quando si prende un colpo, chiusi a terra. Plotterone, Fantasma e Gran Nutria non battono: gli occhi respirano di luce.
+- `LUCI`: un riflesso ogni tanto su ori, fibbie, orecchini e lenti. `N.pipa`: fumo della pipa di Nane.
+- Scelta dei personaggi: il bordo luminoso si rifa' sempre insieme alla figura (prima una volta su tre: restava indietro e braccia e gambe lampeggiavano); la figura rientra dietro alla griglia sfumando; nelle fessure fra le caselle non spunta niente.
+- `cast.js`, `separa`: al gomito il corpo tiene tre pixel in piu' sotto all'avambraccio (`lembo`), solo a braccio raccolto: niente fessure che lasciano passare il colore di dietro. `BRICIOLE`: schegge che restavano sospese col braccio teso.
+- Prove: `prove/occhi.mjs` (aperto, a meta', chiuso, tutti e 48), `prove/scelta-fotogrammi.mjs` (fotogrammi consecutivi della scelta), `prove/schegge.mjs`.

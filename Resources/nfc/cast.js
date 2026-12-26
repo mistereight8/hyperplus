@@ -1093,7 +1093,9 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     a.getContext("2d").scale(DEN(im), DEN(im));
     return a;
   }
-  function separa(im, spec) {
+  // schegge del disegno che col braccio teso resterebbero sospese in aria
+  const BRICIOLE = { nfc9: "M168 101h3.5v7h-3.5Z", nfc13: "M163 202h7v7h-7Z M169 198h6v5h-6Z", nfc15: "M164 230h5v14h-5Z", nfc28: "M144.5 155h5.5v4h-5.5Z" };
+  function separa(im, spec, gomito) {
     if (partiRigide.has(im)) return partiRigide.get(im);
     const corpo = lastra(im), pezzo = lastra(im);
     const maschera = new Path2D(spec[2]);
@@ -1118,10 +1120,28 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
         }
       }
     }
+    const lembo = gomito && !spec[3] && !spec[5] && !spec[11];
+    if (lembo) {
+      // al gomito il corpo tiene tre pixel in piu', sotto all'avambraccio: quando il braccio dondola non si apre nessuna fessura
+      const orlo = lastra(im), o = orlo.getContext("2d");
+      o.save();
+      o.beginPath();
+      o.arc(gomito[0], gomito[1], 30, 0, 7);
+      o.clip();
+      o.clip(maschera);
+      o.lineWidth = 6;
+      o.lineJoin = "round";
+      o.stroke(maschera);
+      o.restore();
+      o.globalCompositeOperation = "source-in";
+      o.drawImage(im,0,0,LW(im),LH(im));
+      a.globalCompositeOperation = "destination-over";
+      a.drawImage(orlo,0,0,LW(im),LH(im));
+    }
     b.save();
     b.clip(maschera);
     b.drawImage(im,0,0,LW(im),LH(im));
-    const parti = {corpo, pezzo};
+    const parti = {corpo, pezzo, lembo};
     if (spec[5] && (!spec[7] || spec[7] === 130)) {
       // sotto il tratto che si stira resta il braccio originale: nessuno spiraglio
       a.globalCompositeOperation = "destination-over";
@@ -1542,18 +1562,20 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     usa(g.id, im);
     const avam = avambracci[g.id];
     const spec = accessori[g.id] && !avam ? accessori[g.id] : avam && [0, 0, avam[2], avam[3] && avam[3].buco, avam[3] && avam[3].mano, avam[3] && avam[3].tira, avam[3] && avam[3].dietro, (avam[3] && avam[3].sopraY) || 0, { nfc16: 212, nfc18: 186 }[g.id], avam[3] && avam[3].arnese, avam[3] && avam[3].altri, avam[3] && avam[3].zampa, mezze[g.id] !== undefined && (!avam[3] || !avam[3].sopra) ? avam : null];
-    const parti = spec && separa(im, spec), posa0 = im, intero = P && P.intero && parti && appoggi[g.id];
+    const parti = spec && separa(im, spec, avam && avam[0]), posa0 = im, intero = P && P.intero && parti && appoggi[g.id];
     // col busto che si piega tanto le rotazioni vanno fatte in proporzioni vere, o il disegno si deforma
     const BR = intero ? d.build : 1;
     if (parti) im = parti.corpo;
-    if (parti && avam && avam[3] && avam[3].resto && (jab > 0.12 || (P && P.q > 0.12) || (k >= 2 && pulse > 0.12))) {
+    if (parti && avam && (parti.lembo || (avam[3] && avam[3].resto)) && (jab > 0.12 || (P && P.q > 0.12) || (k >= 2 && pulse > 0.12))) {
       // braccio teso: il gomito che nella posa pende sotto l'ascella non c'e' piu'
       if (!parti.teso) {
         parti.teso = lastra(parti.corpo);
         const e = parti.teso.getContext("2d");
-        e.drawImage(parti.corpo, 0, 0, LW(parti.corpo), LH(parti.corpo));
+        e.drawImage(parti.lembo ? posa0 : parti.corpo, 0, 0, LW(parti.corpo), LH(parti.corpo));
         e.globalCompositeOperation = "destination-out";
-        e.fill(new Path2D(avam[3].resto));
+        if (parti.lembo) e.fill(new Path2D(avam[2]));
+        if (avam[3] && avam[3].resto) e.fill(new Path2D(avam[3].resto));
+        if (BRICIOLE[g.id]) e.fill(new Path2D(BRICIOLE[g.id]));
       }
       im = parti.teso;
     }
@@ -1788,7 +1810,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
             continue;
           }
           x = 0;
-          w = kick ? 72 + (finoA(g.id, y) - 72) * alza + 72 * (1 - alza) : 144;
+          w = kick ? Math.round(72 + (finoA(g.id, y) - 72) * alza + 72 * (1 - alza)) : 144;
         } else {
           if (kick && f) break;
           const t0 = kick ? appoggio(y) : taglia(y);
@@ -2044,6 +2066,13 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     const end = 151;
     ritaglio(c, im, 0, 0, LW(im), (end * LH(im)) / 256, 0, 0, 144, end);
     vivo(0, 0, true);
+    if (N.occhi && c !== muta) {
+      const ux = 144 / LW(im), uy = 256 / LH(im);
+      c.save();
+      c.scale(ux, uy);
+      N.occhi(c, g.id, q, Math.max(clamp(hit * 2.2), clamp(ko * 2)), (ux * B) / uy);
+      c.restore();
+    }
     if (leva) {
       const ux = 144 / LW(im), uy = 256 / LH(im), wx = leva.polso[0] * ux, wy = leva.polso[1] * uy, ca = Math.cos(P.leva.a), sa = Math.sin(P.leva.a),
         p0 = ganci[g.id], p1 = appoggi[g.id], px = (p0[0] + (p1[0] - p0[0]) * P.k) * ux - wx, py = (p0[1] + (p1[1] - p0[1]) * P.k) * uy - wy;

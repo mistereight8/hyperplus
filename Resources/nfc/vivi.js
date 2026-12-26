@@ -354,8 +354,142 @@
       }
     });
   }
+  // ---- occhi: angolo dietro, angolo davanti, un punto del bordo alto, uno del bordo basso (pixel della posa) e colore della palpebra
+  const OCCHI = {
+    nfc3: [126.2, 76.7, 137.5, 79.6, 131.1, 75.4, 131.8, 81.5, "#835027"],
+    nfc4: [111.6, 71.8, 127.5, 73.6, 120.3, 69, 122.2, 76.4, "#a06c45"],
+    nfc5: [125.5, 59.7, 138.9, 61.7, 131.2, 57.1, 133.2, 63, "#88502a"],
+    nfc6: [112.4, 73.5, 124.2, 72.7, 119.1, 70.8, 119.5, 75.4, "#9f6031"],
+    nfc7: [140.2, 52.7, 152.5, 55.8, 144.5, 50.6, 146.8, 56.5, "#6f3c1c"],
+    nfc8: [139.7, 45.5, 151.8, 47.5, 144.7, 44, 146.2, 49.2, "#935625"],
+    nfc9: [114.7, 44.7, 125.8, 45.2, 120.5, 41.5, 121.2, 46.4, "#975e30"],
+    nfc10: [128.5, 74.2, 140.2, 75.5, 133.5, 71.8, 134.6, 77, "#8f582d"],
+    nfc11: [124.7, 84.7, 139.1, 85.6, 131.2, 82.4, 131.6, 87.3, "#9a5b2f"],
+    nfc12: [121.1, 53.2, 134, 55, 127.6, 51, 129.2, 55.8, "#8a502b"],
+    nfc13: [131.6, 76.4, 142.8, 78.2, 137.5, 74.1, 138.6, 79, "#633718"],
+    nfc14: [123.7, 71.4, 134.9, 73.8, 129.2, 69.7, 129.6, 75, "#8e532f"],
+    nfc15: [122.2, 73.4, 138.9, 78.5, 128.5, 72, 129.7, 80.2, "#a76534"],
+    nfc16: [130.1, 79.5, 145.5, 83.5, 136.7, 78.2, 138.2, 85.5, "#935727"],
+    nfc17: [121.2, 77.5, 133.7, 81.5, 127.2, 76.2, 127.6, 82.7, "#95572a"],
+    nfc18: [128.2, 76.5, 145, 81.5, 135.1, 75, 136.2, 82.5, "#915226"],
+    nfc19: [120.8, 69.2, 136.5, 74.2, 127.3, 67.6, 128.1, 74.7, "#ae5333"],
+    nfc20: [122.3, 71.3, 137.3, 76.7, 129.1, 69.9, 130.2, 77.2, "#ae4936"],
+    nfc21: [130.5, 84.8, 140.8, 87.5, 135.5, 83.2, 135.8, 89.5, "#9b5326"],
+    nfc22: [124.6, 69.8, 139.6, 75.2, 131.1, 68.2, 131.1, 76.2, "#a35832"],
+    nfc23: [120.9, 81.7, 135.9, 86.3, 127.1, 80.2, 127.5, 87.6, "#b05b39"],
+    nfc24: [130.4, 80.2, 150.4, 81.3, 140.2, 78.8, 140.2, 86.2, "#9a5966"],
+    nfc27: [130.2, 74.4, 143.9, 76.1, 135.5, 71.9, 137, 77.8, "#904e1d"],
+    nfc28: [116.5, 72.5, 129, 74.8, 121.1, 70.4, 123, 76.2, "#b1743f"],
+    nfc29: [123.2, 59.9, 136.4, 62.2, 128.8, 57.8, 130.7, 63.5, "#975a2e"],
+    nfc30: [114.6, 71.2, 127.5, 72.4, 121.2, 69.2, 122.4, 74.5, "#96502e"],
+    nfc32: [117.9, 52.2, 129.2, 54.3, 122.7, 50.7, 123.8, 56.4, "#8f4f1c"],
+    nfc34: [137.5, 61, 149.1, 63.5, 142.5, 59.2, 143.6, 64.2, "#9a5927"],
+    nfc36: [156.7, 47.4, 168.4, 49.1, 163.5, 44.5, 163.1, 50, "#be794b"],
+    nfc37: [153.8, 46.8, 166.2, 49.8, 158.8, 43.9, 159.6, 49.7, "#be7b4d"],
+    nfc38: [157.8, 37.8, 168.2, 39, 162.4, 35.5, 163.5, 42.6, "#b5774b"],
+    nfc39: [150.9, 51.1, 166.8, 56.8, 158.6, 49.5, 157.1, 57, "#c68960"],
+    nfc40: [149.6, 40.2, 166, 44.8, 157.8, 38.4, 157, 45.5, "#c38054"],
+    nfc41: [147.8, 50.7, 159.1, 54.2, 153.2, 47.5, 152.6, 54.9, "#d8905c"],
+    nfc42: [131.4, 47.2, 144.5, 49.3, 138.2, 43.6, 137.8, 51, "#d59664"],
+    nfc43: [152.5, 33.7, 167.2, 37.5, 158.7, 30.8, 159.5, 38.1, "#a76338"],
+    nfc44: [143.9, 49.3, 159.7, 52.8, 151.1, 45.9, 151.8, 52.9, "#c17c4d"],
+    nfc45: [147.8, 51.2, 158.5, 50.8, 152.8, 46.8, 152.8, 54.7, "#cf9973"],
+    nfc46: [131.2, 46.7, 141.7, 49.4, 136.8, 44, 136.8, 50.9, "#c8834f"],
+    nfc47: [132.2, 51.2, 145.4, 53.9, 138.5, 48, 138.5, 53.9, "#ce8755"],
+    nfc48: [135.2, 45, 149.8, 45.2, 139.7, 42.4, 140.1, 45.8, "#b06f3b"],
+    "01-nane": [229, 140, 261, 150, 245, 134.5, 244, 157, "#a8683a"],
+    "02-bepi": [224, 188, 270, 201, 247, 185, 248, 206, "#8f4a2a"],
+    bepi2: [326, 201, 352, 189, 338, 186, 341, 205, "#8f4a2a"]
+  };
+  // la lente del monocolo di nfc4 passa davanti all'occhio: li' la palpebra non si disegna
+  const LENTI = { nfc4: [[115.6, 68], [117.9, 68], [118.4, 82], [116, 82]] };
+  const ACCESI = { nfc31: [137.5, 46.5, 8, "255,70,20"], nfc33: [117.5, 60, 10, "190,255,240"], nfc35: [148.5, 67, 9, "170,255,60"] };
+  const scurisci = (col, k) => "rgb(" + [1, 3, 5].map((j) => Math.round(parseInt(col.substr(j, 2), 16) * k)).join(",") + ")";
+  // quanto e' chiuso l'occhio al tick t: un battito ogni due-tre secondi, ogni tanto doppio. Ognuno ha i suoi tempi.
+  function battito(t, seme) {
+    const G = 168, k = Math.floor((t + seme * 61) / G), u = (t + seme * 61) - k * G - 30 - 110 * caso(k * 3.7 + seme), uno = (v) => (v < 0 || v > 12 ? 0 : v < 4 ? liscia(v / 4) : v < 7 ? 1 : 1 - liscia((v - 7) / 5));
+    return Math.max(uno(u), caso(k * 5.3 + seme) > 0.72 ? uno(u - 15) : 0);
+  }
+  function palpebra(c, o, q, r) {                         // scende dal bordo alto a quello basso, con le ciglia sul filo
+    const [ax, ay, bx, by, sx, sy, gx, gy, col] = o, mx = (ax + bx) / 2, my = (ay + by) / 2,
+      s = [2 * sx - mx, 2 * sy - my], g = [2 * gx - mx, 2 * gy - my], f = [s[0] + (g[0] - s[0]) * q, s[1] + (g[1] - s[1]) * q];
+    const alto = Math.min(ay, by, sy) - 0.6, basso = Math.max(gy, sy + 1), tinta = c.createLinearGradient(0, alto, 0, basso);
+    tinta.addColorStop(0, scurisci(col, 0.5));
+    tinta.addColorStop(0.35, scurisci(col, 0.8));
+    tinta.addColorStop(0.75, col);
+    tinta.addColorStop(1, scurisci(col, 0.86));
+    c.beginPath();
+    c.moveTo(ax - 0.5, ay);
+    c.quadraticCurveTo(s[0], s[1] - 0.8, bx + 0.5, by);
+    c.quadraticCurveTo(f[0], f[1], ax - 0.5, ay);
+    c.fillStyle = tinta;
+    c.fill();
+    c.beginPath();
+    c.moveTo(ax - 0.9, ay - 0.1);
+    c.quadraticCurveTo(f[0], f[1], bx + 0.7, by);
+    c.lineWidth = (bx - ax) * 0.085;
+    c.lineCap = "round";
+    c.strokeStyle = "#160a08";
+    c.stroke();
+  }
+  // stretti = 1 quando prende un colpo o e' a terra. Nei pixel della posa, attaccato alla testa.
+  N.occhi = function (c, id, t, stretti, r) {
+    const acceso = ACCESI[id];
+    if (acceso) {                                         // occhi che ardono: respirano, non battono
+      const k = (0.5 + 0.5 * sin(t * 0.07)) * (1 - 0.7 * stretti);
+      c.save();
+      c.globalCompositeOperation = "lighter";
+      qui(c, acceso[0], acceso[1], r, () => { sbuffo(c, 0, 0, acceso[2] * (1.5 + 0.5 * k), acceso[3], 0.16 + 0.42 * k); });
+      c.restore();
+      return;
+    }
+    const o = OCCHI[id];
+    if (!o) return;
+    const q = Math.max(stretti, battito(t, (id.charCodeAt(id.length - 1) * 7 + id.charCodeAt(id.length - 2) * 3) % 97));
+    if (q < 0.04) return;
+    c.save();
+    const l = LENTI[id];
+    if (l) {
+      c.beginPath();
+      c.rect(o[0] - 20, o[1] - 30, 80, 60);
+      l.forEach((p, j) => (j ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])));
+      c.closePath();
+      c.clip("evenodd");
+    }
+    palpebra(c, o, q, r);
+    if (id === "02-bepi") palpebra(c, OCCHI.bepi2, q, r);
+    c.restore();
+  };
+  N.occhi.dati = OCCHI;
+  N.occhi.battito = battito;
   // c e' gia' nei pixel della posa; r = larghezza vera di un pixel rispetto all'altezza
+  // riflessi che ogni tanto passano su ori, fibbie e lenti: [x, y, raggio], uno alla volta
+  const LUCI = {
+    nfc3: [[122, 217, 6], [77, 146, 5]], nfc4: [[135, 64, 5.5]], nfc5: [[129, 163, 8], [59, 184, 6]], nfc9: [[138, 207, 6]], nfc10: [[131, 220, 6]], nfc13: [[138, 61, 7]], nfc14: [[82, 100, 6]],
+    nfc17: [[142, 201, 6]], nfc18: [[131, 48, 7]], nfc19: [[80, 105, 7]], nfc20: [[81, 118, 8]], nfc21: [[142, 83, 5], [117, 163, 6]], nfc22: [[82, 108, 7], [137, 201, 7]], nfc23: [[80, 112, 7]],
+    nfc24: [[134, 68, 7], [94, 107, 6]], nfc25: [[122, 71, 9], [119, 147, 6]], nfc26: [[138, 78, 8], [123, 146, 6]], nfc27: [[150, 54, 7]], nfc28: [[134, 65, 5.5], [68, 192, 6]], nfc29: [[130, 183, 9]],
+    nfc30: [[123, 201, 6]], nfc32: [[111, 27, 8]], nfc34: [[169, 192, 8]], nfc38: [[172, 33, 5]], nfc39: [[117, 84, 6]], nfc41: [[158, 47, 6], [113, 80, 5]], nfc44: [[102, 90, 6]], nfc45: [[158, 50, 5.5]], nfc47: [[74, 33, 8], [98, 84, 5]]
+  };
+  function luccica(c, id, t, r) {
+    const l = LUCI[id], G = 132, seme = id.charCodeAt(id.length - 1) * 13 + id.charCodeAt(3) * 5, k = Math.floor((t + seme) / G), u = (t + seme) - k * G - 80 * caso(k + seme), p = l[k % l.length];
+    if (u < 0 || u > 26) return;
+    const v = sin((PI * u) / 26);
+    qui(c, p[0], p[1], r, () => { c.rotate(u * 0.02); lampo(c, p[2] * v, 0.95 * v); });
+  }
+  // la pipa di Nane (pixel della testa); a = quanto se ne vede
+  N.pipa = function (c, t, a) {
+    if (a < 0.03) return;
+    c.save();
+    c.globalAlpha *= a;
+    qui(c, 409, 284, 1, () => {
+      filo(c, t, { alto: 150, onda: 26, w: 15, va: 16, v: 0.8, s: 0.7, a: 0.85, col: "232,232,240" });
+      filo(c, t, { alto: 96, onda: 15, w: 8, va: -10, v: 1.1, s: 3.3, a: 0.7, col: "214,220,234" });
+      sbuffo(c, 0, 2, 13 + 3 * sin(t * 0.05), "255,120,30", 0.35 + 0.25 * sin(t * 0.05));
+    });
+    c.restore();
+  };
   N.vivo = function (c, id, t, r, busto, im) {
+    if (busto && LUCI[id]) luccica(c, id, t, r);
     const f = (busto ? BUSTO : MANO)[id];
     if (!f) return;
     c.save();

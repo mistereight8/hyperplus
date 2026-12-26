@@ -293,9 +293,9 @@
     function dipingi(i, p, fuori, nero, ris) {                  // rinfresca la tela del giocatore i nella posa p
       if (!N.caricato || !N.figura) return null;
       var n = S.c[i], id = tutti[n].id, f = P[i], lato = Math.round(L * ris);
-      if (!f || f.lato !== lato) f = P[i] = { lato: lato, a: tela(lato, lato), b: tela(lato * 0.4, lato * 0.4), d: tela(lato * 0.4, lato * 0.4), n: 0, chiave: "" };
+      if (!f || f.lato !== lato) f = P[i] = { lato: lato, a: tela(lato, lato), b: tela(lato * 0.4, lato * 0.4), d: tela(lato * 0.4, lato * 0.4), chiave: "" };
       var chi = id + (nero ? "*" : "") + "/" + tutti[S.c[1 - i]].id + fuori, giu = Math.round(p.piega / 1.7) * 1.7, posa = p.az + "," + p.tc + "," + giu + "," + Math.round(p.and * 2);
-      var ogni = p.az >= 0 ? 4 : p.vanto >= 0 && caldo > 1 ? 2 : caldo > 1 ? 3 : 5, nuova = f.chiave !== chi || f.posa !== posa;
+      var ogni = p.az >= 0 ? 4 : p.vanto >= 0 ? (caldo > 2 ? 1 : 2) : caldo > 2 ? 2 : caldo > 1 ? 3 : 5;
       if (f.chiave === chi && f.posa === posa && (T + i) % ogni) return f;
       if (f.quando === T && f.chiave === chi && f.posa === posa) return f;
       f.chiave = chi; f.posa = posa; f.quando = T;
@@ -311,11 +311,9 @@
       if (nero) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = "source-in"; c.fillStyle = "#0b0818"; c.fillRect(0, 0, lato, lato); c.globalCompositeOperation = "source-over"; c.drawImage(f.a, 0, 0); c.drawImage(f.a, 0, 0); }
       if (caldo) {                                              // sagoma a colore pieno, poi allargata: e' il bordo da adesivo
         var b = f.b.getContext("2d"), d = f.d.getContext("2d"), m = f.b.width, r = 7.5 * ris * 0.4;
-        if (nuova || ++f.n % 3 === 0) {                         // da fermi il bordo si puo' rifare piu' di rado
         b.globalCompositeOperation = "copy"; b.drawImage(f.a, 0, 0, m, m); b.globalCompositeOperation = "source-in"; b.fillStyle = fuori; b.fillRect(0, 0, m, m);
         d.clearRect(0, 0, m, m);
-        for (var j = 0; j < 8; j++) d.drawImage(f.b, r * Math.cos(j * PI / 4), r * Math.sin(j * PI / 4));
-        }
+        for (var j = 0; j < 8; j++) d.drawImage(f.b, r * Math.cos(j * PI / 4), r * Math.sin(j * PI / 4));   // si rifa' sempre insieme alla figura: se resta indietro, braccia e gambe lampeggiano
         c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = "destination-over"; c.globalAlpha = nero ? 0.75 : 1; c.drawImage(f.d, 0, 0, lato, lato);
       }
       return f;
@@ -343,6 +341,7 @@
           p.az = az; p.tc = Math.floor(r < 4 ? f0 * (0.45 + 0.55 * r / 4) : r < 40 ? f0 : Math.min(fine, f0 + (r - 40) / 16 * (fine - f0)));
           if (r > 56) p.az = -1;
           p.colpo = r - 3; p.forza = e < 64 ? 1 : 0.4;
+          p.fronte = (e < 64 ? 1 : dolce(r / 5)) * (1 - dolce((r - 44) / 16));   // davanti alla griglia finche' il colpo e' teso, poi rientra sfumando
           var u = r < 3 ? -r / 3 : Math.exp(-(r - 3) / 16);
           p.x = d * 34 * u * p.forza; p.busto = d * 0.05 * u; p.sy = 1 + 0.05 * p.forza * Math.exp(-Math.max(0, r - 3) / 5) * Math.cos(r * 0.7);
         } else vanta(p, d, r < 0 ? r + giro - 64 : r);
@@ -445,6 +444,16 @@
     function centroX(i) { return (i ? W - CX : CX) + (i ? 1 : -1) * Math.min(70, ex * 0.35); }
     function rulloDi(i) { var r = T - V.giro[i]; return V.giro[i] > 0 && r >= 0 && r < RULLO ? r : -1; }
     var davanti = [null, null];
+    function verso(a, b, u) {                                   // colore a strada u fra due
+      var x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16);
+      return "rgb(" + [16, 8, 0].map(function (m) { var v = (x >> m) & 255; return Math.round(v + (((y >> m) & 255) - v) * lim(u)); }).join(",") + ")";
+    }
+    function dietro(c, i, f) {                                  // la griglia e' un pannello: nelle fessure fra le caselle non spunta niente
+      var a = netto(G.x + 5), b = netto(G.x + COL * G.px - 13), su = G.y - 4, giu = G.y + righeG * G.py - 6, X0 = -ex - 60, X1 = W + ex + 60;
+      c.save(); c.beginPath(); c.rect(X0, -ey - 60, X1 - X0, su + ey + 60); c.rect(X0, giu, X1 - X0, H + ey + 60 - giu);
+      if (i) c.rect(b, su, X1 - b, giu - su); else c.rect(X0, su, a - X0, giu - su);
+      c.clip(); f(); c.restore();
+    }
     function lato(c, i) {
       var att = attivo(i), n = S.c[i], q = tinta(i), cx = centroX(i), d = i ? -1 : 1, t = T - V.da[i], e = S.ok[i] && att ? T - V.okDa[i] : -1, nero = bloccato(i), rul = rulloDi(i), x0 = i ? W - LQ + 110 : -ex, lw = LQ + ex - 110, j;
       if (o.fisso2 && i) e = S.ok[0] ? T - V.okDa[0] : -1;      // l'avversario fisso risponde quando si conferma
@@ -468,7 +477,7 @@
       var p = nero ? { x: t < ENTRA ? -d * 200 * (1 - esce((t + 1) / 9)) : 0, y: 0, busto: 0, fianchi: 0.012 * Math.sin(t * 0.05), sy: 1 + 0.006 * Math.sin(t * 0.08), az: -1, tc: 0, piega: 0, and: 0, colpo: t - 7, forza: 0.35, vanto: -1 } : posa(i, t, e);
       if (e < 0 && T - V.via[i] < 14) { var w = (T - V.via[i]) / 14; p.y = 60 * 4 * w * (1 - w); p.x = -d * 26 * (1 - w); }
       umore(i, p);
-      var k = schede[n].k, forte = e >= 0 && e < 46, sotto = forte ? "#ffffff" : nero ? "#7d70c4" : S.ok[i] ? i ? COLORI[1] : COLORI[0] : q.col2;
+      var k = schede[n].k, forte = e >= 0 && e < 46, sotto = e >= 0 && e < 40 ? "#ffffff" : forte ? verso("#ffffff", i ? COLORI[1] : COLORI[0], Math.floor((e - 38) / 2) / 5) : nero ? "#7d70c4" : S.ok[i] ? i ? COLORI[1] : COLORI[0] : q.col2;
       // lampo e onda sulla pedana quando atterra o colpisce
       if (p.colpo >= 0 && p.colpo < 18) {
         var v = p.colpo / 18;
@@ -478,8 +487,10 @@
       if (e >= 0 && e < 9) { c.globalAlpha = 0.85 * (1 - e / 9); c.fillStyle = "#fff"; c.fillRect(x0 - 30, -ey - 30, lw + 60, H + 2 * ey + 60); c.globalAlpha = 1; }
       sfuma();
       // gli oggetti stanno dietro: il muso non si copre mai
+      dietro(c, i, function () {
       if (!nero && p.vanto >= 6 && p.vanto < 70) fontana(c, q.o, cx, PIEDI - 330, p.vanto - 6, caldo > 0 ? 5 : 3, 2.6, n);
       if (e >= 3 && e < 66 && !nero) fontana(c, q.o, cx, PIEDI - 250, e - 3, caldo > 0 ? 11 : 5, 1.35, n + 7);
+      });
       var f = dipingi(i, p, sotto, nero, Math.min(1.3, z * 1.25));
       if (f) {
         if (p.arriva > 0.02 && caldo > 0) {                     // scia: dov'era poco fa, in tinta unita
@@ -489,8 +500,8 @@
           c.restore();
         }
         // il colpo della conferma esce dalla cornice e passa davanti alla griglia
-        if (forte && !nero) davanti[i] = function () { incolla(c, f.a, cx, PIEDI, k, p, 1); };
-        else incolla(c, f.a, cx, PIEDI, k, p, 1);
+        if (p.fronte > 0.02 && !nero) davanti[i] = function () { incolla(c, f.a, cx, PIEDI, k, p, p.fronte); };
+        if (!(p.fronte >= 1 && !nero)) dietro(c, i, function () { incolla(c, f.a, cx, PIEDI, k, p, 1); });
       }
       if (nero && t > 5) timbro(c, "BLOCCATO", cx, 640, "#ff6b5e", t - 5, V.no[i] > 0 && T - V.no[i] < 20 ? 1.16 : 1);
       c.restore();
