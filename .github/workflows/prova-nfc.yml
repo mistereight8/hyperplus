@@ -17,10 +17,22 @@ jobs:
       matrix:
         os: [macos-15-intel, macos-15]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Compila la prova
         run: swiftc -O -swift-version 5 Sources/NFCLink.swift tools/nfc/prova/main.swift -o /tmp/prova-nfc
       - name: Partita tra due finestre
         run: /tmp/prova-nfc "$PWD/Resources/nfc"
+      # Se nel messaggio c'e' "[confronto <commit>]" la stessa partita gira anche con il gioco di quel commit, sullo stesso Mac
+      - name: Confronto con una versione di prima
+        if: matrix.os == 'macos-15-intel' && contains(github.event.head_commit.message, '[confronto ')
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          C=$(printf '%s' "$MSG" | sed -n 's/.*\[confronto \([0-9a-f]*\)\].*/\1/p' | head -1)
+          git worktree add /tmp/prima "$C"
+          echo "=== VERSIONE $C"; /tmp/prova-nfc /tmp/prima/Resources/nfc | grep -v IMG:
+          echo "=== VERSIONE NUOVA, secondo giro"; /tmp/prova-nfc "$PWD/Resources/nfc" | grep -v IMG:

@@ -154,12 +154,14 @@ prova('canvas porzione', function (k) { c.drawImage(cc, 0, k * 13, 128, 13, 0, 0
 c.imageSmoothingEnabled = false; prova('canvas porzione senza sfumo', function (k) { c.drawImage(cc, 0, k * 13, 128, 13, 0, 0, 200, 20); }); c.imageSmoothingEnabled = true; out.push('tipi ' + (ii === cc ? 'NO immagine' : 'ok') + ' ' + fi.length);
 N.regia.dettaglio = prima; document.body.removeChild(cv); return out.join(' | '); })()
 """
-// macchine degli sfondi (mezzi.js): fotogramma intero a dettaglio 2, con e senza, dopo aver caricato le immagini al primo giro
-let mezziJS = """
-(function (misura) { var N = window.NFC, cv = window.__cvm = window.__cvm || document.createElement('canvas'); cv.width = 1920; cv.height = 1080; var c = cv.getContext('2d'), out = [], prima = N.regia.dettaglio, M = N.mezzi; N.regia.dettaglio = 2;
-['c1', 'c22', '01-restera', 'c3'].forEach(function (sc) { var g = N.crea({ seme: 3, modo: 'partita', scena: sc, p1: { personaggio: 'nfc46', nome: 'A' }, p2: { personaggio: 'nfc16', nome: 'B' } }), s = g.stato(), r = []; s.fase = 'lotta'; g.carica(s); s = g.stato();
-[M, null].forEach(function (f) { N.mezzi = f; var i; for (i = 0; i < 6; i++) { s.tick++; N.disegna(cv, s); } c.getImageData(0, 0, 1, 1); if (!misura) return; var t = performance.now(); for (i = 0; i < 30; i++) { s.tick++; N.disegna(cv, s); c.getImageData(0, 0, 1, 1); } r.push(((performance.now() - t) / 30).toFixed(1)); }); out.push(sc + ' con ' + r[0] + ' senza ' + r[1]); });
-N.mezzi = M; N.regia.dettaglio = prima; return out.join(' | '); })
+// quanto pesano le parti dello sfondo a dettaglio 2: fotogramma intero, mediana, togliendone una alla volta (il primo giro carica le immagini)
+let sfondiJS = """
+(function (misura) { var N = window.NFC, cv = window.__cvm; if (!cv) { cv = window.__cvm = document.createElement('canvas'); cv.width = 1920; cv.height = 1080; cv.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%'; document.body.appendChild(cv); } var c = cv.getContext('2d'), out = [], prima = N.regia.dettaglio, V = ['', 'mezzi', 'cielo', 'fronde', 'bagnato', 'pubblico', 'vita']; N.regia.dettaglio = 2;
+['c1', 'c22', '01-restera', 'c3', 'c30', 'tv5'].forEach(function (sc) { var g = N.crea({ seme: 3, modo: 'partita', scena: sc, p1: { personaggio: 'nfc46', nome: 'A' }, p2: { personaggio: 'nfc16', nome: 'B' } }), s = g.stato(), r = {}, k, i, j; s.fase = 'lotta'; g.carica(s); s = g.stato(); s.fase = 'lotta';
+function giro(n, m) { for (var q = 0; q < n; q++) { s.tick++; var t = performance.now(); N.disegna(cv, s); c.getImageData(0, 0, 1, 1); if (m) m.push(performance.now() - t); } }
+giro(6); if (misura) { for (k = 0; k < 3; k++) V.forEach(function (v) { var f = N[v]; if (v) { N[v] = function () {}; if (v === 'pubblico') N[v].voci = f.voci; } giro(2); giro(7, r[v] = r[v] || []); if (v) N[v] = f; });
+out.push(sc + ' ' + V.map(function (v) { r[v].sort(function (a, b) { return a - b; }); return (v ? '-' + v + ' ' : '') + r[v][r[v].length >> 1].toFixed(1); }).join(', ')); } });
+N.regia.dettaglio = prima; cv.style.display = 'none'; return out.join(' | '); })
 """
 func misura(_ poi: @escaping () -> Void) {
     let script = ((try? String(contentsOf: dir.appendingPathComponent("hyper-scripts.txt"), encoding: .utf8)) ?? "").split(separator: "\n").map(String.init).filter { !$0.hasPrefix("#") }
@@ -170,9 +172,9 @@ func misura(_ poi: @escaping () -> Void) {
     let parti = { () -> Void in
     if via { return }; via = true
     fra(2) { p.js("(function(){var N=window.NFC;['nfc46','nfc16','01-nane'].forEach(function(id){N.prepara(N.crea({seme:3,modo:'partita',scena:'c30',p1:{personaggio:id,nome:'A'},p2:{personaggio:'nfc16',nome:'B'}}).stato())});var im=N.immagini.nfc46.posa,q=document.createElement('canvas');q.width=im.width;q.height=im.height;q.getContext('2d').drawImage(im,0,0);var v=new Image();v.onload=function(){window.__posa=v};v.src=q.toDataURL();window.__fette=[];for(var j=0;j<24;j++){(function(j){var r=document.createElement('canvas');r.width=128;r.height=13;r.getContext('2d').drawImage(q,0,j*13,128,13,0,0,128,13);var w=new Image();w.onload=function(){window.__fette[j]=w};w.src=r.toDataURL()})(j)}})()") }
-    fra(4) { p.js(mezziJS + "(false)") }
+    fra(4) { p.js(sfondiJS + "(false)") }
     fra(8) { p.js(profilo) { r in di("profilo: \(r ?? "non riuscito")")
-        p.js(mezziJS + "(true)") { m in di("macchine degli sfondi, ms a fotogramma: \(m ?? "non riuscito")"); p.chiudi(); poi() } } }
+        p.js(sfondiJS + "(true)") { m in di("sfondi, ms a fotogramma: \(m ?? "non riuscito")"); p.chiudi(); poi() } } }
     }
     p.ricevi = { o in if o["t"] as? String == "caricato" { parti() } }
     fra(60) { parti() }
