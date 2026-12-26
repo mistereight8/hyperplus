@@ -1147,7 +1147,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
   // ---- prese: g.presa = {q, ang, est, lean, giu, punto, misto} la prepara la regia.
   // ang/est = dove va la mano vista dalla spalla (gradi, 0 avanti, 90 in alto, 180 dietro); punto = bersaglio in pixel dai piedi.
   // Chi ha un oggetto davanti aggancia con quello: qui il punto di contatto, in pixel della posa.
-  const ganci = { nfc18: [212, 196], nfc26: [206, 176], nfc37: [232, 112], nfc38: [226, 140], nfc40: [222, 104], nfc41: [226, 116], nfc42: [226, 122], nfc45: [228, 108], nfc46: [214, 92], nfc47: [218, 104], nfc48: [226, 132] };
+  const ganci = { nfc18: [212, 196], nfc26: [200, 226], nfc37: [232, 112], nfc38: [238, 133], nfc40: [222, 104], nfc41: [226, 116], nfc42: [226, 122], nfc45: [228, 108], nfc46: [214, 92], nfc47: [218, 104], nfc48: [226, 132] };
   // Dove si afferra il corpo dell'altro (unita' della posa davanti all'asse): 22 va bene quasi per tutti, qui chi e' magro davanti o panciuto.
   // Quando il braccio e' teso in presa, questi avanzi del braccio disegnato (o della sua manica vuota) spariscono dal corpo.
   const avanzi = {
@@ -1164,7 +1164,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
   const petti = { nfc4: 3, nfc7: 12, nfc8: -6, nfc11: 14, nfc12: 32, nfc13: 8, nfc21: 18, nfc26: 40, nfc27: 17, nfc28: 2, nfc31: 32, nfc33: 16, nfc34: 32, nfc35: 32, nfc39: 12, nfc40: 10, nfc41: 14, nfc42: 8, nfc46: 4, nfc47: 2, nfc48: 44 };
   // Chi ha un oggetto in mano ci carica sopra l'altro con tutto il corpo: busto, braccia, mani e oggetto restano il disegno originale, un pezzo solo.
   // Qui il punto dell'oggetto su cui l'altro poggia, in pixel della posa.
-  const appoggi = { nfc48: [198, 114], nfc38: [196, 128], nfc26: [206, 176], nfc37: [226, 104], nfc41: [212, 82], nfc42: [208, 112], nfc45: [226, 104], nfc47: [214, 92], nfc11: [196, 146], nfc33: [200, 74], nfc16: [204, 140], nfc40: [198, 52] };
+  const appoggi = { nfc48: [198, 114], nfc38: [238, 133], nfc26: [200, 226], nfc37: [226, 104], nfc41: [212, 82], nfc42: [208, 112], nfc45: [226, 104], nfc47: [214, 92], nfc11: [196, 146], nfc33: [200, 74], nfc16: [204, 140], nfc40: [198, 52] };
   // Ambra: busto e braccio un pezzo solo, il treppiede (con la mano che lo stringe) e' un pezzo a se' e fa leva sui puntali.
   // polso e puntali in pixel della posa; braccio = contorno di manica e avambraccio fino al polso.
   const leve = { nfc40: { polso: [186, 127], piede: [222, 305], braccio: "M101 116 L110 102 124 97 134 100 143 112 151 126 164 130 176 130 183 122 193 134 189 144 176 150 162 158 150 159 138 154 124 143 114 138 105 134Z", via: "M140 90 L180 110 178 128 189 143 189 151 160 170 140 170Z" } };
@@ -1181,7 +1181,25 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     b.drawImage(senza, 0, 0, LW(im), LH(im));
     return (parti.leva = { braccio, tre });
   }
-  function intera(parti, im, spec) {
+  // Il mouse di Cesare: quando lo lancia sparisce dalla tastiera e lo disegna la regia in punta al cavo (il ritaglio e' il suo).
+  const capi = { nfc38: "M233 134 H250 V166 H256 V216 H218 V170 L233 162Z" };
+  N.topo = (c, verso, a) => {
+    c.save();
+    c.rotate(a);
+    c.scale(verso, 1);
+    ritaglio(c, N.immagini.nfc38.posa, 218, 164, 36, 50, -34, -3, 56, 80);
+    c.restore();
+  };
+  function intera(parti, im, spec, senza) {
+    if (senza) {
+      if (!parti.senzaCapo) {
+        const t = (parti.senzaCapo = lastra(im)), a = t.getContext("2d");
+        a.drawImage(intera(parti, im, spec), 0, 0, LW(im), LH(im));
+        a.globalCompositeOperation = "destination-out";
+        a.fill(new Path2D(senza));
+      }
+      return parti.senzaCapo;
+    }
     if (parti.intera) return parti.intera;
     const t = (parti.intera = lastra(im)), a = t.getContext("2d"), alto = new Path2D();
     alto.rect(0, 0, LW(im), (151 * LH(im)) / 256);
@@ -1260,7 +1278,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     const d = N.dati[id];
     if (d.num < 2 || !d.num) return { u: 2.1, b: 1, vecchio: 1, libero: 1, ruolo: d.ruolo, massa: d.num ? 128 : 105 };
     const a = avambracci[id], z = (2.1 * d.h) / 100;
-    return { u: z, b: d.build, vecchio: 0, libero: a && !(a[3] && a[3].sopra) ? 1 : 0, ruolo: d.ruolo, massa: d.h * Math.min(1.2, d.build), forma: appoggi[id] ? 1 : 0, fondo: id === "nfc48" ? 1 : 0, leva: leve[id] ? 1 : 0, cavo: id === "nfc26" ? 1 : 0 };
+    return { u: z, b: d.build, vecchio: 0, libero: a && !(a[3] && a[3].sopra) ? 1 : 0, ruolo: d.ruolo, massa: d.h * Math.min(1.2, d.build), forma: appoggi[id] ? 1 : 0, fondo: id === "nfc48" ? 1 : 0, leva: leve[id] ? 1 : 0, cavo: id === "nfc26" ? 1 : id === "nfc38" ? 2 : 0 };
   };
   N.figura = function (c, s, g, n) {
     let d = N.dati[g.id],
@@ -1867,7 +1885,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
         };
       } else sopra();
     } else if (intero) {
-      ritaglio(c, intera(parti, posa0, spec), 0, 0, LW(im), LH(im), 0, 0, 144, 256);
+      ritaglio(c, intera(parti, posa0, spec, P.capo && capi[g.id]), 0, 0, LW(im), LH(im), 0, 0, 144, 256);
       const p0 = ganci[g.id] || appoggi[g.id], p1 = appoggi[g.id];
       segnaMano(((p0[0] + (p1[0] - p0[0]) * P.k) * 144) / LW(im), ((p0[1] + (p1[1] - p0[1]) * P.k) * 256) / LH(im));
     } else if (avam && mod.sopra && !(kick && [15, 20, 39].includes(i))) braccio();

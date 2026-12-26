@@ -263,7 +263,7 @@
       x = re.x + re.verso * 170;
       passo = 0.17;
     } else if (s.lancio) {
-      z = 1.09;
+      z = N.corpoPresa(s.giocatori[s.lancio.i].id).cavo ? 1.01 : 1.09; // legato al cavo gira largo: serve aria sopra
       x = a.x * 0.5 + b.x * 0.5;
       passo = 0.12;
       alto *= 0.5;
@@ -362,6 +362,9 @@
     // DJ: si butta indietro sul cavo, si abbassa, strattona inarcandosi e poi frusta in avanti
     cavo: [[0, 4, 0.9, -0.1, 8, 0.02, 0, 0], [6, 0, 0.9, 0.3, 21, 0, 0, 0], [9, 0, 0.9, 0.24, 21, 0, 0, 0], [16, 0, 0.9, -0.5, 4, 0.12, 0, 0], [19, 0, 0.9, -0.42, 8, 0.09, 0, 0], [27, 0, 0.9, 0.42, 10, -0.05, 0, 0], [31, 0, 0.9, 0.46, 14, -0.05, 0, 0], [40, 0, 0.5, 0, 0, 0, 0, 0]],
     cavoD: [[0, 4, 0.9, -0.1, 8, 0.02, 0, 0], [6, 0, 0.9, 0.3, 21, 0, 0, 0], [9, 0, 0.9, 0.24, 21, 0, 0, 0], [17, 0, 0.9, -0.4, 4, 0.08, 0, 0], [27, 0, 0.9, -0.7, 10, 0.24, 0, 0]],
+    // Cesare: massiccio, uno strattone secco e corto, poi lo fa girare sopra la testa come un martello
+    mouse: [[0, 4, 0.9, 0.04, 8, 0, 0, 0], [4, 0, 0.9, 0.2, 21, 0, 0, 0], [8, 0, 0.9, -0.34, 14, 0.07, 0, 0], [16, 0, 0.9, -0.3, 4, 0.1, 0, 0], [27, 0, 0.9, 0.34, 12, -0.04, 0, 0], [31, 0, 0.9, 0.4, 16, -0.05, 0, 0], [40, 0, 0.5, 0, 0, 0, 0, 0]],
+    mouseD: [[0, 4, 0.9, 0.04, 8, 0, 0, 0], [4, 0, 0.9, 0.2, 21, 0, 0, 0], [8, 0, 0.9, -0.34, 14, 0.07, 0, 0], [16, 0, 0.9, -0.06, 6, 0, 0, 0], [27, 0, 0.9, -0.55, 12, 0.16, 0, 0]],
     piccoloD: [presaBassa, [6, -4, 0.75, 0.05, 26, 0.02, -24], [14, 58, 1, -0.02, 24, 0.05, -72], [20, 102, 1, -0.16, 20, 0.11, -112], [27, 138, 1, -0.28, 14, 0.15, -148]]
   };
   // Attrezzi piu' lunghi delle gambe (badile, bastone, treppiede, gomma): chi li tiene si china meno, o la punta finisce sotto terra.
@@ -407,7 +410,7 @@
   function scenaPresa(s) {
     const p = s.lancio, i = p.i, a = s.giocatori[i], b = s.giocatori[1 - i], v = p.verso, indietro = p.dir !== v;
     const chi = p.x + "," + p.dx + "," + a.id + b.id + i + p.dir + s.partita;
-    const ka = N.corpoPresa(a.id), kb = N.corpoPresa(b.id), tab = pose[(ka.cavo ? "cavo" : ka.forma ? "forma" : stile(ka)) + (indietro ? "D" : "")];
+    const ka = N.corpoPresa(a.id), kb = N.corpoPresa(b.id), tab = pose[(ka.cavo === 2 ? "mouse" : ka.cavo ? "cavo" : ka.forma ? "forma" : stile(ka)) + (indietro ? "D" : "")];
     const finto = Object.assign({}, s, { lancio: null, fase: "lotta" });
     const carico = clamp((kb.massa / ka.massa - 0.75) / 0.7);
     const passoIn = clamp(Math.abs(p.dx) - 205, 0, 62);
@@ -452,6 +455,7 @@
         P.intero = 1;
         if (F) P.leva = { x: F[1], a: ((F[2] + 4 * tira) * PI) / 180, libero: F[4], bend: F[5], peso: F[6] };
         if (F || ka.cavo) P.dopo = 1;
+        if (ka.cavo === 2) P.capo = u < 37;
         if (extraGambe) extra.gambe = extraGambe;
         P.k = u > STACCO ? 1 - dolce(clamp((u - 30) / 10)) : dolce(clamp(u / 7));
       }
@@ -529,11 +533,20 @@
     const legata = (e, Le, tira) => {
       const cx = Le.g.x + v * 30, cy = 262, piedi = p.x + p.dx, ritto = (6 + 5 * tira) * clamp(t / 6) * (1 - dolce(clamp((e - 4) / 5))), rad = (ritto * PI) / 180, m = mezzo(kb),
         s0 = [piedi + v * m * Math.sin(rad), m * Math.cos(rad)], r0 = Math.hypot(s0[0] - cx, s0[1] - cy), f0 = Math.atan2(s0[1] - cy, v * (s0[0] - cx));
-      const go = clamp((e - 7) / (indietro ? 20 : 10)), su = indietro ? go * go * (1.75 - 0.75 * go) : dolce(go), torna = indietro ? 0 : Math.pow(clamp((e - 17) / 10), 1.6),
-        f = f0 + ((indietro ? 2.62 : 1.95) - f0) * su - 1.0 * torna, R = r0 + ((kb.vecchio ? 265 : 262) - r0) * dolce(clamp((e - 7) / 9)) + 40 * torna;
-      const via = e < 7 ? 0 : -104 * dolce(clamp((e - 7) / 11)), trottola = -530 * (0.72 * clamp((e - 15) / 25) + 0.28 * dolce(clamp((e - 15) / 25)));
+      if (ka.cavo === 2) {
+        // strattone, su in alto, poi mezzo giro largo sopra la testa: in avanti parte da dietro, all'indietro da davanti
+        const d = Le.g.x, secco = dolce(clamp((e - 4) / 4)), alza = dolce(clamp((e - 7) / 12)), z = clamp((e - 16) / 11), gira2 = z * z * (1.6 - 0.6 * z), da = indietro ? 320 : -100, verso2 = indietro ? -230 : 320;
+        const x1 = v * (s0[0] - d) + (195 - v * (s0[0] - d)) * secco, y1 = s0[1] + (m + 55 - s0[1]) * secco, f1 = Math.atan2(y1 - cy, x1 - 30), f2 = Math.atan2(620 - cy, da - 30), r1 = Math.hypot(x1 - 30, y1 - cy), r2 = Math.hypot(da - 30, 620 - cy),
+          f = f1 + (f2 - f1) * alza, R = r1 + (r2 - r1) * dolce(clamp((e - 7) / 9)), giro = clamp((e - 16) / 24), gradi = ritto - 96 * dolce(clamp((e - 4) / 11)) - 538 * (0.9 * giro + 0.1 * dolce(giro)), a1 = (gradi * PI) / 180;
+        let y = cy + R * Math.sin(f) - 40 * Math.sin(PI * gira2) - 40 * gira2;
+        if (e > 4) y = Math.max(y, m * Math.abs(Math.cos(a1)) + 0.55 * m * Math.abs(Math.sin(a1)) - 6);
+        return { x: d + v * (30 + R * Math.cos(f) + (verso2 - da) * gira2), y: -y, gradi };
+      }
+      const go = clamp((e - 7) / (indietro ? 20 : 11)), su = indietro ? go * go * (1.75 - 0.75 * go) : dolce(go), torna = indietro ? 0 : Math.pow(clamp((e - 14) / 13), 1.3),
+        f = f0 + ((indietro ? 2.5 : 1.8) - f0) * su - 1.05 * torna, R = r0 + (335 - r0) * dolce(clamp((e - 7) / 9));
+      const giro = clamp((e - 15) / 25), via = -104 * dolce(clamp((e - 7) / 9)), trottola = -530 * (0.88 * giro + 0.12 * dolce(giro));
       const gradi = ritto + via + trottola, a1 = (gradi * PI) / 180, x = cx + v * R * Math.cos(f); let y = cy + R * Math.sin(f);
-      if (e > 4) y = Math.max(y, m * Math.abs(Math.cos(a1)) + 0.3 * m * Math.abs(Math.sin(a1)) - 6);
+      if (e > 4) y = Math.max(y, m * Math.abs(Math.cos(a1)) + 0.55 * m * Math.abs(Math.sin(a1)) - 6);
       return { x, y: -y, gradi };
     };
     if (ka.cavo && u <= STACCO) {
@@ -616,16 +629,29 @@
     c.restore();
   }
   // Cavo audio: contorno scuro, anima nera, filo rosa. "strada" traccia il percorso.
-  function filo(c, strada, largo) {
+  function filo(c, strada, largo, luci) {
     c.lineCap = "round";
     c.lineJoin = "round";
-    [["#17102a", 15], ["#07050c", 10], ["#ff3fa4", 4]].forEach(([tinta, w]) => {
+    (luci === undefined ? [["#17102a", 15], ["#07050c", 10], ["#ff3fa4", 4]] : [["#17102a", 14], ["#4a4a58", 9]]).forEach(([tinta, w]) => {
       c.strokeStyle = tinta;
       c.lineWidth = w * (largo || 1);
       c.beginPath();
       strada();
       c.stroke();
     });
+    if (luci === undefined) return;
+    // luce arcobaleno che scorre lungo il cavetto, come sui tasti
+    ["#ff3b3b", "#ffb02e", "#f8f546", "#3ee86a", "#39b6ff", "#c04dff"].forEach((tinta, j) => {
+      c.strokeStyle = tinta;
+      c.lineWidth = 4 * (largo || 1);
+      c.lineCap = "butt";
+      c.setLineDash([13, 65]);
+      c.lineDashOffset = -j * 13 - luci * 3;
+      c.beginPath();
+      strada();
+      c.stroke();
+    });
+    c.setLineDash([]);
   }
   function jack(c, x, y, a) {
     c.save();
@@ -645,7 +671,14 @@
   function cavo(c, s, S) {
     const O = [S.H[0], N.terra + S.H[1]], V = S.V, k = N.corpoPresa(V.g.id), W = [V.x, N.terra + V.y], u = S.u, t = S.t, dir = S.L.g.verso;
     // mezza vita davanti e dietro, nel sistema del corpo (che guarda verso V.g.verso)
-    const avanti = (k.vecchio ? 78 : Math.max(44, 48 * k.u * k.b * 0.62 + 14)) + (V.g.id === "nfc12" ? 42 : 0), dietro = k.vecchio ? 74 : 36 * k.u * k.b * 0.95, lato = V.g.verso;
+    const avanti = (k.vecchio ? 78 : Math.max(44, 48 * k.u * k.b * 0.62 + 14)) + (V.g.id === "nfc12" ? 62 : 0), dietro = k.vecchio ? 74 : 36 * k.u * k.b * 0.95 + (V.g.id === "nfc12" ? 34 : 0), lato = V.g.verso, luci = S.cavo === 2 ? s.tick : undefined,
+      punta = (x, y, a) => {
+        if (S.cavo !== 2) return jack(c, x, y, a);
+        c.save();
+        c.translate(x, y);
+        N.topo(c, dir, a - PI / 2);
+        c.restore();
+      };
     const giri = u > 0 ? 2 * (1 - clamp((u - 17) / 9)) : 2 * clamp((t - 3) / 5);
     c.save();
     if (giri > 0.02) {
@@ -659,9 +692,9 @@
         filo(c, () => {
           c.moveTo(x1, y - 5);
           c.quadraticCurveTo(x1 + (xf - x1) * 0.5, y + 22 * q, xf, y - 3);
-        }, 0.95);
+        }, 0.95, luci);
       }
-      if (giri > 1.6 && u < 18) jack(c, avanti * 0.25 * lato, 24, PI / 2 + 0.25 * Math.sin(s.tick * 0.2));
+      if (giri > 1.6 && u < 18) punta(avanti * 0.25 * lato, 24, PI / 2 + 0.25 * Math.sin(s.tick * 0.2));
       c.restore();
     }
     const via = Math.atan2(O[1] - W[1], O[0] - W[0]);
@@ -671,7 +704,8 @@
       const q = dolce(clamp(t / 5));
       F = [O[0] + (F[0] - O[0]) * q, O[1] + (F[1] - O[1]) * q - 90 * Math.sin(PI * q)];
       const rx = 26 + 46 * Math.sin(PI * clamp(q)), cx = F[0] + dir * rx;
-      filo(c, () => c.ellipse(cx, F[1], rx, rx * 0.42, 0.25 * dir, 0, PI * 2), 0.9);
+      filo(c, () => c.ellipse(cx, F[1], rx, rx * 0.42, 0.25 * dir, 0, PI * 2), 0.9, luci);
+      if (S.cavo === 2) punta(cx + dir * rx, F[1], 0.5 * dir + PI / 2);
       molle = 40 * (1 - q);
     } else if (u > 26) {
       // srotolato: il capo libero torna alla console come una frusta
@@ -689,8 +723,9 @@
     filo(c, () => {
       c.moveTo(O[0], O[1]);
       c.bezierCurveTo(C1[0], C1[1], C2[0], C2[1], F[0], F[1]);
-    });
-    if (libero) jack(c, F[0], F[1], Math.atan2(F[1] - C2[1], F[0] - C2[0]));
+    }, 1, luci);
+    if (libero) punta(F[0], F[1], Math.atan2(F[1] - C2[1], F[0] - C2[0]));
+    if (S.cavo === 2) return c.restore();
     // presa sulla console
     c.fillStyle = "#17102a";
     c.beginPath();
@@ -813,8 +848,11 @@
       // chi lancia, poi la vittima, poi quello che la tiene: braccio e treppiede, o il cavo
       if (n !== atto.i) return;
       N.sopraPresa = null;
+      // in cima al giro del cavo l'altro passa dietro la testa di chi lo fa roteare, che cosi' resta scoperta
+      const dietro = atto.cavo && atto.u >= (atto.indietro ? 20 : 14) && (atto.indietro || atto.u <= 23);
+      if (dietro) inchioda(c, s, atto.V, 1 - n);
       lanciatore(c, s, atto, n);
-      inchioda(c, s, atto.V, 1 - n);
+      if (!dietro) inchioda(c, s, atto.V, 1 - n);
       if (N.sopraPresa) N.sopraPresa();
       N.sopraPresa = null;
       if (atto.cavo) cavo(c, s, atto);

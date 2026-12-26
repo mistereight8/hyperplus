@@ -24,10 +24,13 @@ Regole ferme: non leggere ne' toccare `Sources/AdminKey.swift`; niente password 
 - pari dopo tre round: SPAREGGIO; ultimi 10 secondi col conto gigante; colpo di grazia
 - `s.partita` identifica l'incontro (`s.seme` avanza a ogni scelta della CPU: non usarlo per riconoscerlo)
 
-## In corso
-- Prese nuove (motore `proietta`, cast `N.puntiPresa`/`braccioPresa`, regia `scenaPresa`/`caduto`): Giulio vuole vederle e il revisore deve votarle prima che entrino. Le vecchie sono nel commit 3dc0f75.
-- Idee scelte da Giulio o proposte: nonna che tira salame o ciabatta, rabbia, un colpo e basta, scontro a scommessa, fantasma del collega.
-- Frasi scritte da Claude e mai riviste da Giulio: cronista, battute nuove, scritte di sfonda e sfascia.
+## Stato (26 dicembre 2026)
+- Prese nuove finite per tutti e 48. Chi ha un oggetto in mano lo usa: Sergio solleva col formaggio a corpo intero, Ambra fa leva col treppiede, DJ e Cesare legano col cavo e col mouse. Mai ritagliare braccia: Giulio vede subito quando si spezzano.
+- Per liberarsi: 34 tick, un tocco di PRESA o tre colpi (motore `TREGUA`, `STRAPPI`).
+- La nonna tira salame o savata (`nonna.js`, motore `chiamaNonna`): Giulio non l'aveva chiesta, se non gli piace si toglie.
+- Idee ferme finche' Giulio non le sceglie: rabbia, un colpo e basta, scontro a scommessa, fantasma del collega, compare.
+- Frasi scritte da Claude e mai riviste da Giulio: cronista, battute nuove, scritte di sfonda, sfascia e nonna.
+- Mai provato: Mac dell'ufficio (Intel, Mojave), Safari vero, controller, partita vera fra due Mac.
 
 ## Prove
 Sono in `tools/nfc/prove` (Playwright, percorsi della macchina di sviluppo in testa ai file). `python3 tools/nfc/controlla.py Resources/nfc` controlla che non manchi niente.
