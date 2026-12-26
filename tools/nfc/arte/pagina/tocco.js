@@ -123,6 +123,7 @@
 
   // scelta: si tocca direttamente la nutria (secondo tocco = conferma) o il livello
   $("c").addEventListener("click", function (e) {
+    if (!tocca) return;                                 // col mouse ci pensa il gioco (hyper-host.html)
     var i = info(), s = i && i.stato && i.stato.c;
     if (i && i.torneo) { tasto(true, "Enter"); return setTimeout(function () { tasto(false, "Enter"); }, 60); }
     if (!i || !i.intro) return;

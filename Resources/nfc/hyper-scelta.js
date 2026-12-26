@@ -100,6 +100,8 @@
     function comanda(i, q, tasti) {
       var nuovi = tasti & ~S.prec[q], d = direzione(nuovi);
       if (S.ok[i]) { if ((nuovi & 128) && annullabile()) S.ok[i] = 0; return; }
+      var salto = tasti >> 8;                                   // clic del mouse: numero della casella + 1, negli otto bit alti
+      if (salto && salto <= quanti && salto !== S.prec[q] >> 8) { S.c[i] = salto - 1; S.rip[i] = 0; }
       if (d) { sposta(i, d); S.rip[i] = 0; }
       else if (tasti & 15) { if (++S.rip[i] >= 18) { sposta(i, direzione(tasti)); S.rip[i] = 12; } }
       else S.rip[i] = 0;
@@ -129,7 +131,8 @@
             for (var i = 0; i < 2; i++) if (!S.ok[i]) { if (!ammessi[i][S.c[i]]) S.c[i] = acaso(i); S.ok[i] = 1; }
         }
       } else if (S.fase === 3) {
-        var n = a & ~S.prec[0];
+        var n = a & ~S.prec[0], cliccato = (a >> 8) - 200;      // 201, 202, 203: livello cliccato
+        if (cliccato > 0 && cliccato < 4) { S.liv = cliccato; n = 0; }
         S.prec = [a, b];
         if (n & 5) S.liv = Math.max(1, S.liv - 1);
         else if (n & 10) S.liv = Math.min(3, S.liv + 1);
@@ -920,12 +923,12 @@
         if (f === 0) {
           var altro = o.cpu && S.ok[0] && !o.fisso2;
           if (V.altro !== altro) { V.altro = altro; V.titoloDa = T; }
-          testata(c, altro ? "SCEGLI L’AVVERSARIO" : "SCEGLI LA TUA NUTRIA", tocco ? "Tocca una nutria, toccala di nuovo per confermare" : "FRECCE muovi   •   J o INVIO conferma   •   L a caso   •   SPAZIO indietro");
+          testata(c, altro ? "SCEGLI L’AVVERSARIO" : "SCEGLI LA TUA NUTRIA", tocco ? "Tocca una nutria, toccala di nuovo per confermare" : "CLICCA una nutria, di nuovo per confermare   •   oppure FRECCE e INVIO   •   L a caso   •   SPAZIO indietro");
           if (o.tempo) orologio(c);
           griglia(c, 0);
         } else {
           if (V.daFase === 0 && t < 10) griglia(c, (t + 1) / 10);
-          testata(c, "LIVELLO DELLA CPU", tocco ? "Tocca il livello, toccalo di nuovo per confermare" : "FRECCE cambia   •   J o INVIO conferma   •   SPAZIO indietro");
+          testata(c, "LIVELLO DELLA CPU", tocco ? "Tocca il livello, toccalo di nuovo per confermare" : "CLICCA il livello, di nuovo per confermare   •   oppure FRECCE e INVIO   •   SPAZIO indietro");
           livelli(c);
         }
         sopra(c, 0); sopra(c, 1);

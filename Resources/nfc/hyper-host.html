@@ -155,7 +155,40 @@
     avvio = start;
     return b;
   }
-  var leggi = function () { var b = tenuti() | toccati | controller(); toccati = 0; return b; };         // le prove automatiche la sostituiscono
+  var leggi = function () { var b = tenuti() | toccati | controller() | salto << 8; toccati = salto = 0; return b; };         // le prove automatiche la sostituiscono
+
+  // mouse: un clic porta il cursore sulla nutria (o sul livello), un altro conferma, il tasto destro torna indietro.
+  // Il clic viaggia come un comando qualsiasi: anche in rete i due Mac restano identici.
+  var salto = 0, puntato = -1, puntatoT = 0;
+  function sotto(e) {                                  // punto nello spazio 1920 x 1080 del gioco
+    var r = cv.getBoundingClientRect(), z = Math.min(r.width / 1920, r.height / 1080);
+    return [(e.clientX - r.left - (r.width - 1920 * z) / 2) / z, (e.clientY - r.top - (r.height - 1080 * z) / 2) / z];
+  }
+  function casella(p) {                                // comando della casella sotto al punto: 1-48 nutrie, 201-203 livelli, 0 niente
+    if (!gioco || !introFinita || finita || inPausa || inMenu || incontro() || !window.HyperScelta) return 0;
+    var s = gioco.stato().c; if (!s) return 0;
+    if (s.fase === 3) { var l = window.HyperScelta.livello(p[0], p[1]); return l ? 200 + l : 0; }
+    var n = s.fase === 0 ? window.HyperScelta.cella(p[0], p[1]) : -1;
+    return n >= 0 && n < window.NFC.personaggi.length && !s.ok[tocca(s)] ? n + 1 : 0;
+  }
+  function tocca(s) { return M.online ? M.me - 1 : s.ok[0] ? 1 : 0; }      // di chi e' il cursore che si sta muovendo
+  function clic(e) {
+    if (inMenu || inPausa || siglaInCorso || !introFinita) return;
+    if (replay && replay.attivo()) return replay.salta();
+    if (torneo && torneo.pagina()) { battuta = true; return; }
+    if (scuola) { var q = sotto(e); return void window.NFCHost.tocca(q[0], q[1]); }
+    if (siRigioca()) return torneo ? prosegui() : ancora();
+    var v = casella(sotto(e)); if (!v) return;
+    var s = gioco.stato().c, qui = s.fase === 3 ? 200 + s.liv : s.c[tocca(s)] + 1, ora = Date.now();
+    if (qui === v || (puntato === v && ora - puntatoT < 600)) { toccati |= 16; puntato = -1; }
+    else { salto = puntato = v; puntatoT = ora; }
+    musica();
+  }
+  if (!M.tocco) {                                      // sul telefono ci pensa la pagina
+    cv.addEventListener("click", clic);
+    cv.addEventListener("mousemove", function (e) { cv.style.cursor = casella(sotto(e)) || (torneo && torneo.pagina()) ? "pointer" : ""; });
+    addEventListener("contextmenu", function (e) { e.preventDefault(); if (gioco && introFinita && !finita && !inPausa && !inMenu && !incontro() && !(torneo && torneo.pagina())) toccati |= 128; });
+  }
 
   // Esc salta apertura e sigla; a incontro in corso va premuto due volte, perché chi si ritira perde il gettone
   function esc() {
@@ -239,6 +272,7 @@
       chi: function () { return chi; },
       apri: apri,
       passo: function (a, b) {
+        if (lotta) { a &= 255; b &= 255; }             // gli otto bit alti sono i clic nella scelta
         if (lotta && scuola) {
           if (scuola.finito) return;
           lotta.passo(a, suoi);
@@ -431,7 +465,7 @@
   function avanza() {
     if (inPausa || (torneo && torneo.pagina())) return false;
     if (!gioco || finita || !pronto || !suoPronto || !introFinita) return false;
-    if (mie[f + RIT] === undefined) { mie[f + RIT] = leggi() & 255; mandaComandi(); }
+    if (mie[f + RIT] === undefined) { mie[f + RIT] = leggi() & 65535; mandaComandi(); }
     var c = comandiPer(f);
     if (!c) { fermo++; if (fermo % 6 === 0) mandaComandi(); return false; }
     fermo = 0;
@@ -463,11 +497,11 @@
     finitaAlle = Date.now();
     vittoria();
     if (torneo) {
-      setTimeout(function () { if (finita && !torneo.pagina() && !M.tocco) avviso("<b>Invio</b> per continuare.", 600000); }, 1500);
+      setTimeout(function () { if (finita && !torneo.pagina() && !M.tocco) avviso("<b>Invio</b> o un clic per continuare.", 600000); }, 1500);
       var q0 = f; setTimeout(function () { if (f === q0) prosegui(); }, 9000);
       return;
     }
-    if (!M.online) { setTimeout(function () { if (finita) avviso("<b>Invio</b> per giocare ancora, <b>Esc</b> per " + (menu ? "il menu." : "chiudere."), 600000); }, 1500); return; }
+    if (!M.online) { setTimeout(function () { if (finita) avviso("<b>Invio</b> o un clic per giocare ancora, <b>Esc</b> per " + (menu ? "il menu." : "chiudere."), 600000); }, 1500); return; }
     setTimeout(function () { avviso("<b>Esc</b> per chiudere.", 600000); }, 2500);
   }
   function dopoScuola() { M.scuola = false; M.p2.nome = "CPU"; M.scelta = M.dopo || M.scelta; scuola = null; invia({ t: "scuola", fatta: true }); ancora(); }      // diploma in mano, si va a combattere

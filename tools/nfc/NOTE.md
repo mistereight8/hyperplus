@@ -53,3 +53,7 @@ Etichetta 3.0.<compilazione>: gli aggiornamenti confrontano solo il numero di co
 - Scelta dei personaggi: il bordo luminoso si rifa' sempre insieme alla figura (prima una volta su tre: restava indietro e braccia e gambe lampeggiavano); la figura rientra dietro alla griglia sfumando; nelle fessure fra le caselle non spunta niente.
 - `cast.js`, `separa`: al gomito il corpo tiene tre pixel in piu' sotto all'avambraccio (`lembo`), solo a braccio raccolto: niente fessure che lasciano passare il colore di dietro. `BRICIOLE`: schegge che restavano sospese col braccio teso.
 - Prove: `prove/occhi.mjs` (aperto, a meta', chiuso, tutti e 48), `prove/scelta-fotogrammi.mjs` (fotogrammi consecutivi della scelta), `prove/schegge.mjs`.
+
+## Mouse (26 dicembre 2026)
+
+- Scelta: un clic porta il cursore sulla nutria o sul livello, un altro (o doppio clic) conferma, tasto destro = indietro. Il clic viaggia negli otto bit alti del comando (`salto << 8`: 1-48 caselle, 201-203 livelli), quindi in rete i due Mac restano identici; nell'incontro quei bit si buttano. Un clic vale anche per tabellone, replay, cartello della scuola e «ancora». Prova: `prove/mouse.mjs`.
