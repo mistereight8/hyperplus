@@ -1438,8 +1438,9 @@
     sigla: [{ f: "Treviso.mp3", v: 1, una: true }],
     menu: [{ f: "AlBanco.mp3", v: 1, a: 47.6, da: 0.55, secco: true }, { f: "Passegiada.mp3", v: 0.72, da: 4.6154, a: 96.9231 }, { f: "Galeria.mp3", v: 0.66, da: 3.75, a: 78.75 }, { f: "Caigo.mp3", v: 0.72, da: 5, a: 85 }, { f: "Spriseto.mp3", v: 0.68, da: 4.0678, a: 85.4237 }],
     lotta: [{ f: "Barufa.mp3", v: 0.66, da: 6.3158, a: 107.3684 }, { f: "FurlanaDeFero.mp3", v: 0.66, da: 6.6667, a: 100 }, { f: "RissaSulSile.mp3", v: 0.92, a: 95.98, da: 0, secco: true }, { f: "PolkaDeFero.mp3", v: 0.66, da: 6, a: 90 }, { f: "TangoDeLeBote.mp3", v: 0.66, da: 7.6190, a: 83.8095 },
-      { f: "SurfDeJeso.mp3", v: 0.66, da: 5.7143, a: 85.7143 }, { f: "NoteSulSile.mp3", v: 0.66, da: 7.2727, a: 94.5455 }, { f: "DiscoNeon.mp3", v: 0.66, da: 7.6190, a: 83.8095 }, { f: "Lanterne.mp3", v: 0.66, da: 6.9565, a: 90.4348 }, { f: "Temporae.mp3", v: 0.7, da: 6.9565, a: 104.3478 }],
-    vittoria: [{ f: "FestaDeSagra.mp3", v: 0.62, da: 3.6364, a: 90.9091 }, { f: "ValzerDeLaVitoria.mp3", v: 0.62, da: 3.8710, a: 65.8065 }, { f: "MarciaDeiCampioni.mp3", v: 0.62, da: 3.8095, a: 80 }]
+      { f: "SurfDeJeso.mp3", v: 0.66, da: 5.7143, a: 85.7143 }, { f: "NoteSulSile.mp3", v: 0.66, da: 7.2727, a: 94.5455 }, { f: "DiscoNeon.mp3", v: 0.66, da: 7.6190, a: 83.8095 }, { f: "Lanterne.mp3", v: 0.66, da: 6.9565, a: 90.4348 }, { f: "Temporae.mp3", v: 0.7, da: 6.9565, a: 104.3478 }, { f: "Maree.mp3", v: 0.7, da: 5.4545, a: 92.7273 }, { f: "Tramontana.mp3", v: 0.7, da: 6.3158, a: 94.7368 }],
+    vittoria: [{ f: "FestaDeSagra.mp3", v: 0.62, da: 3.6364, a: 90.9091 }, { f: "ValzerDeLaVitoria.mp3", v: 0.62, da: 3.8710, a: 65.8065 }, { f: "MarciaDeiCampioni.mp3", v: 0.62, da: 3.8095, a: 80 },
+      { f: "Stadio.mp3", v: 0.62, da: 3.3333, a: 56.6667 }, { f: "Balera.mp3", v: 0.62, da: 3.9344, a: 66.8852 }, { f: "InLevare.mp3", v: 0.62, da: 6, a: 66 }, { f: "Galopo.mp3", v: 0.62, da: 3.0769, a: 52.3077 }, { f: "Cabinato.mp3", v: 0.58, da: 3.2, a: 54.4 }, { f: "Arcobaen.mp3", v: 0.66, da: 3.8095, a: 64.7619 }]
   };
   // Ogni arena ha la sua musica. Sfondando il muro si passa a quella dell'arena accanto (se e' la stessa, al brano che le fa da riserva).
   const LOTTA = {
@@ -1457,8 +1458,9 @@
   Object.keys(LOTTA).forEach((n) => LOTTA[n][1].split(" ").forEach((a) => { PERARENA[a] = n; }));
   const diLotta = (n) => BRANI.lotta.filter((b) => b.f === n + ".mp3")[0];
   function brano(nome, l, seme) {
-    if (nome === "menu") { if (mu.insieme) mu.menu = Math.abs(Math.floor(+seme || 0)); return delMenu(); }
-    if (nome === "lotta" && mu.band) return diLotta("Temporae");
+    if (nome === "menu") { if (mu.insieme) mu.turno.menu = Math.abs(Math.floor(+seme || 0)) % l.length; return delMenu(); }
+    if (nome === "vittoria") return festa(seme);
+    if (nome === "lotta" && mu.band) return (mu.dellaBand = mu.dellaBand || delleBand(seme));
     const n = nome === "lotta" && PERARENA[mu.scena];
     return n ? diLotta(mu.cambiata === n ? LOTTA[n][0] : n) : mu.insieme ? l[Math.abs(Math.floor(+seme || 0)) % l.length] : scegli(nome, l, seme);
   }
@@ -1484,15 +1486,27 @@
     if (e > L / 2) e -= L; else if (e < -L / 2) e += L;
     return { e, q };
   }
-  // nella scelta i brani si danno il cambio: uno nuovo ogni volta che ci si torna, e un altro quando quello in corso e' finito
-  function delMenu() {
-    const l = BRANI.menu, k = "nfc-brano-menu";
-    if (mu.menu === undefined) { mu.menu = Math.floor(Math.random() * l.length); try { const v = W.localStorage.getItem(k); if (v !== null) mu.menu = +v || 0; } catch (e) { /* senza memoria */ } }
-    mu.menu = (mu.menu + 1) % l.length;
-    try { W.localStorage.setItem(k, mu.menu); } catch (e) { /* senza memoria */ }
-    return l[mu.menu];
+  // nella scelta i brani si danno il cambio: uno nuovo ogni volta che ci si torna, e un altro quando quello in corso e' finito. Lo stesso a ogni vittoria.
+  function aTurno(nome, l) {
+    const k = "nfc-brano-" + nome;
+    if (mu.turno[nome] === undefined) { mu.turno[nome] = Math.floor(Math.random() * l.length); try { const v = W.localStorage.getItem(k); if (v !== null) mu.turno[nome] = +v || 0; } catch (e) { /* senza memoria */ } }
+    const i = mu.turno[nome] = (mu.turno[nome] + 1) % l.length;
+    try { W.localStorage.setItem(k, i); } catch (e) { /* senza memoria */ }
+    return l[i];
   }
-  // la band di Giulio ha il suo pezzo, in qualunque arena combatta uno di loro
+  const delMenu = () => aTurno("menu", BRANI.menu);
+  // chi vince: la band ha la sua festa, gli altri si dividono le rimanenti
+  function festa(seme) {
+    const suo = BRANI.vittoria.filter((b) => b.f === "Arcobaen.mp3")[0];
+    if (mu.vinceBand && suo) return suo;
+    const l = BRANI.vittoria.filter((b) => b !== suo);
+    return mu.insieme ? l[Math.abs(Math.floor(+seme || 0)) % l.length] : aTurno("vittoria", l);
+  }
+  // la band di Giulio ha i suoi tre pezzi, uno per incontro a turno, in qualunque arena combatta uno di loro
+  function delleBand(seme) {
+    const l = ["Temporae", "Maree", "Tramontana"].map(diLotta);
+    return mu.insieme ? l[Math.abs(Math.floor(+seme || 0)) % l.length] : aTurno("band", l);
+  }
   const BAND = ["nfc46", "nfc59", "nfc60", "nfc61", "nfc62", "nfc63"];
   // arena in corso: se cambia a meta' incontro la musica la segue
   function arena(a, chi) {
@@ -1520,7 +1534,7 @@
     try { W.localStorage.setItem(k, i); } catch (e) { /* senza memoria */ }
     return l[i];
   }
-  const mu = { nome: null, seme: 0, brano: null, el: [], su: null, giu: [], t: 0, bloccato: null, web: false, duck: 0, duckFino: 0, tens: 0, tensV: 0, nastro: null, sblocco: false, cambi: 0, scarto: 0, insieme: false, off: 0, base: 0, diverso: 0 };
+  const mu = { nome: null, seme: 0, brano: null, el: [], su: null, giu: [], t: 0, bloccato: null, web: false, duck: 0, duckFino: 0, tens: 0, tensV: 0, nastro: null, sblocco: false, cambi: 0, scarto: 0, insieme: false, off: 0, base: 0, diverso: 0, turno: {}, vinceBand: false };
   const MUTO_WAV = "data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQgAAAAAAAAAAAAAAA==";
   function elemento() {
     const a = new W.Audio(), q = { a, n: null, v: 0, libero: true };
@@ -1568,7 +1582,7 @@
       if (nome && !BRANI[nome]) return;
       if (mu.ferma && nome === "lotta" && !forza) return;                                // fermata dal K.O.: riparte col round nuovo
       mu.ferma = false;
-      if (nome !== "lotta") mu.cambiata = "";
+      if (nome !== "lotta") { mu.cambiata = ""; mu.dellaBand = null; }
       if (nome === mu.nome && (seme === undefined || seme === mu.seme) && (mu.su || !nome)) { if (mu.su && mu.su.q.a.paused && !mu.nastro && !(mu.su.b.una && mu.su.q.a.ended)) suonaEl(mu.su.q.a); return; }
       if (nome && nome === mu.nome && mu.su && !mu.nastro) { if (seme !== undefined) mu.seme = seme; return; }     // suona gia': non si cambia brano a meta'
       mu.nome = nome || null;
@@ -1718,7 +1732,7 @@
       if (s.fase === "esito" && s.attesa <= 78 && rr && rr.vincitore && P.vinto !== s.round.length) {
         P.vinto = s.round.length;
         suona("vinto");
-        if (s.punti[rr.vincitore - 1] >= 2 || s.round.length >= 3 || s.modo === "bonus-plotter") { musica("vittoria", mu.insieme ? s.partita : undefined); abbassa(0.45, 900); }
+        if (s.punti[rr.vincitore - 1] >= 2 || s.round.length >= 3 || s.modo === "bonus-plotter") { mu.vinceBand = BAND.indexOf(G2[rr.vincitore - 1].id) >= 0; musica("vittoria", mu.insieme ? s.partita : undefined); abbassa(0.45, 900); }
         else abbassa(0.8, 1500);
       }
       if (s.fase === "lotta") {
