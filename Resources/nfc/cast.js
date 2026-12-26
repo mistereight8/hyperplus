@@ -938,6 +938,92 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
   // Fin dove arriva l'orlo (0-256) di chi ha la gonna lunga: camminando si tende fra le due gambe, non si apre.
   const orli = { nfc21: 229, nfc22: 241, nfc23: 221, nfc24: 250, nfc29: 241 };
   const panni = new WeakMap();
+  // Liming calcia da dietro al vestito: nel disegno la coscia e' coperta e a stirarla si gonfia, quindi la gamba si disegna intera
+  // (coscia, ginocchio e polpaccio in un profilo solo) e del disegno restano la scarpa e la caviglia coi fiori d'oro.
+  // ANCA e CAVIGLIA in pixel della posa (256 x 320); coscia e stinco in unita' della figura (altezza 256), in proporzioni vere.
+  const sete = new WeakMap(), ANCA = [128, 209], CAVIGLIA = [195.5, 276], COSCIA = 38, STINCO = 41, GX = 144 / 256, GY = 256 / 320;
+  function seta(im) {
+    let q = sete.get(im);
+    if (q) return q;
+    const fermo = lastra(im), piede = lastra(im), a = fermo.getContext("2d"), b = piede.getContext("2d");
+    a.drawImage(im, 0, 0, LW(im), LH(im));
+    a.globalCompositeOperation = "destination-out";
+    a.fill(new Path2D("M146.6 193 Q153.5 212 154.4 241 L153.4 296 156 320 256 320 256 190 Z"));
+    b.beginPath();
+    b.moveTo(170, 268);
+    b.lineTo(208, 251);
+    b.lineTo(256, 251);
+    b.lineTo(256, 320);
+    b.lineTo(170, 320);
+    b.closePath();
+    b.clip();
+    b.drawImage(im, 0, 0, LW(im), LH(im));
+    b.globalCompositeOperation = "destination-out";       // la caviglia del disegno sfuma nella gamba, senza riga
+    const g = b.createLinearGradient(188, 258, 192, 267);
+    g.addColorStop(0, "#000");
+    g.addColorStop(1, "#0000");
+    b.fillStyle = g;
+    b.fillRect(150, 240, 106, 40);
+    q = { fermo, piede };
+    sete.set(im, q);
+    return q;
+  }
+  // profilo: quanto la gamba sta davanti (sopra) e dietro (sotto) all'asse, dall'anca alla caviglia
+  const DAVANTI = [[0, 5], [0.24, 15], [0.42, 11], [0.5, 10], [0.6, 8.2], [0.8, 7.2], [1, 6.6]], SOTTO = [[0, 19], [0.25, 16], [0.42, 10.2], [0.5, 8.6], [0.6, 10], [0.7, 10.6], [0.84, 8], [1, 6.6]];
+  function profilo(v, u) {
+    let j = 1;
+    while (j < v.length - 1 && v[j][0] < u) j++;
+    const a = v[j - 1], b = v[j], q = Math.max(0, Math.min(1, (u - a[0]) / (b[0] - a[0])));
+    return a[1] + (b[1] - a[1]) * q * q * (3 - 2 * q);
+  }
+  // da (0,0) alla caviglia (cx, cy), ginocchio in avanti; torna l'angolo dello stinco
+  function gambaDiSeta(c, cx, cy) {
+    const D = Math.max(1, Math.sqrt(cx * cx + cy * cy)), l = Math.max(1, D / ((COSCIA + STINCO) * 0.997)), L1 = COSCIA * l, L2 = STINCO * l,
+      base = Math.atan2(cy, cx), a = base - Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + D * D - L2 * L2) / (2 * L1 * D)))),
+      kx = L1 * Math.cos(a), ky = L1 * Math.sin(a), b = Math.atan2(cy - ky, cx - kx), su = [], giu = [], n = 30;
+    for (let j = 0; j <= n; j++) {
+      const u = (0.95 * j) / n, m = 0.13;                          // asse: due tratti dritti raccordati da una curva al ginocchio
+      let x, y, r;
+      if (u < 0.5 - m) { x = (kx * u) / 0.5; y = (ky * u) / 0.5; r = a; }
+      else if (u > 0.5 + m) { const v = (u - 0.5) / 0.5; x = kx + (cx - kx) * v; y = ky + (cy - ky) * v; r = b; }
+      else {
+        const v = (u - 0.5 + m) / (2 * m), z = m / 0.5, x0 = kx * (1 - z), y0 = ky * (1 - z), x1 = kx + (cx - kx) * z, y1 = ky + (cy - ky) * z;
+        x = x0 * (1 - v) * (1 - v) + 2 * kx * v * (1 - v) + x1 * v * v;
+        y = y0 * (1 - v) * (1 - v) + 2 * ky * v * (1 - v) + y1 * v * v;
+        r = a + (b - a) * v;
+      }
+      const w = profilo(DAVANTI, u), z = profilo(SOTTO, u), nx = Math.sin(r), ny = -Math.cos(r);
+      su.push([x + nx * w, y + ny * w]);
+      giu.push([x - nx * z, y - ny * z]);
+    }
+    const fascia = (p, q) => {                            // p, q: da 0 (bordo di sopra) a 1 (bordo di sotto)
+      c.beginPath();
+      for (let j = 0; j <= n; j++) c.lineTo(su[j][0] + (giu[j][0] - su[j][0]) * p, su[j][1] + (giu[j][1] - su[j][1]) * p);
+      for (let j = n; j >= 0; j--) c.lineTo(su[j][0] + (giu[j][0] - su[j][0]) * q, su[j][1] + (giu[j][1] - su[j][1]) * q);
+      c.closePath();
+    };
+    c.lineJoin = "round";
+    c.strokeStyle = "#7d5230";
+    c.lineWidth = 2.2;
+    [su, giu].forEach((l) => {
+      c.beginPath();
+      l.forEach((p) => c.lineTo(p[0], p[1]));
+      c.stroke();
+    });
+    fascia(0, 1);
+    c.fillStyle = "#110e19";
+    c.fill();
+    // la seta prende luce poco sotto al bordo di sopra e si spegne verso il basso, come nell'altra gamba
+    c.fillStyle = "#4a4259";
+    for (let j = 1; j <= 9; j++) {
+      const v = j / 10;
+      c.globalAlpha = 0.135;
+      fascia(0.02 + 0.3 * v, 0.86 - 0.46 * v);
+      c.fill();
+    }
+    c.globalAlpha = 1;
+    return b;
+  }
   function panno(im, v) {
     let q = panni.get(im);
     if (q) return q;
@@ -1574,7 +1660,8 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       const u = (y - hip) / Math.max(1, forca[0] - hip);
       return t0 + Math.round(alza * (forca[1] + (103 - forca[1]) * Math.sqrt(Math.max(0, 1 - u * u)) - t0));
     };
-    let anca = null, sottana = null;
+    let anca = null, sottana = null, punta = null;
+    const diSeta = kick && g.id === "nfc47" ? seta(im) : null;
     const gambaSotto = (punto) => {
       const { piede } = panno(im, gonna), low = g.pose === 1;
       const theta = 0.3 * alza + distendi * (low ? 0.42 : 0.6);
@@ -1658,6 +1745,24 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
         anca = punto(hip);
         // la gamba passa dietro al panno e al resto del corpo
         if (gonna) gambaSotto(punto);
+        if (diSeta) {
+          const low = g.pose === 1, fly = g.pose === 2, r = anca[2], x0 = ANCA[0] * GX - 72, y0 = ANCA[1] * GY - hip, cx0 = CAVIGLIA[0] * GX, cy0 = CAVIGLIA[1] * GY,
+            tibia = Math.atan2((CAVIGLIA[1] - 228) * GY, (CAVIGLIA[0] - 176) * GX * B);
+          const ax = anca[0] + x0 * Math.cos(r) - (y0 * Math.sin(r)) / BR, ay = anca[1] + x0 * Math.sin(r) * BR + y0 * Math.cos(r);
+          const tx = (cx0 - ax) * B, ty = g.y ? cy0 - ANCA[1] * GY : cy0 - ay;          // a terra, o appesa all'anca
+          const e = low ? [90, 14] : fly ? [91, 4] : [90, -13], x1 = tx + (50 - tx) * alza, y1 = ty + (24 - ty) * alza,
+            cx = x1 + (e[0] - x1) * distendi, cy = y1 + (e[1] - y1) * distendi;
+          c.save();
+          c.translate(ax, ay);
+          c.scale(1 / B, 1);
+          const b = gambaDiSeta(c, cx, cy);
+          c.translate(cx, cy);
+          c.rotate((b - tibia) * 0.94);
+          c.scale(B, 1);
+          ritaglio(c, diSeta.piede, -cx0, -cy0, 144, 256);
+          c.restore();
+          punta = [ax, ay, cx, cy];
+        }
       }
       for (let y = alto; y < 256;) {
         const h = y >= fondo ? (y < orlo ? orlo : 256) - y : Math.min(6, fondo - y, y < hip ? hip - y : 6),
@@ -1680,7 +1785,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
         c.transform(Math.cos(r), Math.sin(r) * BR, (bx - ax) / h, (by - ay) / h, ax, ay);
         const over = Math.min(256 - y, h + Math.ceil(1.3 + Math.abs(r) * 6 + (intero ? (75 * Math.abs(r - r2)) / Math.max(0.2, (by - ay) / h) : 0))); // a passi interi: pochi ritagli diversi
         ritaglio(
-          c, gonna ? panno(im, gonna).fermo : im,
+          c, gonna ? panno(im, gonna).fermo : diSeta ? diSeta.fermo : im,
           (x * LW(im)) / 144,
           (y * LH(im)) / 256,
           (w * LW(im)) / 144,
@@ -2058,6 +2163,14 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
         c.translate(px, py);
         c.scale(1 / B, 1);
         N.regia.falce(c, Math.sqrt(qx * qx + qy * qy) + 12, Math.atan2(qy, qx), 1.15 * distendi, distendi * clamp((finestra[1] + 2 - t) / 4), d.col);
+        c.restore();
+      }
+    } else if (diSeta) {
+      if (N.regia && !g.senzaScia && distendi > 0.05) {
+        c.save();
+        c.translate(punta[0], punta[1]);
+        c.scale(1 / B, 1);
+        N.regia.falce(c, Math.sqrt(punta[2] * punta[2] + punta[3] * punta[3]) + 12, Math.atan2(punta[3], punta[2]), 1.15 * distendi, distendi * clamp((finestra[1] + 2 - t) / 4), d.col);
         c.restore();
       }
     } else if (kick) {
