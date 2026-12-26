@@ -39,6 +39,7 @@ final class Pagina: NSObject, WKScriptMessageHandler {
         ricevi(o)
     }
     func js(_ s: String, _ f: @escaping (Any?) -> Void = { _ in }) { web.evaluateJavaScript(s) { r, _ in f(r) } }
+    func chiudi() { web.loadHTMLString("", baseURL: nil); win.close() }      // come fa l'app: la pagina si svuota e libera la memoria
     func foto(_ n: String) {
         let c = WKSnapshotConfiguration(); c.snapshotWidth = 480
         web.takeSnapshot(with: c) { img, e in
@@ -111,7 +112,7 @@ func partita(_ poi: @escaping () -> Void) {
         if fine.count == 2 || Date().timeIntervalSince(nato) > 420 {
             if chiuso { return }; chiuso = true; t.invalidate()
             pagine[0].js("window.__q") { q in di(String(format: "fotogrammi al secondo nell'incontro: %.0f", Double((q as? Int ?? 0) - q0[0]) / max(1, Date().timeIntervalSince(t0)))) }
-            fra(1.5) { links.forEach { $0.close() }; pagine.forEach { $0.win.close() }; poi() }
+            fra(1.5) { links.forEach { $0.close() }; pagine.forEach { $0.chiudi() }; poi() }
             return
         }
         pagine[0].js("(function(){var i=window.NFCHost&&NFCHost.info(),v=document.getElementById('sigla');return i?{f:i.f,intro:i.intro,sigla:i.sigla,inc:i.incontro,fase:i.stato&&i.stato.c?i.stato.c.fase:-1,video:v.currentTime,vw:v.videoWidth,ria:i.riallineamenti,tela:i.tela.join('x'),q:window.__q}:null})()") { r in
@@ -158,8 +159,14 @@ func misura(_ poi: @escaping () -> Void) {
     let m: [String: Any] = ["seme": 1, "me": 1, "online": false, "sigla": false, "modo": "partita", "muto": true, "p1": ["personaggio": "nfc46", "nome": "A"], "p2": ["personaggio": "nfc16", "nome": "B"]]
     let p = Pagina("profilo", "hyper-host.html", NSRect(x: 20, y: 200, width: 640, height: 360), "window.NFC_MATCH=\(json(m));window.NFC_SCRIPTS=\(json(script));")
     pagine.append(p)
-    fra(9) { p.js("(function(){var N=window.NFC;['nfc46','nfc16','01-nane'].forEach(function(id){N.prepara(N.crea({seme:3,modo:'partita',scena:'c30',p1:{personaggio:id,nome:'A'},p2:{personaggio:'nfc16',nome:'B'}}).stato())});var im=N.immagini.nfc46.posa,q=document.createElement('canvas');q.width=im.width;q.height=im.height;q.getContext('2d').drawImage(im,0,0);var v=new Image();v.onload=function(){window.__posa=v};v.src=q.toDataURL();window.__fette=[];for(var j=0;j<24;j++){(function(j){var r=document.createElement('canvas');r.width=128;r.height=13;r.getContext('2d').drawImage(q,0,j*13,128,13,0,0,128,13);var w=new Image();w.onload=function(){window.__fette[j]=w};w.src=r.toDataURL()})(j)}})()") }
-    fra(13) { p.js(profilo) { r in di("profilo: \(r ?? "non riuscito")"); p.win.close(); poi() } }
+    var via = false
+    let parti = { () -> Void in
+    if via { return }; via = true
+    fra(2) { p.js("(function(){var N=window.NFC;['nfc46','nfc16','01-nane'].forEach(function(id){N.prepara(N.crea({seme:3,modo:'partita',scena:'c30',p1:{personaggio:id,nome:'A'},p2:{personaggio:'nfc16',nome:'B'}}).stato())});var im=N.immagini.nfc46.posa,q=document.createElement('canvas');q.width=im.width;q.height=im.height;q.getContext('2d').drawImage(im,0,0);var v=new Image();v.onload=function(){window.__posa=v};v.src=q.toDataURL();window.__fette=[];for(var j=0;j<24;j++){(function(j){var r=document.createElement('canvas');r.width=128;r.height=13;r.getContext('2d').drawImage(q,0,j*13,128,13,0,0,128,13);var w=new Image();w.onload=function(){window.__fette[j]=w};w.src=r.toDataURL()})(j)}})()") }
+    fra(6) { p.js(profilo) { r in di("profilo: \(r ?? "non riuscito")"); p.chiudi(); poi() } }
+    }
+    p.ricevi = { o in if o["t"] as? String == "caricato" { parti() } }
+    fra(60) { parti() }
 }
 
 // ---- 3. le altre due pagine
@@ -175,6 +182,21 @@ let app = NSApplication.shared
 app.setActivationPolicy(.regular)
 app.activate(ignoringOtherApps: true)
 di(ProcessInfo.processInfo.operatingSystemVersionString + ", " + dir.path)
+// battito: ogni 10 secondi memoria e processore dei processi WebKit, da un filo a parte. Dice se si ferma il gioco, la prova o tutto il Mac
+var vivo = 0
+Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in vivo += 1 }
+Thread.detachNewThread {
+    while true {
+        let t = Process(), o = Pipe()
+        t.executableURL = URL(fileURLWithPath: "/bin/sh")
+        t.arguments = ["-c", "ps -axo rss=,pcpu=,comm= | awk '/WebKit|prova-nfc|WindowServer/ {n=$3; sub(/.*\\//,\"\",n); sub(/com.apple.WebKit./,\"\",n); printf \"%s %dMB %s%%; \", n, $1/1024, $2}'; sysctl -n vm.swapusage | awk '{print \"swap \" $6}'"]
+        t.standardOutput = o
+        try? t.run()
+        let d = o.fileHandleForReading.readDataToEndOfFile()
+        di("battito \(vivo): " + (String(data: d, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
+        Thread.sleep(forTimeInterval: 10)
+    }
+}
 provaCollegamento { partita { misura { resto {
     let uguali = fine.count == 2 && fine[1] == fine[2]
     di("RISULTATO: collegamento \(collegato ? "OK" : "NO"), partita \(uguali ? "OK, identica sui due lati" : "NON OK"), errori \(errori.count)")
