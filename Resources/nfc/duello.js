@@ -275,7 +275,7 @@
           c.restore();
         }
       c.restore();
-      label(275, N.luoghi[i][2].toUpperCase(), 830, d.col);
+      if (!s.replay) label(275, N.luoghi[i][2].toUpperCase(), 830, d.col);
     }
     c.restore();
   };

@@ -57,3 +57,12 @@ Etichetta 3.0.<compilazione>: gli aggiornamenti confrontano solo il numero di co
 ## Mouse (26 dicembre 2026)
 
 - Scelta: un clic porta il cursore sulla nutria o sul livello, un altro (o doppio clic) conferma, tasto destro = indietro. Il clic viaggia negli otto bit alti del comando (`salto << 8`: 1-48 caselle, 201-203 livelli), quindi in rete i due Mac restano identici; nell'incontro quei bit si buttano. Un clic vale anche per tabellone, replay, cartello della scuola e «ancora». Prova: `prove/mouse.mjs`.
+
+## Dopo la 3.0 (26 dicembre 2026, pomeriggio)
+
+- Tasti: `hyper-tasti.js` (schemi WASD e frecce, tasti a piacere, salvati in Hyper+ con `NFCGame.keys`). Tutto il gioco legge da li' i nomi dei tasti. Riservati: P M C N B Invio Esc; T apre la schermata da menu e pausa.
+- Vita: il pezzo appena perso e' chiaro (prima rosso pieno, sembrava energia rimasta), al K.O. si svuota subito; giallo oltre meta', arancio, rosso sotto 330 (la super piu' forte toglie 322). A tempo scaduto si leggono le due percentuali.
+- Sblocchi: la pagina riceve l'elenco aggiornato (`sbloccati`) dopo ogni vittoria e a ogni ritorno al menu. Colleghi: battendoli in sfida o battendo il loro personaggio in torneo (due per torneo, prima quelli da sbloccare). Diploma: una nutria a scelta (`hyper-premio.js`), una volta per Mac. I campi nuovi di `Progress` sono facoltativi: senza, i progressi salvati andrebbero persi.
+- Replay: rifa' il colpo di grazia, se c'e' stato, altrimenti l'ultimo colpo con la caduta.
+- Musica: cinque brani nuovi (`arte/musica/pezzi2.py`), mai due volte di fila; squillo a ogni round vinto e festa gia' durante il ballo dell'ultimo.
+- Arene: senza maschera di contrasto e mescolate all'originale (`arte/ammorbidisci.py`). Gli originali sono larghi solo 822 px.

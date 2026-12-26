@@ -11,10 +11,13 @@
   function crea(o) {
     var N = o.nfc, tono = window.HyperIntro ? window.HyperIntro.tono : function () {}, rumore = window.HyperIntro ? window.HyperIntro.rumore : function () {};
     var T = { n: 0, io: null, livello: 2, elenco: [], continua: 0, perfetti: 0, passi: 0, pagina: "", nato: 0, scelta: false };
-    // sei avversari a caso tra quelli permessi, poi il capo
-    var l = o.elenco.filter(function (id) { return id !== BOSS && id !== "nfc31"; });
-    for (var i = l.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), q = l[i]; l[i] = l[j]; l[j] = q; }
-    T.elenco = l.slice(0, 6).concat([BOSS]);
+    // sei avversari a caso, poi il capo. Due sono colleghi, prima quelli ancora da sbloccare: chi si batte si sblocca (lo segna Hyper+)
+    var chiusi = o.chiusi || [], colleghi = o.colleghi || [];
+    function mescola(l) { for (var i = l.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), q = l[i]; l[i] = l[j]; l[j] = q; } return l; }
+    function daSbloccare(id) { return chiusi.indexOf(id) >= 0; }
+    var due = mescola(colleghi.filter(daSbloccare)).concat(mescola(colleghi.filter(function (id) { return !daSbloccare(id); }))).slice(0, 2);
+    var l = mescola(o.elenco.filter(function (id) { return id !== BOSS && id !== "nfc31" && colleghi.indexOf(id) < 0; }));
+    T.elenco = mescola(due.concat(l).slice(0, 6)).concat([BOSS]);
 
     var ritratti = {};
     function ritratto(id) {
@@ -95,6 +98,7 @@
       if (capo && t > 26) testo(c, "“Il fiume è mio.”", 1380, 246, 40, "#8ff5dc", "center");
       var luogoN = -1; N.personaggi.forEach(function (p, i) { if (p.id === id) luogoN = i; });
       if (N.luoghi && N.luoghi[luogoN] && !capo) testo(c, N.luoghi[luogoN][0], 1380, 236, 32, "#cfc6ea", "center", 900);
+      if (daSbloccare(id) && colleghi.indexOf(id) >= 0 && t > 26) testo(c, "NUTRIA DA SBLOCCARE: SE VINCI È TUA", 1380, 288, 34, "#6affef", "center", 1000);
       if (t > 50 && Math.floor(t / 22) % 2) testo(c, o.tocco ? "TOCCA PER COMBATTERE" : "INVIO PER COMBATTERE", 1380, 1010, 40, ORO, "center");
     }
     function continua(c, t) {
@@ -147,6 +151,7 @@
     // ------------------------------------------------------------------ andamento
     return {
       T: T,
+      aggiorna: function (c) { chiusi = c; },                      // qualcuno si e' appena sbloccato
       primo: function () { return T.elenco[0]; },
       pagina: function () { return T.pagina; },
       inizia: function (io, livello) { T.io = io; T.livello = livello; ritratto(io); pagina("tabellone"); },

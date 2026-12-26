@@ -209,8 +209,9 @@
       if (lui.azione >= 2) M.g[1 - i].ultima = lui.azione;
       if (g.vita < m.prima) M.steso[i] = s.lancio || g.rialzo > 23 ? "Lancio" : N.dati[lui.id].mosse[lui.azione >= 0 ? lui.azione : M.g[1 - i].ultima || 2].nome;
       m.prima = g.vita;
-      // barra della vita: la parte persa resta rossa un attimo, poi scende
+      // barra della vita: la parte persa resta chiara un attimo, poi scende. Al K.O. si svuota subito: a vita zero non deve sembrare che ne resti
       if (g.vita >= m.vita) m.vita = g.vita;
+      else if (!g.vita) m.vita = Math.max(0, m.vita - 16 * n);
       else if (g.colpito > 8 || g.stordito > 6) m.ferma = 22;
       else if (m.ferma > 0) m.ferma -= n;
       else m.vita = Math.max(g.vita, m.vita - 9 * n);
@@ -1327,6 +1328,7 @@
     g.addColorStop(1, d);
     return g;
   }
+  const ROSSO = 330;
   // un lato delle barre (nome, vita, ritratto, round, speciale)
   function lato(c, s, i, tick) {
     const g = s.giocatori[i];
@@ -1334,7 +1336,9 @@
       const m = M.g[i],
         d = N.dati[g.id],
         col = i ? "#ff7850" : "#4fe6dc",
-        bassa = g.vita > 0 && g.vita <= 280,
+        // rosso: una super puo' bastare (la piu' forte toglie 322). Arancio: meta' vita
+        bassa = g.vita > 0 && g.vita <= ROSSO,
+        media = g.vita <= 500,
         batte = 0.5 + 0.5 * Math.sin(tick * 0.22);
       c.save();
       if (i) {
@@ -1355,9 +1359,9 @@
       c.clip();
       const w = (v) => (652 * v) / 1000 + 14,
         x0 = 838 + 7;
-      c.fillStyle = "#e8322c";
-      c.fillRect(x0 - w(m.vita), 82, w(m.vita), 36);
-      c.fillStyle = bassa ? sfuma(c, 82, 36, "#ffb08a", "#ff5a30", "#b92516") : sfuma(c, 82, 36, "#fff6b8", "#ffd23c", "#e08a12");
+      c.fillStyle = "#fff4f0";
+      if (m.vita > g.vita) c.fillRect(x0 - w(m.vita), 82, w(m.vita), 36);
+      c.fillStyle = bassa ? sfuma(c, 82, 36, "#ff8f7a", "#f02a1c", "#96100c") : media ? sfuma(c, 82, 36, "#ffd9a0", "#ff9226", "#c4540c") : sfuma(c, 82, 36, "#fff6b8", "#ffd23c", "#e08a12");
       if (g.vita > 0) c.fillRect(x0 - w(g.vita), 82, w(g.vita), 36);
       c.fillStyle = "rgba(255,255,255,.28)";
       if (g.vita > 0) c.fillRect(x0 - w(g.vita), 84, w(g.vita), 9);
@@ -1439,7 +1443,7 @@
       z = R.scena ? R.scena.z : T ? T.a : 1,
       ox = R.scena ? R.scena.ox : T ? T.e : 0,
       oy = R.scena ? R.scena.oy : T ? T.f : 0,
-      vivo = g.super === 100 || (g.vita > 0 && g.vita <= 280),
+      vivo = g.super === 100 || (g.vita > 0 && g.vita <= ROSSO),
       tick = vivo ? s.tick & ~3 : 0,
       chiave = [g.id, s.giocatori[1 - i].id === g.id, g.nome, g.vita, Math.round(m.vita), g.super, s.punti[i], g.colpito > 5, tick, z, s.giocatori.some((q) => q.azione === 4 && q.t < 34)].join("|"),
       w = Math.ceil(960 * z),
@@ -1481,6 +1485,7 @@
     c.restore();
   }
   function hud(c, s) {
+    if (s.replay) return;                               // nella pellicola del replay niente barre
     s.giocatori.forEach((g, i) => {
       const m = M.g[i],
         d = N.dati[g.id],
@@ -1567,7 +1572,7 @@
       testo(c, "PREMI SPECIALE", 960, 394, 48, "#fff", "center", 900, clamp((t - 14) / 8) * (0.6 + 0.4 * q));
       testo(c, String(sec), 960, 520, 130 * (1 + 0.6 * Math.pow(1 - clamp(u * 4), 3)), "#ffd23c", "center", 400, 0.9 * clamp((1 - u) * 2.5));
     }
-    if (s.fase === "esito" && ult) {
+    if (s.fase === "esito" && ult && !s.replay) {
       const ko = ult.ko;
       if (eta < 5 && ko) {
         c.save();
@@ -1581,6 +1586,12 @@
       if (!ult.vincitore) annuncio(c, s.round.length >= 3 && s.punti[0] === s.punti[1] && !s.spareggio ? "PARI! SI VA ALLO SPAREGGIO" : "PARI!", eta - 48, 66, 92, "#eafff9", "#38d6c4", 236);
       if (perfetto) annuncio(c, "PERFETTO!", eta - 48, 60, 96, "#eafff9", "#38d6c4", 236);
       else if (ult.vincitore && eta > 50) testo(c, N.dati[s.giocatori[ult.vincitore - 1].id].nome.toUpperCase() + " VINCE IL ROUND", 960, 262, 62, "#ffe9a8", "center", 1500, clamp((eta - 50) / 8));
+      // a tempo scaduto si dice perche': vince chi ha piu' energia
+      if (!ko && ult.vincitore && eta > 50) {
+        const v = ult.vite[ult.vincitore - 1], q = ult.vite[2 - ult.vincitore], fini = Math.ceil(v / 10) === Math.ceil(q / 10),
+          pc = (x) => (fini ? (x / 10).toFixed(1).replace(".", ",") : String(Math.ceil(x / 10))) + "%";
+        testo(c, "TEMPO SCADUTO: " + pc(v) + " DI ENERGIA CONTRO " + pc(q), 960, 318, 40, "#ffffff", "center", 1500, clamp((eta - 56) / 8));
+      }
     }
     if (s.fase === "fine") {
       // la partita e' finita e la logica e' ferma: il ballo va a tempo di orologio, non di fotogrammi
@@ -1656,7 +1667,7 @@
       c.restore();
     }
     // promemoria dei comandi, solo all'inizio del primo round (li passa chi ospita il gioco)
-    if (N.comandi && !s.round.length && (s.fase === "round" || (s.fase === "lotta" && s.tempo > 95 * 60))) {
+    if (N.comandi && !s.replay && !s.round.length && (s.fase === "round" || (s.fase === "lotta" && s.tempo > 95 * 60))) {
       const a = s.fase === "round" ? clamp((85 - s.attesa) / 20) : clamp((s.tempo - 95 * 60) / 40);
       c.save();
       c.globalAlpha = a * 0.92;
@@ -1812,7 +1823,7 @@
       const libero = l.t <= 9, io = s.cpu === 2 ? l.i === 1 : s.cpu === 1 ? l.i === 0 : true;       // contro la CPU l'invito compare solo a chi e' stato preso
       if (libero && io) {
         const k = clamp(1 - (l.t + (l.t >= 9 ? 25 - (l.tregua || 0) : 0)) / 34), batte = 1 + 0.07 * Math.sin(s.tick * 0.55);
-        testo(c, N.comandi ? "LIBERATI!  BATTI  H" : "LIBERATI!  BATTI  PRESA", 960, Y, 62 * batte, "#7af5ff", "center", 900, 1);
+        testo(c, N.comandi ? "LIBERATI!  BATTI  " + (N.comandi.presa || "PRESA") : "LIBERATI!  BATTI  PRESA", 960, Y, 62 * batte, "#7af5ff", "center", 900, 1);
         c.fillStyle = "rgba(13,8,26,.8)"; c.fillRect(730, Y + 44, 460, 22);
         c.fillStyle = k > 0.35 ? "#7af5ff" : "#ff6a4a"; c.fillRect(734, Y + 48, 452 * k, 14);
       } else if (!libero) testo(c, l.dir === l.verso ? "LANCIO!" : "ROVESCIATA!", 960, Y, 52, "#ffdc77", "center", 900, clamp((23 - l.t) / 5));

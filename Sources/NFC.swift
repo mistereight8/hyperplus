@@ -81,6 +81,12 @@ enum NFCGame {
         set { UserDefaults.standard.set(newValue, forKey: "hp.nfc.livello") }
     }
 
+    /// Tasti scelti su questo Mac (testo JSON di hyper-tasti.js; vuoto = schema di base).
+    static var keys: String {
+        get { return UserDefaults.standard.string(forKey: "hp.nfc.tasti") ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: "hp.nfc.tasti") }
+    }
+
     /// Impronta dei file che decidono la partita. Le versioni di Hyper+ si installano a mano, Mac per Mac: se il gioco è
     /// diverso gli stessi tasti darebbero due incontri diversi, quindi la sfida non parte.
     static let fingerprint: String = {
@@ -363,7 +369,7 @@ final class NFCCenter: NSObject {
         let l = NFCLink()
         link = l
         let list = { (s: String) -> [String] in s.split(separator: ",").map { String($0) }.filter { !$0.isEmpty } }
-        let cfg: [String: Any] = ["muto": !core.soundsOn, "come": NFCUnlocks.hints(), "seme": seme, "scena": scena, "modo": "partita", "me": me, "online": true, "ritardo": 2,
+        let cfg: [String: Any] = ["muto": !core.soundsOn, "tasti": NFCGame.keys, "come": NFCUnlocks.hints(), "seme": seme, "scena": scena, "modo": "partita", "me": me, "online": true, "ritardo": 2,
                                   "p1": ["personaggio": p1.0, "nome": p1.1],
                                   "p2": ["personaggio": p2.0, "nome": p2.1],
                                   "scelta": ["p1": list(disp1), "p2": list(disp2)]]
@@ -390,7 +396,7 @@ final class NFCCenter: NSObject {
         let soloMine: [String: Any] = ["p1": mine.map { $0.id }], both: [String: Any] = ["p1": mine.map { $0.id }, "p2": rivals.map { $0.id }]
         let cpu: [String: Any] = ["modo": "partita", "p1": p1, "p2": ["personaggio": opp, "nome": "CPU"], "scelta": both]
         let bonus: [String: Any] = ["modo": "bonus-plotter", "p1": p1, "p2": ["personaggio": NFCUnlocks.plotterone, "nome": "CPU"], "scelta": soloMine]
-        var cfg: [String: Any] = ["muto": !core.soundsOn, "come": NFCUnlocks.hints(), "seme": Int.random(in: 1...2_000_000_000),
+        var cfg: [String: Any] = ["muto": !core.soundsOn, "tasti": NFCGame.keys, "come": NFCUnlocks.hints(), "colleghi": NFCUnlocks.colleagues.map { $0.id }, "premio": NFCUnlocks.prize, "seme": Int.random(in: 1...2_000_000_000),
                                   "me": 1, "online": false, "cpu": 2, "difficolta": NFCGame.level]
         cfg.merge(plotter ? bonus : cpu) { $1 }
         if menu {
@@ -401,13 +407,15 @@ final class NFCCenter: NSObject {
                                          "scuola": true, "dopo": both, "scena": "00-palestra"]
             cfg["menu"] = ["cpu": cpu, "torneo": tournament, "plotter": bonus, "scuola": school]
         }
-        var isBonus = plotter
+        var isBonus = plotter, isTournament = false
         let w = NFCWindowController(match: cfg, title: "Nutria Fight Club" + (menu ? "" : plotter ? " — livello bonus del plotter" : " — contro la CPU"))
         gameWin = w
         w.onMessage = { [weak w] o in
             switch o["t"] as? String {
             case "chiudi": w?.close()
-            case "modo": isBonus = (o["m"] as? String) == "plotter"       // scelto dal menu del gioco
+            case "modo":                                          // scelto dal menu del gioco
+                isBonus = (o["m"] as? String) == "plotter"
+                isTournament = (o["m"] as? String) == "torneo"
             case "inizio":
                 NFCGame.remember(o["p1"])
                 if let l = o["livello"] as? Int { NFCGame.level = l }
@@ -419,7 +427,20 @@ final class NFCCenter: NSObject {
                     if isBonus { p.plotter = true }
                     else if level == 3 { p.cpuHard += 1 }
                     if suffered == 0 && level >= 2 { p.perfect += 1 }
+                    // in torneo capitano anche i colleghi: chi si batte si sblocca
+                    if isTournament, let chi = o["chi"] as? [Any], chi.count > 1, let lui = chi[1] as? String,
+                       NFCUnlocks.colleagues.contains(where: { $0.id == lui }), !(p.tournament ?? []).contains(lui) {
+                        p.tournament = (p.tournament ?? []) + [lui]
+                    }
                 }
+                // chi si e' appena sbloccato si puo' scegliere subito, senza chiudere e riaprire la finestra
+                w?.deliver(NFCUnlocks.forPage())
+            case "tasti": NFCGame.keys = (o["v"] as? String) ?? ""
+            case "diploma": NFCUnlocks.update { if $0.diploma == nil { $0.diploma = true } }
+            case "omaggio":                                       // premio del diploma: una nutria a scelta, una volta sola
+                if let id = o["id"] as? String { NFCUnlocks.takePrize(id) }
+                w?.deliver(NFCUnlocks.forPage())
+            case "elenco": w?.deliver(NFCUnlocks.forPage())               // a ogni ritorno al menu: vale per tutti i segreti e i colleghi
             case "log": if let m = o["m"] as? String { NSLog("Hyper+ NFC: %@", m) }
             default: break
             }
@@ -542,7 +563,7 @@ enum NFCUnlocks {
         ("nfc39", ["gizem"]),
         ("nfc40", ["ambra"]),
         ("nfc41", ["letizia", "leti"]),
-        ("nfc42", ["alessandra", "ale"]),
+        ("nfc42", ["alessandro", "alessandra", "ale"]),
         ("nfc43", ["alberto", "albi"]),
         ("nfc44", ["flavia"]),
         ("nfc45", ["giacomo", "jack"]),
@@ -561,6 +582,9 @@ enum NFCUnlocks {
         var cpuHard = 0                // vittorie contro il computer al livello difficile
         var plotter = false            // Plotterone battuto nel livello bonus
         var paidInGame = 0             // gettoni pagati perdendo le sfide (non contano come regali)
+        var diploma: Bool?             // promosso alla Scuola di rissa
+        var gift: String?              // nutria scelta come premio del diploma
+        var tournament: [String]?      // personaggi dei colleghi battuti in torneo (facoltativo: i progressi gia' salvati non ce l'hanno)
     }
     static var progress: Progress {
         get {
@@ -628,6 +652,8 @@ enum NFCUnlocks {
         var s = Set(NFCGame.characters().filter { !$0.secret }.map { $0.id })
         if let mine = map[AppCore.shared.myId] { s.insert(mine) }
         for b in p.beaten { if let c = map[b] { s.insert(c) } }
+        s.formUnion(p.tournament ?? [])
+        if let g = p.gift { s.insert(g) }
         if p.plotter { s.insert(plotterone) }
         if p.cpuHard >= cpuWinsNeeded { s.insert(ciccio) }
         if p.perfect >= 1 { s.insert(fantasma) }
@@ -653,20 +679,30 @@ enum NFCUnlocks {
         return out
     }
 
+    /// Premio del diploma: "si" mai diplomato, "attesa" diplomato e premio da scegliere, "" gia' scelto.
+    static var prize: String { let p = progress; return p.gift != nil ? "" : p.diploma == true ? "attesa" : "si" }
+    static func takePrize(_ id: String) {
+        guard prize == "attesa", !unlocked().contains(id), NFCGame.characters().contains(where: { $0.id == id }) else { return }
+        update { $0.gift = id }
+    }
+
+    /// Elenco aggiornato per una finestra del gioco gia' aperta.
+    static func forPage() -> [String: Any] { return ["t": "sbloccati", "miei": available().map { $0.id }, "come": hints(), "premio": prize] }
+
     /// Come si sblocca un personaggio (per l'elenco della collezione).
     static func howTo(_ id: String) -> String {
         if let c = colleagues.first(where: { $0.id == id }) {
             let map = characterMap()
             if let who = map.first(where: { $0.value == c.id })?.key {
-                return "batti " + AppCore.shared.displayName(who) + " in una sfida"
+                return "batti " + AppCore.shared.displayName(who) + " in una sfida, o il suo personaggio in torneo"
             }
-            return "batti il collega in una sfida (personaggio non ancora assegnato)"
+            return "battilo in torneo, o batti il collega in una sfida (personaggio non ancora assegnato)"
         }
         let p = progress
         switch id {
         case plotterone: return "battilo nel livello bonus del plotter"
         case ciccio: return "vinci \(cpuWinsNeeded) partite contro il computer a livello difficile (\(min(p.cpuHard, cpuWinsNeeded))/\(cpuWinsNeeded))"
-        case fantasma: return "vinci una partita senza subire danni"
+        case fantasma: return "vinci una partita senza subire danni (contro il computer almeno a livello normale)"
         case babbo: return "regala \(giftsNeeded) gettoni (\(min(giftsGiven(), giftsNeeded))/\(giftsNeeded))"
         case granNutria: return "batti \(colleaguesNeeded) colleghi diversi (\(min(Set(p.beaten).count, colleaguesNeeded))/\(colleaguesNeeded))"
         default: return "segreto"

@@ -579,6 +579,12 @@
       yield* mod(S, { t: 1.02, v: 0.16, f: 1568, p: [[1, 1, 1], [1.5, 0.6, 0.8], [2, 0.6, 0.8], [3.01, 0.3, 0.5]] });
       yield* sat(S, 1.5);
     }],
+    vinto: [1.9, 1, 0.82, 2, 0.35, function* (S) {     // round vinto: tre squilli e l'accordo, mentre si balla
+      const N = [[0, 0.1, [55, 62, 67, 71]], [0.12, 0.1, [57, 64, 69, 72]], [0.24, 0.1, [59, 66, 71, 74]], [0.4, 1.05, [43, 55, 62, 67, 74, 79]]];
+      for (const q of N) { yield* fia(S, { t: q[0], d: q[1] + 0.05, v: 0.85, n: q[2], co: 0.55, lu: 1.35 }); yield* ton(S, { t: q[0], d: 0.2, v: 0.5, f: 170, g: 82, h: 0.03, k: 1.5 }); }
+      yield* rum(S, { t: 0.4, d: 1.2, v: 0.28, f: 5200, b: "hp", q: 0.7, r: 4.5 });
+      yield* sat(S, 1.5);
+    }],
     perfect: [2.2, 1, 0.76, 2, 0.4, function* (S) {    // arpeggio che sale e accordo luminoso
       const A = [67, 71, 74, 79, 83, 86, 91];
       for (let j = 0; j < 7; j++) yield* mod(S, { t: j * 0.055, v: 0.36, f: 440 * Math.pow(2, (A[j] - 69) / 12), p: [[1, 1, 0.8], [2, 0.4, 0.5], [2.76, 0.3, 0.3], [5.4, 0.15, 0.12]] });
@@ -1356,8 +1362,8 @@
     misure.voci = Math.max(misure.voci || 0, voci.length);
     return v;
   }
-  const PREC = { ko: 9, "super": 7, botto: 7, via: 8, gong: 8, vittoria: 9, perfect: 9, perfetta: 7, contro: 6, lancio: 6, pugno_p: 5, calcio: 4, pugno_m: 4, pugno_l: 3, parata: 3, vs: 9, cicala: 8, tic: 6, piena: 5, ovazione: 5, ooh: 4, risata: 4, fischi: 4, nastro: 6 };
-  const GRANDE = { ko: 1, "super": 1, botto: 1, vs: 1, gong: 1, vittoria: 1, perfect: 1, ovazione: 1, via: 1 };
+  const PREC = { ko: 9, "super": 7, botto: 7, via: 8, gong: 8, vittoria: 9, vinto: 9, perfect: 9, perfetta: 7, contro: 6, lancio: 6, pugno_p: 5, calcio: 4, pugno_m: 4, pugno_l: 3, parata: 3, vs: 9, cicala: 8, tic: 6, piena: 5, ovazione: 5, ooh: 4, risata: 4, fischi: 4, nastro: 6 };
+  const GRANDE = { ko: 1, "super": 1, botto: 1, vs: 1, gong: 1, vittoria: 1, vinto: 1, perfect: 1, ovazione: 1, via: 1 };
   function colpisci(nome, o, k, extra) {               // un suono del banco, con pan e piccole differenze
     const q = R[nome], e = extra || {};
     return lancia(prendi(nome), { v: q[2] * k * (e.v || 1) * (0.94 + Math.random() * 0.12), x: o.x === undefined ? 0 : lim((o.x - 960) / 960, -1, 1) * 0.72, r: (e.r || 1) * (q[3] < 1 ? 0.95 + Math.random() * 0.1 : 1),
@@ -1426,11 +1432,24 @@
   const DIR = "demo/suoni/";
   const BRANI = {
     sigla: [{ f: "Treviso.mp3", v: 1, una: true }],
-    menu: [{ f: "AlBanco.mp3", v: 1, a: 47.6, da: 0.55, secco: true }],
-    lotta: [{ f: "Barufa.mp3", v: 0.66, da: 6.3158, a: 107.3684 }, { f: "FurlanaDeFero.mp3", v: 0.66, da: 6.6667, a: 100 }, { f: "RissaSulSile.mp3", v: 0.92, a: 95.98, da: 0, secco: true }],
-    vittoria: [{ f: "FestaDeSagra.mp3", v: 0.62, da: 3.6364, a: 90.9091 }]
+    menu: [{ f: "AlBanco.mp3", v: 1, a: 47.6, da: 0.55, secco: true }, { f: "Passegiada.mp3", v: 0.72, da: 4.6154, a: 96.9231 }],
+    lotta: [{ f: "Barufa.mp3", v: 0.66, da: 6.3158, a: 107.3684 }, { f: "FurlanaDeFero.mp3", v: 0.66, da: 6.6667, a: 100 }, { f: "RissaSulSile.mp3", v: 0.92, a: 95.98, da: 0, secco: true }, { f: "PolkaDeFero.mp3", v: 0.66, da: 6, a: 90 }, { f: "TangoDeLeBote.mp3", v: 0.66, da: 7.6190, a: 83.8095 }],
+    vittoria: [{ f: "FestaDeSagra.mp3", v: 0.62, da: 3.6364, a: 90.9091 }, { f: "ValzerDeLaVitoria.mp3", v: 0.62, da: 3.8710, a: 65.8065 }, { f: "MarciaDeiCampioni.mp3", v: 0.62, da: 3.8095, a: 80 }]
   };
   const MUSVOL = 0.5;
+  // quale brano: lo stesso per tutto l'incontro, mai due volte di fila (si ricorda anche da una volta all'altra)
+  const usciti = {};
+  function scegli(nome, l, seme) {
+    const k = "nfc-brano-" + nome; let u = usciti[nome];
+    if (u && u.seme === seme) return l[u.i];
+    let ultimo = u ? u.i : -1;
+    if (!u) try { const v = W.localStorage.getItem(k); if (v !== null) ultimo = +v; } catch (e) { /* senza memoria */ }
+    let i = Math.abs(Math.floor(+seme || 0)) % l.length;
+    if (i === ultimo && l.length > 1) i = (i + 1 + Math.abs(Math.floor((+seme || 0) / 7)) % (l.length - 1)) % l.length;
+    usciti[nome] = { seme, i };
+    try { W.localStorage.setItem(k, i); } catch (e) { /* senza memoria */ }
+    return l[i];
+  }
   const mu = { nome: null, seme: 0, brano: null, el: [], su: null, giu: [], t: 0, bloccato: null, web: false, duck: 0, duckFino: 0, tens: 0, tensV: 0, nastro: null, sblocco: false, cambi: 0, scarto: 0 };
   const MUTO_WAV = "data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQgAAAAAAAAAAAAAAA==";
   function elemento() {
@@ -1480,10 +1499,11 @@
       if (mu.ferma && nome === "lotta" && !forza) return;                                // fermata dal K.O.: riparte col round nuovo
       mu.ferma = false;
       if (nome === mu.nome && (seme === undefined || seme === mu.seme) && (mu.su || !nome)) { if (mu.su && mu.su.q.a.paused && !mu.nastro && !(mu.su.b.una && mu.su.q.a.ended)) suonaEl(mu.su.q.a); return; }
+      if (nome && nome === mu.nome && mu.su && !mu.nastro) { if (seme !== undefined) mu.seme = seme; return; }     // suona gia': non si cambia brano a meta'
       mu.nome = nome || null;
       if (seme !== undefined) mu.seme = seme;
       if (!W.Audio || !mu.sblocco) return;             // si parte al primo avvia()
-      const l = nome ? BRANI[nome] : null, b = l ? l[Math.abs(Math.floor(+mu.seme || 0)) % l.length] : null;
+      const l = nome ? BRANI[nome] : null, b = l ? scegli(nome, l, mu.seme) : null;
       if (b && mu.su && mu.su.b.f === b.f && !mu.nastro) { mu.su.b = b; mu.brano = b; return; }
       if (mu.su) { mu.giu.push({ q: mu.su.q, v: mu.su.q.v, t: ora(), d: nome ? 420 : 700 }); if (mu.su.due) libera(mu.su.due); mu.su = null; }
       mu.nastro = null; mu.brano = b;
@@ -1606,6 +1626,14 @@
         suona(e, o);
       }
       if (nuovaFase && s.fase === "lotta" && P.fase === "round") suona("via");
+      // chi ha vinto il round balla: squillo; se ha vinto l'incontro attacca subito la musica di festa, che continua fino alla fine
+      const rr = s.round[s.round.length - 1];
+      if (s.fase === "esito" && s.attesa <= 78 && rr && rr.vincitore && P.vinto !== s.round.length) {
+        P.vinto = s.round.length;
+        suona("vinto");
+        if (s.punti[rr.vincitore - 1] >= 2 || s.round.length >= 3 || s.modo === "bonus-plotter") { musica("vittoria"); abbassa(0.45, 900); }
+        else abbassa(0.8, 1500);
+      }
       if (s.fase === "lotta") {
         const sec = Math.ceil(s.tempo / 60), vita = Math.min(G2[0].vita, G2[1].vita) / (P.pieno || 1000);
         if (s.modo !== "allenamento") {

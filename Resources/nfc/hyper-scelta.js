@@ -701,6 +701,7 @@
     var righello = null;
     function larga(t) { if (!righello) righello = tela(4, 4).getContext("2d"); righello.font = "900 21px " + CARATTERE; return righello.measureText(t).width; }
 
+    function diTasto(a) { return window.HyperTasti ? window.HyperTasti.nome(a) : ""; }
     function testata(c, titolo, sotto, alfa) {
       var i, a = alfa === undefined ? 1 : alfa;
       for (i = 0; i < 2; i++) {
@@ -923,12 +924,12 @@
         if (f === 0) {
           var altro = o.cpu && S.ok[0] && !o.fisso2;
           if (V.altro !== altro) { V.altro = altro; V.titoloDa = T; }
-          testata(c, altro ? "SCEGLI L’AVVERSARIO" : "SCEGLI LA TUA NUTRIA", tocco ? "Tocca una nutria, toccala di nuovo per confermare" : "CLICCA una nutria, di nuovo per confermare   •   oppure FRECCE e INVIO   •   L a caso   •   SPAZIO indietro");
+          testata(c, altro ? "SCEGLI L’AVVERSARIO" : "SCEGLI LA TUA NUTRIA", tocco ? "Tocca una nutria, toccala di nuovo per confermare" : "CLICCA una nutria, di nuovo per confermare   •   oppure FRECCE e INVIO   •   " + diTasto("spec1") + " a caso   •   " + diTasto("parata") + " indietro");
           if (o.tempo) orologio(c);
           griglia(c, 0);
         } else {
           if (V.daFase === 0 && t < 10) griglia(c, (t + 1) / 10);
-          testata(c, "LIVELLO DELLA CPU", tocco ? "Tocca il livello, toccalo di nuovo per confermare" : "CLICCA il livello, di nuovo per confermare   •   oppure FRECCE e INVIO   •   SPAZIO indietro");
+          testata(c, "LIVELLO DELLA CPU", tocco ? "Tocca il livello, toccalo di nuovo per confermare" : "CLICCA il livello, di nuovo per confermare   •   oppure FRECCE e INVIO   •   " + diTasto("parata") + " indietro");
           livelli(c);
         }
         sopra(c, 0); sopra(c, 1);

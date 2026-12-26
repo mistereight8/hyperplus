@@ -20,7 +20,8 @@
   function molla(u) { u = lim(u, 0, 1); return 1 + 2.7 * Math.pow(u - 1, 3) + 1.7 * Math.pow(u - 1, 2); }
 
   // nomi dei comandi: tastiera del Mac oppure pulsanti sul telefono
-  var TASTI = { P: "J", K: "K", G: "SPAZIO", S1: "L", S2: "O", SU: "U", PR: "H" };
+  var TASTI = { P: "pugno", K: "calcio", G: "parata", S1: "spec1", S2: "spec2", SU: "super", PR: "presa" };   // i nomi veri li sa hyper-tasti.js
+  function deiTasti(s) { return window.HyperTasti ? window.HyperTasti.testo(s) : s; }
   var DITA = { P: "PUGNO", K: "CALCIO", G: "PARATA", PR: "PRESA", S1: "SPEC. 1", S2: "SPEC. 2", SU: "SUPER" };
 
   /* Ogni lezione: titolo, riga (tastiera, telefono), voci [comandi, testo, quante volte], brava (complimento).
@@ -30,29 +31,29 @@
       voci: [[["av"], "AVANTI", 1], [["in"], "INDIETRO", 1], [["giu"], "GIÙ", 1]], brava: "Le gambe funzionano. Buon segno!" },
     { id: "salto", titolo: "IL SALTO", riga: ["Salta sul posto, poi salta tenendo premuto avanti.", "Croce in su per saltare, in diagonale per avanzare."],
       voci: [[["su"], "SALTA", 2], [["su", "+", "av"], "SALTA AVANTI", 1]], brava: "Che molla! Sembravi più pesante." },
-    { id: "pugno", titolo: "IL PUGNO", riga: ["Vai vicino e colpisci con J: è il colpo più veloce.", "Vai vicino e tocca PUGNO: è il colpo più veloce."],
+    { id: "pugno", titolo: "IL PUGNO", riga: ["Vai vicino e colpisci con {P}: è il colpo più veloce.", "Vai vicino e tocca PUGNO: è il colpo più veloce."],
       voci: [[["P"], "PUGNI A SEGNO", 3]], brava: "Bel gancio! L’hanno sentito fin sul Sile." },
-    { id: "calcio", titolo: "IL CALCIO", riga: ["K tira un calcio: più lento, ma lungo e pesante.", "CALCIO è più lento, ma lungo e pesante."],
+    { id: "calcio", titolo: "IL CALCIO", riga: ["{K} tira un calcio: più lento, ma lungo e pesante.", "CALCIO è più lento, ma lungo e pesante."],
       voci: [[["K"], "CALCI A SEGNO", 3]], brava: "Pedata da manuale!" },
     { id: "altobasso", titolo: "SOPRA E SOTTO", riga: ["Colpisci da abbassato, poi mentre sei in volo.", "Colpisci tenendo giù, poi mentre sei in volo."],
       voci: [[["giu", "+", "K"], "COLPO BASSO", 2], [["su", ">", "K"], "COLPO IN VOLO", 2]], brava: "Sopra e sotto: non sa più dove guardare." },
-    { id: "parata", titolo: "LA PARATA", ritmo: 1, riga: ["Tieni premuto Spazio. Se tira basso, tieni anche S.", "Tieni premuto PARATA. Se tira basso, tieni anche giù."],
+    { id: "parata", titolo: "LA PARATA", ritmo: 1, riga: ["Tieni premuto {G}. Se tira basso, tieni anche {GIU}.", "Tieni premuto PARATA. Se tira basso, tieni anche giù."],
       voci: [[["G"], "PARA IN PIEDI", 2], [["giu", "+", "G"], "PARA IN BASSO", 2]], brava: "Nemmeno un graffio. Che pellaccia!" },
     { id: "scatto", titolo: "SCATTO E SCHIVATA", riga: ["Premi due volte di fila la direzione, in fretta.", "Batti due volte di fila la croce, in fretta."],
       voci: [[["av", "av"], "SCATTO", 2], [["in", "in"], "SCHIVATA", 2]], brava: "Più svelto di chi scappa dal conto." },
-    { id: "presa", titolo: "LA PRESA", ritmo: 1, riga: ["Vicino a lui, premi H. Quando afferra lui, rifallo!", "Da vicino, tocca PRESA. Quando afferra lui, rifallo!"],
+    { id: "presa", titolo: "LA PRESA", ritmo: 1, riga: ["Vicino a lui, premi {PR}. Quando afferra lui, rifallo!", "Da vicino, tocca PRESA. Quando afferra lui, rifallo!"],
       voci: [[["PR"], "LANCIALO", 2], [["PR"], "LIBERATI", 1]], brava: "Volato via come un tappeto da sbattere." },
     { id: "barra", titolo: "CARICA LA SPECIALE", barra: 0, riga: ["Sette colpi a segno riempiono la barra qui sotto.", "Sette colpi a segno riempiono la barra qui sotto."],
       voci: [[["P", "K"], "COLPI A SEGNO", 7]], brava: "Barra piena: adesso viene il bello." },
-    { id: "speciale1", titolo: "SPECIALE 1", barra: 100, mossa: 2, riga: ["Barra piena? Premi L. Ti ricarico io.", "Barra piena? Tocca SPEC. 1. Ti ricarico io."],
+    { id: "speciale1", titolo: "SPECIALE 1", barra: 100, mossa: 2, riga: ["Barra piena? Premi {S1}. Ti ricarico io.", "Barra piena? Tocca SPEC. 1. Ti ricarico io."],
       voci: [[["S1"], "", 2]], brava: "Speciale da applausi!" },
-    { id: "speciale2", titolo: "SPECIALE 2", barra: 100, mossa: 3, riga: ["Premi O, oppure S e L insieme.", "Tocca SPEC. 2: è un’altra mossa, stessa barra."],
+    { id: "speciale2", titolo: "SPECIALE 2", barra: 100, mossa: 3, riga: ["Premi {S2}, oppure {GIU} e {S1} insieme.", "Tocca SPEC. 2: è un’altra mossa, stessa barra."],
       voci: [[["S2"], "", 2]], brava: "E con questa ne hai due in tasca." },
-    { id: "super", titolo: "LA SUPER", barra: 100, mossa: 4, riga: ["Premi U, oppure L e J insieme. Mettiti comodo.", "Tocca SUPER e mettiti comodo."],
+    { id: "super", titolo: "LA SUPER", barra: 100, mossa: 4, riga: ["Premi {SU}, oppure {S1} e {P} insieme. Mettiti comodo.", "Tocca SUPER e mettiti comodo."],
       voci: [[["SU"], "", 1]], brava: "Tremano i vetri di mezza Treviso!" },
-    { id: "combo", titolo: "LA COMBO", riga: ["Appena il pugno arriva, premi K: non può più parare.", "Appena il pugno arriva, tocca CALCIO: non può più parare."],
+    { id: "combo", titolo: "LA COMBO", riga: ["Appena il pugno arriva, premi {K}: non può più parare.", "Appena il pugno arriva, tocca CALCIO: non può più parare."],
       voci: [[["P", ">", "K"], "PUGNO E CALCIO", 3]], brava: "Pugno e calcio: servizio completo." },
-    { id: "perfetta", titolo: "PARATA PERFETTA", ritmo: 1, riga: ["Premi e tieni Spazio quando il cerchio si chiude.", "Tieni PARATA proprio quando il cerchio si chiude."],
+    { id: "perfetta", titolo: "PARATA PERFETTA", ritmo: 1, riga: ["Premi e tieni {G} quando il cerchio si chiude.", "Tieni PARATA proprio quando il cerchio si chiude."],
       voci: [[["G"], "AL MOMENTO GIUSTO", 2]], brava: "Che occhio! E lui resta lì imbambolato." },
     { id: "contro", titolo: "COLPO D’INCONTRO", ritmo: 1, riga: ["Lui carica il calcio: anticipalo col pugno.", "Lui carica il calcio: anticipalo col pugno."],
       voci: [[["P"], "ANTICIPALO", 2]], brava: "Colpito prima di colpire. Da maestri!" },
@@ -187,7 +188,7 @@
 
     // ------------------------------------------------------------------ le regole di ogni lezione
     var SPECIALI = { 2: [2, "S1"], 3: [3, "S2"], 4: [4, "SU"] };
-    function nomeTasto(k) { return tocco ? DITA[k] : TASTI[k]; }
+    function nomeTasto(k) { return tocco ? DITA[k] : window.HyperTasti ? window.HyperTasti.nome(TASTI[k]) : TASTI[k]; }
     function verifica(s, c, e) {
       var a = s.giocatori[io], d = Math.abs(a.x - s.giocatori[lui].x), ok = e.colpo && e.colpo.valido && e.colpo.primo;
       if (e.vuoto !== undefined && ++vuoti >= 2 && d > 330 && n > 1) dillo("Troppo lontano: fatti sotto!");
@@ -210,7 +211,7 @@
           break;
         case "parata":
           if (e.parata) {
-            if (!e.parata.tasto) dillo("Così arretri e basta: tieni " + (tocco ? "PARATA." : "Spazio."));
+            if (!e.parata.tasto) dillo("Così arretri e basta: tieni " + (tocco ? "PARATA." : deiTasti("{G}.")));
             else if (e.parata.bassa) segna(1); else segna(0);
           } else if (e.perfetta) segna(conti[0] < 2 ? 0 : 1);
           else if (e.preso) dillo(conti[0] >= 2 ? "Quello era basso: tieni giù mentre pari!" : "Ahia! Tieni premuto prima che arrivi.");
@@ -222,7 +223,7 @@
           if (e.lancio) segna(0);
           else if (e.presaVuota > 270) dillo("Più vicino: quasi muso contro muso.");
           if (e.libero && conti[0] >= 2) segna(1);
-          else if (e.lanciato) dillo(tocco ? "Appena ti afferra, tocca PRESA!" : "Appena ti afferra, premi H!");
+          else if (e.lanciato) dillo(tocco ? "Appena ti afferra, tocca PRESA!" : deiTasti("Appena ti afferra, premi {PR}!"));
           break;
         case "barra": {
           var tacche = Math.round(a.super * 7 / 100);
@@ -338,9 +339,9 @@
     }
     // tasto o pulsante, col centro in x: restituisce la larghezza
     function nomeDi(k, verso) {
-      if (k === "av" || k === "in") return { freccia: (k === "av") === verso > 0 ? 0 : 2, t: (k === "av") === verso > 0 ? "D" : "A" };
-      if (k === "su") return { freccia: 3, t: "W" };
-      if (k === "giu") return { freccia: 1, t: "S" };
+      if (k === "av" || k === "in") return { freccia: (k === "av") === verso > 0 ? 0 : 2, t: (k === "av") === verso > 0 ? deiTasti("{DX}") : deiTasti("{SX}") };
+      if (k === "su") return { freccia: 3, t: deiTasti("{W}") };
+      if (k === "giu") return { freccia: 1, t: deiTasti("{GIU}") };
       return { t: nomeTasto(k) };
     }
     function lungo(c, q) { c.font = "900 " + (tocco ? 30 : 38) + "px Arial,Helvetica,sans-serif"; return q.freccia !== undefined && tocco ? 62 : Math.max(tocco ? 96 : 62, c.measureText(q.t).width + (tocco ? 34 : 32)); }
@@ -425,7 +426,7 @@
     function cartello(c, s, t) {
       var u = esce(eta / 16), fatto = fase === "brava", mostra = fatto && eta > (L.mossa ? 60 : 8), a = trasparenza(s, t);
       if (!a) return;
-      var R = CARTA, testo = mostra ? L.brava : consiglioT ? consiglio : L.riga[tocco ? 1 : 0], tipo = mostra ? 2 : consiglioT ? 1 : 0;
+      var R = CARTA, testo = mostra ? L.brava : consiglioT ? consiglio : deiTasti(L.riga[tocco ? 1 : 0]), tipo = mostra ? 2 : consiglioT ? 1 : 0;
       c.save(); c.globalAlpha = a * (fatto ? 1 : u); c.translate(0, fatto ? 0 : -46 * (1 - u));
       if (consiglioT > 118 && tipo === 1) c.translate(Math.sin(consiglioT * 1.7) * 5, 0);
       pronto(c, "alto", [n, testo, tipo, fatte.join("")].join("|"), R, function (d) {
