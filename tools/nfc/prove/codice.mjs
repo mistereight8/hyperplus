@@ -13,7 +13,7 @@ async function apri(m) {
   await p.goto(`http://localhost:${srv.address().port}/hyper-host.html`); return p;
 }
 const menu = () => ({ come: JSON.parse(JSON.stringify(come)), premio: 'attesa', menu: { cpu: { scelta: { p1: liberi.slice(), p2: liberi.slice() } }, torneo: {}, plotter: {}, scuola: {} } });
-const attesi = ['tutti', ['nfc38', 'nfc39', 'nfc41'], ['nfc36', 'nfc37', 'nfc40', 'nfc44', 'nfc45', 'nfc46', 'nfc47'], ["nfc42", "nfc43", "nfc49"]];
+const attesi = ['tutti', ['nfc38', 'nfc39', 'nfc41'], ['nfc36', 'nfc37', 'nfc40', 'nfc44', 'nfc45', 'nfc46', 'nfc47', 'nfc48'], ["nfc42", "nfc43", "nfc49"]];
 for (let q = 0; q < 4; q++) {
   const p = await apri(Object.assign(menu(), { premio: 'si' })); await p.waitForFunction(() => window.NFCHost && NFCHost.info().menu && document.querySelector('.hm .cod'), null, { timeout: 60000 }); await p.waitForTimeout(900);
   if (!q) await p.screenshot({ path: '/tmp/cod0.png' });
