@@ -279,7 +279,7 @@
       c.lineWidth=7;
       c.strokeStyle="#170e23";
       c.fillStyle=lancio.t<=10?"#7af5ff":"#ffdc77";
-      const titolo=lancio.t<=10?"LIBERATI!  P + K":lancio.dir===lancio.verso?"LANCIO!":"ROVESCIATA!";
+      const titolo=lancio.t<=10?"LIBERATI!  BATTI  PRESA":lancio.dir===lancio.verso?"LANCIO!":"ROVESCIATA!";
       const x=Math.min(1670,Math.max(250,g.x));
       c.strokeText(titolo,x,194);
       c.fillText(titolo,x,194);

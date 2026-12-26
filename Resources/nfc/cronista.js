@@ -22,6 +22,7 @@
     vuoto: "{A} mena l'aria, che no ga colpa!|{A} ga ciapà na mosca!|Fora! De un chiometro!|{B} iera za ndà al bar!|{A} ghe ga dà al vento!|Mira da catar i oci!|Ga sbaià indiriso!|Par poco! Par un campo de poco!|L'aria ringrassia!|{A} fa ginastica!|Bel movimento, pecà par el resultato!|{B} no ghe iera, passè doman!|Na bota al gnente, el gnente xe in pie!|Altro che mira, ghe voe el GPS!|{A} rinfresca l'ambiente!|Se ghe ciapava, ghe ciapava ben!|Sta qua a segnemo soeo par simpatia!",
     tempo: "Diese secondi! Movite!|El tempo xe finìo, i schei anca!|Ultimi giri de reoio!|Se sera! Ultima ordinassion!|Xe tardi, xe tardi, xe tardi!|Quel che gavè da far, fèo!|El paron sbassa a saràsinesca!|Desso o mai pì! Pitosto desso!|Dai che perdemo l'ultima coriera!|Chi xe davanti staga atento!|Come el venare ae siè: chi ga dà, ga dà!|Tic tac, tic tac, e no xe el dentista!",
     ko: "{B} XE PAR TERA! E xe comodo!|FINIA! Portè na cuerta!|{B} ga serà i oci e verto a boca!|Bona note {B}, sogni de oro!|Ghe ga stuà a luce!|Tirè zo a clèr!|{B} conta e formighe!|Se dorme mejo che in albergo!|Xe cascà come na pera marsa!|{A} neta e se lava e man!|{B} ga dito basta co tuto el corpo!|Disdir a sena de {B}!|Questa no se conta, se pianze!|Un tonfo che se ga sentìo a Mestre!|Capa e O, come i ovi!|{B} ga tocà el fondo, e xe duro!|A tera xe bassa, ma {B} ghe xe rivà!|Ciamè el feramenta, ghe xe da drisar!|{B} fa el morto, e ghe vien ben!|Finìo el fià, finìo el bal!|No ste dir gnente a so mama!|{A} ga spento {B} co a ciave!|Xe ora de portar via i cocci!|Qua finisse a predica!|Adio {B}, scrivene!|Steso come el bucato!|{B} xe in modaità aereo!|Chi casca par utimo ride!|{A} riceve in ufissio dae nove ae dodese!|Messa finia, ndè in pase!|{B} ga scomissià a contar e stee!|Portèghe un cussin!|Riposa in pase, fin al prossimo round!|{A} ga sarà a pratica!|Timbrà, protocoeà, archivià!",
+    nonna: "A nona! Chi ga verto a porta aea nona?|Fogo amico da bordo campo!|Arbitro! A nona xe in campo!|A nona no se tien pì!|Ocio che a nona mena sul serio!|A nona ga parlà. Tuti muti!|Intervento dea famegia!|Se ghe move a nona, xe grave!|Co a nona se alsa, se scampa!|Mejo do carabinieri che na nona!",
     sfonda: "{A} ga butà zo el muro! Chi paga?|{B} ga cambià Comune!|Verto el passagio, sensa permesso!|{B} xe passà par el muro! Ghe iera a porta!|Trasloco imediato, spese a carico de {B}!|Abuso edilissio! Ciamè el geometra!|E desso se mena anca de là!|{B} voeva cambiar aria: servìo!|Demolission gratis, dita {A}!|Se slarga el ring! De bruto!",
     perfetto: "PERFETO! Gnanca spetenà!|{A} no ga suà gnanca na giossa!|{B} iera qua? No me ne so incorto!|Vinti a zero! E xe un sport!|{A} pol tornar in uficio, el camisoto xe neto!|Gnanca na sgrafa! {B}, tuto ben a casa?|Na lession, co compiti par casa!|{B} ga pagà par vardar!|Pì che un incontro, na dimostrassion!|{A} ga fato tuto, anca par {B}!",
     pari: "Pari! E desso chi paga?|Uguai! Come do fete de saeado!|Se va aeo sparegio, tegnì i posti!|Nissun vince, tuti beve!|Pari e pata! Se ricomincia, animo!|Gnanca a San Sebastian tuta sta suspense!|Bisogna misurarli col metro!|Desso chi sbaja paga a sena!",
@@ -30,7 +31,7 @@
   var K = {}, tot = 0;
   Object.keys(F).forEach(function (k) { K[k] = F[k].split("|"); tot += K[k].length; });
   // quanto conta un fatto: chi vale di piu' interrompe chi sta parlando
-  var PESO = { commento: 0, vuoto: 1, noia: 1, parata: 1, calcio: 2, pugno: 2, inizio: 3, combo: 3, primo: 4, liberato: 4, contro: 4, bassa: 4, speciale: 5, presa: 5, rimonta: 5, tempo: 5, perfetta: 6, "super": 7, pari: 8, sfonda: 9, ko: 9, perfetto: 9 };
+  var PESO = { commento: 0, vuoto: 1, noia: 1, parata: 1, calcio: 2, pugno: 2, inizio: 3, combo: 3, primo: 4, liberato: 4, contro: 4, bassa: 4, speciale: 5, presa: 5, rimonta: 5, tempo: 5, perfetta: 6, "super": 7, nonna: 8, pari: 8, sfonda: 9, ko: 9, perfetto: 9 };
   var OGNI = { commento: 0.5, vuoto: 0.25, parata: 0.22, calcio: 0.3, pugno: 0.26, combo: 0.8, contro: 0.7 };   // quante volte, quando capita
   var spento = false, C = null;
   function caso(n) { var x = Math.sin(n * 78.233 + 12.9898) * 43758.5453; return x - Math.floor(x); }
@@ -69,6 +70,8 @@
     if (s.fase === "lotta" && fase === "round" && !s.round.length) di(s, "inizio", s.partita % 2);
     if (s.sfonda && !C.volo) di(s, "sfonda", 1 - s.sfonda.i);
     C.volo = !!s.sfonda;
+    if (s.nonna && !C.nonna) di(s, "nonna", 0);
+    C.nonna = !!s.nonna;
     if (s.fase === "lotta" && !s.sfonda) {
       for (i = 0; i < 2; i++) {
         var a = 1 - i, att = g[a];

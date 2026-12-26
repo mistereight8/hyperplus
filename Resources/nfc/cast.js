@@ -752,7 +752,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     nfc17: [[172,210],[191,168], "M172 146 L215 146 215 230 165 230 160 205 172 188Z M170 157 H173 V168 H170 Z"],
     nfc19: [[166,190],[197,127], "M180 92 L224 92 224 180 178 208 156 208 151 187 170 173 177 162 173 148 173 124Z"],
     nfc22: [[182,188],[200,148], "M180 124 L224 124 224 202 178 202 172 186 180 168Z"],
-    nfc35: [[190,206],[202,155], "M184 134 L224 130 224 214 193 214 184 200Z M212 212 H220 V243 H212 Z"],
+    nfc35: [[190,206],[202,155], "M184 134 L224 130 224 214 193 214 184 200Z M212 212 H224 V243 H212 Z", { buco: ["M182 130 L190 131 C199 146 206 172 208 216 L182 216Z", 43, 0] }],
     nfc36: [[196,168],[219,120], "M198 98 L256 98 256 187 188 187 182 160 196 140Z"],
     nfc43: [[190,154],[221,109], "M198 86 L256 86 256 172 180 172 176 148 196 130Z"],
     nfc44: [[182,158],[210,106], "M190 84 L240 84 240 174 176 174 168 150 188 126Z"],
@@ -842,9 +842,9 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
   }
   // Da dove si copia la manica (o il pelo) per la parte alta del braccio: x, y, larghezza, altezza nella posa.
   const maniche2 = {
-    nfc3: [40,110,26,34], nfc4: [24,128,26,44], nfc5: [36,112,30,34], nfc6: [28,116,36,44], nfc7: [34,104,30,36], nfc8: [58,112,20,40],
+    nfc3: [40,110,26,34], nfc4: [32,130,20,44], nfc5: [36,112,30,34], nfc6: [28,116,36,44], nfc7: [34,104,30,36], nfc8: [58,112,20,40],
     nfc9: [30,98,34,60], nfc10: [40,112,26,40], nfc12: [32,84,32,36], nfc13: [28,118,30,60], nfc14: [30,110,32,38], nfc15: [32,110,30,44],
-    nfc17: [42,114,36,44], nfc19: [40,120,28,44], nfc20: [30,134,28,50], nfc22: [36,132,32,44], nfc23: [30,128,38,38], nfc24: [32,140,34,36],
+    nfc17: [42,114,36,44], nfc19: [40,120,28,44], nfc20: [58,144,34,30], nfc22: [46,146,38,36], nfc23: [30,128,38,38], nfc24: [50,142,30,34],
     nfc25: [30,118,26,54], nfc27: [30,122,26,40], nfc28: [22,132,28,44], nfc30: [32,116,38,66], nfc31: [38,72,40,60],
     nfc32: [30,108,38,48], nfc34: [30,110,28,60], nfc35: [42,122,32,44], nfc36: [60,108,30,60], nfc39: [84,116,24,40], nfc43: [60,74,32,38],
     nfc44: [108,128,40,30]
@@ -1070,9 +1070,11 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     foglio(ora, z, 1);
   }
   // Quanto arriva giu' la manica (1 = fino al gomito, 0 = braccio nudo).
-  const mezze = { nfc5: 0.5, nfc6: 0.8, nfc7: 0, nfc12: 0.55, nfc14: 0.72, nfc15: 0.8, nfc19: 0, nfc22: 0.6, nfc23: 0.6, nfc27: 0.5, nfc32: 0, nfc35: 0, nfc36: 0.85, nfc43: 0.55 };
+  const mezze = { nfc5: 0.5, nfc6: 0.8, nfc7: 0, nfc12: 0.55, nfc14: 0.72, nfc15: 0.8, nfc19: 0, nfc22: 0.45, nfc23: 0.6, nfc27: 0.5, nfc32: 0, nfc35: 0, nfc36: 0.85, nfc43: 0.55 };
   // Parte alta del braccio, dalla spalla (0,0) al gomito (l,0): pelo sotto, manica sopra con il suo orlo, ombra e contorno come nei disegni.
-  function omero(c, im, id, stoffa, l, r1, r2) {
+  function omero(c, im, id, stoffa, l, r1, r2, presa) {
+    // tela chiara: ombre leggere e contorno caldo, altrimenti sembra un tubo grigio
+    const luce = parseInt(stoffa.slice(1), 16), chiara = presa && (luce >> 16) + ((luce >> 8) & 255) > 400;
     const manica = mezze[id] === undefined ? 1 : mezze[id], q = maniche2[id], r = (x) => r1 + ((r2 - r1) * x) / l;
     const sagoma = (da, a, piu) => {
       c.beginPath();
@@ -1103,15 +1105,25 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       c.fillStyle = stoffa[0] === "N" ? "#b5713f" : "#" + stoffa.slice(1);
       c.fill();
       if (q) tela(im, q, l * manica + (manica < 1 ? 0 : r2));
+      if (chiara) {
+        sagoma(0, l * manica, manica < 1 ? 1.2 : 0);
+        c.fillStyle = "rgba(226,200,160,0.55)";
+        c.fill();
+      }
       if (manica < 1) {
         // orlo della manica
         const x = l * manica;
         c.beginPath();
         c.moveTo(x, -r(x) - 1.2);
         c.quadraticCurveTo(x + 4, 0, x, r(x) + 1.2);
-        c.lineWidth = 2;
-        c.strokeStyle = "#1a0f14";
+        c.lineWidth = chiara ? 3.4 : 2;
+        c.strokeStyle = chiara ? "#8a6a4c" : "#1a0f14";
         c.stroke();
+        if (chiara) {
+          c.lineWidth = 2.2;
+          c.strokeStyle = "#ecd9b8";
+          c.stroke();
+        }
       }
     }
     sagoma(0, l, 0);
@@ -1119,7 +1131,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     o.addColorStop(0, "rgba(24,12,18,0.35)");
     o.addColorStop(0.2, "rgba(24,12,18,0)");
     o.addColorStop(0.5, "rgba(24,12,18,0.04)");
-    o.addColorStop(1, "rgba(24,12,18,0.62)");
+    o.addColorStop(1, chiara ? "rgba(70,38,20,0.4)" : "rgba(24,12,18,0.62)");
     c.fillStyle = o;
     c.fill();
     c.beginPath();
@@ -1128,8 +1140,8 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     c.moveTo(0, r1);
     c.lineTo(l, r2);
     c.arc(l, 0, r2, PI / 2, -PI / 2, true);
-    c.lineWidth = 0.9;
-    c.strokeStyle = "#1a0f14";
+    c.lineWidth = chiara ? 0.7 : 0.9;
+    c.strokeStyle = chiara ? "#5a4030" : "#1a0f14";
     c.stroke();
   }
   // ---- prese: g.presa = {q, ang, est, lean, giu, punto, misto} la prepara la regia.
@@ -1137,25 +1149,118 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
   // Chi ha un oggetto davanti aggancia con quello: qui il punto di contatto, in pixel della posa.
   const ganci = { nfc18: [212, 196], nfc26: [206, 176], nfc37: [232, 112], nfc38: [226, 140], nfc40: [222, 104], nfc41: [226, 116], nfc42: [226, 122], nfc45: [228, 108], nfc46: [214, 92], nfc47: [218, 104], nfc48: [226, 132] };
   // Dove si afferra il corpo dell'altro (unita' della posa davanti all'asse): 22 va bene quasi per tutti, qui chi e' magro davanti o panciuto.
+  // Quando il braccio e' teso in presa, questi avanzi del braccio disegnato (o della sua manica vuota) spariscono dal corpo.
+  const avanzi = {
+    nfc5: "M169 139 L226 126 226 212 163 212 161 164Z",
+    nfc7: "M151 104 L172 110 184 135 186 165 182 200 160 212 140 197 138 184 146 162 151 135Z",
+    nfc19: "M143 117 L162 122 184 150 188 200 176 206 160 206 149 200 147 190 156 178 161 165 157 148 149 130Z",
+    nfc22: "M169 150 L186 156 184 200 172 214 158 214 164 196 160 176Z",
+    nfc43: "M167 160 L176 142 190 126 200 120 206 130 188 160 184 176 167 170Z",
+    nfc9: "M168 101 H172 V109 H168 Z", nfc12: "M178 121 H182 V126 H178 Z", nfc13: "M163 198 H176 V210 H163 Z", nfc20: "M170 223 H175 V228 H170 Z", nfc25: "M169 152 H173 V156 H169 Z",
+    nfc29: "M172 158 H176 V162 H172 Z", nfc34: "M179 124 H183 V129 H179 Z", nfc4: "M170 222 H174 V228 H170 Z", nfc15: "M164 229 H170 V244 H164 Z", nfc24: "M192 222 H197 V226 H192 Z", nfc27: "M142 211 H158 V216 H142 Z", nfc28: "M145 155 H151 V160 H145 Z M152 208 H156 V212 H152 Z"
+  };
+  // Omero in presa: raggio alla spalla e al gomito, per chi ha braccia piu' sottili del normale.
+  const omeri = { nfc4: [9, 6.5], nfc8: [9, 8], nfc9: [13, 9], nfc13: [11, 8.5], nfc20: [12.5, 9], nfc22: [13, 8.5], nfc24: [12.5, 9], nfc28: [10, 8], nfc32: [13, 9.5], nfc44: [12.5, 11] };
   const petti = { nfc4: 3, nfc7: 12, nfc8: -6, nfc11: 14, nfc12: 32, nfc13: 8, nfc21: 18, nfc26: 40, nfc27: 17, nfc28: 2, nfc31: 32, nfc33: 16, nfc34: 32, nfc35: 32, nfc39: 12, nfc40: 10, nfc41: 14, nfc42: 8, nfc46: 4, nfc47: 2, nfc48: 44 };
+  // Chi ha un oggetto in mano ci carica sopra l'altro con tutto il corpo: busto, braccia, mani e oggetto restano il disegno originale, un pezzo solo.
+  // Qui il punto dell'oggetto su cui l'altro poggia, in pixel della posa.
+  const appoggi = { nfc48: [198, 114], nfc38: [196, 128], nfc26: [206, 176], nfc37: [226, 104], nfc41: [212, 82], nfc42: [208, 112], nfc45: [226, 104], nfc47: [214, 92], nfc11: [196, 146], nfc33: [200, 74], nfc16: [204, 140], nfc40: [198, 52] };
+  // Ambra: busto e braccio un pezzo solo, il treppiede (con la mano che lo stringe) e' un pezzo a se' e fa leva sui puntali.
+  // polso e puntali in pixel della posa; braccio = contorno di manica e avambraccio fino al polso.
+  const leve = { nfc40: { polso: [186, 127], piede: [222, 305], braccio: "M101 116 L110 102 124 97 134 100 143 112 151 126 164 130 176 130 183 122 193 134 189 144 176 150 162 158 150 159 138 154 124 143 114 138 105 134Z", via: "M140 90 L180 110 178 128 189 143 189 151 160 170 140 170Z" } };
+  function pezziLeva(parti, im, F) {
+    if (parti.leva) return parti.leva;
+    const braccio = lastra(im), tre = lastra(im), a = braccio.getContext("2d"), b = tre.getContext("2d");
+    a.clip(new Path2D(F.braccio));
+    a.drawImage(im, 0, 0, LW(im), LH(im));
+    if (parti.zampa) b.drawImage(parti.zampa, 0, 0, LW(im), LH(im));
+    const senza = lastra(im), e = senza.getContext("2d");
+    e.drawImage(parti.pezzo, 0, 0, LW(im), LH(im));
+    e.globalCompositeOperation = "destination-out";
+    e.fill(new Path2D(F.via));
+    b.drawImage(senza, 0, 0, LW(im), LH(im));
+    return (parti.leva = { braccio, tre });
+  }
+  function intera(parti, im, spec) {
+    if (parti.intera) return parti.intera;
+    const t = (parti.intera = lastra(im)), a = t.getContext("2d"), alto = new Path2D();
+    alto.rect(0, 0, LW(im), (151 * LH(im)) / 256);
+    [alto, new Path2D(spec[2]), spec[11] && new Path2D(spec[11][0]), spec[4] && new Path2D(spec[4][0])].forEach((v) => {
+      if (!v) return;
+      a.save();
+      a.clip(v);
+      a.drawImage(im, 0, 0, LW(im), LH(im));
+      a.restore();
+    });
+    return t;
+  }
   // Dove appoggia chi viene caricato sulle spalle (unita' della posa, x dall'asse e altezza dai piedi).
   const spalle = {};
+  // Bepi e Nane sono fatti a pezzi veri: in presa il braccio vicino lascia l'attrezzo (lo tiene l'altra mano) e va ad afferrare.
+  const vuoto = document.createElement("canvas");
+  vuoto.width = vuoto.height = 1;
+  function vecchioInPresa(c, s, g, n, P) {
+    const set = N.immagini[g.id], sn = set.snodi, b = g.id === "02-bepi", E = 0.411, q = P.q;
+    g = Object.assign({}, g, { azione: -1, t: 0, pose: 0, piega: tra(P.giu / 6.5, 0, 6) });
+    const giu = (225 * g.piega) / 6, fiato = Math.sin(s.tick * 0.087 + n * 2), inc = 0.03 + (0.16 * g.piega) / 6, o = b ? [332, 516] : [353, 578],
+      ox = sn[3].spalla_vicina[0] - o[0], oy = sn[3].spalla_vicina[1] - o[1],
+      S = [40 * q * Math.max(0, Math.cos((P.ang * PI) / 180)) + ox * Math.cos(inc) - oy * Math.sin(inc), -536 + giu + fiato * 10 + ox * Math.sin(inc) + oy * Math.cos(inc)];
+    const asse = (k) => [sn[k].punta[0] - sn[k].attacco[0], sn[k].punta[1] - sn[k].attacco[1]], l1 = Math.hypot.apply(null, asse(4)), l2 = Math.hypot.apply(null, asse(6)), pugno = 58;
+    // dove va il pugno: da riposo (sul manico) verso il bersaglio
+    const a = -(P.ang * PI) / 180, est = (l1 + l2 + pugno) * P.est * 0.98;
+    let M = [S[0] + est * Math.cos(a), S[1] + est * Math.sin(a)];
+    if (P.punto && P.misto > 0) M = [M[0] + (P.punto[0] / E - M[0]) * P.misto, M[1] + (-P.punto[1] / E - M[1]) * P.misto];
+    const R0 = [(b ? -174 : -99) + 20, (b ? -665 : -649) + giu];
+    M = [R0[0] + (M[0] - R0[0]) * q, R0[1] + (M[1] - R0[1]) * q];
+    const vx = M[0] - S[0], vy = M[1] - S[1], d0 = Math.max(1, Math.hypot(vx, vy)), lf = l2 + pugno, d = tra(d0, Math.abs(l1 - lf) + 8, l1 + lf - 1), dir = Math.atan2(vy, vx),
+      apre = Math.acos(tra((l1 * l1 + d * d - lf * lf) / (2 * l1 * d), -1, 1));
+    const G = [S[0] + l1 * Math.cos(dir + apre), S[1] + l1 * Math.sin(dir + apre)], F = [S[0] + d * Math.cos(dir), S[1] + d * Math.sin(dir)], af = Math.atan2(F[1] - G[1], F[0] - G[0]),
+      W = [G[0] + l2 * Math.cos(af), G[1] + l2 * Math.sin(af)];
+    if (c === muta) {
+      punti.mano = [g.verso * E * F[0], -E * F[1]];
+      punti.petto = [g.verso * 60, 338 - 14 * g.piega];
+      punti.spalla = [g.verso * -14, 372 - 14 * g.piega];
+      punti.sotto = [g.verso * -20, 176 - 6 * g.piega];
+      punti.pancia = [g.verso * 64, 236 - 10 * g.piega];
+      return;
+    }
+    const pezzi = n === 1 && s.giocatori[0].id === g.id && set.bis ? set.bis : set.parti, tolti = [4, 6, 8].map((k) => pezzi[k]);
+    if (q > 0.05) [4, 6, 8].forEach((k) => (pezzi[k] = vuoto));
+    try {
+      old(c, s, g, n);
+    } finally {
+      [4, 6, 8].forEach((k, j) => (pezzi[k] = tolti[j]));
+    }
+    if (q <= 0.05) return;
+    c.save();
+    c.translate(g.x, N.terra - g.y);
+    c.scale(g.verso * E, E);
+    [[tolti[0], 4, S, Math.atan2(G[1] - S[1], G[0] - S[0])], [tolti[1], 6, G, af], [tolti[2], 8, W, af]].forEach(([im, k, p, giro]) => {
+      const f = asse(k), z = sn[k].attacco;
+      c.save();
+      c.translate(p[0], p[1]);
+      c.rotate(giro - Math.atan2(f[1], f[0]));
+      c.drawImage(im, -z[0], -z[1]);
+      c.restore();
+    });
+    c.restore();
+  }
   // Tela finta: serve a sapere dove finiscono mano e petto prima di disegnare davvero.
   const tra = (x, a, b) => Math.max(a, Math.min(b, x));
   const niente = () => {}, muta = { canvas: { width: 1, height: 1 }, globalAlpha: 1, createLinearGradient: () => ({ addColorStop: niente }), createRadialGradient: () => ({ addColorStop: niente }), measureText: () => ({ width: 1 }) };
   "save restore translate scale rotate transform setTransform beginPath closePath moveTo lineTo arc arcTo ellipse rect quadraticCurveTo bezierCurveTo clip fill stroke fillRect strokeRect clearRect fillText strokeText drawImage setLineDash".split(" ").forEach((k) => (muta[k] = niente));
   const punti = {};
   N.puntiPresa = (s, g, n) => {
-    punti.mano = punti.petto = punti.spalla = null;
+    punti.mano = punti.petto = punti.spalla = punti.pancia = null;
     N.figura(muta, s, g, n);
-    return { mano: punti.mano, petto: punti.petto, spalla: punti.spalla };
+    return { mano: punti.mano, petto: punti.petto, spalla: punti.spalla, pancia: punti.pancia, sotto: punti.sotto };
   };
   // Misure in pixel del corpo intero e tipo di braccio (1 = si muove libero, 0 = legato a un oggetto).
   N.corpoPresa = (id) => {
     const d = N.dati[id];
-    if (d.num < 2 || !d.num) return { u: 2.1, b: 1, vecchio: 1, libero: 0, ruolo: d.ruolo, massa: 105 };
+    if (d.num < 2 || !d.num) return { u: 2.1, b: 1, vecchio: 1, libero: 1, ruolo: d.ruolo, massa: d.num ? 128 : 105 };
     const a = avambracci[id], z = (2.1 * d.h) / 100;
-    return { u: z, b: d.build, vecchio: 0, libero: a && !(a[3] && a[3].sopra) ? 1 : 0, ruolo: d.ruolo, massa: d.h * Math.min(1.2, d.build) };
+    return { u: z, b: d.build, vecchio: 0, libero: a && !(a[3] && a[3].sopra) ? 1 : 0, ruolo: d.ruolo, massa: d.h * Math.min(1.2, d.build), forma: appoggi[id] ? 1 : 0, fondo: id === "nfc48" ? 1 : 0, leva: leve[id] ? 1 : 0, cavo: id === "nfc26" ? 1 : 0 };
   };
   N.figura = function (c, s, g, n) {
     let d = N.dati[g.id],
@@ -1168,17 +1273,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     // Esultanza: braccio (o oggetto) che sale e scende. "ballo" lo mette solo la scena della vittoria.
     const esulta = g.ballo === undefined ? 0 : clamp(g.andatura / 2) * (0.5 + 0.5 * Math.sin(s.tick * 0.17));
     if (i < 2 || !i) {
-      if (P) {
-        const f0 = N.tempi[g.id][0].attive[0][0];
-        g = Object.assign({}, g, { azione: P.q > 0.02 ? 0 : -1, t: f0 * P.q, pose: 0, piega: tra(P.giu / 6.5, 0, 6) });
-        if (c === muta) {
-          punti.mano = [g.verso * 170, 272];
-          punti.petto = [g.verso * 60, 338 - 14 * g.piega];
-          punti.spalla = [g.verso * -14, 372 - 14 * g.piega];
-          return;
-        }
-        return old(c, s, g, n);
-      }
+      if (P) return vecchioInPresa(c, s, g, n, P);
       if (esulta) g = Object.assign({}, g, { guardia: 6 * esulta, difesa: esulta > 0.5 ? 1 : 0 });
       const mm = tiene > 0.3 && N.tempi[g.id][0];
       return old(c, s, mm ? Object.assign({}, g, { azione: 0, t: mm.attive[0][0], pose: solleva > 0.4 ? 0 : 0 }) : g, n);
@@ -1275,7 +1370,9 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     if (g.id === s.giocatori[1 - n].id && n === 1) im = N.specchio(g.id, im);
     const avam = avambracci[g.id];
     const spec = accessori[g.id] && !avam ? accessori[g.id] : avam && [0, 0, avam[2], avam[3] && avam[3].buco, avam[3] && avam[3].mano, avam[3] && avam[3].tira, avam[3] && avam[3].dietro, (avam[3] && avam[3].sopraY) || 0, { nfc16: 212, nfc18: 186 }[g.id], avam[3] && avam[3].arnese, avam[3] && avam[3].altri, avam[3] && avam[3].zampa, mezze[g.id] !== undefined && (!avam[3] || !avam[3].sopra) ? avam : null];
-    const parti = spec && separa(im, spec);
+    const parti = spec && separa(im, spec), posa0 = im, intero = P && P.intero && parti && appoggi[g.id];
+    // col busto che si piega tanto le rotazioni vanno fatte in proporzioni vere, o il disegno si deforma
+    const BR = intero ? d.build : 1;
     if (parti) im = parti.corpo;
     if (parti && avam && avam[3] && avam[3].resto && (jab > 0.12 || (P && P.q > 0.12) || (k >= 2 && pulse > 0.12))) {
       // braccio teso: il gomito che nella posa pende sotto l'ascella non c'e' piu'
@@ -1288,6 +1385,16 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       }
       im = parti.teso;
     }
+    if (parti && P && P.q > 0.12 && avanzi[g.id]) {
+      if (!parti.pulito) {
+        parti.pulito = lastra(im);
+        const e = parti.pulito.getContext("2d");
+        e.drawImage(im, 0, 0, LW(im), LH(im));
+        e.globalCompositeOperation = "destination-out";
+        e.fill(new Path2D(avanzi[g.id]));
+      }
+      im = parti.pulito;
+    }
     const presa = [44,46,39,15,20,27,40].includes(i);
     if (superhit) {
       for (let j = 0; j < 4; j++) oval(c, 0, -110, 86 + j * 10, 124 + j * 8, null, d.col + "9a", 1.6);
@@ -1296,8 +1403,8 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     const B = d.build;
     let tail = Math.sin(q * 0.055 + i) * 12;
     if (i < 35 && ko < 0.5) {
-      // steso o a testa in giu' la coda si ripiega lungo il corpo invece di finire sotto terra ("coda" lo dice la regia)
-      const w = g.coda || 0, tra2 = (a, b) => a + (b - a) * w;
+      // steso o a testa in giu' la coda si ripiega lungo il corpo invece di finire sotto terra ("piegaCoda" lo dice la regia)
+      const w = g.piegaCoda || 0, tra2 = (a, b) => a + (b - a) * w;
       c.beginPath();
       c.moveTo(-19, -99 + bend);
       c.bezierCurveTo(tra2(-160, -58), tra2(-65, -78), tra2(-84, -40), tra2(-7 + tail, -34), tra2(-149, -46), tra2(-22 + tail, 14));
@@ -1315,7 +1422,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     const occupato = [4,6,9,11,13,14,15,16,18,20,21,23,24,25,26,27,28,29,
       30,31,32,33,34,37,38,39,40,41,42,45,46,47,48].includes(i+1);
     const affondo = occupato && !avam && !presa && i !== 36 && k === 0;
-    const peso = kick ? -9 * alza + 5 * distendi :
+    let peso = kick ? -9 * alza + 5 * distendi :
       affondo ? (i === 38 ? 42 : i === 45 ? 34 : 38)*jab - 6*wind : i === 44 && k === 0 ? 26*jab : 0;
     if ((i === 44 || avam) && k === 0) lean *= 0.67;
     if (affondo) {
@@ -1344,9 +1451,20 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     if (P) {
       // sotto il peso: busto e ginocchia li guida la presa
       lean += P.lean;
-      bend = Math.max(-9, bend + P.giu);
+      bend = Math.max(-11, bend + P.giu);
       if ([20, 21, 22, 23, 28, 32, 41].includes(i)) bend = Math.min(bend, 24);
       if (i === 11) bend = Math.min(bend, 12);
+    }
+    // Puntali fermi a terra e mano sullo strumento: da inclinazione del treppiede e del busto escono ginocchia e bacino.
+    const leva = intero && P.leva && leve[g.id];
+    let polso = null;
+    if (leva) {
+      const ux = 144 / LW(im), uy = 256 / LH(im), W = P.leva, wx = leva.polso[0] * ux, wy = leva.polso[1] * uy, ox = (wx - 72) * BR, oy = wy - 154,
+        rx = (wx - leva.piede[0] * ux) * BR, ry = (leva.polso[1] - leva.piede[1]) * uy, ca = Math.cos(W.a), sa = Math.sin(W.a), cl = Math.cos(lean), sl = Math.sin(lean),
+        X = W.x + (rx * ca - ry * sa) / BR, Y = leva.piede[1] * uy + rx * sa + ry * ca, hx = 72 + (ox * cl - oy * sl) / BR, hy = 154 + ox * sl + oy * cl;
+      bend = tra(Y - hy, -9, 26) * (1 - W.libero) + W.bend * W.libero;
+      peso = tra(X - hx, -17, 17) * (1 - W.libero) + W.peso * W.libero;
+      polso = [hx + peso, hy + bend];
     }
     // Radice sulla nuca nella stessa trasformazione del busto, prima del corpo.
     if (i === 43 && N.disegnaTreccia) {
@@ -1459,7 +1577,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
         const rot = lean * (1 - smooth(u)),
           spinta = Math.max(0, bend + rise * v) * (g.y ? 0.5 : 0.28 + 0.1 * duck) * Math.sin(PI * u);
         return [
-          dx + (72 - dx) * u + step * v + spinta - (y - 154) * Math.sin(rot),
+          dx + (72 - dx) * u + step * v + spinta - ((y - 154) * Math.sin(rot)) / BR,
           154 + (y - 154) * Math.cos(rot) + bend * (1 - u) - Math.min(rise, (fondo - hip) * (g.y ? 0.6 : 0.43)) * v,
           rot
         ];
@@ -1472,7 +1590,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       for (let y = alto; y < 256;) {
         const h = y >= fondo ? (y < orlo ? orlo : 256) - y : Math.min(6, fondo - y, y < hip ? hip - y : 6),
           [ax, ay, r] = punto(y),
-          [bx, by] = punto(y + h);
+          [bx, by, r2] = punto(y + h);
         if (y < hip) {
           if (!f) {
             y += h;
@@ -1487,8 +1605,8 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
           w = f ? 144 - t0 : t0;
         }
         c.save();
-        c.transform(Math.cos(r), Math.sin(r), (bx - ax) / h, (by - ay) / h, ax, ay);
-        const over = Math.min(256 - y, h + Math.ceil(1.3 + Math.abs(r) * 6)); // a passi interi: pochi ritagli diversi
+        c.transform(Math.cos(r), Math.sin(r) * BR, (bx - ax) / h, (by - ay) / h, ax, ay);
+        const over = Math.min(256 - y, h + Math.ceil(1.3 + Math.abs(r) * 6 + (intero ? (75 * Math.abs(r - r2)) / Math.max(0.2, (by - ay) / h) : 0))); // a passi interi: pochi ritagli diversi
         ritaglio(
           c, gonna ? panno(im, gonna).fermo : im,
           (x * LW(im)) / 144,
@@ -1505,9 +1623,9 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
           if (f) riga[y] = [ax, ay, r];
           else {
             const [qx, qy, qr] = riga[y], m1 = 9, xs = split - m1 - 72, xd = split + m1 - 72;
-            const x0 = ax + xs * Math.cos(r), y0 = ay + xs * Math.sin(r);
+            const x0 = ax + xs * Math.cos(r), y0 = ay + xs * Math.sin(r) * BR;
             c.save();
-            c.transform((qx + xd * Math.cos(qr) - x0) / (2 * m1), (qy + xd * Math.sin(qr) - y0) / (2 * m1), (bx - ax) / h, (by - ay) / h, x0, y0);
+            c.transform((qx + xd * Math.cos(qr) - x0) / (2 * m1), (qy + xd * Math.sin(qr) * BR - y0) / (2 * m1), (bx - ax) / h, (by - ay) / h, x0, y0);
             ritaglio(c, im, ((split - m1) * LW(im)) / 144, (y * LH(im)) / 256, (2 * m1 * LW(im)) / 144, (over * LH(im)) / 256, 0, 0, 2 * m1, over);
             c.restore();
           }
@@ -1518,7 +1636,9 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     // Il bacino resta solidale al busto fino alla biforcazione dei pantaloni.
     c.save();
     c.translate(72 + peso - 9 * hit - 5 * wind, 154 + bend);
+    c.scale(1 / BR, 1);
     c.rotate(lean);
+    c.scale(BR, 1);
     if (poldoBasso) {
       c.translate(0, 54);
       c.scale(1, 1 - duck * 0.115);
@@ -1576,35 +1696,46 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     const posato = [15, 17, 20, 39].includes(i) && !g.y && !ko ? Math.max(0, bend + 34 * Math.sin(lean) - (i === 17 ? 10 : 0) + 0) * (1 - tiene) : 0;
     const segnaMano = (x, y) => {
       const ox = x - 72, oy = y - 154;
-      puntoMano = [72 + peso - 9 * hit - 5 * wind + ox * Math.cos(lean) - oy * Math.sin(lean), 154 + bend + ox * Math.sin(lean) + oy * Math.cos(lean)];
+      puntoMano = [72 + peso - 9 * hit - 5 * wind + ox * Math.cos(lean) - (oy * Math.sin(lean)) / BR, 154 + bend + ox * BR * Math.sin(lean) + oy * Math.cos(lean)];
     };
     if (P && c === muta) {
       const pixel = (ox, oy) => {
         const x = peso + ox * Math.cos(lean) - oy * Math.sin(lean), y = 154 + bend + ox * Math.sin(lean) + oy * Math.cos(lean);
         return [g.verso * size * B * x, size * (249 - (suolo[g.id] || 0) - y)];
       };
-      const sp = spalle[g.id] || [-8, 172];
+      const sp = spalle[g.id] || [4, 180];
       punti.petto = pixel(petti[g.id] === undefined ? 22 : petti[g.id], 108 - 154);
       punti.spalla = pixel(sp[0], 95 - sp[1]);
+      punti.sotto = pixel(-8, 20);
+      punti.pancia = pixel((petti[g.id] === undefined ? 22 : petti[g.id]) + (i === 11 ? 18 : 6), -8);
     }
+    // L'altro sta sdraiato sull'attrezzo alzato: il punto d'appoggio e' quello, non la schiena.
+    const appoggia = (x, y, f) => {
+      const ox = x - 72, oy = y - 154, px = peso + ox * Math.cos(lean) - oy * Math.sin(lean), py = 154 + bend + ox * Math.sin(lean) + oy * Math.cos(lean), w = clamp(f * 3);
+      const X = g.verso * size * B * px, Y = size * (249 - (suolo[g.id] || 0) - py);
+      punti.spalla = [punti.spalla[0] + (X - punti.spalla[0]) * w, punti.spalla[1] + (Y - punti.spalla[1]) * w];
+    };
     // Pala: la mano resta all'altezza della spalla e il manico s'inclina finche' la punta tocca terra.
     const pala = () => {
       const fermo = g.y || ko ? 0 : 1, cala = Math.max(0, bend + 50 * Math.sin(lean)) * fermo,
         alza1 = solleva * tiene, basso = g.pose === 1,
-        dx = (mod.avanti * colpo - 4 * wind * (1 - colpo)) / Math.sqrt(B),
-        dy = -Math.min(8, cala) * (1 - duck) - 16 * alza1 - 6 * esulta - 3 * hit + (basso ? 0 : -6 * jab);
+        dx = (mod.avanti * colpo - 4 * wind * (1 - colpo)) / Math.sqrt(B);
+      let dy = -Math.min(8, cala) * (1 - duck) - 16 * alza1 - 6 * esulta - 3 * hit + (basso ? 0 : -6 * jab);
       const L = mod.lungo || 153, perno = mod.perno || [190, 150];
       const inclina = Math.max(0, Math.acos(clamp((L - 2 - cala - dy) / L)) - 0.13) * (P ? clamp(cala / 22) : duck);
       const gira = inclina - (basso ? (mod.perno ? 0.5 * jab : 0) : (mod.perno ? 1.45 : 1.05) * jab) - 0.5 * tiene - 0.9 * alza1 - 0.5 * esulta + 0.14 * wind * (1 - jab) - lean * fermo;
-      const fx = (perno[0] * 144) / LW(im), fy = (perno[1] * 256) / LH(im);
+      const fx = (perno[0] * 144) / LW(im), fy = (perno[1] * 256) / LH(im), tiro = P && i === 20 ? P.carica || 0 : 0;
+      // la nonna tiene su l'altro col bastone di traverso
+      dy -= 62 * tiro;
       stira(parti.pezzo, mod.tira[0], mod.tira[1], dx, dy);
       c.save();
       c.translate(fx + dx - 7 * (basso ? 0 : jab), fy + dy + 3 * (basso ? 0 : jab));
       c.scale(1 / B, 1);
-      c.rotate(gira);
+      c.rotate(gira - 1.5 * tiro);
       c.scale(B, 1);
       ritaglio(c, parti.arnese, -fx, -fy, 144, 256);
       c.restore();
+      if (tiro && c === muta) appoggia(fx + dx - 10, fy + dy - 9, tiro);
       segnaMano(fx + dx, fy + dy);
     };
     // Braccio che afferra: due segmenti veri, spalla-gomito e gomito-pugno, con la mano che va dove dice la presa.
@@ -1637,7 +1768,8 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
         c.translate(sx, sy);
         c.scale(1 / B, 1);
         c.rotate(Math.atan2(wy, wx));
-        omero(c, im, g.id, maniche[i - 2], Math.sqrt(wx * wx + wy * wy), magro ? 9 : B < 0.84 ? 11 : 14, magro ? 8 : B < 0.84 ? 9 : 11.5);
+        const om = omeri[g.id] || [14, 11.5];
+        omero(c, im, g.id, maniche[i - 2], Math.sqrt(wx * wx + wy * wy), om[0], om[1], true);
         c.restore();
       }
       c.save();
@@ -1706,7 +1838,39 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     if (avam && !mod.sopra) braccio();
     const end = 151;
     ritaglio(c, im, 0, 0, LW(im), (end * LH(im)) / 256, 0, 0, 144, end);
-    if (avam && mod.sopra && !(kick && [15, 20, 39].includes(i))) braccio();
+    if (leva) {
+      const ux = 144 / LW(im), uy = 256 / LH(im), wx = leva.polso[0] * ux, wy = leva.polso[1] * uy, ca = Math.cos(P.leva.a), sa = Math.sin(P.leva.a),
+        p0 = ganci[g.id], p1 = appoggi[g.id], px = (p0[0] + (p1[0] - p0[0]) * P.k) * ux - wx, py = (p0[1] + (p1[1] - p0[1]) * P.k) * uy - wy;
+      puntoMano = [polso[0] + (px * BR * ca - py * sa) / BR, polso[1] + px * BR * sa + py * ca];
+      const L = pezziLeva(parti, posa0, leva), sopra = () => {
+        ritaglio(c, L.braccio, 0, 0, LW(im), LH(im), 0, 0, 144, 256);
+        c.save();
+        c.translate(72, 154);
+        c.scale(1 / BR, 1);
+        c.rotate(-lean);
+        c.scale(BR, 1);
+        c.translate(polso[0] - 72 - peso, polso[1] - 154 - bend);
+        c.scale(1 / BR, 1);
+        c.rotate(P.leva.a);
+        c.scale(BR, 1);
+        ritaglio(c, L.tre, 0, 0, LW(im), LH(im), -wx, -wy, 144, 256);
+        c.restore();
+      };
+      if (P.dopo && c !== muta && c.getTransform) {
+        // braccio e treppiede si disegnano dopo la vittima, che cosi' sta fra lei e la leva
+        const qui = c.getTransform();
+        N.sopraPresa = () => {
+          c.save();
+          c.setTransform(qui.a, qui.b, qui.c, qui.d, qui.e, qui.f);
+          sopra();
+          c.restore();
+        };
+      } else sopra();
+    } else if (intero) {
+      ritaglio(c, intera(parti, posa0, spec), 0, 0, LW(im), LH(im), 0, 0, 144, 256);
+      const p0 = ganci[g.id] || appoggi[g.id], p1 = appoggi[g.id];
+      segnaMano(((p0[0] + (p1[0] - p0[0]) * P.k) * 144) / LW(im), ((p0[1] + (p1[1] - p0[1]) * P.k) * 256) / LH(im));
+    } else if (avam && mod.sopra && !(kick && [15, 20, 39].includes(i))) braccio();
     if (parti && !avam) {
       const px = spec[0] * 144 / LW(im), py = spec[1] * 256 / LH(im);
       const attacco = k === 0 ? jab : i === 40 ? pulse*(k>=2 ? 0.8 : 0) : 0;

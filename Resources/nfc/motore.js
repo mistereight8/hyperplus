@@ -148,7 +148,7 @@
       s.effetti = [];
       s.proiettili = [];
       s.lancio = null;
-      s.crepa = s.sfonda = null;
+      s.crepa = s.sfonda = s.nonna = null;
       s.tempo = durata;
       if (s.spareggio) {
         // spareggio: poca vita, mezzo minuto e speciale gia' carica per tutti e due
@@ -221,7 +221,7 @@
         }
         if (b.tenta) { libera(); return; }
         const verso=a.x<b.x?1:-1;
-        s.lancio={i,t:0,tregua:9,dir:a.inverso?-verso:verso,verso,x:a.x,dx:b.x-a.x,
+        s.lancio={i,t:0,tregua:TREGUA,strappi:0,dir:a.inverso?-verso:verso,verso,x:a.x,dx:b.x-a.x,
           alto:ruolo==="potenza"?350:ruolo==="mobile"?290:235};
         coppia.forEach(g=>{
           g.azione=-1;
@@ -234,20 +234,28 @@
         return;
       }
     }
+    // Da afferrato hai 34 tick, poco piu' di mezzo secondo: il tempo di accorgersene e reagire.
+    // Basta un tocco di PRESA (pugno e calcio insieme), oppure tre colpi di qualunque tasto dati alla svelta.
+    const TREGUA = 25, STRAPPI = 3;
+    function siLibera(b, input, p) {
+      if (insieme(b, input)) return true;
+      if (input & ~b.ultimo & 176) { p.strappi++; s.scossa = Math.max(s.scossa, 4); }
+      return p.strappi >= STRAPPI;
+    }
     function proietta(c) {
       const p=s.lancio, a=s.giocatori[p.i], b=s.giocatori[1-p.i];
       const input=c[1-p.i];
-      const uscita=insieme(b,input);
+      const uscita=p.t<=9 && siLibera(b,input,p);
       a.ultimo=c[p.i];
       b.ultimo=input;
       if (p.t<=9 && uscita) { libera(); return; }
-      if (p.t===9 && p.tregua) { p.tregua--; return; }   // un terzo di secondo per liberarsi: il tempo di accorgersene
+      if (p.t===9 && p.tregua) { p.tregua--; return; }
       // Dopo la presa 40 tick: 27 in mano (solleva, carica, scaglia) e 13 in volo. Il corpo vero lo disegna la regia.
       const t=++p.t;
       const u=limite(t-10,0,40), w=limite(u-27,0,13), d=p.dir;
       const partenza=p.verso*158;
-      const arrivo=limite(p.x+d*475,210,1710);
-      const base=limite(arrivo-d*310,210,1710);
+      const arrivo=limite(p.x+d*600,210,1710);
+      const base=limite(arrivo-d*(d===p.verso?380:440),210,1710);   // vicino al bordo chi lancia arretra: serve posto per il volo
       const centro=d>0?Math.min(p.x,base):Math.max(p.x,base);
       const passo=limite(u-4,0,20), stacco=d===p.verso?partenza:-Math.floor(partenza/2);
       a.x=p.x+Math.floor((centro-p.x)*passo/20);
@@ -303,6 +311,7 @@
       s.sfondato = 1;
       s.sfonda = { i: p.i, dir: p.dir, t: 0, da: s.scena, a: p.a, x: a.x };
       s.proiettili = [];
+      s.nonna = null;
       s.giocatori.forEach((g) => {
         g.azione = -1;
         g.connesso = null;
@@ -359,6 +368,62 @@
       b.stordito = 14;
       b.inv = 24;
       s.sfonda = null;
+    }
+    // ---------------------------------------------------- la nonna tira roba in campo
+    // Una volta per incontro: un salame, che ridà vita a chi lo prende, o una ciabatta, che va a chi sta vincendo.
+    function chiamaNonna() {
+      if (s.modo !== "partita" || s.spareggio || s.nonna || s.crepa || s.round.length !== s.partita % 2) return;
+      if (durata - s.tempo !== 480 + (s.partita % 1009) % 840) return;
+      const id = ["nfc21", "nfc23"].filter((k) => !s.giocatori.some((g) => g.id === k))[0];
+      if (!id) return;
+      const a = s.giocatori[0], b = s.giocatori[1], avanti = a.vita === b.vita ? s.partita % 2 : a.vita > b.vita ? 0 : 1, k = (s.partita >>> 3) % 2, primo = s.giocatori[k ? avanti : 1 - avanti], altro = s.giocatori[k ? 1 - avanti : avanti];
+      s.nonna = { id, k, t: 0, dir: (primo.x < altro.x) === !!k ? 1 : -1, x: 0, y: 0, a: 0, preso: 0 };      // la ciabatta arriva dalle spalle di chi vince, il salame passa sopra a tutti e due
+    }
+    function passaNonna() {
+      const n = s.nonna, t = ++n.t;
+      if (t < 44) return;
+      if (t === 44) {
+        n.x = n.dir > 0 ? 150 : 1770;
+        n.y = 330;
+        n.a = n.k ? 0 : limite(s.giocatori[s.giocatori[0].vita < s.giocatori[1].vita || (s.giocatori[0].vita === s.giocatori[1].vita && !(s.partita % 2)) ? 0 : 1].x + 250 * n.dir, 260, 1660);
+        s.suoni.push("fendente");
+        return;
+      }
+      const u = t - 44;
+      if (n.preso) { if (++n.preso > 40) s.nonna = null; return; }
+      if (n.k) {
+        n.x += 27 * n.dir;
+        n.y = 330 - Math.floor(u * 2);
+        const i = s.giocatori.findIndex((g) => !s.lancio && Math.abs(g.x - n.x) < 96 && n.y >= g.y && n.y <= g.y + (g.basso ? 231 : 438) && !g.inv);
+        if (i >= 0) {
+          const g = s.giocatori[i], para = g.difesa > 0 && !g.stordito;
+          n.preso = 1;
+          n.a = para ? 1 : 2;
+          if (para) { g.difesa = 9; s.suoni.push("parata"); }
+          else {
+            g.vita = Math.max(1, g.vita - 70);
+            g.azione = -1; g.t = g.difesa = g.scatto = g.corsa = 0; g.connesso = null; g.basso = false;
+            g.stordito = Math.max(g.stordito, 22); g.colpito = 11;
+            s.gelo = Math.max(s.gelo, 6); s.scossa = Math.max(s.scossa, 9); s.suoni.push("colpo");
+          }
+          effetto(para ? "blocco" : "colpo", n.x, n.y, n.dir, 16);
+        } else if (n.x < -120 || n.x > 2040) s.nonna = null;
+        return;
+      }
+      if (u <= 40) {
+        n.x = (n.dir > 0 ? 150 : 1770) + Math.floor((n.a - (n.dir > 0 ? 150 : 1770)) * u / 40);
+        n.y = Math.max(0, Math.floor(330 * (40 - u) / 40) + Math.floor(u * (40 - u) * 3 / 5));
+        if (u === 40) s.suoni.push("terra");
+        return;
+      }
+      const chi = s.giocatori.findIndex((g) => !s.lancio && !g.y && !g.stordito && g.vita && Math.abs(g.x - n.x) < 104);
+      if (chi >= 0) {
+        const g = s.giocatori[chi];
+        g.vita = Math.min(1000, g.vita + 130);
+        n.preso = 1;
+        n.a = chi;
+        s.suoni.push("piena");
+      } else if (u > 460) s.nonna = null;
     }
     function leggi(g, c) {
       const tasti = c & ~g.ultimo;
@@ -850,6 +915,7 @@
       }
       if (s.lancio) {
         animaEffetti();
+        if (s.nonna) passaNonna();                    // durante una presa la nonna va avanti, ma non tocca nessuno
         proietta(c);
         if (!s.lancio && !allenamento && s.giocatori.some(g=>!g.vita)) esito();
         return;
@@ -871,6 +937,8 @@
       N.trascina(s);
       separa();
       attacchi();
+      if (s.nonna) passaNonna();
+      else chiamaNonna();
       if (s.crepa) cede();
       else if (allenamento || s.tempo>1) aggancia();
       if (s.modo === "allenamento") {

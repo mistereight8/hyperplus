@@ -472,7 +472,7 @@
       platea.voce = { j: liberi[Math.floor(dado * 97) % liberi.length], t: s.tick, f: GRIDA[genere][Math.floor(caso(s.tick + 3) * GRIDA[genere].length)] };
       platea.muti = s.tick + 420;
     }
-    if ((persa >= 110 || (combo >= 5 && combo > platea.combo)) && s.fase === "lotta" && !platea.nonna && dado < 0.5) platea.nonna = { t: s.tick, f: NONNA[Math.floor(caso(s.tick + 9) * NONNA.length)] };
+    if ((persa >= 110 || (combo >= 5 && combo > platea.combo)) && s.fase === "lotta" && !platea.nonna && !s.nonna && dado < 0.5) platea.nonna = { t: s.tick, f: NONNA[Math.floor(caso(s.tick + 9) * NONNA.length)] };
     platea.fase = s.fase;
     platea.combo = combo;
     const festa = s.fase === "esito" || s.fase === "gioia" ? 1.2 : 0, e = Math.max(platea.ecc, festa);

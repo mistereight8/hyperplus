@@ -78,7 +78,46 @@
     ["El tempo xe schei!", "Alora femo presto!"], ["Ocio che mordo!", "Anca me nona, ma sensa denti!"], ["Te ga e man picoe!", "Ma e riva lontan!"],
     ["Dime e to ultime paroe!", "Paga ti da bevar!"], ["Xe ancuò che te impari!", "E ti xe na vita che no te capissi!"], ["Bate forte, che no sento!", "Desso te sente anca i vissini!"],
     ["Go scoltà el to cuor: el trema!", "Xe el teefono che sona!"], ["Ti te si na nosa vecia!", "E ti te ghe assarà i denti!"], ["Ghe ne go par tuti!", "Taca da ti!"],
-    ["Prego, comodate!", "Grassie, par tera te ghe va ti!"]
+    ["Prego, comodate!", "Grassie, par tera te ghe va ti!"], ["Te ga paura?", "Sì, de stufarme!"], ["Mi menavo za in cuna!", "E no te ga più inparà!"],
+    ["Desso te fasso veder e stee!", "Bon, che ancuò xe nuvoeo!"], ["Vuto na carega?", "Sì, da tirarte drio!"], ["Go e man che me pissiga!", "Lavatee, ogni tanto!"],
+    ["Tuto pronto?", "Da stamatina ae sie!"], ["Go na fame che no te digo!", "Ciapa sto panin de noche!"], ["Te ga na facia straca!", "Xe che te go scoltà!"],
+    ["Go a laurea in s-ciafe!", "Se vede: conprada!"], ["No te go mai visto!", "Vardame ben, che dopo no te vedi più!"], ["Desso te conto na storia!", "Basta che a finissa presto!"],
+    ["Te ga i zenoci che trema!", "I xe drio baear!"], ["Prima regoea: no se pianze!", "Seconda: no se scampa!"], ["Te si qua par mi?", "No, pal bufè!"],
+    ["Te mando in ospedal!", "Saeudame el primario, che el me conosse!"], ["Xe mejo che te te senti!", "Dopo de ti!"], ["Gatu ciamà to mama?", "Sì, a dise de no farte massa mal!"],
+    ["Mi vegno da na fameja de barufanti!", "E mi da na fameja che i netava!"], ["Te ga un bel muso!", "E ti un bel corajo!"], ["Go el fogo dentro!", "Bevi, che te passa!"],
+    ["Cossa sito bon de far?", "Sta tento e te impari!"], ["Do minuti e te si par tera!", "Go tempo fin a sena!"], ["Te si un osso duro!", "E ti na papa mòea!"],
+    ["Ti no te sa co chi te ga da far!", "Co un che parla da diese minuti!"], ["Me despiase par ti!", "Tien via el dispiaser, che te serve dopo!"], ["Vinse el mejo!", "Alora te poi za ndar!"],
+    ["Ghe vol fisico!", "E ti te o ga assà casa?"], ["Gnanca me sudo!", "Spussi listesso!"], ["Mi no scherso!", "Pecà, gerimo drio divertirse!"],
+    ["Do s-ciafe e casa!", "Tre, e te compagno mi!"], ["Go visto musi pèso!", "Dove, al specio?"], ["Te ga un bon odor!", "Speta de sentir che s-ciafa!"],
+    ["Sta bota xe par ti!", "Tientea, che no go posto!"], ["Te ga serà el gas?", "Sì, e desso sero ti!"], ["Femo testa o crose?", "Testa: a toa!"],
+    ["Ocio co quea lengua!", "Ocio ti, che te ghe sbrissi sora!"], ["Go un fradeo pì grosso!", "Fa vegner lù, alora!"], ["Te conossevo mejo!", "E mi pèso, e gavevo rason!"],
+    ["Xe question de onor!", "Xe question de un spriss!"], ["Te speto da un toco!", "Te podevi ciamar prima!"], ["Vuto che te o spiega?", "No, che femo note!"],
+    ["Quanto dura sto baeo?", "Fin che te casca!"], ["Go sognà che vinsevo!", "Sveiate!"], ["E se femo pari?", "Pari? Gnanca par scherso!"],
+    ["Varda che go el sangue caldo!", "Mi e man frede: se compensemo!"], ["Ti par mi te si un libro verto!", "Lezi l'ultima pagina, che te perdi!"], ["So el mejo de tuta Treviso!", "A Treviso i ride ancora!"],
+    ["Te cavo l'oro dai denti!", "Go soeo piombo!"], ["Questa xe casa mia!", "Alora neta, dopo!"], ["Desso te sbasso a cresta!", "Atento a no pestarte a coa!"],
+    ["Go do paete al posto dee man!", "Bone par i mussati!"], ["I me ga dito che te meni!", "E a mi che te ciapi!"], ["Te domando scusa prima!", "Bon, desso posso menar!"],
+    ["Te spaco el muso!", "Massa tardi, ghe ga pensà el dentista!"], ["Vien fora se te ga corajo!", "Mi so fora da un toco!"], ["Tuti me conosse!", "Par quel i se ga sentà lontan!"],
+    ["Te vedo mal!", "Mete i ociai, alora!"], ["Go fato note!", "E desso te fasso dormir!"], ["Te te ricordi de l'ultima volta?", "Sì, te pianzevi!"],
+    ["No xe gnente de personae!", "Pa mi sì!"], ["Te bati fiaca!", "Gero drio scaldarme!"], ["Ghe manca poco che me rabio!", "A mi manca poco che dorma!"],
+    ["Go na mossa nova!", "Vecia come el cuco!"], ["Sentà o in pie?", "Destirà, ti!"], ["A la me età se pol anca perdar!", "Alora perdi, che xe ora!"],
+    ["Te dago un vantajo!", "Dame do schei, che xe mejo!"], ["Tre round te basta?", "Me vansa!"], ["Mi vado drito al punto!", "E mi drito sui denti!"],
+    ["Go tuto el paese drio de mi!", "I xe drio scampar!"], ["Xe drio piovar?", "No, xe i to dolori!"], ["Ti te si soeo paroe!", "E ti gnanca quee!"],
+    ["Te o digo par el to ben!", "Tientelo el me ben!"], ["Stasera dormo ben!", "Desso te meto zo mi!"], ["Me racomando, sensa farse mal!", "Sì sì, dopo te o digo!"],
+    ["E se te domandasse scusa?", "Massa tardi, go za pagà el posto!"], ["Co mi no se passa!", "Go el teepass!"], ["Qua bisogna ragionar!", "Te pol tacar ti, mi speto!"],
+    ["Ghe xe un problema!", "Sì, e el ga a to facia!"], ["Te ga el nome su na lista!", "Quea dea spesa?"], ["Vien pur in do!", "Vegno co a sanca e co a drita!"],
+    ["Desso me scaldo!", "Se sente dal odor!"], ["Te servo caldo o fredo?", "Come che te vien, basta che te tasi!"], ["Go messo el vestito bon par ti!", "Pecà, che dopo se sporca!"],
+    ["Te tajo fora!", "Dal testamento? No me cambia gnente!"], ["Go na pasiensa!", "Tientea streta, che te serve!"], ["Strenxi i denti!", "Fin che ghe i go, i strenxo!"],
+    ["Te me ricordi me cugnà!", "Quel che te mena?"], ["Go magnà ajo!", "Se sentiva da casa!"], ["Varda che brassi!", "Do ovi in tecia!"],
+    ["Mi te lezo nel pensier!", "Curto, vero?"], ["Te buto zo come un domino!", "Mi so quel che ghe dà el pìe!"], ["Semo ai feri curti!", "I tui xe curti de sicuro!"],
+    ["No te tremi?", "Ghe xe a stua impissada!"], ["Chi ga dito che go paura?", "E to braghe!"], ["Sta fermo che te ciapo mejo!", "Sta fermo ti, che ciapo mejo mi!"],
+    ["Do paroe e basta!", "Te ghe ne ga za dite massa!"], ["Fasso pian, promesso!", "Promesse da marinaio!"], ["E desso, musica!", "Sì, el Requiem!"],
+    ["Te ga n'aria strana!", "Xe l'aria de chi che vinse!"], ["Te ga sbajà persona!", "Go sbajà anca parchegio!"], ["Prima te meno, dopo te conto parché!", "No sta contarme gnente, che xe mejo!"],
+    ["Te gavevo dito de no vegner!", "E mi no te go scoltà, come tuti!"], ["Se vedemo in tribunae!", "Portate i denti in un sacheto!"], ["Go inparà da me nono!", "Se vede che el gera straco!"],
+    ["Ndemo, che go el sugo sul fogo!", "Alora fasso in do s-ciafe!"], ["Te si drio sudar!", "Xe a condensa, vardandote!"], ["Vuto l'autografo?", "Sì, sul gesso!"],
+    ["Mi no mòeo mai!", "Gnanca a boca, se vede!"], ["Te ga caldo?", "Desso te fasso aria co na man!"], ["Te ciamo el taxi?", "Ciama l'ambuansa, che semo in do!"],
+    ["Go visto muri pì svelti!", "E mi muri pì furbi!"], ["Scominsia ti!", "No, che dopo te disi che no gera giusto!"], ["E desso chi te salva?", "A campanèa del round!"],
+    ["Te ga el cueo che siga!", "Xe ti che te ghe si massa vissin!"], ["Te porto rispeto!", "Tardi, ma va ben!"], ["Go perso a pasiensa!", "Te a cato mi, a s-ciafe!"],
+    ["Sito de qua?", "De qua, de là, dove che ghe xe da menar!"], ["Scometemo che te pianzi?", "Scometemo che te paghi?"], ["Par ti xe finìa!", "Ma se no go gnanca scominsià!"]
   ];
   var RISPOSTE = ["Parla co pissa e gaine!", "Xe un boto, vado casa!", "Grasso chel dindio!", "No sta scaldar el pissin!", "Te me fa vegner el late ai zenoci!",
     "Vate far vedar!", "Va farte cavar!", "Fate un bronbo!", "Testa da bigoi!", "Te si na lagna!", "Te stagno mi el sangue da naso!",
@@ -115,12 +154,12 @@
   }
   function per(id1, id2, seme, ricorda) {
     var k = [id1, id2, seme >>> 0].join(), primo = caso(k + "chi") % 2, a = primo ? id2 : id1, b = primo ? id1 : id2, t, u;
-    if (caso(k + "coppia") % 5 < 2) { var q = scegli(COPPIE, k + "quale", ricorda); t = q[0]; u = q[1]; }      // due volte su cinque botta e risposta vera
+    if (caso(k + "coppia") % 4 < 3) { var q = scegli(COPPIE, k + "quale", ricorda); t = q[0]; u = q[1]; }      // tre volte su quattro botta e risposta vera
     else {
       t = scegli(adatte(SFIDE[a] || RISPOSTE, b), k + "sfida", ricorda);
       u = scegli(adatte(RISPOSTE, a).filter(function (f) { return f !== t; }), k + "risposta", ricorda);
     }
-    if (ricorda) { dette.push(t, u); dette = dette.slice(-90); try { localStorage.setItem("nfc-battute", JSON.stringify(dette)); } catch (e) { /* solo per questa partita */ } }
+    if (ricorda) { dette.push(t, u); dette = dette.slice(-240); try { localStorage.setItem("nfc-battute", JSON.stringify(dette)); } catch (e) { /* solo per questa partita */ } }
     return [{ chi: primo, testo: t }, { chi: 1 - primo, testo: u }];
   }
   function pubblico(evento, seme) { var l = GRIDA[evento] || GRIDA.inizio; return l[caso(evento + (seme >>> 0)) % l.length]; }

@@ -483,7 +483,7 @@
       c.restore();
     }
     // Cerchio che si stringe sul manichino: quando tocca quello fermo, e' il momento. Verde = premi adesso.
-    var FINESTRE = { parata: [0, 45], presa: [1, 26], perfetta: [1, 9], contro: null };
+    var FINESTRE = { parata: [0, 45], presa: [1, 40], perfetta: [1, 9], contro: null };
     function cerchio(c, s) {
       if (fase !== "prova" || !L.ritmo || F.resta < 0 || L.id === "presa" && conti[0] < 2) return;
       var b = s.giocatori[lui], f = FINESTRE[L.id];

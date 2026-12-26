@@ -224,7 +224,7 @@
       var c = tela.getContext("2d"), z = Math.min(tela.width / 1920, tela.height / 1080), s = lotta.stato();
       c.save(); c.setTransform(z, 0, 0, z, (tela.width - 1920 * z) / 2, (tela.height - 1080 * z) / 2);
       if (scuola) scuola.disegna(c, s, performance.now() * 0.06);
-      else if (!voci || s.fase !== "round" || s.attesa <= 85) { voci = null; if (N.sfonda) N.sfonda(c, s); if (N.cronista) N.cronista.disegna(c, s, !!M.tocco); }
+      else if (!voci || s.fase !== "round" || s.attesa <= 85) { voci = null; if (N.nonna) N.nonna(c, s); if (N.sfonda) N.sfonda(c, s); if (N.cronista) N.cronista.disegna(c, s, !!M.tocco); }
       else N.battute.disegna(c, voci, 85 + N.battute.durata - s.attesa, N.battute.posizioni(s));
       c.restore();
     }

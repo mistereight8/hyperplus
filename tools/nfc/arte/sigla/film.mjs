@@ -1,0 +1,3 @@
+import pw from '/opt/npm-tools/node_modules/playwright/index.js';
+export async function apri(){const b=await pw.chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--allow-file-access-from-files']});const p=await b.newPage({viewport:{width:1920,height:1080}});p.on('pageerror',e=>console.log('ERR',e.message,(e.stack||'').slice(0,300)));
+await p.goto('file:///home/claude/intro/'+(process.env.GIOCO||'gioco')+'/film.html');await p.waitForFunction(()=>window.NFC&&NFC.caricato&&window.prepara,null,{timeout:90000});await p.waitForTimeout(500);await p.evaluate(()=>document.fonts.ready);return {b,p}}
