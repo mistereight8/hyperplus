@@ -77,3 +77,4 @@ Etichetta 3.0.<compilazione>: gli aggiornamenti confrontano solo il numero di co
 - Gio ha due pose: `posa.png` (guardia) e `colpo.png` (braccio teso, voce `nfc56b` in `avambracci`); il prosciutto del colpo e' l'oggetto `clava`. Prima del via Gil palleggia e tira in cielo (`pallonata` in `cast.js`, contatto a `attesa` 45, suono in `segui`): solo disegno.
 - `VISI` in `cast.js`: riquadro del viso accanto alla barra della vita, senza schiacciarlo.
 - `prove/mosse.mjs cosa id`: foto delle mosse di un personaggio in partita vera.
+- Disegni nuovi di Giulio, Liming, Giorgio e Ale: `arte/nuovi/quattro.py`, sull'impronta dei vecchi. Il cavo della chitarra (`cavo` in `cast.js`) e il fumo della teiera non stanno nella posa: li disegna il gioco. Le calze di Liming ora sono nel disegno, `costume.js` non c'e' piu'. `coperto` = tinta dell'oggetto sotto alla mano, `altro` = avambraccio dietro che si stira per conto suo.
