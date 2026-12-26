@@ -525,7 +525,7 @@ Fede Babbamia|Slap sismico|Contrattempo|Terremoto in Mi|wave|ll|4f8dff|9|118`.sp
       v: +v,
       segreto: i >= 30,
       doppio: i >= 49 && i < 53,                                 // due lucchetti: si aprono solo quando si hanno tutti gli altri
-      codice: i >= 53 && i < 58,                                 // si aprono solo con un codice
+      codice: i >= 53,                                 // si aprono solo con un codice
       sottotitolo: supernome,
       frasi: [extra[i] || supernome + "!", extra[i] || prima + "!"],
       mosse: ["Diretto", "Calcio", prima, seconda, supernome].map((nome, k) => ({

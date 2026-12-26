@@ -583,7 +583,7 @@ enum NFCUnlocks {
     /// Due lucchetti: escono tutti insieme quando si hanno tutti gli altri (premio finale), o uno alla volta battendo in 1 contro 1 chi li usa.
     static let doubleLocked = ["nfc50", "nfc51", "nfc52", "nfc53"]
     /// Solo con un codice: niente torneo, niente diploma, e non contano per il premio finale.
-    static let codeOnly = ["nfc54", "nfc55", "nfc56", "nfc57", "nfc58"]
+    static let codeOnly = ["nfc54", "nfc55", "nfc56", "nfc57", "nfc58", "nfc59", "nfc60"]
     static let cpuWinsNeeded = 10, giftsNeeded = 10, colleaguesNeeded = 5
 
     // --- progressi di questo Mac

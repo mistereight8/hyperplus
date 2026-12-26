@@ -38,5 +38,6 @@
   "build": 1.41,
   "angle": -0.12,
   "posa": "parti/posa.png",
-  "ritratto": "ritratto.png"
+  "ritratto": "ritratto.png",
+  "codice": true
 }
