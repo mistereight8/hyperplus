@@ -6,7 +6,7 @@
     "3729889233": "tutti",
     "4009327117": ["nfc38", "nfc39", "nfc41"],
     "1556344955": ["nfc36", "nfc37", "nfc40", "nfc44", "nfc45", "nfc46", "nfc47"],
-    "3573187696": ["nfc42", "nfc43"]
+    "3573187696": ["nfc42", "nfc43", "nfc49"]
   };
   var CSS = ".hk { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(8,5,20,.9); color: #fff4d8; font: 700 1em Arial, Helvetica, sans-serif; text-align: center; }" +
     ".hk h1 { margin: 0 0 .4em; font: italic 900 2.7em NFC, 'Arial Narrow', Impact, Arial, sans-serif; letter-spacing: .04em; color: #ffce42; }" +

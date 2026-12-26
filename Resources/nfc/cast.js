@@ -45,7 +45,8 @@ Flavia Tressalonga|Frustata|Nodo|Vortice nero|braid|lt|cc8cff|12|103
 Jack Spaccaossi|Pallonata|Mischia|Placcaggio Spaccaossi|rugby|wd|62ffc2|11|109
 Giulio Sbregacasse|Pedale Boss a ritorno|Chitarrata|Distorsione totale|wave|wl|ffbe44|10|102
 Liming Sbregavento|Raffica de raviòi|Ventaglio|Tempesta di seta|bao|pf|ff7954|12|96
-Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|9|105`.split("\n"),
+Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|9|105
+Ludovic Panduro|Pan a chocolate|Formajo che spussa|Baguette sul cueo|bread|sw|7fb0ff|10|99`.split("\n"),
     old = N.figura,
     ready = [N.pronto],
     PI = Math.PI;
@@ -321,7 +322,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       }
       return m;
     }
-    let sup = [2, 6, 11, 17, 44].includes(i)
+    let sup = [2, 6, 11, 17, 44, 48].includes(i)
       ? "d"
       : [5, 12, 13, 30, 35, 37, 40, 43, 46].includes(i)
         ? "p"
@@ -384,7 +385,8 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       [33, 49, 225, "ariete"],
       [29, 44, 242, "onda"],
       [25, 49, 224, "raffica"],
-      [17, 43, 88, "sisma"]
+      [17, 43, 88, "sisma"],
+      [23, 46, 214, "ariete"]
     ];
     let [power, recovery, height, signature] = profiles[i - 2],
       spec = ms[2],
@@ -407,6 +409,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     if (i === 35 || i === 43 || i === 38) ms[3].stop = 38;
     if (i === 44) ms[3].spinta = 181;
     if (i === 39) spec.stop = 11;
+    if (i === 48) Object.assign(ms[3], { lancio: 9, quota: 172, danno: 84, fine: 49 });      // nuvola di camembert: lenta, e chi la prende rallenta (duello.js)
     if (i === 34) {
       spec.spinta = 143;
       spec.danno = 148;
@@ -587,7 +590,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     "N000000 Cc08436 Lf3d9b3 Cffe6ca Cffedbc L673080 Cbb2420 Lce3772 " +
     "Cf8c132 Cffedd5 L292335 L252533 L696974 N000000 L56c7c1 Lb42c22 " +
     "L77662b C233263 L484146 L242124 L137981 Cfff5e0 Ldd5986 C385593 " +
-    "C283876 L28222b C165737 C221e22 Cae1523 C282533"
+    "C283876 L28222b C165737 C221e22 Cae1523 C282533 Cc3222a"
   ).split(" ");
   function closeUp(c, d, mode, t, pulse, def, hop, bend, mano, suo) {
     let i = d.num,
@@ -775,6 +778,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     nfc28: [[140,206],[178,160], "M134 150 L210 86 224 86 224 150 200 172 188 188 160 206 142 216 126 206 126 190 150 180 160 164Z M137 152 H144 V157 H137 Z M143 155 H146 V158 H143 Z M151 210 H154 V213 H151 Z", { angolo: 0.6 }],
     nfc16: [[0,0],[0,0], "M150 136 L166 138 184 130 224 124 224 196 201 214 190 262 187 284 198 287 193 318 184 340 169 362 155 377 138 375 126 350 127 310 136 282 159 284 172 208 150 212Z M195 288 H202 V308 H195 Z M202 240 H222 V318 H202 Z", { sopra: 1, tira: [150, 170], avanti: 20, arnese: ["M168 162 L167 148 171 138 180 131 190 129 202 131 210 138 214 148 213 158 207 172 197 185 192 194 192 204 191 215 186 245 182 268 177 288 180 292 195 291 198 298 191 330 184 343 172 362 160 374 148 377 138 373 128 361 124 345 127 312 137 289 155 289 161 287 163 268 170 232 175 205 176 190 176 183 171 172Z", "M148 128 L172 134 180 160 179 200 172 210 148 214Z"], buco: ["M164 208 L176 208 182 219 193 243 163 243 169 212Z", 19, 0], altri: [["M163 241 L190 241 184 292 151 292 158 283Z", -21, 0], ["M165 222 L183 220 197 246 201 268 197 292 151 292 158 283 163 243Z", "#403d5c"]], dietro: ["M130 282 L200 282 198 340 176 374 136 374 130 340Z", 122, 0] }],
     nfc21: [[0,0],[0,0], "M148 178 L172 164 224 164 224 384 184 384 186 221 166 218 148 214Z", { sopra: 1, tira: [150, 168], avanti: 24, arnese: ["M163 184 L170 176 182 172 196 174 204 182 206 192 205 202 207 208 206 218 202 226 200 280 199 384 184 384 187 280 189 226 192 210 176 208 168 202 164 194Z", "M148 170 L166 170 176 186 178 208 170 222 148 232Z"], perno: [184, 192], lungo: 126, peso: [0.8, 1.2] }],
+    nfc49: [[0,0],[0,0], "M176 100 L196 98 212 84 220 0 256 0 256 134 212 134 192 150 150 152 152 140 164 116Z", { sopra: 1, tira: [172, 206], sopraY: 1, avanti: 24, arnese: ["M213 80 L220 0 256 0 256 134 215 134 214 118 213 104Z", "M150 90 L200 95 212 101.5 219 108 218 120 214 127 212 134 150 152Z"], mazza: [216, 112] }],
     // chi tiene qualcosa colpisce con quello che ha in mano (o col pugno libero)
     nfc4: [[146,204],[187,139], "M170 98 L206 98 206 170 160 212 138 212 126 190 134 172 160 160Z"],
     nfc6: [[180,212],[200,160], "M160 120 L224 120 224 222 172 222 166 190 160 186Z"],
@@ -910,7 +914,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     nfc19: [66,62], nfc20: [65,62], nfc21: [0,60], nfc23: [0,60], nfc25: [64,60], nfc26: [71,63], nfc27: [62,58], nfc28: [58,54],
     nfc30: [76,63], nfc31: [65,78], nfc32: [63,65], nfc33: [58,73], nfc34: [63,74], nfc35: [0,64], nfc36: [69,69], nfc37: [68,68],
     nfc38: [66,68], nfc39: [64,65], nfc40: [60,60], nfc41: [70,69], nfc42: [89,67], nfc43: [66,68], nfc44: [72,73], nfc45: [68,70],
-    nfc46: [59,60], nfc47: [92,94], nfc48: [64,63]
+    nfc46: [59,60], nfc47: [92,94], nfc48: [64,63], nfc49: [62,60]
   };
   // Calcio: dove si aprono le gambe (y), fin dove arriva la gamba d'appoggio, dove comincia quella che calcia sotto il ginocchio.
   const inguine = {
@@ -918,10 +922,10 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
     nfc11: [188,67,82], nfc13: [188,62,83], nfc14: [183,59,92], nfc15: [190,65,84], nfc16: [186,66,83], nfc17: [190,66,83], nfc18: [197,54,78],
     nfc33: [203,75,75], nfc35: [205,66,84], nfc20: [183,64,85], nfc25: [191,66,79], nfc26: [191,79,84], nfc27: [183,69,88], nfc28: [183,59,79], nfc30: [184,73,91], nfc31: [183,59,90],
     nfc32: [183,71,92], nfc34: [183,65,93], nfc36: [197,68,88], nfc37: [198,71,89], nfc38: [194,62,88], nfc39: [183,56,92], nfc40: [183,51,86],
-    nfc41: [183,63,97], nfc43: [183,63,94], nfc44: [183,67,97], nfc45: [188,61,94], nfc46: [195,66,84], nfc47: [194,86,97], nfc48: [196,56,87]
+    nfc41: [183,63,97], nfc43: [183,63,94], nfc44: [183,67,97], nfc45: [188,61,94], nfc46: [195,66,84], nfc47: [194,86,97], nfc48: [196,56,87], nfc49: [183,56,87]
   };
   // Bordo davanti della gamba che calcia, dalla riga 176 alla 232 ogni 4: serve a raccordare la coscia al polpaccio senza gradino al ginocchio.
-  const stinco = {"nfc3":[122,124,124,123,122,120,118,116,116,115,116,112,114,118,132],"nfc4":[104,108,108,108,106,105,104,102,102,102,90,88,92,96,100],"nfc5":[117,120,120,120,118,117,116,114,113,114,114,109,112,122,130],"nfc6":[120,124,126,127,126,126,125,124,121,120,122,121,119,125,137],"nfc7":[116,118,120,121,120,118,117,116,115,116,115,114,112,112,112],"nfc8":[107,106,106,105,104,103,102,101,100,100,100,98,96,96,99],"nfc9":[116,117,118,120,120,120,118,117,116,114,112,110,110,110,108],"nfc11":[119,122,123,122,122,120,118,120,120,120,112,110,112,117,130],"nfc13":[112,116,120,122,121,120,120,119,117,114,114,114,112,110,115],"nfc14":[130,132,132,130,128,128,126,125,123,124,123,120,120,122,127],"nfc15":[116,119,122,123,122,122,120,120,119,118,112,112,110,112,116],"nfc17":[118,122,124,124,125,126,124,123,120,121,120,114,112,114,118],"nfc33":[132,130,128,122,121,118,110,106,105,108,118,126,130,130,42],"nfc35":[140,142,143,143,143,142,139,136,134,130,127,124,122,128,136],"nfc20":[124,126,126,125,124,124,122,121,120,121,117,114,116,119,126],"nfc25":[120,122,124,125,124,124,123,121,120,122,122,119,116,118,124],"nfc26":[136,135,130,130,132,132,134,134,126,126,126,125,118,119,125],"nfc27":[122,124,126,125,123,121,118,117,114,112,109,107,106,112,120],"nfc28":[112,114,116,116,115,114,112,112,110,110,110,109,106,104,108],"nfc30":[128,130,132,132,132,132,130,130,128,127,126,126,125,124,126],"nfc31":[134,132,130,128,126,124,123,122,121,126,132,141,143,143,134],"nfc32":[130,128,127,124,123,121,118,116,112,112,114,122,130,135,137],"nfc34":[138,136,135,135,135,134,132,128,121,121,125,136,140,142,138],"nfc36":[114,116,118,119,119,119,119,118,120,120,120,117,118,122,126],"nfc37":[112,115,118,119,120,120,119,119,120,120,120,121,120,123,127],"nfc38":[110,113,116,116,117,116,116,117,118,118,119,118,118,122,127],"nfc39":[114,114,114,114,116,117,116,116,117,116,116,117,118,122,131],"nfc41":[120,120,120,120,120,120,121,121,122,122,122,122,118,120,122],"nfc43":[114,115,115,116,115,116,116,116,118,119,119,120,121,124,128],"nfc44":[110,113,114,115,115,114,116,116,117,118,118,118,120,122,127],"nfc45":[114,115,115,116,116,117,118,118,118,118,118,122,126,129,138],"nfc46":[100,104,104,104,104,104,104,104,104,106,104,104,106,108,112],"nfc47":[102,104,106,106,108,109,110,112,112,112,114,116,117,120,122],"nfc48":[102,105,109,112,113,114,113,113,114,114,114,112,114,116,121]};
+  const stinco = {"nfc49":[105,106,106,106,107,107,108,107,109,109,107,108,109,112,116],"nfc3":[122,124,124,123,122,120,118,116,116,115,116,112,114,118,132],"nfc4":[104,108,108,108,106,105,104,102,102,102,90,88,92,96,100],"nfc5":[117,120,120,120,118,117,116,114,113,114,114,109,112,122,130],"nfc6":[120,124,126,127,126,126,125,124,121,120,122,121,119,125,137],"nfc7":[116,118,120,121,120,118,117,116,115,116,115,114,112,112,112],"nfc8":[107,106,106,105,104,103,102,101,100,100,100,98,96,96,99],"nfc9":[116,117,118,120,120,120,118,117,116,114,112,110,110,110,108],"nfc11":[119,122,123,122,122,120,118,120,120,120,112,110,112,117,130],"nfc13":[112,116,120,122,121,120,120,119,117,114,114,114,112,110,115],"nfc14":[130,132,132,130,128,128,126,125,123,124,123,120,120,122,127],"nfc15":[116,119,122,123,122,122,120,120,119,118,112,112,110,112,116],"nfc17":[118,122,124,124,125,126,124,123,120,121,120,114,112,114,118],"nfc33":[132,130,128,122,121,118,110,106,105,108,118,126,130,130,42],"nfc35":[140,142,143,143,143,142,139,136,134,130,127,124,122,128,136],"nfc20":[124,126,126,125,124,124,122,121,120,121,117,114,116,119,126],"nfc25":[120,122,124,125,124,124,123,121,120,122,122,119,116,118,124],"nfc26":[136,135,130,130,132,132,134,134,126,126,126,125,118,119,125],"nfc27":[122,124,126,125,123,121,118,117,114,112,109,107,106,112,120],"nfc28":[112,114,116,116,115,114,112,112,110,110,110,109,106,104,108],"nfc30":[128,130,132,132,132,132,130,130,128,127,126,126,125,124,126],"nfc31":[134,132,130,128,126,124,123,122,121,126,132,141,143,143,134],"nfc32":[130,128,127,124,123,121,118,116,112,112,114,122,130,135,137],"nfc34":[138,136,135,135,135,134,132,128,121,121,125,136,140,142,138],"nfc36":[114,116,118,119,119,119,119,118,120,120,120,117,118,122,126],"nfc37":[112,115,118,119,120,120,119,119,120,120,120,121,120,123,127],"nfc38":[110,113,116,116,117,116,116,117,118,118,119,118,118,122,127],"nfc39":[114,114,114,114,116,117,116,116,117,116,116,117,118,122,131],"nfc41":[120,120,120,120,120,120,121,121,122,122,122,122,118,120,122],"nfc43":[114,115,115,116,115,116,116,116,118,119,119,120,121,124,128],"nfc44":[110,113,114,115,115,114,116,116,117,118,118,118,120,122,127],"nfc45":[114,115,115,116,116,117,118,118,118,118,118,122,126,129,138],"nfc46":[100,104,104,104,104,104,104,104,104,106,104,104,106,108,112],"nfc47":[102,104,106,106,108,109,110,112,112,112,114,116,117,120,122],"nfc48":[102,105,109,112,113,114,113,113,114,114,114,112,114,116,121]};
   // Dove finisce il raccordo per chi ha stivali o piedi larghi: oltre, il bordo e' gia' quello della scarpa e la fascia diventerebbe una scheggia. Per loro la fascia si puo' stringere ma non allargare.
   const raccordo = { nfc31: 206, nfc32: 214, nfc33: 206, nfc34: 210 };
   // La Gran Nutria ha il ginocchio che sporge fino al bordo del disegno: girando con la gamba farebbe uno spuntone, quindi si arrotonda.
@@ -1320,7 +1324,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
   // ---- prese: g.presa = {q, ang, est, lean, giu, punto, misto} la prepara la regia.
   // ang/est = dove va la mano vista dalla spalla (gradi, 0 avanti, 90 in alto, 180 dietro); punto = bersaglio in pixel dai piedi.
   // Chi ha un oggetto davanti aggancia con quello: qui il punto di contatto, in pixel della posa.
-  const ganci = { nfc18: [212, 196], nfc26: [200, 226], nfc37: [232, 112], nfc38: [238, 133], nfc40: [222, 104], nfc41: [226, 116], nfc42: [226, 122], nfc45: [228, 108], nfc46: [214, 92], nfc47: [218, 104], nfc48: [226, 132] };
+  const ganci = { nfc18: [212, 196], nfc26: [200, 226], nfc37: [232, 112], nfc38: [238, 133], nfc40: [222, 104], nfc41: [226, 116], nfc42: [226, 122], nfc45: [228, 108], nfc46: [214, 92], nfc47: [218, 104], nfc48: [226, 132], nfc49: [228, 104] };
   // Dove si afferra il corpo dell'altro (unita' della posa davanti all'asse): 22 va bene quasi per tutti, qui chi e' magro davanti o panciuto.
   // Quando il braccio e' teso in presa, questi avanzi del braccio disegnato (o della sua manica vuota) spariscono dal corpo.
   const avanzi = {
@@ -1334,10 +1338,10 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
   };
   // Omero in presa: raggio alla spalla e al gomito, per chi ha braccia piu' sottili del normale.
   const omeri = { nfc4: [9, 6.5], nfc8: [9, 8], nfc9: [13, 9], nfc13: [11, 8.5], nfc20: [12.5, 9], nfc22: [13, 8.5], nfc24: [12.5, 9], nfc28: [10, 8], nfc32: [13, 9.5], nfc44: [12.5, 11] };
-  const petti = { nfc4: 3, nfc7: 12, nfc8: -6, nfc11: 14, nfc12: 32, nfc13: 8, nfc21: 18, nfc26: 40, nfc27: 17, nfc28: 2, nfc31: 32, nfc33: 16, nfc34: 32, nfc35: 32, nfc39: 12, nfc40: 10, nfc41: 14, nfc42: 8, nfc46: 4, nfc47: 2, nfc48: 44 };
+  const petti = { nfc4: 3, nfc7: 12, nfc8: -6, nfc11: 14, nfc12: 32, nfc13: 8, nfc21: 18, nfc26: 40, nfc27: 17, nfc28: 2, nfc31: 32, nfc33: 16, nfc34: 32, nfc35: 32, nfc39: 12, nfc40: 10, nfc41: 14, nfc42: 8, nfc46: 4, nfc47: 2, nfc48: 44, nfc49: 4 };
   // Chi ha un oggetto in mano ci carica sopra l'altro con tutto il corpo: busto, braccia, mani e oggetto restano il disegno originale, un pezzo solo.
   // Qui il punto dell'oggetto su cui l'altro poggia, in pixel della posa.
-  const appoggi = { nfc48: [198, 114], nfc38: [238, 133], nfc26: [200, 226], nfc37: [226, 104], nfc41: [212, 82], nfc42: [208, 112], nfc45: [226, 104], nfc47: [214, 92], nfc11: [196, 146], nfc33: [200, 74], nfc16: [204, 140], nfc40: [198, 52] };
+  const appoggi = { nfc49: [226, 104], nfc48: [198, 114], nfc38: [238, 133], nfc26: [200, 226], nfc37: [226, 104], nfc41: [212, 82], nfc42: [208, 112], nfc45: [226, 104], nfc47: [214, 92], nfc11: [196, 146], nfc33: [200, 74], nfc16: [204, 140], nfc40: [198, 52] };
   // Ambra: busto e braccio un pezzo solo, il treppiede (con la mano che lo stringe) e' un pezzo a se' e fa leva sui puntali.
   // polso e puntali in pixel della posa; braccio = contorno di manica e avambraccio fino al polso.
   const leve = { nfc40: { polso: [186, 127], piede: [222, 305], braccio: "M101 116 L110 102 124 97 134 100 143 112 151 126 164 130 176 130 183 122 193 134 189 144 176 150 162 158 150 159 138 154 124 143 114 138 105 134Z", via: "M140 90 L180 110 178 128 189 143 189 151 160 170 140 170Z" } };
@@ -1909,7 +1913,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       N.vivo(c, g.id, q, (ux * B) / uy, busto, busto ? im : null);
       c.restore();
     };
-    const conOggetto = [3, 5, 8, 10, 12, 13, 14, 16, 19, 27, 28, 29, 32, 38].includes(i);
+    const conOggetto = [3, 5, 8, 10, 12, 13, 14, 16, 19, 27, 28, 29, 32, 38, 48].includes(i);
     const alLancio = k >= 2 && m.lancio && avam && i !== 35 && i !== 43 ? pulse : 0,
       inAlto = kind === "s" ? alLancio : 0,
       respiro = k < 0 && !g.y && !ko ? Math.sin(q * 0.062 + i) : 0,
@@ -1962,6 +1966,21 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       if (tiro && c === muta) appoggia(fx + dx - 10, fy + dy - 9, tiro);
       segnaMano(fx + dx, fy + dy);
     };
+    // Baguette: il braccio, gia' teso nel disegno, si allunga; pugno e baguette girano insieme sul polso, prima indietro e poi giu'.
+    const mazza = () => {
+      const px = (mod.mazza[0] * 144) / LW(im), py = (mod.mazza[1] * 256) / LH(im), carica = wind * (1 - colpo),
+        dx = (mod.avanti * colpo - 7 * carica) / Math.sqrt(B), dy = -5 * carica + colpo * (g.pose === 1 ? 9 : g.pose === 2 ? 12 : 2) - 24 * solleva * tiene - 14 * inAlto - 20 * esulta - 5 * hit + 1.5 * respiro,
+        gira = -0.5 * carica + (P ? 0.35 : 0.95) * colpo * (esulta > 0.05 ? 0.2 : 1) - 0.3 * hit + 0.03 * respiro + 0.12 * dondola - 0.35 * esulta;
+      stira(parti.pezzo, mod.tira[0], mod.tira[1], dx, dy);
+      c.save();
+      c.translate(px + dx, py + dy);
+      c.scale(1 / B, 1);
+      c.rotate(gira);
+      c.scale(B, 1);
+      ritaglio(c, parti.arnese, -px, -py, 144, 256);
+      c.restore();
+      segnaMano(((ganci[g.id][0] + 6) * 144) / LW(im) + dx, (ganci[g.id][1] * 256) / LH(im) + dy);
+    };
     // Braccio che afferra: due segmenti veri, spalla-gomito e gomito-pugno, con la mano che va dove dice la presa.
     const braccioPresa = () => {
       const ux = 144 / LW(im), uy = 256 / LH(im), q = P.q, magro = i === 7,
@@ -2008,6 +2027,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       if (parti.mano) stira(parti.mano, mod.mano[1], mod.mano[2], mx - ex, my - ey);
     };
     const braccio = () => {
+      if (mod.mazza) return mazza();
       if (parti.arnese) return pala();
       if (mod.tira) {
         const indietro = wind * (1 - colpo);
@@ -2234,7 +2254,7 @@ Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|
       }
     } else if (kick) {
       // Fasce tangenti alla curva dell'anca. Nessuna porzione di cintura ruota col piede.
-      const pivot = i === 46 ? 99 : i === 11 ? 112 : 105,
+      const pivot = i === 46 ? 99 : i === 11 ? 112 : i === 48 ? 88 : 105,
         low = g.pose === 1,
         fly = g.pose === 2;
       const theta = distendi * (low ? (i === 11 ? 1.62 : 1.32) : fly ? 1.35 : 1.62 + d.angle * 0.24) * (i === 11 ? 0.66 : 1);

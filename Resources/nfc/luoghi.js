@@ -46,13 +46,14 @@ Passerella di mezzanotte|neon|Fiocco nero
 Meta biancoverde|sport|Trasformazione
 Palco sul Sile|neon|Amplificatore rotto
 Corte delle lanterne|via|Cestello al vapore
-Malga del Taleggio|campo|Fonduta`
+Malga del Taleggio|campo|Fonduta
+Piazza dei Signori|via|Briciole`
     .split("\n")
     .map((r) => r.split("|"));
   N.luoghi = rows;
   const ids = Object.keys(N.dati);
   rows.forEach(([name], i) => {
-    N.scene["c" + i] = name;
+    if (i < 48) N.scene["c" + i] = name;                 // Ludovic (49) gioca in casa in Piazza dei Signori, che c'e' gia'
   });
   const prev = N.fondale;
   let last, cache;

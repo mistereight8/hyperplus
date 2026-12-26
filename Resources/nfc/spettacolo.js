@@ -61,7 +61,8 @@
     nfc45: ["rugby", "#3cff9d", "#eafff2", ["PALLA!", "MISCHIA!", "META!!!"], ["raffica", "budino", "mischia"], "scosse", "pogo", 28],
     nfc46: ["pedale0", "#ffb02e", "#fff2c8", ["FEEDBACK!", "SDENG!", "SBREGA TUTO!"], ["fulmini", "sonoro", "concerto"], "fulmini", "headbang", 26],
     nfc47: ["gonna", "#ff4a3c", "#ffe08a", ["BAOZI!", "VENTAGLIO!", "CENTO VENTAGLI!"], ["esplode", "tagli", "petali"], "orbita", "ventaglio", 40],
-    nfc48: ["fuso", "#ffc02e", "#fff4c0", ["FILA!", "TALEGGIATA!", "FORMÀJO!"], ["colata", "stelle", "colata"], "bolle", "budino", 34]
+    nfc48: ["fuso", "#ffc02e", "#fff4c0", ["FILA!", "TALEGGIATA!", "FORMÀJO!"], ["colata", "stelle", "colata"], "bolle", "budino", 34],
+    nfc49: ["pancioco", "#5f9dff", "#fff1d6", ["MA COA MERDA!", "CHE SPUSSA!", "SUL CUEO!"], ["esplode", "puzza", "baguettata"], "orbita", "cancan", 30]
   };
   S.dati = TAB;
   const OBJ = (c, n, f, r) => {
@@ -1460,6 +1461,92 @@
       fumo(c, E.col, j, E.x + (caso(j * 3) - 0.5) * 420 + 60 * Math.sin(t * 0.08 + j), T0() - 40 - t * 9 * (0.5 + caso(j)), 80 + 60 * caso(j + 5) + t, al * 0.85 * Math.sin((PI * t) / 50));
     }
   };
+  // camembert che si apre: nuvola verde, righe di puzza e mosche
+  F.puzza = (c, e, E, s) => {
+    F.nebbia(c, e, Object.assign({}, E, { col: "#5fae12", q: Math.max(E.q, 0.7) }), s);
+    if (s < 0) return;
+    const al = cl(e / 6) * cl((E.fine - e) / 10);
+    c.save();
+    c.lineCap = "round";
+    for (let j = 0; j < 5; j++) {
+      const x = E.x + (j - 2) * 74, y = T0() - 150 - e * 5 - 50 * caso(j);
+      [["#17300a", 17], ["#c9f26a", 9]].forEach(([col, w]) => {
+        c.strokeStyle = col;
+        c.lineWidth = w;
+        c.globalAlpha = al * 0.9;
+        c.beginPath();
+        for (let q = 0; q <= 36; q++) c.lineTo(x + 22 * Math.sin(q * 0.28 + e * 0.32 + j), y - q * 5);
+        c.stroke();
+      });
+    }
+    for (let j = 0; j < 6; j++) {
+      const a = e * (0.2 + 0.05 * caso(j)) + j * 1.7, x = E.x + Math.cos(a) * (120 + 60 * caso(j + 3)), y = T0() - 330 + Math.sin(a * 1.7 + j) * 110;
+      c.globalAlpha = al;
+      c.fillStyle = "rgba(235,245,255,.85)";
+      c.beginPath();
+      c.ellipse(x - 5, y - 8, 9, 4 + 3 * Math.abs(Math.sin(e * 1.9 + j)), -0.7, 0, 7);
+      c.ellipse(x + 5, y - 8, 9, 4 + 3 * Math.abs(Math.sin(e * 1.9 + j)), 0.7, 0, 7);
+      c.fill();
+      c.fillStyle = "#17131c";
+      c.beginPath();
+      c.ellipse(x, y, 9, 6, 0, 0, 7);
+      c.fill();
+    }
+    c.restore();
+    ogg(c, "camembert", 0, E.x, T0() - 60 + 12 * Math.sin(e * 0.5) * Math.exp(-e * 0.1), 62, 0, al);
+  };
+  // "Baguette sul cueo": la baguette gigante arriva da dietro e batte tre volte, l'ultima piu' forte
+  F.baguettata = (c, e, E, s) => {
+    const COLPI3 = [6, 20, 38], R = 300, px = E.x + E.dir * 470, py = T0() - 640, bx = E.x + E.dir * 70, by = T0() - 205;
+    if (s < 0) {
+      COLPI3.forEach((q, j) => { if (e >= q) anello(c, E.col2, bx, by, 60 + (260 + 160 * (j > 1)) * esce((e - q) / 12), 24 * (1 - (e - q) / 14), cl(1 - (e - q) / 14), 0.8); });
+      if (e >= 38) crepe(c, E.x, E.seme, esce((e - 38) / 8), cl((E.fine - e) / 10), E.col);
+      return;
+    }
+    // angolo: 0 = a segno (dalla cerniera in alto dietro alla vittima fino al sedere), 1 = tutta indietro
+    const su = (t) => {
+      let v = 1;
+      COLPI3.forEach((q, j) => {
+        const pre = j ? q - COLPI3[j - 1] - 5 : 6;
+        if (t <= q && t > q - pre) v = 1 - Math.pow(1 - (q - t) / pre, 3);
+        else if (t > q && t <= q + 5) v = j > 1 ? 0.12 * Math.sin((t - q) * 1.3) : dolce((t - q) / 5);
+        else if (j > 1 && t > q + 5) v = 0;
+      });
+      return v;
+    };
+    const via = dolce((e - 48) / 12), base = Math.atan2(by - py, bx - px), disegna = (v, alfa) => {
+      const a = base - E.dir * 1.25 * v;
+      const l = Math.hypot(bx - px, by - py) - 30;
+      c.save();
+      c.globalAlpha = alfa;
+      c.translate(px + E.dir * 500 * via, py - 260 * via);
+      c.rotate(a);
+      N.oggetto2(c, "baguette", l - R * 0.55, 0, R);
+      c.restore();
+    };
+    const v = su(e), prima = su(e - 1);
+    if (Math.abs(prima - v) > 0.1) for (let j = 3; j > 0; j--) disegna(v + ((prima - v) * j) / 3.2, 0.2);
+    disegna(v, cl(e / 3) * (1 - via));
+    COLPI3.forEach((q, j) => {
+      const t = e - q;
+      if (t < 0 || t > 26) return;
+      if (t < 7) scoppio(c, bx, by, t + 1, 9, E.col2, 90 + 50 * (j > 1));
+      // briciole
+      for (let k = 0; k < 13 + 9 * (j > 1); k++) {
+        const g = -PI * (0.05 + 0.9 * caso(E.seme + k + j * 31)), w = 9 + 17 * caso(k * 3 + j), x = bx + Math.cos(g) * w * t, y = by + Math.sin(g) * w * t + 0.75 * t * t, r = 6 + 11 * caso(k * 7 + j);
+        if (y > T0() + 6) continue;
+        c.save();
+        c.globalAlpha = cl((26 - t) / 8);
+        c.translate(x, y);
+        c.rotate(t * 0.3 + k);
+        c.fillStyle = "#5a2a0c";
+        c.fillRect(-r * 0.62, -r * 0.5, r * 1.24, r);
+        c.fillStyle = k % 3 ? "#e79a3c" : "#ffe2a4";
+        c.fillRect(-r * 0.45, -r * 0.34, r * 0.9, r * 0.66);
+        c.restore();
+      }
+    });
+  };
   F.teiera = (c, e, E, s) => {
     F.nebbia(c, e, E, s);
     if (s < 0) return;
@@ -1772,6 +1859,7 @@
       c.restore();
     }
   };
+  const PEZZI = { nfc49: ["pancioco", "camembert", "baguette"] };      // chi lancia una cosa diversa per ogni speciale
   const scheda = (id) => {
     const t = TAB[id];
     return { o: t[0], col: t[1], col2: t[2], t: t[3], i: t[4], carica: t[5], ballo: t[6], tempo: t[7] };
@@ -1784,7 +1872,7 @@
       fine = S.durata(ev.k),
       nome = q.i[ev.k - 2];
     if (e < 0 || e >= fine || !F[nome]) return;
-    const E = { x: ev.x, dir: ev.dir, o: q.o, col: q.col, col2: q.col2, seme: ev.seme, q: ev.k === 4 ? 1 : 0.45, fine };
+    const E = { x: ev.x, dir: ev.dir, o: PEZZI[ev.id] ? PEZZI[ev.id][ev.k - 2] : q.o, col: q.col, col2: q.col2, seme: ev.seme, q: ev.k === 4 ? 1 : 0.45, fine };
     c.save();
     F[nome](c, e, E, strato);
     c.restore();
@@ -1858,7 +1946,8 @@
     nfc45: ["Te ga più tera che denti in boca!", "El terso tempo te o paghi ti!"],
     nfc46: ["Xe pèso el tacòn del sbrego!", "Te sbrego e rece!"],
     nfc47: ["Te ga pissà a stravento!", "Te go fato su come un baozi!"],
-    nfc48: ["A boca no xe straca, se no a sa da vaca!", "Xe rivà queo del formaio!"]
+    nfc48: ["A boca no xe straca, se no a sa da vaca!", "Xe rivà queo del formaio!"],
+    nfc49: ["Vuto el pan coa merda?", "Voilà, ciapa e porta a casa!"]
   };
   Object.keys(FRASI).forEach((id) => (N.dati[id].frasi = FRASI[id]));
   // Nomi di pugno e calcio, uno per personaggio (Nane e Bepi li avevano gia'), e qualche speciale che ripeteva la super.
@@ -1908,7 +1997,8 @@
     nfc45: ["Colpo di palla ovale", "Calcio di trasformazione"],
     nfc46: ["Accordo secco", "Calcio a tempo"],
     nfc47: ["Colpo di ventaglio", "Calcio di seta"],
-    nfc48: ["Colpo di forma", "Calcio stagionato"]
+    nfc48: ["Colpo di forma", "Calcio stagionato"],
+    nfc49: ["Filone in testa", "Calcio alla francese"]
   };
   Object.keys(COLPI).forEach((id) => COLPI[id].forEach((nome, k) => (N.dati[id].mosse[k].nome = nome)));
   [["nfc11", 3, "Morso alla caviglia"], ["nfc12", 2, "Rimbalzo di pancia"], ["nfc33", 2, "Nebbia gelata"], ["nfc46", 2, "Pedale Sbrega a ritorno"]].forEach(([id, k, nome]) => (N.dati[id].mosse[k].nome = nome));

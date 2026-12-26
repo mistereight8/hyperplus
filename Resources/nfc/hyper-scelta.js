@@ -20,10 +20,10 @@
  */
 (function () {
   "use strict";
-  var COL = 8, PRONTI = 40, RUOTA = 185;
+  var COL = 7, PRONTI = 40, RUOTA = 185;
   var COLORI = ["#6affef", "#ff9167"], LIVELLI = ["FACILE", "NORMALE", "DIFFICILE"];
   // geometria toccabile, nel quadro 1920x1080
-  var GRIGLIA = { x: 464, y: 128, px: 124, py: 126, lw: 116, lh: 118, k: 6 }, LIVRIGA = { x: 660, x1: 1260, y: 320, passo: 126 };
+  var GRIGLIA = { x: 464, y: 128, px: 141, py: 108, lw: 133, lh: 100, k: 6 }, LIVRIGA = { x: 660, x1: 1260, y: 320, passo: 126 };
   var CX = 226, PIEDI = 862, ENTRA = 12, RULLO = 20;       // centro del lottatore, quota dei piedi, durata dell'entrata e del giro a caso
   // dove sta il muso nel ritratto: centro x, centro y, larghezza inquadrata, in centesimi dell'immagine
   var TESTE = {
@@ -32,10 +32,10 @@
     nfc17: [53, 21, 66], nfc18: [44, 18, 58], nfc19: [60, 19, 62], nfc20: [44, 20, 70], nfc21: [56, 20, 62], nfc22: [48, 18, 58], nfc23: [52, 20, 66], nfc24: [52, 20, 64],
     nfc25: [44, 21, 66], nfc26: [52, 21, 64], nfc27: [43, 19, 58], nfc28: [48, 21, 64], nfc29: [55, 18, 58], nfc30: [46, 18, 58], nfc31: [54, 17, 58], nfc32: [49, 19, 60],
     nfc33: [56, 21, 66], nfc34: [60, 21, 64], nfc35: [51, 22, 64], nfc36: [51, 17, 56], nfc37: [54, 18, 58], nfc38: [62, 17, 56], nfc39: [46, 18, 58], nfc40: [42, 18, 58],
-    nfc41: [62, 18, 58], nfc42: [34, 19, 60], nfc43: [56, 18, 58], nfc44: [49, 19, 60], nfc45: [52, 19, 60], nfc46: [47, 17, 56], nfc47: [50, 18, 58], nfc48: [51, 16, 54]
+    nfc41: [62, 18, 58], nfc42: [34, 19, 60], nfc43: [56, 18, 58], nfc44: [49, 19, 60], nfc45: [52, 19, 60], nfc46: [47, 17, 56], nfc47: [50, 18, 58], nfc48: [51, 16, 54], nfc49: [41, 17, 58]
   };
   var CALCI = ["nfc5", "nfc8", "nfc22", "nfc27", "nfc32", "nfc38", "nfc44", "nfc45", "nfc47"];                 // chi conferma con un calcio
-  var OGGETTI = { nfc47: "bao", nfc48: "taleggio", nfc44: "sfera", nfc20: "fumo", nfc33: "fumo", nfc39: "fumo", nfc42: "fumo", nfc40: "squadra" }, LARGHI = {};
+  var OGGETTI = { nfc47: "bao", nfc48: "taleggio", nfc44: "sfera", nfc20: "fumo", nfc33: "fumo", nfc39: "fumo", nfc42: "fumo", nfc40: "squadra", nfc49: "baguette" }, LARGHI = {};
   // pose che l'incontro usera' subito: [azione, punto dell'animazione, altezza]
   var POSE = [[-1, 0, 0], [-1, 0, 1], [0, 0.3, 0], [1, 0.3, 0], [0, 0.6, 1], [1, 0.6, 0], [2, 0.5, 0], [3, 0.5, 0], [4, 0.4, 0]];
   // evento della schermata -> suono di suono.js

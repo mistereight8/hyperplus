@@ -183,7 +183,7 @@
     var r = cv.getBoundingClientRect(), z = Math.min(r.width / 1920, r.height / 1080);
     return [(e.clientX - r.left - (r.width - 1920 * z) / 2) / z, (e.clientY - r.top - (r.height - 1080 * z) / 2) / z];
   }
-  function casella(p) {                                // comando della casella sotto al punto: 1-48 nutrie, 201-203 livelli, 0 niente
+  function casella(p) {                                // comando della casella sotto al punto: 1-49 nutrie, 201-203 livelli, 0 niente
     if (!gioco || !introFinita || finita || inPausa || inMenu || incontro() || !window.HyperScelta) return 0;
     var s = gioco.stato().c; if (!s) return 0;
     if (s.fase === 3) { var l = window.HyperScelta.livello(p[0], p[1]); return l ? 200 + l : 0; }

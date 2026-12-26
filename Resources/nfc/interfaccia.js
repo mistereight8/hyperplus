@@ -150,7 +150,7 @@
       c.save();
       c.translate(p.x, N.terra - p.y);
       c.scale(p.dir, 1);
-      if (N.dati[id].num) N.sparo(c, N.dati[id], p.eta, p.j, p.k === 4);
+      if (N.dati[id].num) N.sparo(c, N.dati[id], p.eta, p.j, p.k === 4, p.k);
       else if (p.k === 2) {
         c.rotate(Math.sin(p.x * 0.018) * 0.3);
         c.drawImage(im, -180, -95, 350, 196);

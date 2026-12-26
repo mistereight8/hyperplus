@@ -13,12 +13,12 @@ async function apri(m, W = 960, H = 600, invia) {
   await p.goto(`http://localhost:${srv.address().port}/hyper-host.html`);
   await p.waitForFunction(() => window.NFCHost && NFCHost.info().stato, null, { timeout: 60000 });
   const z = Math.min(W / 1920, H / 1080), a = (x, y) => [(W - 1920 * z) / 2 + x * z, (H - 1080 * z) / 2 + y * z];
-  p.casella = n => a(464 + 124 * (n % 8) + 58, 128 + 126 * (n / 8 | 0) + 59); p.livello = l => a(900, 320 + 126 * (l - 1) + 50);
+  p.casella = n => a(464 + 141 * (n % 7) + 66, 128 + 108 * (n / 7 | 0) + 50); p.livello = l => a(900, 320 + 126 * (l - 1) + 50);
   p.c = () => p.evaluate(() => { const i = NFCHost.info(); return i.stato.c ? { c: i.stato.c.c, ok: i.stato.c.ok, fase: i.stato.c.fase, liv: i.stato.c.liv } : { chi: i.chi }; });
   p.f = async (fn, ms = 15000) => { const t = Date.now(); let i; do { i = await p.c(); if (fn(i)) return i; await attendi(50); } while (Date.now() - t < ms); return Object.assign(i, { scaduto: 1 }); };
   return p;
 }
-const ids = null, tutti = []; for (let i = 0; i < 48; i++) tutti.push(i < 2 ? ['01-nane', '02-bepi'][i] : 'nfc' + (i + 1));
+const ids = null, tutti = []; for (let i = 0; i < 49; i++) tutti.push(i < 2 ? ['01-nane', '02-bepi'][i] : 'nfc' + (i + 1));
 { const p = await apri({ scelta: { p1: tutti, p2: tutti } }); await attendi(400); let i;
   await p.mouse.move(...p.casella(4)); await attendi(80); dico('sopra a una nutria il puntatore diventa una manina', await p.evaluate(() => document.getElementById('c').style.cursor) === 'pointer');
   await p.mouse.click(...p.casella(4)); i = await p.f(x => x.c && x.c[0] === 4); dico('un clic sceglie Franco', i.c[0] === 4 && !i.ok[0], i);

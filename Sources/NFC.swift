@@ -573,6 +573,7 @@ enum NFCUnlocks {
         ("nfc46", ["giulio"]),
         ("nfc47", ["liming"]),
         ("nfc48", ["sergio"]),
+        ("nfc49", ["ludovic", "ludo"]),
     ]
     static let plotterone = "nfc31", ciccio = "nfc32", fantasma = "nfc33", babbo = "nfc34", granNutria = "nfc35"
     static let cpuWinsNeeded = 10, giftsNeeded = 10, colleaguesNeeded = 5

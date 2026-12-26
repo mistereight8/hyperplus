@@ -1,0 +1,42 @@
+{
+  "id": "nfc49",
+  "nome": "Ludovic Panduro",
+  "num": 48,
+  "col": "#7fb0ff",
+  "key": "bread",
+  "h": 107,
+  "v": 10,
+  "segreto": true,
+  "sottotitolo": "Baguette sul cueo",
+  "frasi": [
+    "Vuto el pan coa merda?",
+    "Vuto el pan coa merda?"
+  ],
+  "mosse": [
+    {
+      "nome": "Diretto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Pan a chocolate",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Formajo che spussa",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Baguette sul cueo",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 48,
+  "build": 1.41,
+  "angle": -0.23,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

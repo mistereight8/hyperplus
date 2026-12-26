@@ -7,11 +7,11 @@ for(let [,f] of fs.readFileSync(dir+'/index.html','utf8').matchAll(/<script src=
 const N=NFC,ids=N.personaggi.map(x=>x.id)
 const assert=require('assert')
 function sim(i=0,mode='allenamento'){
- let g=N.crea({modo:mode,p1:{personaggio:ids[i]},p2:{personaggio:ids[(i+1)%48]}})
+ let g=N.crea({modo:mode,p1:{personaggio:ids[i]},p2:{personaggio:ids[(i+1)%ids.length]}})
  let s=g.stato();s.fase='lotta';s.giocatori[1].x=750;g.carica(s);return g
 }
 function run(g,t,a=0,b=0){for(let j=0;j<t;j++)g.passo(a,b);return g.stato()}
-for(let i=0;i<48;i++)for(let n of [0,1])for(let ind of [0,1]){
+for(let i=0;i<ids.length;i++)for(let n of [0,1])for(let ind of [0,1]){
  let g=sim(i),c=48|(ind?n?2:1:0),s=run(g,19,n?0:c,n?c:0)
  assert(s.lancio&&s.lancio.i===n)
  let h=sim();h.carica(JSON.parse(JSON.stringify(s)))
