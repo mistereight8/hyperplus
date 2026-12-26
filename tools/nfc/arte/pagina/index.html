@@ -14,13 +14,24 @@
   #msg b { color: #ffb347; }
   #intro { display: none !important; }
   #sigla { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 11; background: #000; object-fit: contain; display: none; }
-  #menu { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 20; background: #0f0e1c url(copertina.jpg) center/cover; display: flex; align-items: flex-end; justify-content: center; }
-  #menu div { width: 100%; padding: 60px 16px 16px; text-align: center; background: linear-gradient(rgba(15,14,28,0), rgba(15,14,28,.95) 60%); color: #fff4d8; font-size: 14px; }
-  button { font: italic 900 18px Arial, Helvetica, sans-serif; border: 0; padding: 14px 22px; margin: 5px; color: #191020; background: #ffce42; cursor: pointer; }
-  button.due { background: #ff9167; }
-  button:disabled { opacity: .45; }
-  button:focus-visible { outline: 3px solid #6affef; }
-  #menu p { margin: 8px 0 0; }
+  /* menu: la copertina si sistema sopra alla fila dei tasti (sistema() in tocco.js), cosi' il titolo resta sempre libero */
+  #menu { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 20; overflow: hidden; background: #0a0714; }
+  #menu .dietro { position: absolute; left: -5%; top: -5%; width: 110%; height: 110%; background: url(copertina.jpg) center/cover; filter: blur(16px) brightness(.45); }
+  #menu .cop { position: absolute; background: url(copertina.jpg) center/100% 100%; -webkit-mask-image: linear-gradient(transparent 5%, #000 16%, #000 87%, transparent 95%); mask-image: linear-gradient(transparent 5%, #000 16%, #000 87%, transparent 95%); }
+  #menu .giu { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 22px 16px; text-align: center; }
+  #menu .fila { display: flex; max-width: 940px; margin: 0 auto; }
+  button { position: relative; margin: 5px; padding: 9px 20px 8px; cursor: pointer; color: #fff4d8; border: 2px solid #ffb545; border-radius: 3px; transform: skewX(-9deg);
+    background: linear-gradient(#3b2a63, #1a1233); box-shadow: 0 4px 0 #0a0616, 0 8px 18px rgba(0,0,0,.45); font: 400 17px NFC, "Arial Narrow", Impact, Arial, sans-serif; letter-spacing: .6px; text-transform: uppercase; }
+  button > b { display: block; font-weight: 400; transform: skewX(9deg) skewX(-6deg); line-height: 1.15; white-space: nowrap; }
+  button > small { display: block; transform: skewX(9deg); font: 600 10.5px Arial, Helvetica, sans-serif; letter-spacing: 0; text-transform: none; color: #b9aee0; white-space: nowrap; margin-top: 1px; }
+  button.uno { color: #2a0f12; border-color: #fff1c4; background: linear-gradient(#fff0b8, #ffc24a 48%, #ff9a35 52%, #ff7a30); box-shadow: 0 4px 0 #8c2414, 0 8px 18px rgba(0,0,0,.45); }
+  button.uno > small { color: #6a2413; }
+  button:active { transform: skewX(-9deg) translateY(3px); box-shadow: 0 1px 0 #0a0616; }
+  #menu .fila button { flex: 1 1 0; min-width: 0; margin: 0 5px; padding: 7px 4px 6px; }
+  #menu .fila button:disabled { opacity: .5; }
+  button:focus-visible { outline: 3px solid #6affef; outline-offset: 2px; }
+  #menu p { position: absolute; left: 0; right: 0; bottom: 3px; margin: 0; font-size: 11px; color: #cfc6ea; text-shadow: 0 1px 2px #000; }
+  @media (min-width: 900px) and (min-height: 560px) { #menu .giu { padding-bottom: 34px; } #menu .fila button { padding: 13px 6px 11px; margin: 0 8px; font-size: 23px; } #menu .fila small { font-size: 13px; } #menu p { font-size: 13px; bottom: 8px; } }
   #tocco { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 9; pointer-events: none; display: none; }
   #croce, #tocco i { position: absolute; pointer-events: auto; touch-action: none; background: rgba(15,14,28,.42); border: 2px solid rgba(255,244,216,.5); border-radius: 50%; }
   #croce { left: 12px; bottom: 16px; width: 142px; height: 142px; }
@@ -49,7 +60,7 @@
   #pausa table { border-spacing: 0 5px; font-size: 16px; font-weight: 700; } #pausa td:first-child { padding-right: 26px; white-space: nowrap; }
   #pausa kbd { display: inline-block; min-width: 20px; padding: 2px 8px; margin-right: 2px; text-align: center; font: 800 14px Arial, Helvetica, sans-serif; color: #15102a; background: #fff4d8; border-bottom: 3px solid #b9a67c; border-radius: 4px; }
   #pausa p { margin: 8px 0 0; font-size: 14px; color: #cfc6ea; } #pausa p b { color: #ffce42; }
-  #ferma { position: absolute; left: 50%; top: 17%; width: 40px; height: 30px; margin-left: -20px; z-index: 10; display: none; padding: 0; background: rgba(15,14,28,.5); color: #fff4d8; font-size: 14px; border: 1px solid rgba(255,244,216,.5); }
+  #ferma { position: absolute; left: 50%; top: 17%; width: 40px; height: 30px; margin-left: -20px; z-index: 10; display: none; padding: 0; background: rgba(15,14,28,.5); color: #fff4d8; font-size: 14px; border: 1px solid rgba(255,244,216,.5); box-shadow: none; transform: none; }
 </style>
 </head>
 <body>
@@ -66,14 +77,19 @@
   <button id="ferma" aria-label="Pausa">II</button>
   <div id="msg"></div>
   <div id="pausa"></div>
-  <div id="fine"><button id="ancora">Gioca ancora</button><button id="esci" class="due">Menu</button></div>
-  <div id="menu"><div><button id="scuola" disabled>Scuola di rissa</button><button id="cpu" disabled>Gioca contro la CPU</button><button id="torneo" disabled>Torneo</button><button id="plotter" class="due" disabled>Livello bonus: Plotterone</button><p id="nota">Carico le nutrie… 0%</p></div></div>
+  <div id="fine"><button id="ancora" class="uno"><b>Gioca ancora</b></button><button id="esci"><b>Menu</b></button></div>
+  <div id="menu"><div class="dietro"></div><div class="cop"></div><div class="giu"><div class="fila">
+    <button id="cpu" class="uno" disabled><b>Contro la CPU</b><small>scegli chi e dove</small></button><button id="torneo" disabled><b>Torneo</b><small>sette avversari</small></button><button id="plotter" disabled><b>Plotterone</b><small>livello bonus</small></button><button id="scuola" disabled><b>Scuola di rissa</b><small>si impara giocando</small></button>
+  </div><p id="nota">Carico le nutrie… 0%</p></div></div>
 </div>
+<script src="carattere.js"></script>
 <script src="hyper-intro.js"></script>
 <script src="suono.js"></script>
 <script src="hyper-scelta.js"></script>
 <script src="hyper-torneo.js"></script>
 <script src="hyper-scuola.js"></script>
+<script src="replay.js"></script>
+<script src="hyper-sfascia.js"></script>
 <script src="tocco.js"></script>
 </body>
 </html>

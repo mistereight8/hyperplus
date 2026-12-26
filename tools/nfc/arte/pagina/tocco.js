@@ -1,7 +1,7 @@
 /* Pagina di prova: menu, comandi a schermo e palco sempre in orizzontale. Il gioco e' in host.js e negli altri file. */
 (function () {
   "use strict";
-  var SCRIPT = ["dati.js", "curve.js", "ia.js", "motore.js", "personaggi.js", "carattere.js", "scene.js", "interfaccia.js", "cast.js", "sblocchi.js", "luoghi.js", "duello.js", "stili.js", "costume.js", "treviso.js", "fondali.js", "cielo.js", "vita.js", "taratura.js", "oggetti.js", "spettacolo.js", "regia.js", "schermo.js", "hyper.js", "battute.js"], TUTTI = ["01-nane", "02-bepi", "nfc10", "nfc11", "nfc12", "nfc13", "nfc14", "nfc15", "nfc16", "nfc17", "nfc18", "nfc19", "nfc20", "nfc21", "nfc22", "nfc23", "nfc24", "nfc25", "nfc26", "nfc27", "nfc28", "nfc29", "nfc3", "nfc30", "nfc31", "nfc32", "nfc33", "nfc34", "nfc35", "nfc36", "nfc37", "nfc38", "nfc39", "nfc4", "nfc40", "nfc41", "nfc42", "nfc43", "nfc44", "nfc45", "nfc46", "nfc47", "nfc48", "nfc5", "nfc6", "nfc7", "nfc8", "nfc9"];
+  var SCRIPT = ["dati.js", "curve.js", "ia.js", "motore.js", "personaggi.js", "carattere.js", "scene.js", "interfaccia.js", "cast.js", "sblocchi.js", "luoghi.js", "duello.js", "stili.js", "costume.js", "treviso.js", "fondali.js", "cielo.js", "mezzi.js", "vita.js", "taratura.js", "oggetti.js", "spettacolo.js", "regia.js", "schermo.js", "hyper.js", "battute.js", "cronista.js", "sfonda.js", "nonna.js"], TUTTI = ["01-nane", "02-bepi", "nfc10", "nfc11", "nfc12", "nfc13", "nfc14", "nfc15", "nfc16", "nfc17", "nfc18", "nfc19", "nfc20", "nfc21", "nfc22", "nfc23", "nfc24", "nfc25", "nfc26", "nfc27", "nfc28", "nfc29", "nfc3", "nfc30", "nfc31", "nfc32", "nfc33", "nfc34", "nfc35", "nfc36", "nfc37", "nfc38", "nfc39", "nfc4", "nfc40", "nfc41", "nfc42", "nfc43", "nfc44", "nfc45", "nfc46", "nfc47", "nfc48", "nfc5", "nfc6", "nfc7", "nfc8", "nfc9"];
   function $(i) { return document.getElementById(i); }
   var palco = $("palco"), girato = false, L = 0, A = 0, via = false, tocca = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
 
@@ -10,6 +10,9 @@
     var w = innerWidth, h = innerHeight;
     girato = tocca && h > w; L = girato ? h : w; A = girato ? w : h;
     palco.style.width = L + "px"; palco.style.height = A + "px";
+    // copertina: nutrie e titolo (640 x 505 punti attorno al centro dell'immagine) stanno nello spazio sopra ai tasti
+    var giu = palco.querySelector("#menu .giu"), cop = palco.querySelector("#menu .cop"), alto = A - giu.offsetHeight - Math.max(14, A * 0.04), k = Math.min(L / 1230, (alto + 2) / 510);
+    cop.style.width = 1280 * k + "px"; cop.style.height = 720 * k + "px"; cop.style.left = (L - 1280 * k) / 2 + "px"; cop.style.top = (alto - 505 * k) / 2 - 126 * k + "px";
     palco.style.transform = girato ? "translateX(" + w + "px) rotate(90deg)" : "none";
   }
   function punto(e) { return girato ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY]; }
@@ -23,7 +26,7 @@
   Object.defineProperty(HTMLImageElement.prototype, "src", { configurable: true, get: pr.get, set: function (v) { pr.set.call(this, (window.NFC_IMG && window.NFC_IMG[String(v).replace(/^\.\//, "")]) || v); } });
   function pacco(n, volte) {
     var x = document.createElement("script"); x.src = "immagini-" + n + ".js";
-    x.onload = function () { fatti++; $("nota").textContent = fatti < PACCHI ? "Carico le nutrie… " + Math.round(fatti / PACCHI * 100) + "%" : "Prova da solo, tutti i 48 personaggi aperti. La sigla si salta con un tocco.";
+    x.onload = function () { fatti++; $("nota").textContent = fatti < PACCHI ? "Carico le nutrie… " + Math.round(fatti / PACCHI * 100) + "%" : "";
       if (fatti === PACCHI) $("cpu").disabled = $("torneo").disabled = $("plotter").disabled = $("scuola").disabled = false; };
     x.onerror = function () { if (volte < 3) setTimeout(function () { pacco(n, volte + 1); }, 1500); else $("nota").textContent = "Una parte del gioco non si è caricata: ricarica la pagina."; };
     document.body.appendChild(x);
@@ -60,9 +63,10 @@
     if (!$("manca")) { var m = document.createElement("div"); m.id = "manca"; $("tocco").appendChild(m); }
     if (i.stato) $("carico").style.display = "none";
     $("tocco").style.display = tocca && i.intro && i.stato && !i.finita && !i.torneo && !i.pausa && !(NFCHost.scuola() && NFCHost.scuola().finito) ? "block" : "none";
-    $("ferma").style.display = i.incontro && !NFCHost.scuola() && !i.finita && !i.torneo && !i.pausa ? "block" : "none";
-    $("ancora").textContent = i.T ? "Continua" : "Gioca ancora";
-    $("fine").style.display = i.finita && i.stato && !i.torneo ? "block" : "none";
+    var parlano = i.incontro && i.stato.s && i.stato.s.fase === "round" && i.stato.s.attesa > 85;      // mentre si beccano niente pulsante sopra al fumetto
+    $("ferma").style.display = i.incontro && !NFCHost.scuola() && !parlano && !i.finita && !i.torneo && !i.pausa ? "block" : "none";
+    $("ancora").firstChild.textContent = i.T ? "Continua" : "Gioca ancora";
+    $("fine").style.display = i.finita && !i.replay && i.stato && !i.torneo ? "block" : "none";
     if (i.finita) $("msg").innerHTML = "";
     palco.querySelectorAll("i[data-k]").forEach(function (b) {
       var n = NOMI[b.dataset.k][i.incontro ? 0 : 1];
@@ -125,6 +129,7 @@
     if (i && i.torneo) { tasto(true, "Enter"); return setTimeout(function () { tasto(false, "Enter"); }, 60); }
     if (!i || !i.intro) return;
     var p = punto(e), z = Math.min(L / 1920, A / 1080), x = (p[0] - (L - 1920 * z) / 2) / z, y = (p[1] - (A - 1080 * z) / 2) / z;
+    if (i.replay) { tasto(true, "Enter"); return setTimeout(function () { tasto(false, "Enter"); }, 60); }
     if (NFCHost.scuola && NFCHost.scuola()) { NFCHost.tocca(x, y); return; }
     if (!s) return;
     function conferma() { tasto(true, "Enter"); setTimeout(function () { tasto(false, "Enter"); }, 60); }
