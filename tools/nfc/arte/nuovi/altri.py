@@ -28,21 +28,17 @@ def simone():       # busto della guardia sulle gambe del ritratto: l'affondo in
     p=r[806:880,404:478];p=np.hstack([p,p[:,::-1]]);p=np.vstack([p,p[::-1]]);z=np.tile(p,(12,8,1))[:H,:W]*masc(H,W,[(377,802),(404,690),(716,690),(751,802)])   # sotto alla giacca i pantaloni salgono ancora un poco
     coda=np.clip(cv2.warpAffine(coda,np.float32([[.8,0,395*.2],[0,.8,730*.2]]),(W,H),flags=cv2.INTER_AREA),0,255);o[:,:W]=sopra(sopra(coda,z),cal)
     M=np.float32([[1,0,dx],[0,1,dy]]);s=np.clip(cv2.warpAffine(su,M,(1260,H)),0,255);return dis(sopra(o,s))
-# rughe disegnate a mano sul viso di Rosanna: solco scuro, filo di luce sotto; [punti, spessore, forza]
-RUGHE={'rosanna-ritratto.png':[[(541,183),(520,175),(501,166),4,.8],[(541,188),(518,188),(496,186),4.5,.9],[(544,192),(522,199),(503,206),4,.8],[(550,197),(572,208),(603,201),4.5,.75],[(543,204),(568,216),(590,214),3.5,.5],[(566,238),(553,258),(561,282),5,.85],[(628,197),(604,214),(580,232),4,.55],
- [(586,300),(618,312),(658,305),4,.6],[(556,322),(588,334),(626,329),4.5,.6],[(664,181),(680,188),(694,178),3.5,.7],[(667,189),(684,197),(700,186),3.5,.55],[(583,140),(602,130),(625,133),3.5,.6],[(590,129),(607,120),(624,121),3,.5],[(520,228),(528,250),(524,272),3.5,.4]],
- 'rosanna-guardia.png':[[(666,163),(645,157),(626,147),4.5,.85],[(667,169),(645,171),(624,170),4.5,.9],[(671,175),(652,185),(633,193),4.5,.8],[(680,181),(702,191),(724,181),4.5,.75],[(676,189),(694,199),(712,198),3.5,.5],[(738,199),(717,218),(709,250),5,.75],[(722,262),(709,280),(717,300),4.5,.7],[(672,140),(690,131),(712,133),3.5,.6]]}
+# rughe disegnate a mano sul viso di Rosanna, solo nella guardia: il ritratto le ha gia': solco scuro, filo di luce sotto; [punti, spessore, forza]
+RUGHE={'rosanna-guardia.png':[[(666,163),(645,157),(626,147),4.5,.85],[(667,169),(645,171),(624,170),4.5,.9],[(671,175),(652,185),(633,193),4.5,.8],[(680,181),(702,191),(724,181),4.5,.9],[(676,189),(694,199),(712,198),3.5,.5],[(738,199),(717,218),(709,250),5,.95],[(722,262),(709,280),(717,300),4.5,.85],[(664,150),(686,136),(712,139),4,.8],[(655,139),(684,125),(716,127),4,.8],[(690,207),(680,232),(686,262),4,.6],[(655,205),(662,228),(658,250),3.5,.5]]}
 def rughe(f):
     a=pulita(f);h,w=a.shape[:2];S=np.zeros((h,w),np.float32);C=S.copy()
     for *p,g,k in RUGHE[f]:
         (x0,y0),(x1,y1),(x2,y2)=p;x1,y1=2*x1-(x0+x2)/2,2*y1-(y0+y2)/2;t=np.linspace(0,1,60)
         X=(1-t)**2*x0+2*t*(1-t)*x1+t*t*x2;Y=(1-t)**2*y0+2*t*(1-t)*y1+t*t*y2;m=np.zeros((h,w),np.float32)
-        for i in range(60):cv2.circle(m,(round(X[i]*16),round(Y[i]*16)),max(8,round(g*5.6*np.sin(np.pi*(.12+.88*t[i]))**.6*1.)),float(k*(.55+.45*np.sin(np.pi*t[i]))),-1,cv2.LINE_AA,4)
+        for i in range(60):cv2.circle(m,(round(X[i]*16),round(Y[i]*16)),max(8,round(g*6.6*np.sin(np.pi*(.12+.88*t[i]))**.6*1.)),float(k*(.55+.45*np.sin(np.pi*t[i]))),-1,cv2.LINE_AA,4)
         S=np.maximum(S,cv2.GaussianBlur(m,(0,0),.8));C=np.maximum(C,cv2.GaussianBlur(cv2.warpAffine(m,np.float32([[1,0,1],[0,1,g*.95]]),(w,h)),(0,0),1.6))
     b=a[...,:3].astype(np.float32);b=b*(1-S[...,None]*np.float32([.8,.66,.42]));C=np.clip(C-S,0,1)[...,None];b=b+(np.float32([170,205,238])-b)*C*.34
-    if 'ritratto' in f:                # il ciuffo grigio che ha gia' nell'altro disegno
-        m=cv2.GaussianBlur(masc(h,w,[(566,128),(527,166),(497,200),(483,240),(470,300),(452,306),(460,235),(476,190),(508,150),(548,122)]).astype(np.float32),(0,0),4)[...,None];u=b.mean(2,keepdims=True);z=cv2.GaussianBlur(u,(0,0),9)[...,None] if u.ndim==2 else cv2.GaussianBlur(u[...,0],(0,0),9)[...,None];q=np.clip((u-z)/26+.45,0,1);b=b+(np.clip(u*1.5+70,0,240)*np.float32([.93,.96,1])-b)*m*q*.95
     a[...,:3]=np.clip(b,0,255);return a
 G={'marco':('nfc54',lambda:coda_corta(pulita('marco-guardia.png'),[(0,580),(250,580),(250,640),(120,760),(118,880),(166,926),(138,992),(0,1000)],(150,960),.86),.452,None),'simone':('nfc55',simone,.446,None),'gio':('nfc56',lambda:gio('gio-guardia.png'),.455,None),'gil':('nfc57',lambda:gil('gil-guardia.png'),.478,None),'rosanna':('nfc58',lambda:rosanna('rosanna-guardia.png'),.452,None)}
-Q={'marco':lambda:pulita('marco-ritratto.png'),'simone':lambda:pulita('simone-ritratto.png'),'gio':lambda:gio('gio-ritratto.png'),'gil':lambda:gil('gil-ritratto.png'),'rosanna':lambda:rughe('rosanna-ritratto.png')}
+Q={'marco':lambda:pulita('marco-ritratto.png'),'simone':lambda:pulita('simone-ritratto.png'),'gio':lambda:gio('gio-ritratto.png'),'gil':lambda:gil('gil-ritratto.png'),'rosanna':lambda:pulita('rosanna-ritratto.png')}
 if __name__=='__main__':fai(G,Q)
