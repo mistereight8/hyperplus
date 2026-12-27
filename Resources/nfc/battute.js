@@ -74,7 +74,11 @@
     nfc63: ["Do, re, mi... bote!", "Ocio ai tasti, che i morde!", "Go e man svelte, ti a facia lenta!", "Te cavo na otava de denti!", "Tira su a coppoea, che te saeudo!", "Bianchi, neri... e ti in meso!"],
     nfc64: ["Lungo o ristreto? Par ti, distirà!", "Vapor a nove bar: levate!", "Te macino fin fin!", "Sospeso? Sì, par aria!", "Senza sùcaro: ti xe amaro!", "Stanote no te dormi, garantìo!"],
     nfc65: ["Prova, prova... sì, te sento tremar!", "Go e valvole calde e a man pesante!", "Sta sera sòno mi, valtri scoltè!", "Un, do, un do... bota!", "Te cavo el jack e bona note!", "Più volume? Ghe xe solo l'ondese!"],
-    nfc67: ["Uno contro uno, chi perde torna casa!", "Tira ti, che mi intanto segno!", "Te passo in mezo ae gambe!", "Te ciapi stopa'!", "Tre passi? No, tre ponti!", "Ocio aea bala!"]
+    nfc67: ["Uno contro uno, chi perde torna casa!", "Tira ti, che mi intanto segno!", "Te passo in mezo ae gambe!", "Te ciapi stopa'!", "Tre passi? No, tre ponti!", "Ocio aea bala!"],
+    nfc68: ["Prega el to dio... ah no, che so mi!", "Come te go fato, te desfo!", "Te gaeo batezà co l'aqua dei folpi?", "Aqua santa? Questa xe del Sile, bevi e tasi!", "Mi segno tuto, anca co te ga pestà el deo!", "Inzenocite, che te si za a mezo!"],
+    nfc69: ["Parché o digo mi, e basta!", "El mona sa tuto. Mi de più!", "Varda e no tocar, che po' resta e diate!", "Te dò un stramuson che el muro te ne dà n'altro!", "Un miracoeo? Co te sta in pie xe za tanto!", "A tera a xe mia: ti te si in afito!"],
+    nfc70: ["Desso tiro fora a savata!", "Va via, prima che te copo!", "Mejo che te scampi co tute e gambe che te ga!", "Vara che te riva na man roversa!", "No xe l'apocaisse: me go svejà storto!", "Te si inutie come el paltan!"],
+    nfc71: ["Bianco che pì bianco no se poe!", "Te lavo a zento gradi e te sbato sul fio!", "No sta sporcarme, che me rabio!", "Go verto tuta a varechina!", "Te fasso bianco anca ti, ma de paura!", "Vara che te riva na man roversa!"]
   };
   // Gino Peafighe ci prova prima di menare. SPINTE: solo con le nutrie inventate (i colleghi sono persone vere). Ai piccoli niente corteggiamenti: li invita a ballare.
   var GINO = ["Amore, te ga da far dopo?"],

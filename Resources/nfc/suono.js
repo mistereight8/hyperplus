@@ -1172,7 +1172,8 @@
     nfc54: ["polenta", "esplode", "schianto", "salumeria", "orbita"], nfc55: ["gomma", "esplode", "tagli", "spremuta", "orbita"], nfc56: ["anatra", "esplode", "pianto", "schianto", "bolle"], nfc57: ["palla", "rimbalzi", "crepa", "fulmini", "fulmini"], nfc58: ["polenta", "esplode", "schianto", "ragu", "orbita"], nfc59: ["chitarra", "sonoro", "stelle", "accordi", "cerchi"], nfc60: ["chitarra", "crepa", "crepa", "bassi", "scosse"], nfc61: ["catena", "raffica", "esplode", "pioggia", "cerchi"], nfc62: ["chitarra", "sonoro", "vortice", "accordi", "cerchi"], nfc63: ["flipper", "rimbalzi", "tagli", "accordi", "bolle"],
     nfc64: ["vetro", "esplode", "nebbia", "ristreto", "bolle"],
     nfc65: ["chitarra", "sonoro", "scossa", "ondese", "fulmini"],
-    nfc66: ["nacchere", "sguardo", "mazurca", "limonfatal", "orbita"], nfc67: ["palla", "canestro", "rimbalzi", "sciaciada", "scosse"]
+    nfc66: ["nacchere", "sguardo", "mazurca", "limonfatal", "orbita"], nfc67: ["palla", "canestro", "rimbalzi", "sciaciada", "scosse"],
+    nfc68: ["acqua", "geyser", "geyser", "piena", "bolle"], nfc69: ["acqua", "vortice", "geyser", "piena", "fulmini"], nfc70: ["sasso", "fiammata", "tagli", "crollo", "fiamme"], nfc71: ["sasso", "fiammata", "tagli", "crollo", "fiamme"]
   };
   function scenaDi(o) {                                // [scena, materiale, 1 se super] di una mossa speciale
     const c = CHI[o.id] || null, t = W.NFC && W.NFC.spettacolo && W.NFC.spettacolo.dati && W.NFC.spettacolo.dati[o.id], k = o.k >= 2 ? o.k : 2;
@@ -1442,7 +1443,7 @@
     menu: [{ f: "AlBanco.mp3", v: 1, a: 47.6, da: 0.55, secco: true }, { f: "Passegiada.mp3", v: 0.72, da: 4.6154, a: 96.9231 }, { f: "Galeria.mp3", v: 0.66, da: 3.75, a: 78.75 }, { f: "Caigo.mp3", v: 0.72, da: 5, a: 85 }, { f: "Spriseto.mp3", v: 0.68, da: 4.0678, a: 85.4237 }],
     lotta: [{ f: "Barufa.mp3", v: 0.66, da: 6.3158, a: 107.3684 }, { f: "FurlanaDeFero.mp3", v: 0.66, da: 6.6667, a: 100 }, { f: "RissaSulSile.mp3", v: 0.92, a: 95.98, da: 0, secco: true }, { f: "PolkaDeFero.mp3", v: 0.66, da: 6, a: 90 }, { f: "TangoDeLeBote.mp3", v: 0.66, da: 7.6190, a: 83.8095 },
       { f: "SurfDeJeso.mp3", v: 0.66, da: 5.7143, a: 85.7143 }, { f: "NoteSulSile.mp3", v: 0.66, da: 7.2727, a: 94.5455 }, { f: "DiscoNeon.mp3", v: 0.66, da: 7.6190, a: 83.8095 }, { f: "Lanterne.mp3", v: 0.66, da: 6.9565, a: 90.4348 }, { f: "Temporae.mp3", v: 0.7, da: 6.9565, a: 104.3478 }, { f: "Maree.mp3", v: 0.7, da: 5.4545, a: 92.7273 }, { f: "Tramontana.mp3", v: 0.7, da: 6.3158, a: 94.7368 },
-      { f: "Inceppato.mp3", v: 0.68, da: 6.8571, a: 89.1429 }, { f: "CafeCorreto.mp3", v: 0.72, da: 5.4545, a: 92.7273 }, { f: "Ondese.mp3", v: 0.68, da: 6.4865, a: 97.2973 }],
+      { f: "Inceppato.mp3", v: 0.68, da: 6.8571, a: 89.1429 }, { f: "CafeCorreto.mp3", v: 0.72, da: 5.4545, a: 92.7273 }, { f: "Ondese.mp3", v: 0.68, da: 6.4865, a: 97.2973 }, { f: "AquaEterna.mp3", v: 0.72, da: 6.6667, a: 100 }],
     vittoria: [{ f: "FestaDeSagra.mp3", v: 0.62, da: 3.6364, a: 90.9091 }, { f: "ValzerDeLaVitoria.mp3", v: 0.62, da: 3.8710, a: 65.8065 }, { f: "MarciaDeiCampioni.mp3", v: 0.62, da: 3.8095, a: 80 },
       { f: "Stadio.mp3", v: 0.62, da: 3.3333, a: 56.6667 }, { f: "Balera.mp3", v: 0.62, da: 3.9344, a: 66.8852 }, { f: "InLevare.mp3", v: 0.62, da: 6, a: 66 }, { f: "Galopo.mp3", v: 0.62, da: 3.0769, a: 52.3077 }, { f: "Cabinato.mp3", v: 0.58, da: 3.2, a: 54.4 }, { f: "Arcobaen.mp3", v: 0.66, da: 3.8095, a: 64.7619 }]
   };
@@ -1458,7 +1459,8 @@
     DiscoNeon: ["SurfDeJeso", "c13 c19 c25 c37 c40 c43 c52 c58 c67 c74 c80"],
     Lanterne: ["TangoDeLeBote", "c16 c38 c41 c46 c54 c59 c62 c71 c78"],
     CafeCorreto: ["Lanterne", "c91"],
-    Ondese: ["DiscoNeon", "c92"]
+    Ondese: ["DiscoNeon", "c92"],
+    AquaEterna: ["TangoDeLeBote", "c93"]
   };
   const PERARENA = {};
   Object.keys(LOTTA).forEach((n) => LOTTA[n][1].split(" ").forEach((a) => { PERARENA[a] = n; }));
@@ -1515,7 +1517,7 @@
     return mu.insieme ? l[Math.abs(Math.floor(+seme || 0)) % l.length] : aTurno("band", l);
   }
   // Plotterone e i due cyborg si portano dietro il loro brano, chiunque li usi: vengono prima della band. Se sono in due, vale il secondo giocatore
-  const CAPI = { nfc31: "Inceppato", nfc64: "CafeCorreto", nfc65: "Ondese" };
+  const CAPI = { nfc31: "Inceppato", nfc64: "CafeCorreto", nfc65: "Ondese", nfc68: "AquaEterna", nfc69: "AquaEterna", nfc70: "AquaEterna", nfc71: "AquaEterna" };
   const BAND = ["nfc46", "nfc59", "nfc60", "nfc61", "nfc62", "nfc63"];
   // arena in corso: se cambia a meta' incontro la musica la segue
   function arena(a, chi) {

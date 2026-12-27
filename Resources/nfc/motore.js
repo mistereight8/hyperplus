@@ -105,9 +105,12 @@
         scena: op.scena || (cyborg ? cyborg[0] : "c27"),
         p2: cyborg ? { personaggio: op.p2.personaggio, nome: cyborg[1] } : { personaggio: "nfc31", nome: "Plotterone" }
       });
+    // il boss finale: tre forme una dietro l'altra, un round solo (dio.js)
+    if (op.modo === "dio") op = Object.assign({}, op, { cpu: 2, scena: "c93", p2: { personaggio: "nfc68", nome: "CPU" } });
+    const secco = op.modo === "bonus-plotter" || op.modo === "dio";
     const scelte = [op.p1 || { personaggio: NET }, op.p2 || { personaggio: "02-bepi" }].map(copia);
     const allenamento = op.modo === "allenamento";
-    if (op.modo && !allenamento && op.modo !== "partita" && op.modo !== "bonus-plotter")
+    if (op.modo && !allenamento && op.modo !== "partita" && !secco)
       throw new Error("Modalità non inclusa nella tappa 1: " + op.modo);
     let s = {
       scelte: scelte.map((p, i) => ({ personaggio: p.personaggio, nome: String(p.nome || "P" + (i + 1)) })),
@@ -136,7 +139,7 @@
     };
     if (
       !/^tv[0-5]$/.test(s.scena) &&
-      !/^c([0-9]|[1-8][0-9]|9[0-2])$/.test(s.scena) &&
+      !/^c([0-9]|[1-8][0-9]|9[0-3])$/.test(s.scena) &&
       s.scena !== "02-notte" &&
       s.scena !== "03-tempesta" &&
       s.scena !== "01-restera" &&
@@ -146,6 +149,7 @@
     function nuovoRound() {
       s.giocatori = s.scelte.map(lottatore);
       s.ia = { attesa: 0, tieni: 0 };
+      if (s.modo === "dio") { s.dio = N.dio.nuovo(); s.giocatori[1].vita = N.dio.VITA; s.giocatori[1].x = 1480; s.giocatori[0].x = 480; }
       s.effetti = [];
       s.proiettili = [];
       s.lancio = null;
@@ -162,9 +166,21 @@
       s.gelo = 0;
       s.scossa = 0;
       s.fase = s.modo === "allenamento" ? "lotta" : "round";
-      s.attesa = s.modo === "allenamento" ? 0 : 85;
+      s.attesa = s.modo === "allenamento" ? 0 : s.dio ? 85 + N.dio.INGRESSO : 85;
+      if (s.dio) s.tempo = 200 * 60;
     }
     nuovoRound();
+    // chi e' piu' grosso sta piu' lontano: di quanto si allungano distanza minima e portate (0 fra due nutrie normali)
+    const scarto = () => (N.dio ? N.dio.scarto(s) : 0), grosso = (g) => (N.dio ? N.dio.largo(s, g) : 0);
+    // fulmine del boss: si para, e il danno non dipende dalle mosse
+    function parato(g, danno, dir, x) {
+      const para = g.difesa > 0 && !g.stordito && !g.y, d = Math.min(g.vita, Math.floor((danno * N.dio.forza(s)) / (para ? 900 : 100)));
+      g.vita -= d; s.danni.p2 += d;
+      if (para) { g.difesa = 9; s.suoni.push("parata"); }
+      else { g.azione = -1; g.t = g.difesa = g.scatto = g.corsa = 0; g.connesso = null; g.preso = g.basso = false; g.stordito = 24; g.colpito = 11; g.vy = g.y ? g.vy : 9; s.suoni.push("colpo"); }
+      s.gelo = Math.max(s.gelo, para ? 3 : 7);
+      effetto(para ? "blocco" : "colpo", x, 230, dir, 16);
+    }
     function effetto(tipo, x, y, verso, vita) {
       s.effetti.push({ tipo, x, y, verso, vita, eta: 0 });
     }
@@ -218,7 +234,7 @@
         if (a.stordito || !a.vita) { a.tenta=0; continue; }
         if (--a.tenta) continue;
         const ruolo=N.dati[a.id].ruolo;
-        if (Math.abs(a.x-b.x) > (ruolo==="presa"?298:275) || b.y || b.vy ||
+        if (Math.abs(a.x-b.x) > (ruolo==="presa"?298:275)+scarto() || s.dio || b.y || b.vy ||
             !b.vita || b.inv || b.stordito || b.rete || b.nodo) {
           a.stordito=19;
           a.atterra=6;
@@ -294,7 +310,7 @@
     // Spalle all'angolo e una botta grossa: il bordo cede e si vola nell'arena accanto. Una volta sola per incontro.
     function incrina(i, dir) {
       const b = s.giocatori[i];
-      if (allenamento || s.sfondato || s.crepa || !b.vita || (dir > 0 ? b.x < 1700 : b.x > 220)) return;
+      if (allenamento || s.dio || s.sfondato || s.crepa || !b.vita || (dir > 0 ? b.x < 1700 : b.x > 220)) return;
       s.crepa = { i, dir, t: 0, a: accanto() };
     }
     function accanto() {
@@ -631,9 +647,16 @@
         a = b;
         b = t;
       }
-      if (b.x - a.x < 222 && Math.abs(a.y - b.y) < 230) {
-        a.x = limite(Math.floor((a.x + b.x - 222) / 2), 210, 1488);
-        b.x = a.x + 222;
+      const m = 222 + scarto();
+      if (b.x - a.x < m && (s.dio || Math.abs(a.y - b.y) < 230)) {
+        if (s.dio) {                                   // il boss non si sposta: cede chi gli sta davanti
+          const h = s.giocatori[0], q = s.giocatori[1];
+          h.x = limite(h === a ? q.x - m : q.x + m, 210, 1710);
+          if (Math.abs(q.x - h.x) < m) q.x = h === a ? h.x + m : h.x - m;
+        } else {
+          a.x = limite(Math.floor((a.x + b.x - m) / 2), 210, 1710 - m);
+          b.x = a.x + m;
+        }
       }
     }
     // Prima si raccolgono TUTTI i contatti, poi si applicano in blocco.
@@ -689,7 +712,7 @@
             s.suoni.push("getto");
             return;
           }
-          const d = (b.x - q.x) * q.verso;
+          const d = (b.x - q.x) * q.verso - grosso(b);
           if (d >= -55 && d <= m.r && b.y < 260) {
             q.preso = true;
             contatto(i, q.k, q.verso, { eta: 0, y: q.k ? 180 : 269, forza: 60, eco: true });
@@ -716,7 +739,7 @@
               da: i,
               k,
               dir: g.verso,
-              x: g.x + 140 * g.verso,
+              x: g.x + (140 + Math.floor(grosso(g) * 0.7)) * g.verso,
               y: m.kind === "g" ? 68 : m.kind === "s" ? 165 : k === 2 ? 218 : 145,
               quota: m.quota || 178,
               vel: m.lancio,
@@ -728,10 +751,10 @@
             if (m.eco) ripeti(m.eco);
             s.suoni.push("getto");
           } else {
-            const d = (b.x - g.x) * g.verso;
+            const d = (b.x - g.x) * g.verso - scarto();
             if (
               m.geometria
-                ? N.tocca(g, b, j)
+                ? N.tocca(g, scarto() ? Object.assign({}, b, { x: b.x - g.verso * scarto() }) : b, j)
                 : d >= (g.pose === 2 ? -140 : -55) &&
                   d <= m.r &&
                   (m.terra ? b.y < m.terra : k > 1 ? Math.abs(b.y - g.y) < 260 : g.y + m.alt >= b.box[0] && g.y + m.alt <= b.box[1])
@@ -760,7 +783,7 @@
         if (p.done) return false;
         if (p.hit) return true;
         if (
-          Math.abs(b.x - p.x) < (p.k === 4 ? 170 : 96) &&
+          Math.abs(b.x - p.x) < (p.k === 4 ? 170 : 96) + grosso(b) &&
           (!b.basso || p.y < 242) &&
           b.y < p.y + (p.k === 4 ? 115 : 50)
         ) {
@@ -776,7 +799,8 @@
       lista.forEach(function (h) {
         const a = s.giocatori[h.i],
           b = s.giocatori[1 - h.i],
-          m = N.move(h.origine ? { id: h.origine } : a, h.k);
+          m = N.move(h.origine ? { id: h.origine } : a, h.k),
+          prima = s.dio && !h.i ? { x: b.x, azione: b.azione, t: b.t, finestra: b.finestra, preso: b.preso } : null;
         if (N.controtempo(a, b, h)) {
           s.gelo = Math.max(s.gelo, 8);
           s.scossa = Math.max(s.scossa, 5);
@@ -788,7 +812,7 @@
         const tiro = h.k !== 4 && h.volo > 0;
         const raffica = tiro && m.attive.length > 1;
         const calo = tiro ? Math.min(30, Math.max(0, h.volo - 12) * 2) : 0;
-        const base = Math.floor((Math.floor((m.danno * h.forza) / 100) * (100 - calo)) / 100);
+        const base = Math.floor((Math.floor((m.danno * (s.dio ? (h.i ? N.dio.forza(s) : Math.floor(h.forza * N.dio.PELLE / 100)) : h.forza)) / 100) * (100 - calo)) / 100);
         const perfetta = h.parato && b.scudoOk && s.tick - b.scudo <= 8 &&
           (s.cpu !== 2 - h.i || (s.difficolta === 3 && s.seme % 4 === 0));
         // Colpo d'incontro: chi viene preso mentre sta caricando resta stordito piu' a lungo. Il danno non cambia.
@@ -865,10 +889,11 @@
           h.dir,
           perfetta ? 26 : 16
         );
+        if (prima && !h.parato) N.dio.incassa(s, a, b, prima);
       });
     }
     function esito() {
-      const vite = s.giocatori.map((g) => g.vita);
+      const vite = s.giocatori.map((g, i) => (s.dio && i ? Math.ceil(g.vita / 3) : g.vita));
       const v = vite[0] === vite[1] ? 0 : vite[0] > vite[1] ? 1 : 2;
       if (v) s.punti[v - 1]++;
       s.round.push({ vincitore: v, vite, tempo: s.tempo, ko: vite.indexOf(0) >= 0 });
@@ -936,6 +961,7 @@
         return;
       }
       if (s.fase === "round") {
+        if (s.dio) N.dio.salta(s, c1 & 255);
         if (--s.attesa === 32) s.suoni.push("gong");
         if (!s.attesa) s.fase = "lotta";
         return;
@@ -945,10 +971,10 @@
         if (--s.attesa === 0) {
           const a = s.punti[0],
             b = s.punti[1];
-          if (s.modo !== "bonus-plotter" && a === b && s.round.length === 3) {
+          if (!secco && a === b && s.round.length === 3) {
             s.spareggio = 1;
             nuovoRound();
-          } else if (s.modo === "bonus-plotter" || a === 2 || b === 2 || s.round.length >= 3) {
+          } else if (secco || a === 2 || b === 2 || s.round.length >= 3) {
             s.fase = "fine";
             s.risultato = {
               // pari anche allo spareggio: decide chi ha fatto piu' danni in tutto l'incontro
@@ -965,7 +991,8 @@
         return;
       }
       const c = [c1 & 255, c2 & 255];
-      if (s.cpu && !s.gelo) c[s.cpu - 1] = N.decidi(s, s.cpu - 1);
+      if (s.dio && N.dio.tieni(s)) { animaEffetti(); s.giocatori[0].ultimo = c[0]; return; }
+      if (s.cpu && !s.gelo) c[s.cpu - 1] = s.dio ? N.dio.decidi(s, 1) : N.decidi(s, s.cpu - 1);
       else if (s.cpu) c[s.cpu - 1] = s.giocatori[s.cpu - 1].ultimo;
       if (s.sfonda) {
         animaEffetti();
@@ -997,6 +1024,7 @@
       N.trascina(s);
       separa();
       attacchi();
+      if (s.dio) N.dio.passo(s, effetto, parato);
       if (s.nonna) passaNonna();
       else chiamaNonna();
       if (s.crepa) cede();

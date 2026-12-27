@@ -1,0 +1,42 @@
+{
+  "id": "nfc71",
+  "nome": "Titano Bianco",
+  "num": 70,
+  "col": "#58ff8a",
+  "key": "wave",
+  "h": 122,
+  "v": 7,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Lavà co a varechina",
+  "frasi": [
+    "Neto mi, neto ti: par tera ghe go passà el strasso!",
+    "Amen. E paga da bevar!"
+  ],
+  "mosse": [
+    {
+      "nome": "Pugno de smeraldo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Teremoto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Demone del Sile",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Falce rossa",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Maglio rosso",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 70,
+  "build": 1.41,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

@@ -13,7 +13,8 @@ ids = []
 for n in sorted(os.listdir(os.path.join(d, "personaggi"))):
     o = json.load(open(os.path.join(d, "personaggi", n, "personaggio.json"), encoding="utf-8"))
     ids.append(o["id"])
-    manca += ["personaggi/%s/%s" % (n, f) for f in ("ritratto.png", "parti") if not os.path.exists(os.path.join(d, "personaggi", n, f))]
+    # le forme del boss finale non hanno pezzi: le figure stanno in dio/
+    manca += ["personaggi/%s/%s" % (n, f) for f in (("ritratto.png", "parti") if "posa" in o else ("ritratto.png",)) if not os.path.exists(os.path.join(d, "personaggi", n, f))]
 arene = sorted(os.listdir(os.path.join(d, "scene")))
 manca += ["scene/%s/anteprima.jpg" % n for n in arene if not os.path.isfile(os.path.join(d, "scene", n, "anteprima.jpg"))]
 swift = open(os.path.join(qui, "..", "..", "Sources", "NFC.swift"), encoding="utf-8").read()

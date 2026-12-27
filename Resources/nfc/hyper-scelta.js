@@ -38,6 +38,7 @@
     nfc33: [56, 21, 66], nfc34: [60, 21, 64], nfc35: [51, 22, 64], nfc36: [51, 17, 56], nfc37: [51, 17, 62], nfc38: [62, 17, 56], nfc39: [46, 18, 58], nfc40: [42, 18, 58],
     nfc41: [62, 18, 58], nfc42: [49, 17, 62], nfc43: [56, 18, 58], nfc44: [49, 19, 60], nfc45: [52, 19, 60], nfc46: [46, 16, 62], nfc47: [52, 17, 62], nfc48: [51, 16, 54], nfc49: [41, 17, 58], nfc50: [44, 15, 60], nfc51: [52, 12, 54], nfc52: [48, 13, 60], nfc53: [46, 17, 56], nfc54: [51, 13, 54], nfc55: [56, 11, 52], nfc56: [48, 21, 78], nfc57: [50, 15, 58], nfc58: [54, 14, 56], nfc59: [48, 15, 60], nfc60: [45, 14, 60], nfc61: [51, 11, 58], nfc62: [41, 14, 60], nfc63: [51, 13, 62], nfc64: [59, 25, 50], nfc65: [49, 21, 54], nfc66: [47, 17, 60], nfc67: [50, 19, 62]
   };
+  Object.assign(TESTE, { nfc68: [49, 24, 60], nfc69: [50, 18, 60], nfc70: [49, 25, 64] });
   var CALCI = ["nfc5", "nfc8", "nfc22", "nfc27", "nfc32", "nfc38", "nfc44", "nfc45", "nfc47"];                 // chi conferma con un calcio
   var OGGETTI = { nfc47: "bao", nfc48: "taleggio", nfc44: "sfera", nfc20: "fumo", nfc33: "fumo", nfc39: "fumo", nfc42: "fumo", nfc40: "squadra", nfc49: "baguette", nfc50: "secia", nfc51: "oseo", nfc52: "tastiera", nfc53: "cuore", nfc54: "canoeo", nfc55: "limone", nfc56: "ciucio", nfc57: "balon", nfc58: "fongo", nfc64: "tassina", nfc65: "nota", nfc66: "fiore", nfc67: "basket" }, LARGHI = {};
   // pose che l'incontro usera' subito: [azione, punto dell'animazione, altezza]
@@ -67,7 +68,7 @@
   function crea(o) {
     // chi e' nascosto non compare finche' uno dei due non ce l'ha (in rete gli elenchi li hanno tutti e due uguali, quindi la griglia e' la stessa)
     var chiHa = (o.elenco1 || []).concat(o.elenco2 || [], o.fisso2 || []);
-    var N = o.nfc, visti = N.personaggi.filter(function (p) { return !p.nascosto || chiHa.indexOf(p.id) >= 0; }),
+    var N = o.nfc, visti = N.personaggi.filter(function (p) { return !p.costume && (!p.nascosto || chiHa.indexOf(p.id) >= 0); }),
       tutti = visti.filter(function (p) { return !p.segreto; }).concat(visti.filter(function (p) { return p.segreto; })),      // prima quelle di tutti, poi quelle da sbloccare
       numero = tutti.map(function (p) { return N.personaggi.indexOf(p); }), quanti = tutti.length, COL = quanti > 66 ? 12 : 11, righeG = Math.ceil(quanti / COL);
     ORA = { G: COL > 11 ? FITTA : GRIGLIA, COL: COL, quanti: quanti };
@@ -76,7 +77,12 @@
       aperte = N.scene.filter(function (a) { return !premi[a.id]; }), arene = aperte.concat(N.scene.filter(function (a) { return premi[a.id] && hanno.indexOf(premi[a.id]) >= 0; }));
 
     // ================================================================== logica (deterministica, solo interi)
-    function indice(id) { for (var i = 0; i < quanti; i++) if (tutti[i].id === id) return i; return -1; }
+    // un costume non ha la sua casella: si mette confermando col CALCIO la nutria a cui appartiene, se si e' sbloccato
+    var COSTUMI = {}, DI = {}, armadio = [o.elenco1 || [], o.elenco2 || []];
+    N.personaggi.forEach(function (p) { if (p.costume) { COSTUMI[p.costume] = p.id; DI[p.id] = p.costume; } });
+    function costume(i) { var v = COSTUMI[tutti[S.c[i]].id]; return v && armadio[i].indexOf(v) >= 0 ? v : ""; }
+    function vestito(i) { return S.ok[i] === 2 ? COSTUMI[tutti[S.c[i]].id] : tutti[S.c[i]].id; }
+    function indice(id) { id = DI[id] || id; for (var i = 0; i < quanti; i++) if (tutti[i].id === id) return i; return -1; }
     function permessi(elenco) {
       var ok = [], q = 0, i;
       for (i = 0; i < quanti; i++) ok.push(false);
@@ -118,7 +124,7 @@
       else if (tasti & 15) { if (++S.rip[i] >= 18) { sposta(i, direzione(tasti)); S.rip[i] = 12; } }
       else S.rip[i] = 0;
       if (nuovi & 64) S.c[i] = acaso(i);
-      if (nuovi & 48) { if (ammessi[i][S.c[i]]) S.ok[i] = 1; else S.no[i] = 24; }
+      if (nuovi & 48) { if (ammessi[i][S.c[i]]) S.ok[i] = nuovi & 32 && costume(i) ? 2 : 1; else S.no[i] = 24; }
     }
     // fasi: 0 personaggi, 3 livello (solo contro il computer), 4 arena (idem), 1 ruota delle arene, 2 finito
     function avanti() { S.att = 0; if (o.scena) S.fase = 2; else if (o.cpu) { S.fase = 4; S.ak = 0; S.rip[0] = 0; } else { S.fase = 1; S.arena = estrai(arene.length); } }
@@ -177,7 +183,7 @@
     }
     function finita() {
       if (S.fase !== 2) return null;
-      return { p1: tutti[S.c[0]].id, p2: tutti[S.c[1]].id, scena: o.scena || arene[S.arena].id, livello: S.liv };
+      return { p1: vestito(0), p2: vestito(1), scena: o.scena || arene[S.arena].id, livello: S.liv };
     }
 
     // ================================================================== disegno (non tocca mai la logica)
@@ -333,14 +339,14 @@
     }
     function dipingi(i, p, fuori, nero, ris) {                  // rinfresca la tela del giocatore i nella posa p
       if (!N.caricato || !N.figura) return null;
-      var n = S.c[i], id = tutti[n].id, f = P[i], lato = Math.round(L * ris);
+      var n = S.c[i], id = vestito(i), f = P[i], lato = Math.round(L * ris);
       if (!f || f.lato !== lato) f = P[i] = { lato: lato, a: tela(lato, lato), b: tela(lato * 0.4, lato * 0.4), d: tela(lato * 0.4, lato * 0.4), chiave: "" };
       var chi = id + (nero ? "*" : "") + "/" + tutti[S.c[1 - i]].id + fuori, giu = Math.round(p.piega / 1.7) * 1.7, posa = p.az + "," + p.tc + "," + giu + "," + Math.round(p.and * 2);
       var ogni = p.az >= 0 ? 4 : p.vanto >= 0 ? (caldo > 2 ? 1 : 2) : caldo > 2 ? 2 : caldo > 1 ? 3 : 5;
       if (f.chiave === chi && f.posa === posa && (T + i) % ogni) return f;
       if (f.quando === T && f.chiave === chi && f.posa === posa) return f;
       f.chiave = chi; f.posa = posa; f.quando = T;
-      var s = comodo([tutti[S.c[0]].id, tutti[S.c[1]].id], T + i * 40), g = s.giocatori[i], c = f.a.getContext("2d");
+      var s = comodo([vestito(0), vestito(1)], T + i * 40), g = s.giocatori[i], c = f.a.getContext("2d");
       g.azione = p.az; g.t = p.tc; g.piega = giu; g.andatura = p.and; g.passi = p.passi || 0;
       if (p.ballo !== undefined) g.ballo = p.ballo;
       c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = "source-over"; c.globalAlpha = 1; c.clearRect(0, 0, lato, lato);
@@ -692,6 +698,7 @@
       return v.map(function (x) { return x.map(function (y, k) { var sotto = v.filter(function (w) { return w[k] < y; }).length; return 3 + Math.round(7 * sotto / (quanti - 1)); }); });
     })();
     function carta(c, i, su) {
+      if (attivo(i) && !S.ok[i]) window.HyperScelta.cambio = !!costume(i);      // sul telefono il tasto CALCIO serve solo qui
       var att = attivo(i), n = S.c[i], chiuso = att && bloccato(i), q = tinta(i), x = i ? 972 : SX, w = i ? DX - 972 : 948 - SX, chiave = rulloDi(i) >= 0 ? "rullo" : att ? n + "|" + chiuso : "-", k = carte[i], t = T - V.da[i], e = S.ok[i] ? T - V.okDa[i] : 99, j;
       if (rulloDi(i) >= 0) { t = -1; }
       if (!k || k.chiave !== chiave) {
@@ -726,6 +733,7 @@
         var u = lim(t / 6), s = 1 + 1.1 * Math.pow(1 - u, 2) + (e < 14 ? 0.55 * Math.exp(-e / 3) : 0), nome = scritta(tutti[n].nome.toUpperCase(), 68, e < 20 && (T >> 1) & 1 ? ORO : "#ffffff", w - (w > 800 ? 330 : 70));
         var tr = (t > 4 && t < 12 ? 5 * (1 - (t - 4) / 8) * Math.sin(t * 2.6) : 0);
         metti(c, nome, i ? x + w - 24 : x + 20, yy + 33 + tr, i ? "right" : "left", s, u * 1.5);
+        if (!chiuso && costume(i)) testo(c, S.ok[i] === 2 ? "VESTITO BIANCO" : S.ok[i] ? "VESTITO NERO" : "PUGNO: NERO   CALCIO: BIANCO", i ? x + w - 24 : x + 20, yy - 24, 34, S.ok[i] ? "#ffffff" : ORO, i ? "right" : "left", w - 60);
         if (w > 800) testo(c, chiuso ? "???" : N.casa && N.casa(numero[n]) ? N.casa(numero[n])[0] : "", i ? x + 24 : x + w - 30, yy + 34, 30, q.col2, i ? "left" : "right", 270, lim((t - 5) / 6));
         if (!chiuso) {
           var lm2 = Math.min(500, w * 0.55), xb = (i ? 18 : lm2 + 34) + x + 102, lb = w - lm2 - 34 - 102 - 30, pz = lb / 10;
@@ -929,7 +937,7 @@
       c.setTransform(z, 0, 0, z, 0, 0); c.fillStyle = FONDO; c.fillRect(0, 0, W, H);
       if (im) copri(c, im, 0, 0, W, H);
       try {
-        campo.s = N.crea({ seme: o.seme, p1: { personaggio: tutti[S.c[0]].id }, p2: { personaggio: tutti[S.c[1]].id }, scena: a.id, modo: "partita", cpu: null }).stato();
+        campo.s = N.crea({ seme: o.seme, p1: { personaggio: vestito(0) }, p2: { personaggio: vestito(1) }, scena: a.id, modo: "partita", cpu: null }).stato();
         c.save(); N.fondale(c, campo.s, N.immagini); c.restore();
       } catch (e) { /* resta l'immagine dell'arena */ }
       return campo;

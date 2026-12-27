@@ -1,0 +1,42 @@
+{
+  "id": "nfc69",
+  "nome": "Dio Nutria Dorato",
+  "num": 68,
+  "col": "#ffd23c",
+  "key": "wave",
+  "h": 116,
+  "v": 10,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Tuto oro coeà",
+  "frasi": [
+    "Go fato el mondo in sie dì. El setimo, in ostaria!",
+    "Parché o digo mi, e basta!"
+  ],
+  "mosse": [
+    {
+      "nome": "Pugno d'oro",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada d'oro",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Triplo vortice",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Onda divina",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Diluvio universae",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 68,
+  "build": 1.41,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

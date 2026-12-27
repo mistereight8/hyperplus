@@ -1,0 +1,42 @@
+{
+  "id": "nfc68",
+  "nome": "Dio Nutria",
+  "num": 67,
+  "col": "#8fe8d8",
+  "key": "wave",
+  "h": 116,
+  "v": 9,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "El paron de l'aqua",
+  "frasi": [
+    "Come te go fato, te go desfà!",
+    "In prinsipio gera l'aqua. Dopo i ga inventà el spriss!"
+  ],
+  "mosse": [
+    {
+      "nome": "Pugno de risorgiva",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada de marea",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Vortice del Sile",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Lama de marea",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Drago dea piena",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 67,
+  "build": 1.41,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

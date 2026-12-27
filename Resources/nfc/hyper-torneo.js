@@ -1,16 +1,17 @@
 /* Nutria Fight Club - torneo contro il computer (file di Hyper+, non del gioco).
  * Sette avversari sempre piu' forti, l'ultimo e' La Gran Nutria del Sile. Qui ci sono l'elenco, i conti e le schermate
  * tra un incontro e l'altro (tabellone, "continua?", finale); chi fa partire gli incontri e' hyper-host.html.
+ * Chi vince tutti e sette senza mai usare "continua?" trova il boss finale (dio.js): se lo batte sblocca una forma alla volta.
  * Solo da soli: in rete non si usa, quindi puo' leggere l'orologio. JavaScript ES2017 (Safari di macOS Mojave).
  */
 (function () {
   "use strict";
   var W = 1920, H = 1080, ORO = "#ffce42", CREMA = "#fff4d8", FONT = "NFC,'Arial Black',Impact,Arial,sans-serif";
-  var SCALA = [[1, 1, 1, 1, 1, 2, 2], [1, 1, 2, 2, 2, 2, 3], [2, 2, 3, 3, 3, 3, 3]], BOSS = "nfc35";
+  var SCALA = [[1, 1, 1, 1, 1, 2, 2], [1, 1, 2, 2, 2, 2, 3], [2, 2, 3, 3, 3, 3, 3]], BOSS = "nfc35", DIO = ["nfc68", "nfc69", "nfc70", "nfc71"];
 
   function crea(o) {
     var N = o.nfc, tono = window.HyperIntro ? window.HyperIntro.tono : function () {}, rumore = window.HyperIntro ? window.HyperIntro.rumore : function () {};
-    var T = { n: 0, io: null, livello: 2, elenco: [], continua: 0, perfetti: 0, passi: 0, pagina: "", nato: 0, scelta: false };
+    var T = { n: 0, io: null, livello: 2, elenco: [], continua: 0, perfetti: 0, passi: 0, pagina: "", nato: 0, scelta: false, dio: false, battuto: false };
     // sei avversari a caso, poi il capo. Due sono colleghi, prima quelli ancora da sbloccare: chi si batte si sblocca (lo segna Hyper+)
     var chiusi = o.chiusi || [], colleghi = o.colleghi || [];
     function mescola(l) { for (var i = l.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), q = l[i]; l[i] = l[j]; l[j] = q; } return l; }
@@ -25,6 +26,8 @@
       return ritratti[id];
     }
     T.elenco.forEach(ritratto);
+    // dopo la Gran Nutria, a chi ha vinto tutto senza rivincite si presenta il boss finale (dio.js)
+    function lui() { return T.dio ? DIO[0] : T.elenco[T.n]; }
     function pagina(p) { T.pagina = p; T.nato = Date.now(); suonato = -1; }
     function eta() { return (Date.now() - T.nato) * 0.06; }      // in sessantesimi, come il gioco
     var suonato = -1;
@@ -101,8 +104,22 @@
       if (daSbloccare(id) && colleghi.indexOf(id) >= 0 && t > 26) testo(c, "NUTRIA DA SBLOCCARE: SE VINCI È TUA", 1380, 288, 34, "#6affef", "center", 1000);
       if (t > 50 && Math.floor(t / 22) % 2) testo(c, o.tocco ? "TOCCA PER COMBATTERE" : "INVIO PER COMBATTERE", 1380, 1010, 40, ORO, "center");
     }
+    function boss(c, t) {                                        // la Gran Nutria era solo la portinaia
+      sfondo(c, DIO[0], t);
+      c.fillStyle = "rgba(4,8,20," + (0.35 + 0.2 * Math.sin(t * 0.05)) + ")"; c.fillRect(0, 0, W, H);
+      var u = esce((t - 16) / 40), e = t % 140;
+      N.dio.ritratto(c, 0, 1390, 1130 + (1 - u) * 260, 1010 + 8 * Math.sin(t * 0.04), u);
+      if (e < 9 && t > 30) { c.fillStyle = "rgba(220,255,248," + 0.3 * (1 - e / 9) + ")"; c.fillRect(0, 0, W, H); }
+      testo(c, "SETTE SU SETTE, SENZA RIVINCITE", 110, 170, 44, ORO, "left", 900);
+      testo(c, "BOSS FINALE", 104, 290, 130, "#8ff5dc", "left", 900);
+      testo(c, "DIO NUTRIA", 108, 420, 100, "#fff8df", "left", 900);
+      ["La Gran Nutria? Na portinara.", "El paron so mi. Vien su, che te batezo."].forEach(function (r, i) { if (t > 50 + i * 40) testo(c, r, 110, 550 + i * 62, 46, "#fff8df", "left", 860); });
+      if (t > 130) testo(c, avuti() < 4 ? "SE LO BATTI: " + N.dati[DIO[avuti()]].nome.toUpperCase() + (avuti() === 3 ? ", IL VESTITO NUOVO" : " È TUO") : "Tre forme, una vita lunga tre volte la tua.", 110, 730, 38, "#6affef", "left", 860);
+      if (t > 60 && Math.floor(t / 22) % 2) testo(c, o.tocco ? "TOCCA PER COMBATTERE" : "INVIO PER COMBATTERE", 110, 960, 44, ORO, "left");
+    }
+    function avuti() { return DIO.filter(function (id) { return (o.miei ? o.miei() : []).indexOf(id) >= 0; }).length; }
     function continua(c, t) {
-      var id = T.elenco[T.n], resta = Math.max(0, 9 - Math.floor(t / 60));
+      var id = lui(), resta = Math.max(0, 9 - Math.floor(t / 60));
       sfondo(c, id, t);
       c.fillStyle = "rgba(10,6,22,.6)"; c.fillRect(0, 0, W, H);
       figura(c, T.io, 560, 940, 1.25, t * 0.5);
@@ -126,14 +143,15 @@
         c.restore();
       } else { c.fillStyle = "rgba(10,6,22,.6)"; c.fillRect(0, 0, W, H); figura(c, T.io, 560, 940, 1.2, t * 0.4); }
       var u = esce(t / 16), x = 1330 + (1 - u) * 1000;
-      testo(c, vinto ? "CAMPIONE DEL SILE" : "FINE DEL TORNEO", x, 190, 96, vinto ? ORO : "#ff8a5c", "center", 1080);
+      testo(c, vinto ? T.battuto ? "PIÙ DE DIO NUTRIA" : "CAMPIONE DEL SILE" : "FINE DEL TORNEO", x, 190, 96, vinto ? ORO : "#ff8a5c", "center", 1080);
       testo(c, N.dati[T.io].nome.toUpperCase(), x, 288, 62, "#fff8df", "center", 1000);
-      testo(c, vinto ? "Sette su sette: il fiume ha un nuovo re." : "Arrivi all’incontro " + (T.n + 1) + " di 7.", x, 366, 34, "#cfc6ea", "center", 1000);
+      testo(c, vinto ? T.battuto ? "Tre forme, un’eclissi, e sei ancora in piedi." : T.dio ? "Il torneo è tuo. Lui, per stavolta, resta sul trono." : T.continua ? "Sette su sette! Vinci senza rivincite: c’è qualcuno più in alto." : "Sette su sette: il fiume ha un nuovo re." : "Arrivi all’incontro " + (T.n + 1) + " di 7.", x, 366, 34, "#cfc6ea", "center", 1000);
       conti().forEach(function (r, i) {
-        var q = esce((t - 24 - i * 9) / 12), yy = 480 + i * 92, xx = 1330 + (1 - q) * 1100;
+        var q = esce((t - 24 - i * 9) / 12), yy = (T.premio ? 508 : 480) + i * 88, xx = 1330 + (1 - q) * 1100;
         lamina(c, xx - 400, yy - 36, 800, 72, 10, "rgba(18,12,38,.92)");
         testo(c, r[0], xx - 370, yy, 34, "#cfc6ea", "left", 420); testo(c, r[1], xx + 370, yy, 44, ORO, "right", 360);
       });
+      if (T.premio && t > 60) testo(c, T.premio, 1330, 420, 36, "#6affef", "center", 1060);
       if (T.record && t > 70) testo(c, "NUOVO RECORD!", 1330, 868, 48, Math.floor(t / 10) % 2 ? "#fff" : "#7af5e0", "center");
       if (t > 90 && Math.floor(t / 24) % 2) testo(c, o.tocco ? "TOCCA PER UN NUOVO TORNEO" : "INVIO: NUOVO TORNEO     ESC: CHIUDI", 1330, 980, 36, ORO, "center");
     }
@@ -144,7 +162,7 @@
       c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = "source-over"; c.fillStyle = "#000"; c.fillRect(0, 0, cv.width, cv.height);
       c.save(); c.setTransform(z, 0, 0, z, (cv.width - W * z) / 2, (cv.height - H * z) / 2);
       c.beginPath(); c.rect(0, 0, W, H); c.clip();
-      if (T.pagina === "tabellone") tabellone(c, t); else if (T.pagina === "continua") continua(c, t); else titoli(c, t, T.pagina === "vinto");
+      if (T.pagina === "tabellone") tabellone(c, t); else if (T.pagina === "boss") boss(c, t); else if (T.pagina === "continua") continua(c, t); else titoli(c, t, T.pagina === "vinto");
       c.restore();
     }
 
@@ -155,13 +173,18 @@
       primo: function () { return T.elenco[0]; },
       pagina: function () { return T.pagina; },
       inizia: function (io, livello) { T.io = io; T.livello = livello; ritratto(io); pagina("tabellone"); },
-      sfida: function () { T.pagina = ""; return { io: T.io, lui: T.elenco[T.n], livello: SCALA[T.livello - 1][T.n] }; },
+      sfida: function () { T.pagina = ""; return { io: T.io, lui: lui(), dio: T.dio, livello: T.dio ? T.livello : SCALA[T.livello - 1][T.n] }; },
       esito: function (r, passi) {                                // chiamato quando il giocatore lascia il ballo della vittoria
         T.passi += passi;
         T.pagina = "";
+        if (T.dio) {
+          if (r.vincitore === 1) { T.battuto = true; T.premio = T.prima < 4 ? "SBLOCCATO: " + N.dati[DIO[T.prima]].nome.toUpperCase() + (T.prima < 3 ? "  –  battilo ancora: ne hai " + (T.prima + 1) + " su 4" : "  –  nella scelta, confermalo col CALCIO") : ""; return pagina("vinto"); }
+          suonato = -1;
+          return pagina("continua");
+        }
         if (r.vincitore === 1) {
           if (r.danni && r.danni.p2 === 0) T.perfetti++;
-          if (++T.n >= 7) { T.n = 7; T.record = segna(); return pagina("vinto"); }
+          if (++T.n >= 7) { T.n = 7; T.record = segna(); if (T.continua || !N.dio) return pagina("vinto"); T.dio = true; T.prima = avuti(); N.dio.prepara(null); return pagina("boss"); }
           return pagina("tabellone");
         }
         suonato = -1;
@@ -171,10 +194,10 @@
       // passo del tempo: "sfida" quando si deve combattere, "nuovo" per ricominciare da capo
       avanti: function (premuto) {
         var t = eta();
-        if (T.pagina === "tabellone") { if ((premuto && t > 40) || t > 420) { rumore(0.3, 0.12, 0, 900); tono(196, 0.5, "square", 0.05, 0, 98); return "sfida"; } }
+        if (T.pagina === "tabellone" || T.pagina === "boss") { if ((premuto && t > (T.dio ? 60 : 40)) || t > (T.dio ? 900 : 420)) { rumore(0.3, 0.12, 0, 900); tono(196, 0.5, "square", 0.05, 0, 98); return "sfida"; } }
         else if (T.pagina === "continua") {
           if (premuto && t > 30) { T.continua++; return "sfida"; }
-          if (t > 600) { pagina("perso"); tono(196, 1.2, "sine", 0.2, 0, 55); }
+          if (t > 600) { pagina(T.dio ? "vinto" : "perso"); tono(196, 1.2, "sine", 0.2, 0, 55); }
         } else if (T.pagina && premuto && t > 90) return "nuovo";
         return "";
       }

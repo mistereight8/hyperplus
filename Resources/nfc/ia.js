@@ -38,7 +38,7 @@
       b.azione >= 0 &&
       b.t >= 3 &&
       b.t <= 6 &&
-      Math.abs(a.x - b.x) < 422 &&
+      Math.abs(a.x - b.x) < 422 + (N.dio ? N.dio.scarto(s) : 0) &&
       estrai(s, 100) < 32
     ) {
       ai.tieni = b.pose === 1 ? 136 : 128;
@@ -48,7 +48,7 @@
       ai.attesa--;
       return ai.tieni;
     }
-    const distanza = Math.abs(b.x - a.x);
+    const distanza = Math.abs(b.x - a.x) - (N.dio ? N.dio.scarto(s) : 0);      // contro chi e' grosso si misura dal suo fianco
     ai.attesa = [0, 22, 12, 6][l] + estrai(s, 6);
     ai.tieni = 0;
     const scelta = estrai(s, 100);

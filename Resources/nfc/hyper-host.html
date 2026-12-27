@@ -261,6 +261,8 @@
     var BAND = ["nfc46", "nfc59", "nfc60", "nfc61", "nfc62", "nfc63"], CASE = { nfc31: "c27", nfc64: "c91", nfc65: "c92" };
     function capo(p1) { return !haGia("nfc31") ? "nfc31" : BAND.indexOf(p1) >= 0 ? "nfc65" : "nfc64"; }
     function apri(p1, p2, scena, livello, dopo) {
+      var dio = M.modo === "dio" || (!!torneo && torneo.T.dio);    // boss finale: regole sue, un round, tre forme
+      if (dio) { p2 = "nfc68"; scena = "c93"; }
       if (plotter && !dopo) { p2 = capo(p1); scena = CASE[p2]; }
       chi = [p1, p2, scena, livello];
       var prologo = p2 !== "nfc31" && window.HyperMacchina ? window.HyperMacchina : window.HyperSfascia;
@@ -271,29 +273,30 @@
         return;
       }
       var regole = { seme: M.seme, p1: { personaggio: p1, nome: M.p1.nome }, p2: { personaggio: p2, nome: M.p2.nome }, scena: scena,
-        modo: M.scuola ? "allenamento" : M.modo || "partita", cpu: M.scuola ? null : M.cpu || null, difficolta: livello };
+        modo: M.scuola ? "allenamento" : dio ? "dio" : M.modo || "partita", cpu: M.scuola ? null : M.cpu || null, difficolta: livello };
       lotta = N.crea(regole);
       replay = !M.scuola && window.HyperReplay ? window.HyperReplay.crea(N, regole) : null;
       scuola = M.scuola && window.HyperScuola ? window.HyperScuola.crea({ nfc: N, tocco: !!M.tocco, io: 0, nome: M.p1.nome, personaggio: p1 }) : null;
       suoi = 0; voci = null;
       N.comandi = scuola || M.tocco ? null : COMANDI;                // il promemoria dei tasti starebbe sotto il cartello
-      if (!scuola && N.battute) {                                    // prima del round si beccano: l'attesa e' nello stato, quindi uguale sui due Mac
+      if (!scuola && !dio && N.battute) {                                    // prima del round si beccano: l'attesa e' nello stato, quindi uguale sui due Mac
         voci = N.battute.per(p1, p2, M.seme, !M.online);
         var s = lotta.stato(); s.attesa += N.battute.durata; if (dopo) { s.giocatori[1].vita = dopo.vita; if (dopo.carico) s.giocatori[1].super = 100; } lotta.carica(s);
       }
       if (N.cronista) try { N.cronista.muto(localStorage.getItem("nfc-cronista") === "0"); } catch (x) { /* acceso */ }
       if (N.prepara) N.prepara(lotta.stato());
     }
-    torneo = M.torneo && M.scelta && window.HyperTorneo && window.HyperScelta ? window.HyperTorneo.crea({ nfc: N, elenco: M.avversari || N.personaggi.filter(function (p) { return !p.segreto; }).map(function (p) { return p.id; }), colleghi: M.colleghi, chiusi: Object.keys(M.come || {}), tocco: !!M.tocco }) : null;
+    torneo = M.torneo && M.scelta && window.HyperTorneo && window.HyperScelta ? window.HyperTorneo.crea({ nfc: N, elenco: M.avversari || N.personaggi.filter(function (p) { return !p.segreto; }).map(function (p) { return p.id; }), colleghi: M.colleghi, chiusi: Object.keys(M.come || {}), tocco: !!M.tocco, miei: function () { return (M.scelta && M.scelta.p1) || []; } }) : null;
     if (M.scelta && window.HyperScelta)
       scelta = window.HyperScelta.crea({ nfc: N, seme: M.seme, me: M.me, cpu: M.online ? null : 2, nomi: [M.p1.nome, plotter ? "" : M.p2.nome],
         elenco1: M.scelta.p1, elenco2: M.scelta.p2, iniziale1: M.p1.personaggio, iniziale2: M.p2.personaggio,
-        fisso2: plotter ? "nfc31" : torneo ? torneo.primo() : null, scena: plotter ? "c27" : torneo ? "01-restera" : null, tempo: M.online ? 1200 : 0, livello: M.difficolta || 2, come: M.come });
-    else apri(M.p1.personaggio, M.p2.personaggio, M.scena || "01-restera", M.difficolta || 2);
+        fisso2: M.modo === "dio" ? "nfc68" : plotter ? "nfc31" : torneo ? torneo.primo() : null, scena: M.modo === "dio" ? "c93" : plotter ? "c27" : torneo ? "01-restera" : null, tempo: M.online ? 1200 : 0, livello: M.difficolta || 2, come: M.come });
+    else apri(M.p1.personaggio, M.modo === "dio" ? "nfc68" : M.p2.personaggio, M.scena || "01-restera", M.difficolta || 2);
     function sopra(tela) {                               // cartelli della scuola e fumetti, in coordinate 1920x1080
       var c = tela.getContext("2d"), z = Math.min(tela.width / 1920, tela.height / 1080), s = lotta.stato();
       c.save(); c.setTransform(z, 0, 0, z, (tela.width - 1920 * z) / 2, (tela.height - 1080 * z) / 2);
       if (scuola) scuola.disegna(c, s, performance.now() * 0.06);
+      else if (s.dio) { /* niente voci sopra al boss: parla lui */ }
       else if (!voci || s.fase !== "round" || s.attesa <= 85) { voci = null; if (N.nonna) N.nonna(c, s); if (N.sfonda) N.sfonda(c, s); if (N.cronista) N.cronista.disegna(c, s, !!M.tocco); }
       else N.battute.disegna(c, voci, 85 + N.battute.durata - s.attesa, N.battute.posizioni(s));
       c.restore();
@@ -312,7 +315,7 @@
           return;
         }
         if (lotta && lotta.sfascia) { lotta.passo(a); if (lotta.finito) apri(chi[0], chi[1], chi[2], chi[3], lotta.esito); return; }
-        if (lotta && N.battute && (a | b) & 112) {                    // un colpo salta le battute (non subito: il tasto della scelta e' ancora giu')
+        if (lotta && voci && N.battute && (a | b) & 112) {                    // un colpo salta le battute (non subito: il tasto della scelta e' ancora giu')
           // il primo colpo fa parlare l'altro, il secondo chiude: chi sta pestando sui tasti riesce comunque a leggere
           var w = lotta.stato(), detto = 85 + N.battute.durata - w.attesa, B2 = N.battute.seconda;
           if (w.fase === "round" && !w.round.length && w.attesa > 85) {
@@ -539,7 +542,7 @@
   }
   function seFinita() { var r = gioco.finita(); if (r && !finita) { finita = true; finitaAlle = Date.now(); fineIncontro(r); } }
   function fineIncontro(r) {                            // prima si rivede il K.O. al rallentatore, poi il ballo di chi ha vinto
-    invia({ t: "fine", r: r, f: f, chi: gioco.chi() });
+    invia({ t: "fine", r: r, f: f, chi: gioco.chi(), dio: gioco.stato().s && gioco.stato().s.modo === "dio" });
     // gli ultimi comandi restano in viaggio per un po': l'altro Mac deve arrivare allo stesso ultimo fotogramma
     if (M.online) { var n = 0, t = setInterval(function () { mandaComandi(); if (++n > 20) clearInterval(t); }, 50); }
     var chi0 = gioco;

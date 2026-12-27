@@ -207,6 +207,7 @@
       if (s.fase === "chiudi") M.alzato = 1;
     }
     M.round = s.round.length;
+    M.dio = !!s.dio && s.fase !== "fine";
     const n = Math.min(12, s.tick - M.tick);
     if (!n) return;
     M.tick = s.tick;
@@ -365,7 +366,7 @@
 
   // Applica la telecamera al contesto: serve anche alle scene finali disegnate dopo.
   R.vista = () => {
-    if (R.dettaglio < 1) return { z: 1, x: 960, y: 540 };
+    if (R.dettaglio < 1 || (M && M.dio)) return { z: 1, x: 960, y: 540 };
     const cam = M ? M.cam : { x: 960, z: 1, urto: 0, alto: 0 },
       z = Math.max(1, cam.z + cam.urto);
     const mx = 960 / z,
@@ -959,6 +960,7 @@
   }
   // Prima dell'incontro si disegnano in piccolo le pose dei due lottatori: ritagli e luci sono pronti al primo colpo.
   N.prepara = function (s) {
+    if (N.dio && (s.dio || s.giocatori.some((g) => N.dati[g.id].dio))) N.dio.prepara(s);
     // incontro nuovo: si lascia la memoria di chi non combatte e delle arene di prima
     if (N.liberaFigure) N.liberaFigure(s.giocatori.map((g) => g.id));
     if (N.liberaArene) N.liberaArene(s.scena);
@@ -982,6 +984,7 @@
   let campo = null;
   const tinte = {};                                    // la luce di ogni arena sui lottatori, preparata una volta
   function attori(c, s, matrice) {
+    if (s.dio) return N.dio.attori(c, s, attore, ombra);
     const lancio = s.lancio,
       l = luci[s.scena];
     atto = lancio ? scenaPresa(s) : null;
@@ -1535,6 +1538,7 @@
       const m = M.g[i],
         d = N.dati[g.id],
         lato = i ? "right" : "left";
+      if (s.dio && i) return N.dio.barra(c, s);
       barre(c, s, i);
       // speciale chiesta a barra vuota: la barra trema e dice quanto manca (solo per chi ha premuto)
       const vuota = N.vuota && N.vuota.g === i ? performance.now() - N.vuota.t : 1e9;
@@ -1583,7 +1587,8 @@
       ult = s.round[s.round.length - 1];
     if (s.fase === "round") {
       const t = 85 - s.attesa;
-      annuncio(c, s.spareggio ? "SPAREGGIO!" : s.punti[0] === 1 && s.punti[1] === 1 ? "ROUND FINALE" : "ROUND " + (s.round.length + 1), t, 50, 176, s.spareggio ? "#ffd0c0" : "#ffe9b8", s.spareggio ? "#ff4a26" : "#ffb93c");
+      if (s.dio) annuncio(c, "BOSS FINALE", t, 50, 170, "#e8fff8", "#38d6c4");
+      else annuncio(c, s.spareggio ? "SPAREGGIO!" : s.punti[0] === 1 && s.punti[1] === 1 ? "ROUND FINALE" : "ROUND " + (s.round.length + 1), t, 50, 176, s.spareggio ? "#ffd0c0" : "#ffe9b8", s.spareggio ? "#ff4a26" : "#ffb93c");
       if (s.spareggio) annuncio(c, "PARI FIN DESSO: CHI VINCE QUESTO, VINCE TUTO", t - 6, 44, 50, "#fff", "#ffb93c", 170);
       annuncio(c, "COMBATTI!", t - 52, 60, 190, "#ffd23c", "#ff6a2a");
     }
@@ -1873,7 +1878,8 @@
         c.fillStyle = k > 0.35 ? "#7af5ff" : "#ff6a4a"; c.fillRect(734, Y + 48, 452 * k, 14);
       } else if (!libero) testo(c, l.dir === l.verso ? "LANCIO!" : "ROVESCIATA!", 960, Y, 52, "#ffdc77", "center", 900, clamp((23 - l.t) / 5));
     }
-    if (N.pubblico) N.pubblico.voci(c, s);
+    if (N.pubblico && !s.dio) N.pubblico.voci(c, s);
+    if (s.dio) N.dio.sopra(c, s);
     scritte(c, s);
     c.restore();
   };

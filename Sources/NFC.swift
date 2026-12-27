@@ -431,6 +431,7 @@ final class NFCCenter: NSObject {
                         else if lui == NFCUnlocks.amplificator { p.amplificator = true }
                         else { p.plotter = true }
                     }
+                    else if (o["dio"] as? Bool) == true { p.god = (p.god ?? 0) + 1 }      // boss finale: una forma alla volta
                     else if level == 3 { p.cpuHard += 1 }
                     if suffered == 0 && level >= 2 { p.perfect += 1 }
                     // in torneo capitano anche i colleghi: chi si batte si sblocca
@@ -516,7 +517,7 @@ final class NFCCenter: NSObject {
             NFCUnlocks.update { p in
                 if !p.beaten.contains(peer) { p.beaten.append(peer) }
                 // chi gioca con una nutria sbloccata e perde la fa sbloccare all'altro: vale per tutte, anche super segrete, cyborg e quelle col codice
-                if NFCGame.characters().contains(where: { $0.id == theirs2 && $0.secret }), !(p.duels ?? []).contains(theirs2) { p.duels = (p.duels ?? []) + [theirs2] }
+                if NFCGame.characters().contains(where: { $0.id == theirs2 && $0.secret }), !NFCUnlocks.gods.contains(theirs2), !(p.duels ?? []).contains(theirs2) { p.duels = (p.duels ?? []) + [theirs2] }
                 if theirDamage == 0 { p.perfect += 1 }
             }
         } else {
@@ -591,13 +592,15 @@ enum NFCUnlocks {
     static let plotterone = "nfc31", ciccio = "nfc32", fantasma = "nfc33", babbo = "nfc34", granNutria = "nfc35", magnificator = "nfc64", amplificator = "nfc65"
     static let cyborgs = [magnificator, amplificator]
     /// Arene che non si scelgono: solo nel livello bonus, o col dado.
-    static let prizeScenes = ["c91", "c92"]
+    static let prizeScenes = ["c91", "c92", "c93"]
     /// Due lucchetti: escono tutti insieme quando si hanno tutti gli altri (premio finale), o uno alla volta battendo in 1 contro 1 chi li usa.
     static let doubleLocked = ["nfc50", "nfc51", "nfc52", "nfc53"]
     /// Solo con un codice: niente torneo, niente diploma, e non contano per il premio finale.
     static let codeOnly = ["nfc54", "nfc55", "nfc56", "nfc57", "nfc58", "nfc59", "nfc60", "nfc61", "nfc62", "nfc63"] + hidden
     /// Finche' non ce l'ha, a un collega non si dice nemmeno che c'e'.
-    static let hidden = ["nfc67"]
+    static let hidden = ["nfc67"] + gods
+    /// Boss finale del torneo: ogni volta che lo si batte se ne sblocca una, nell'ordine (l'ultima e' il vestito bianco della terza).
+    static let gods = ["nfc68", "nfc69", "nfc70", "nfc71"]
     static let cpuWinsNeeded = 10, giftsNeeded = 10, colleaguesNeeded = 5
 
     // --- progressi di questo Mac
@@ -615,6 +618,7 @@ enum NFCUnlocks {
         var all: Bool?                 // codice di sblocco: tutte le nutrie (i progressi veri restano contati a parte)
         var codes: [String]?           // nutrie sbloccate con un codice
         var duels: [String]?           // nutrie segrete vinte in 1 contro 1 a chi li stava usando
+        var god: Int?                  // quante volte si e' battuto il boss finale del torneo (facoltativo, da 0 a 4 conta per gli sblocchi)
         var tournament: [String]?      // personaggi dei colleghi battuti in torneo (facoltativo: i progressi gia' salvati non ce l'hanno)
     }
     static var progress: Progress {
@@ -699,6 +703,7 @@ enum NFCUnlocks {
         s.subtract(doubleLocked)
         s.subtract(Set(codeOnly).subtracting(p.codes ?? []))
         s.formUnion(p.duels ?? [])
+        s.formUnion(gods.prefix(min(gods.count, max(0, p.god ?? 0))))
         if others.count > 1 && others.isSubset(of: s) { s.formUnion(doubleLocked) }
         return s
     }

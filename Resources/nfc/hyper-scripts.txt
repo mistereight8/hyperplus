@@ -23,6 +23,7 @@ oggetti.js
 spettacolo.js
 regia.js
 schermo.js
+dio.js
 hyper.js
 battute.js
 cronista.js

@@ -40,6 +40,7 @@
   }
   function nome(s, i) {
     var t = N.dati[s.giocatori[i].id].nome, p = t.split(" ");
+    if (N.dati[s.giocatori[i].id].dio) return t;                  // mai "Dio" da solo: col resto della frase verrebbe fuori una bestemmia
     // di solito basta il nome di battesimo; gli articoli e i titoli restano attaccati
     if (/^(El|La|Il|Lo|I|Don|DJ|Nonna|Mamma|Babbo|Gran)$/i.test(p[0]) && p[1]) return p[0] + " " + p[1] + (/^(Gran)$/i.test(p[1]) && p[2] ? " " + p[2] : "");
     return p[0];

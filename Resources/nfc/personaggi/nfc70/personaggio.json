@@ -1,0 +1,42 @@
+{
+  "id": "nfc70",
+  "nome": "Titano Devastatore",
+  "num": 69,
+  "col": "#ff3a2a",
+  "key": "wave",
+  "h": 122,
+  "v": 7,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "El Sile co ghe gira mae",
+  "frasi": [
+    "Amen. E paga da bevar!",
+    "Te poi pianzar anca in greco: no te compro gnente!"
+  ],
+  "mosse": [
+    {
+      "nome": "Pugno de lava",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Teremoto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Demone del Sile",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Falce rossa",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Maglio rosso",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 69,
+  "build": 1.41,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

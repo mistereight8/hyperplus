@@ -1,0 +1,20 @@
+// torneo e boss nella pagina vera: vince a tavolino sette incontri e arriva al boss
+import pw from '/opt/npm-tools/node_modules/playwright/index.js'; import http from 'http'; import fs from 'fs'; import path from 'path';
+const DIR = '/home/claude/hyperplus/Resources/nfc', tipi = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg' };
+const srv = http.createServer((q, r) => { const p = path.join(DIR, decodeURIComponent(q.url.split('?')[0])); if (!fs.existsSync(p)) { if(!/favicon/.test(p))console.log('404', q.url); r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': tipi[path.extname(p)] || 'application/octet-stream' }); fs.createReadStream(p).pipe(r); }).listen(0); await new Promise(r => srv.on('listening', r));
+const script = fs.readFileSync(DIR + '/hyper-scripts.txt', 'utf8').split('\n').filter(x => x && x[0] !== '#');
+const b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox','--autoplay-policy=no-user-gesture-required'] });
+const ids = []; for (let i = 1; i < 67; i++) ids.push(i < 3 ? ['01-nane', '02-bepi'][i - 1] : 'nfc' + i);
+const miei = (process.argv[2] || '') .split(',').filter(x => x), perde = process.argv[3] === 'perde';
+const p = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage(); p.on('pageerror', e => console.log('ERR', e.stack.slice(0, 500)));
+await p.addInitScript(([script, ids]) => { window.OUT = []; window.webkit = { messageHandlers: new Proxy({}, { get: () => ({ postMessage: (m) => OUT.push(m) }) }) }; window.NFC_MATCH = { seme: 5, me: 1, online: false, cpu: 2, difficolta: 2, sigla: false, apertura: false, modo: 'partita', torneo: true, p1: { personaggio: 'nfc7', nome: 'Io' }, p2: { personaggio: 'nfc3', nome: 'CPU' }, scelta: { p1: ids }, avversari: ids.slice(0, 20), come: {}, colleghi: [] }; window.NFC_SCRIPTS = script; }, [script, ids.concat(miei)]);
+await p.goto(`http://localhost:${srv.address().port}/hyper-host.html`); await p.waitForFunction(() => window.NFCHost && NFCHost.info().stato, null, { timeout: 60000 }); await p.waitForTimeout(800);
+const st = () => p.evaluate(() => { const i = NFCHost.info(); return { t: i.torneo, inc: i.incontro, fin: !!i.finita, s: i.stato && i.stato.s && { fase: i.stato.s.fase, modo: i.stato.s.modo, id: i.stato.s.giocatori.map(g => g.id), v: i.stato.s.giocatori.map(g => g.vita) }, n: i.T && i.T.n, dio: i.T && i.T.dio }; });
+await p.screenshot({ path: '/tmp/dio/w0.jpg', type: 'jpeg', quality: 85 }); await p.keyboard.press('KeyJ', { delay: 80 }); await p.keyboard.press('Enter');
+let k = 0, viste = {}; for (let j = 0; j < 900; j++) { const x = await st(); if (x.t && !viste[x.t]) { viste[x.t] = 1; await p.waitForTimeout(3200); await p.screenshot({ path: `/tmp/dio/w-${x.t}.jpg`, type: 'jpeg', quality: 85 }); console.log(x.t, JSON.stringify(x)); if (x.t === 'vinto' || x.t === 'perso') break; if (x.t === 'continua' ) { delete viste.boss; } }
+  if (x.t || x.fin) { await p.keyboard.press('Enter'); await p.waitForTimeout(400); continue; }
+  if (x.inc && x.s) { if (x.s.modo === 'dio' && !viste.dio) { viste.dio = 1; console.log('boss', JSON.stringify(x)); await p.waitForTimeout(1500); await p.screenshot({ path: '/tmp/dio/w-inc.jpg', type: 'jpeg', quality: 85 }); }
+    const io = x.dio && perde && !viste.continua; await p.evaluate((io) => NFCHost._altera(s => { const q = s.s; if (q.fase === 'round') q.attesa = Math.min(q.attesa, 3); if (q.fase !== 'lotta') return; if (q.dio) { q.dio.f = 2; q.giocatori[1].id = 'nfc70'; } q.punti[0] = 1; q.giocatori[io ? 0 : 1].vita = 0; q.giocatori[io ? 0 : 1].stordito = 5; }), io); await p.waitForTimeout(300); if (await p.evaluate(() => NFCHost.info().replay)) await p.keyboard.press('Enter'); continue; }
+  await p.keyboard.press('KeyJ', { delay: 80 }); await p.waitForTimeout(250); }
+console.log(JSON.stringify(await p.evaluate(() => OUT.filter(o => (o.t || JSON.parse(o).t) === 'fine').map(o => { const q = o.t ? o : JSON.parse(o); return [q.chi.join(), q.dio, q.r.vincitore]; }))));
+await b.close(); process.exit();
