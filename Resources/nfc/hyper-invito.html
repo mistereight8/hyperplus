@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Nutria Fight Club - sfida</title>
 <!-- Riquadro di sfida in stile cabinato (file di Hyper+). Hyper+ inietta window.INVITO:
-     { modo: "invito" | "attesa", da: "Flavia", a: "Flavia", palio: 1, secondi: 40 }
+     { modo: "invito" | "attesa", da: "Flavia", a: "Flavia", palio: 1, secondi: 40, pers: nutria di chi sfida, mio: la propria }
      e riceve dal gestore "nfcInvito": { t: "scelta", ok: true|false } oppure { t: "annulla" }.
      I personaggi si scelgono poi nel gioco. -->
 <style>
@@ -14,6 +14,7 @@
 </head>
 <body>
 <canvas id="cv"></canvas>
+<script src="hyper-pixel.js"></script>
 <script src="hyper-intro.js"></script>
 <script>
 (function () {
@@ -64,6 +65,9 @@
     // cornice
     l.fillStyle = Math.floor(t * 4) % 2 ? "#ff2d95" : "#38e8ff"; l.fillRect(0, 0, W, 2); l.fillRect(0, H - 2, W, 2); l.fillRect(0, 0, 2, H); l.fillRect(W - 2, 0, 2, H);
 
+    var su = Math.floor(t * 3) % 2;                             // le nutrie a pixel ai lati, in guardia
+    function nutria(id, x, verso, giu) { if (id && window.HyperPixel) window.HyperPixel.disegna(l, id, x, H - 5 - giu, verso, 1); }
+    if (I.modo === "attesa") nutria(I.mio, 38, 1, su); else { nutria(I.pers, 38, 1, su); nutria(I.mio, W - 38, -1, 1 - su); }
     if (I.modo === "attesa") {
       P.scriviOmbra(l, "SFIDA LANCIATA!", W / 2, 14, 2, "#fff36b", "#ff2d95", "centro");
       P.scrivi(l, "IN ATTESA DI", W / 2, 46, 1, "#c9a8ff", "centro");

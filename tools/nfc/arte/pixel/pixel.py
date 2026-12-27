@@ -2,7 +2,7 @@
 """Dalle figure in guardia (pose.mjs) alle nutrie a pixel della sfida: hyper-pixel.js.  python3 pixel.py /tmp/px"""
 import sys, json, base64, io, os, numpy as np, cv2
 from PIL import Image
-D = sys.argv[1]; ids = json.load(open(D + '/ids.json')); C = 72; COL = 9; K = 8.2            # un pixel ogni K punti della figura
+D = sys.argv[1]; ids = json.load(open(D + '/ids.json')); C = 72; COL = 9; K = 8.9            # un pixel ogni K punti della figura
 R = (len(ids) + COL - 1) // COL; F = np.zeros((R * C, COL * C, 4), np.uint8)
 for n, i in enumerate(ids):
     a = cv2.imread(f'{D}/{i}.png', -1).astype(np.float32); h, w = a.shape[:2]; al = a[..., 3:] / 255; a[..., :3] *= al

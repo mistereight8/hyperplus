@@ -268,7 +268,7 @@ final class NFCCenter: NSObject {
         let scene = NFCGame.scenes(), scena = scene.isEmpty ? "01-restera" : scene[Int.random(in: 0..<scene.count)].id
         let id = String(UUID().uuidString.prefix(8)).lowercased()
         let seme = Int.random(in: 1...2_000_000_000)
-        let panel = NFCRetroPanel(["modo": "attesa", "a": name, "palio": 1, "secondi": 45, "muto": !core.soundsOn], seconds: 45)
+        let panel = NFCRetroPanel(["modo": "attesa", "a": name, "mio": NFCGame.startCharacter(), "palio": 1, "secondi": 45, "muto": !core.soundsOn], seconds: 45)
         panel.onButton = { [weak self] _ in self?.cancelOutgoing(notify: true) }
         panel.onTimeout = { [weak self] in
             self?.cancelOutgoing(notify: true)
@@ -336,7 +336,7 @@ final class NFCCenter: NSObject {
                         subtitle: "Ma non hai più gettoni da mettere in palio questa settimana.", seconds: 8).show()
             return
         }
-        let panel = NFCRetroPanel(["modo": "invito", "da": name, "palio": 1, "secondi": 40, "muto": !core.soundsOn], seconds: 40)
+        let panel = NFCRetroPanel(["modo": "invito", "da": name, "pers": f["pers"] ?? "", "mio": NFCGame.startCharacter(), "palio": 1, "secondi": 40, "muto": !core.soundsOn], seconds: 40)
         panel.onButton = { [weak self, weak panel] i in
             guard let self = self else { return }
             let pers = NFCGame.startCharacter()
@@ -874,7 +874,7 @@ enum NFCRifiuto {
         if NFCCenter.pleaseDoNotDisturb { return }
         let conf = WKWebViewConfiguration()
         if #available(macOS 10.12, *) { conf.mediaTypesRequiringUserActionForPlayback = [] }
-        let js = (try? JSONSerialization.data(withJSONObject: ["da": name, "muto": !AppCore.shared.soundsOn] as [String: Any])).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+        let js = (try? JSONSerialization.data(withJSONObject: ["da": name, "mio": NFCGame.startCharacter(), "muto": !AppCore.shared.soundsOn] as [String: Any])).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
         conf.userContentController.addUserScript(WKUserScript(source: "window.RIFIUTO = \(js);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let web = WKWebView(frame: NSRect(origin: .zero, size: screen.frame.size), configuration: conf)
         web.setValue(false, forKey: "drawsBackground")             // pagina trasparente sopra le altre finestre

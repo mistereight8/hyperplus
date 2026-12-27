@@ -16,6 +16,7 @@
 </head>
 <body>
 <canvas id="cv"></canvas>
+<script src="hyper-pixel.js"></script>
 <script src="hyper-intro.js"></script>
 <script>
 (function () {
@@ -241,6 +242,8 @@
       fascia(23, 22, "rgba(10,0,24,0.7)");
       P.scriviOmbra(l, "YOU ARE A LOSER!", W / 2, 27 - (ks - 2) * 3, ks, lamp ? "#fff36b" : "#ff3d3d", "#14002e", "centro");
     }
+    // chi ha rifiutato aspetta li' sotto, e trema
+    if (R.mio && window.HyperPixel && plopT < 0) window.HyperPixel.disegna(l, R.mio, mx - 38 + (k > 1.5 ? Math.floor(t * 24) % 2 : 0), terra, 1, 1);
     // 4. la cacca gigante
     var gw = 30 * 3, gh = 28 * 3, base = terra - gh;
     if (k > 3.25) {
