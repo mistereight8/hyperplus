@@ -213,7 +213,7 @@
     l.imageSmoothingEnabled = false;
     l.drawImage(fr, mx, Math.round(my) - salto, mw, mh);
     if (muggisce) {
-      var bx = mx + 136, by = Math.round(my) - 6, tb = "MUUU!", bw = P.larghezza(tb, 1) + 6;
+      var bx = mx + 131, by = Math.round(my) - 6, tb = "MUUU!", bw = P.larghezza(tb, 1) + 6;
       l.fillStyle = "#fff"; l.fillRect(bx, by, bw, 11); l.fillRect(bx + 1, by + 11, 2, 2); l.fillRect(bx - 1, by + 13, 2, 1);
       P.scrivi(l, tb, bx + 3, by + 2, 1, K);
     }
@@ -257,9 +257,9 @@
     if (pieno > 0) {
       var kn = t - pieno, n = Math.max(0, 9 - Math.floor(kn / 0.22));
       if (Math.floor(kn / 0.22) !== scena.ultimoTic) { scena.ultimoTic = Math.floor(kn / 0.22); S.tic(); }
-      fascia(H / 2 - 22, 44, "rgba(0,0,0,0.85)");
-      P.scriviOmbra(l, "CONTINUE?", W / 2, H / 2 - 17, 2, "#fff36b", "#ff2d95", "centro");
-      P.scriviOmbra(l, String(n), W / 2, H / 2 + 1, 2, n <= 3 ? "#ff3d3d" : "#fff", "#000", "centro");
+      fascia(H / 2 - 12, 44, "rgba(0,0,0,0.85)");
+      P.scriviOmbra(l, "CONTINUE?", W / 2, H / 2 - 7, 2, "#fff36b", "#ff2d95", "centro");
+      P.scriviOmbra(l, String(n), W / 2, H / 2 + 11, 2, n <= 3 ? "#ff3d3d" : "#fff", "#000", "centro");
       if (n === 0 && fineT < 0) fineT = t + 0.35;
     }
   }
