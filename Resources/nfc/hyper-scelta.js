@@ -67,7 +67,9 @@
   function crea(o) {
     // chi e' nascosto non compare finche' uno dei due non ce l'ha (in rete gli elenchi li hanno tutti e due uguali, quindi la griglia e' la stessa)
     var chiHa = (o.elenco1 || []).concat(o.elenco2 || [], o.fisso2 || []);
-    var N = o.nfc, tutti = N.personaggi.filter(function (p) { return !p.nascosto || chiHa.indexOf(p.id) >= 0; }), quanti = tutti.length, COL = quanti > 66 ? 12 : 11, righeG = Math.ceil(quanti / COL);
+    var N = o.nfc, visti = N.personaggi.filter(function (p) { return !p.nascosto || chiHa.indexOf(p.id) >= 0; }),
+      tutti = visti.filter(function (p) { return !p.segreto; }).concat(visti.filter(function (p) { return p.segreto; })),      // prima quelle di tutti, poi quelle da sbloccare
+      numero = tutti.map(function (p) { return N.personaggi.indexOf(p); }), quanti = tutti.length, COL = quanti > 66 ? 12 : 11, righeG = Math.ceil(quanti / COL);
     ORA = { G: COL > 11 ? FITTA : GRIGLIA, COL: COL, quanti: quanti };
     // le arene premio non si vedono nella griglia: le puo' pescare solo il dado (o la ruota), e solo se uno dei due ha gia' il loro personaggio
     var premi = N.arenePremio || {}, hanno = (o.elenco1 || []).concat(o.elenco2 || []),
@@ -197,10 +199,10 @@
     // ------------------------------------------------------------------ immagini
     var ritratti = [], viste = {}, grandi = {}, caricati = 0;
     function immagine(src, fatto) { var im = new Image(); im.onload = function () { fatto(im); }; im.src = src; }
-    tutti.forEach(function (p, i) { immagine(N.ritratto ? N.ritratto(i) || "personaggi/" + p.id + "/ritratto.png" : "personaggi/" + p.id + "/ritratto.png", function (im) { ritratti[i] = im; caricati++; }); });
+    tutti.forEach(function (p, i) { immagine(N.ritratto ? N.ritratto(numero[i]) || "personaggi/" + p.id + "/ritratto.png" : "personaggi/" + p.id + "/ritratto.png", function (im) { ritratti[i] = im; caricati++; }); });
     arene.forEach(function (a) { immagine("scene/" + a.id + "/anteprima.jpg", function (im) { viste[a.id] = im; caricati++; }); });
     function luogo(i) {                                         // arena di casa del personaggio
-      var n = N.casa && N.casa(i) && N.casa(i)[0];
+      var n = N.casa && N.casa(numero[i]) && N.casa(numero[i])[0];
       for (var j = 0; j < N.scene.length; j++) if (premi[N.scene[j].id] === tutti[i].id || (N.scene[j].nome === n && !(N.dati[tutti[i].id] || {}).bonus)) return N.scene[j];
       return null;
     }
@@ -724,7 +726,7 @@
         var u = lim(t / 6), s = 1 + 1.1 * Math.pow(1 - u, 2) + (e < 14 ? 0.55 * Math.exp(-e / 3) : 0), nome = scritta(tutti[n].nome.toUpperCase(), 68, e < 20 && (T >> 1) & 1 ? ORO : "#ffffff", w - (w > 800 ? 330 : 70));
         var tr = (t > 4 && t < 12 ? 5 * (1 - (t - 4) / 8) * Math.sin(t * 2.6) : 0);
         metti(c, nome, i ? x + w - 24 : x + 20, yy + 33 + tr, i ? "right" : "left", s, u * 1.5);
-        if (w > 800) testo(c, chiuso ? "???" : N.casa && N.casa(n) ? N.casa(n)[0] : "", i ? x + 24 : x + w - 30, yy + 34, 30, q.col2, i ? "left" : "right", 270, lim((t - 5) / 6));
+        if (w > 800) testo(c, chiuso ? "???" : N.casa && N.casa(numero[n]) ? N.casa(numero[n])[0] : "", i ? x + 24 : x + w - 30, yy + 34, 30, q.col2, i ? "left" : "right", 270, lim((t - 5) / 6));
         if (!chiuso) {
           var lm2 = Math.min(500, w * 0.55), xb = (i ? 18 : lm2 + 34) + x + 102, lb = w - lm2 - 34 - 102 - 30, pz = lb / 10;
           for (j = 0; j < 3; j++) for (var h = 0; h < 10; h++) {   // le tacche si riempiono una dopo l'altra

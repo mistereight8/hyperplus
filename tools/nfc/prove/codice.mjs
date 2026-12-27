@@ -23,7 +23,7 @@ for (let q = 0; q < 7; q++) {
   const r = await p.evaluate(() => ({ t: document.querySelector('.hk p').textContent, m: INVIATI.filter(o => o.t === 'codice'), come: Object.keys(NFC_MATCH.come), p1: NFC_MATCH.menu.cpu.scelta.p1 }));
   await p.screenshot({ path: `/tmp/cod${q + 2}.png` });
   const a = attesi[q] === 'tutti' ? chiuse : attesi[q];
-  dico('codice ' + q, r.m.length === 1 && JSON.stringify(r.m[0].v) === JSON.stringify(attesi[q]) && a.every(i => r.p1.includes(i) && !r.come.includes(i)) && r.p1.length === 31 + a.length && r.p1.includes('nfc67') === (q === 6) && r.come.length === chiuse.length - (q === 6 ? 0 : a.length), r.t);
+  dico('codice ' + q, r.m.length === 1 && JSON.stringify(r.m[0].v) === JSON.stringify(attesi[q]) && a.every(i => r.p1.includes(i) && !r.come.includes(i)) && r.p1.length === 31 + a.length + (q ? 0 : 1) && r.p1.includes('nfc67') === (q === 6 || !q) && r.come.length === chiuse.length - (q === 6 ? 0 : a.length), r.t);
   await p.keyboard.press('Enter'); await p.waitForTimeout(150); if (!q) { dico('tutte aperte: schermata del premio finale', await p.evaluate(() => HyperPremio.aperta() && document.querySelectorAll('.hp-finale .hp-c').length === 4)); await p.waitForTimeout(500); await p.screenshot({ path: '/tmp/finale.png' }); await p.keyboard.press('Enter'); await p.waitForTimeout(100); dico('si chiude', await p.evaluate(() => !HyperPremio.aperta())); }
   dico('Invio chiude e resta il menu', await p.evaluate(() => !HyperCodice.aperta() && NFCHost.info().menu));
   await p.click('.hm .cod'); await p.keyboard.type(cod[q]); await p.keyboard.press('Enter'); await p.waitForTimeout(80); dico('due volte: le avevi gia\'', (await p.textContent('.hk p')).includes('avevi')); await p.keyboard.press('Escape');

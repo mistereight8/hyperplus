@@ -2092,8 +2092,10 @@
     for (let j = 0; j < 12; j++) fumo(c, null, j, E.x + (caso(j) - 0.5) * 700, T0() - 20, 60, 0.6 * al * Math.abs(Math.sin(e * 0.2 + j)));
   };
   // ---------------------------------------------------------------- Gino Peafighe
+  let limoni = false;                                    // coi piccoli niente cuori: al loro posto limoni
   function cuor(c, x, y, r, col, alfa, giro) {
     if (alfa <= 0.02 || r < 1) return;
+    if (limoni) return ogg(c, "limone", 0, x, y, r * 1.15, giro || 0, alfa);
     c.save();
     c.globalAlpha *= Math.min(1, alfa);
     c.translate(x, y); c.rotate(giro || 0); c.scale(r, r);
@@ -2106,6 +2108,7 @@
   }
   // sguardo: chi lo prende negli occhi vede cerchi e cuori
   F.sguardo = (c, e, E, s) => {
+    limoni = E.piccolo;
     const al = cl(e / 4) * cl((E.fine - e) / 9), y = T0() - 330;
     if (s < 0) {
       c.save();
@@ -2135,6 +2138,7 @@
   };
   // el limón fatal: boccetta di dopobarba che spruzza, cuore gigante dietro, cuori rose e petali che girano attorno a chi lo prende
   F.limonfatal = (c, e, E, s) => {
+    limoni = E.piccolo;
     const al = cl(e / 5) * cl((E.fine - e) / 10), batte = 1 + 0.07 * Math.sin(e * 0.55);
     if (s < 0) {
       cuor(c, E.x, T0() - 330, 330 * esce(e / 11) * batte, "#ff2f58", al * 0.92, 0.04 * Math.sin(e * 0.2));
@@ -2387,7 +2391,7 @@
       fine = S.durata(ev.k),
       nome = q.i[ev.k - 2];
     if (e < 0 || e >= fine || !F[nome]) return;
-    const E = { x: ev.x, dir: ev.dir, o: PEZZI[ev.id] ? PEZZI[ev.id][ev.k - 2] : q.o, col: q.col, col2: q.col2, seme: ev.seme, q: ev.k === 4 ? 1 : 0.45, fine };
+    const E = { x: ev.x, dir: ev.dir, o: PEZZI[ev.id] ? PEZZI[ev.id][ev.k - 2] : q.o, col: q.col, col2: q.col2, seme: ev.seme, q: ev.k === 4 ? 1 : 0.45, fine, piccolo: /^nfc(56|57|67)$/.test(ev.su || "") };
     c.save();
     if (ev.h && ev.h < 78) {
       // chi e' piccolo si prende una scena piccola: secchi, pentole e salami gli arrivano in testa, non sopra

@@ -578,9 +578,9 @@
   function apriCodice() {                              // codice giusto: le sue nutrie, subito qui e per sempre su questo Mac
     window.HyperCodice.apri({ dove: document.getElementById("palco"), fine: finale, prova: function (premio) {
       var tutte = window.NFC.personaggi.map(function (p) { return p.id; }), come = {}, nuove = [], k;
-      var miei = [M.scelta].concat(Object.keys(M.menu || {}).map(function (k) { return M.menu[k].scelta; })).reduce(function (a, q) { return a.concat((q && q.p1) || []); }, []), segrete = tutte.filter(function (id) { return window.NFC.dati[id].nascosto && miei.indexOf(id) < 0; });      // quelle che non si nominano mai, nemmeno col codice di tutte
+      var miei = [M.scelta].concat(Object.keys(M.menu || {}).map(function (k) { return M.menu[k].scelta; })).reduce(function (a, q) { return a.concat((q && q.p1) || []); }, []), segrete = tutte.filter(function (id) { return window.NFC.dati[id].nascosto && miei.indexOf(id) < 0; });      // quelle nascoste: le apre il loro codice o quello di tutte, gli altri codici non le nominano
       for (k in M.come || {}) if (premio === "tutti" || premio.indexOf(k) >= 0) nuove.push(k); else come[k] = M.come[k];
-      segrete = segrete.filter(function (id) { if (premio === "tutti" || premio.indexOf(id) < 0) return true; nuove.push(id); return false; });
+      segrete = segrete.filter(function (id) { if (premio !== "tutti" && premio.indexOf(id) < 0) return true; nuove.push(id); return false; });
       Suono.suona("vittoria"); invia({ t: "codice", v: premio });
       if (!nuove.length) return "Codice giusto, ma le avevi già.";
       sbloccati(tutte.filter(function (id) { return !come[id] && segrete.indexOf(id) < 0; }), come, Object.keys(come).length ? M.premio : "");

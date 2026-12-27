@@ -24,7 +24,7 @@ const ids = null, tutti = []; for (let i = 0; i < 66; i++) tutti.push(i < 2 ? ['
   await p.mouse.click(...p.casella(4)); i = await p.f(x => x.c && x.c[0] === 4); dico('un clic sceglie Franco', i.c[0] === 4 && !i.ok[0], i);
   await attendi(700); await p.mouse.click(...p.casella(4)); i = await p.f(x => x.ok && x.ok[0]); dico('un altro clic conferma', i.ok[0] === 1 && i.c[0] === 4, i);
   await p.mouse.click(...p.casella(4), { button: 'right' }); i = await p.f(x => x.ok && !x.ok[0]); dico('tasto destro: si torna indietro', i.ok[0] === 0, i);
-  await p.mouse.dblclick(...p.casella(45)); i = await p.f(x => x.ok && x.ok[0]); dico('doppio clic: scelto e confermato', i.c[0] === 45 && i.ok[0] === 1 && !i.ok[1], i);
+  await p.mouse.dblclick(...p.casella(46)); i = await p.f(x => x.ok && x.ok[0]); dico('doppio clic: scelto e confermato', i.c[0] === 46 && i.ok[0] === 1 && !i.ok[1], i);
   await p.mouse.dblclick(...p.casella(0)); i = await p.f(x => x.fase === 3); dico("doppio clic sull'avversario: si passa al livello", i.fase === 3 && i.c[1] === 0, i);
   await p.mouse.click(...p.livello(3)); i = await p.f(x => x.liv === 3); dico('clic sul livello', i.liv === 3 && i.fase === 3, i); await attendi(700);
   await p.mouse.click(...p.livello(3)); i = await p.f(x => x.fase === 4); dico("poi si sceglie l'arena: parte dal dado", i.fase === 4 && i.ar === 0, i); await attendi(400);
@@ -45,6 +45,6 @@ const ids = null, tutti = []; for (let i = 0; i < 66; i++) tutti.push(i < 2 ? ['
   await A.mouse.click(...A.casella(20)); await B.mouse.click(...B.casella(33)); await attendi(800);
   let a = await A.c(), z = await B.c(); dico('in rete ognuno muove il suo cursore, uguale sui due lati', JSON.stringify(a) === JSON.stringify(z) && a.c && a.c[0] === 20 && a.c[1] === 33, [a, z]);
   await A.mouse.dblclick(...A.casella(20)); await B.mouse.dblclick(...B.casella(47)); a = await A.f(x => x.chi, 30000); z = await B.f(x => x.chi, 30000);
-  dico('stesso incontro sui due lati', a.chi && JSON.stringify(a) === JSON.stringify(z) && a.chi[0] === tutti[20] && a.chi[1] === tutti[47], [a, z]); await attendi(4000);
+  dico('stesso incontro sui due lati', a.chi && JSON.stringify(a) === JSON.stringify(z) && a.chi[0] === tutti[20] && a.chi[1] === tutti[46], [a, z]); await attendi(4000);
   const r = await A.evaluate(() => NFCHost.info().riallineamenti), r2 = await B.evaluate(() => NFCHost.info().riallineamenti); dico('nessun riallineamento, nessun errore', !r && !r2 && !A.err.length && !B.err.length, [r, r2, A.err, B.err]); }
 console.log(ok, 'giusti,', ko, 'sbagliati'); await b.close(); process.exit(ko ? 1 : 0);

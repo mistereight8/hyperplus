@@ -680,7 +680,7 @@ enum NFCUnlocks {
 
     static func unlocked() -> Set<String> {
         let p = progress, map = characterMap()
-        if p.all == true { return Set(NFCGame.characters().map { $0.id }).subtracting(Set(hidden).subtracting((p.codes ?? []) + (p.duels ?? []))) }
+        if p.all == true { return Set(NFCGame.characters().map { $0.id }) }
         var s = Set(NFCGame.characters().filter { !$0.secret }.map { $0.id })
         if let mine = map[AppCore.shared.myId] { s.insert(mine) }
         for b in p.beaten { if let c = map[b] { s.insert(c) } }

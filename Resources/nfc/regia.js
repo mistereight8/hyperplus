@@ -232,7 +232,7 @@
           const ult = M.eventi[M.eventi.length - 1],
             stesso = ult && ult.id === att.id && ult.k === sp.k && s.tick - ult.nato < 60;
           if (!stesso) {
-            M.eventi.push({ id: att.id, k: sp.k, vittima: i, x: g.x, dir: att.x <= g.x ? 1 : -1, nato: s.tick, seme: (s.tick * 7) % 997 });
+            M.eventi.push({ id: att.id, su: g.id, k: sp.k, vittima: i, x: g.x, dir: att.x <= g.x ? 1 : -1, nato: s.tick, seme: (s.tick * 7) % 997 });
             if (M.eventi.length > 3) M.eventi.shift();
           }
         }
