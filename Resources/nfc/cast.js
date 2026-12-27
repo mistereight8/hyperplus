@@ -64,7 +64,7 @@ Andrea Tastón|Arpeggiatore|Glissando|El Tastón|wave|pd|ffd52b|11|106
 Magnificator S|Dopio spreso|Colpo de vapor|Ristreto mortae|cup|wh|ff3a22|8|122
 Amplificator|Larsen|Jack in presa|Volume a ondese|wave|wh|ff9a1e|9|118
 Gino Peafighe|Sguardo Magnetico|Liscio Letale|El Limón Fatal|heart|sh|ff3b5c|9|116
-Pié|Tiro da tre|Palegio|S-ciaciada|ball|pf|ff8a2a|11|84`.split("\n"),
+Pié|Tiro da tre|Palegio|S-ciaciada|ball|pf|ff8a2a|11|70`.split("\n"),
     old = N.figura,
     ready = [N.pronto],
     PI = Math.PI;
@@ -1798,6 +1798,27 @@ Pié|Tiro da tre|Palegio|S-ciaciada|ball|pf|ff8a2a|11|84`.split("\n"),
     }
     c.restore();
   }
+  // Pie' prima del via: due palleggi, se la porta alla mano e la scaglia lontano (u come sopra, il tiro parte a 40)
+  function canestrata(c, s, g, u) {
+    const r = 40, z = (2.1 * N.dati[g.id].h) / 160, suolo = 34, mano = [96, 168];
+    let x = mano[0] + 22, y = mano[1], a = u * 0.12, k = 1;
+    if (u < 28) { const w = ((u + 7) % 14) / 14; y = suolo + (mano[1] - 34 - suolo) * 4 * (w - 0.5) * (w - 0.5); }
+    else if (u < 40) { const w = (u - 28) / 12; x += 14 * w; y = mano[1] - 34 + 62 * w; }
+    else { const w = u - 40; x = 148 + 17 * w; y = 200 + 46 * w - 0.35 * w * w; a += w * 0.6; k = Math.max(0.32, 1 - w * 0.024); }
+    c.save(); c.translate(g.x, N.terra - g.y); c.scale(g.verso * z, z);
+    if (u >= 40 && u < 58) {
+      const l = Math.min(u - 40, 6);
+      [[32, "rgba(255,138,42,.4)"], [15, "rgba(255,255,255,.7)"]].forEach(([q, col]) => { c.fillStyle = col; c.beginPath(); c.moveTo(x - q * k, -y); c.lineTo(x + q * k, -y + 8); c.lineTo(x - 17 * l, -(y - 46 * l)); c.closePath(); c.fill(); });
+    }
+    if (u < 62) { c.translate(x, -y); c.rotate(a); N.oggetto(c, "basket", 0, r * k); }
+    else if (u < 76) {
+      const w = Math.sin((Math.PI * (u - 62)) / 14) * 58;
+      c.translate(430, -740); c.rotate((u - 62) * 0.08); c.fillStyle = "#ffffff"; c.beginPath();
+      for (let j = 0; j < 8; j++) c.lineTo(Math.cos((j * Math.PI) / 4) * (j % 2 ? w * 0.16 : w), Math.sin((j * Math.PI) / 4) * (j % 2 ? w * 0.16 : w));
+      c.fill();
+    }
+    c.restore();
+  }
   N.figura = function (c, s, g, n) {
     let d = N.dati[g.id],
       i = d.num;
@@ -1805,6 +1826,12 @@ Pié|Tiro da tre|Palegio|S-ciaciada|ball|pf|ff8a2a|11|84`.split("\n"),
       const u = 85 - s.attesa, A = N.tempi[g.id][1].attive[0][0], t = u - 40 + A;
       if (t > 0 && t < N.tempi[g.id][1].fine) g = Object.assign({}, g, { azione: 1, t });
       pallonata(c, s, g, u);
+    }
+    if (i === 66 && s.fase === "round" && s.attesa > 0 && g.azione < 0 && !g.presa && !g.palla) {
+      const u = 85 - s.attesa, A = N.tempi[g.id][0].attive[0][0], t = u - 40 + A;
+      if (t > 0 && t < N.tempi[g.id][0].fine) g = Object.assign({}, g, { azione: 0, t });
+      if (u >= 28 && u < 47 && !g.palla) { N.figura(c, s, Object.assign({}, g, { palla: true, azione: t > 0 ? 0 : g.azione }), n); canestrata(c, s, g, u); return; }
+      if (!g.palla) canestrata(c, s, g, u);
     }
     const P = g.presa;
     // Presa: "tiene" = quanto il braccio e' teso sull'avversario, "solleva" = quanto lo accompagna in alto.

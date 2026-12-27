@@ -207,7 +207,7 @@
       if (s.fase === "chiudi") M.alzato = 1;
     }
     M.round = s.round.length;
-    M.dio = !!s.dio && s.fase !== "fine";
+    M.dio = s.dio && s.fase !== "fine" ? N.dio.camera(s) : null;
     const n = Math.min(12, s.tick - M.tick);
     if (!n) return;
     M.tick = s.tick;
@@ -366,7 +366,8 @@
 
   // Applica la telecamera al contesto: serve anche alle scene finali disegnate dopo.
   R.vista = () => {
-    if (R.dettaglio < 1 || (M && M.dio)) return { z: 1, x: 960, y: 540 };
+    if (R.dettaglio < 1) return { z: 1, x: 960, y: 540 };
+    if (M && M.dio) return M.dio;                            // il boss ha la sua inquadratura (dio.js)
     const cam = M ? M.cam : { x: 960, z: 1, urto: 0, alto: 0 },
       z = Math.max(1, cam.z + cam.urto);
     const mx = 960 / z,
@@ -1534,6 +1535,7 @@
   }
   function hud(c, s) {
     if (s.replay) return;                               // nella pellicola del replay niente barre
+    if (s.dio && N.dio.cinema(c, s)) return;
     s.giocatori.forEach((g, i) => {
       const m = M.g[i],
         d = N.dati[g.id],

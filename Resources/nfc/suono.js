@@ -1736,7 +1736,16 @@
         if (i >= 0) o = { x: G2[i].x, id: G2[i].id, k: G2[i].azione >= 0 ? G2[i].azione : 0 };
         suona(e, o);
       }
-      if (s.fase === "round" && s.attesa === 45) G2.forEach((g) => { if (g.id === "nfc57") { colpisci("calcio", { x: g.x }, 1); scena({ id: g.id, k: 2, x: g.x }, 0.5); } });      // Gil spara la palla in cielo
+      if (s.fase === "round" && s.attesa === 45) G2.forEach((g) => { if (g.id === "nfc57") { colpisci("calcio", { x: g.x }, 1); scena({ id: g.id, k: 2, x: g.x }, 0.5); } if (g.id === "nfc67") colpisci("pugno", { x: g.x }, 0.8); });      // Gil spara la palla in cielo, Pie' la scaglia via
+      if (s.fase === "round" && s.dio && s.attesa > 85) {       // ingresso di Dio Nutria: il getto, l'aura che si accende, lo scoppio, l'atterraggio
+        const t = 85 + W.NFC.dio.INGRESSO - s.attesa, x = s.giocatori[1].x;
+        if (t === 47) scena({ id: "nfc68", k: 2, x }, 0.9);
+        if (t === 262) scena({ id: "nfc69", scena: "fulmini", k: 2, x }, 0.7);
+        if (t === 330) scena({ id: "nfc69", scena: "fulmini", k: 2, x }, 0.9);
+        if (t === 396) scena({ id: "nfc69", scena: "esplode", k: 4, x }, 1);
+        if (t === 434) { scena({ id: "nfc68", scena: "crollo", k: 2, x }, 0.9); scena({ id: "nfc68", k: 3, x }, 0.8); }
+      }
+      if (s.fase === "round" && (s.attesa === 78 || s.attesa === 64)) G2.forEach((g) => { if (g.id === "nfc67") colpisci("calcio", { x: g.x }, 0.45); });      // i due palleggi
       if (nuovaFase && s.fase === "lotta" && P.fase === "round") suona("via");
       // chi ha vinto il round balla: squillo; se ha vinto l'incontro attacca subito la musica di festa, che continua fino alla fine
       const rr = s.round[s.round.length - 1];
