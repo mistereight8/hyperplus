@@ -86,14 +86,17 @@ Ospedale Ca' Foncello|vetro|Pronto soccorso
 Via Ronchese|via|Riunione di condominio
 Chiostro San Francesco|campo|Riposi in pace
 Via Pisa|via|Quindicesimo piano
-Piazza Martiri di Belfiore|piazza|Bagno in fontana`
+Piazza Martiri di Belfiore|piazza|Bagno in fontana
+Stazione corriere|piazza|Ultima corsa
+Piazza Santa Maria dei Battuti|piazza|Voce de paese
+Castello Romano|castello|Assedio al castello`
     .split("\n")
     .map((r) => r.split("|"));
   N.luoghi = rows;
   const ids = Object.keys(N.dati);
   // arena -> riga di chi ci sta di casa: fino a c52 e' la stessa posizione, poi c'e' chi gioca in una che c'era gia'
-  const CASA = { 53: 56, 54: 54, 55: 61, 56: 62, 57: 59, 58: 58, 59: 60, 60: 63, 61: 64, 62: 65, 63: 66, 64: 67, 65: 68, 66: 69, 67: 70, 68: 71, 69: 72, 70: 73, 71: 74, 72: 75, 73: 76, 74: 77, 75: 78, 76: 79, 77: 80, 78: 81, 79: 82, 80: 83, 81: 84, 82: 85, 83: 86, 84: 87 }, riga = (i) => (CASA[i] === undefined ? i : CASA[i]);
-  for (let i = 0; i < 85; i++) N.scene["c" + i] = rows[riga(i)][0];
+  const CASA = { 53: 56, 54: 54, 55: 61, 56: 62, 57: 59, 58: 58, 59: 60, 60: 63, 61: 64, 62: 65, 63: 66, 64: 67, 65: 68, 66: 69, 67: 70, 68: 71, 69: 72, 70: 73, 71: 74, 72: 75, 73: 76, 74: 77, 75: 78, 76: 79, 77: 80, 78: 81, 79: 82, 80: 83, 81: 84, 82: 85, 83: 86, 84: 87, 85: 88, 86: 89, 87: 90 }, riga = (i) => (CASA[i] === undefined ? i : CASA[i]);
+  for (let i = 0; i < 88; i++) N.scene["c" + i] = rows[riga(i)][0];
   const prev = N.fondale;
   let last, cache;
   function make(i) {

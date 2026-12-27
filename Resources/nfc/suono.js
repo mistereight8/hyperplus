@@ -1446,10 +1446,10 @@
   const LOTTA = {
     Barufa: ["DiscoNeon", "00-palestra 03-tempesta c1 c4 c29 c35 c39 c44 c60 c77"],
     FurlanaDeFero: ["PolkaDeFero", "c10 c14 c22 c42 c47 c51 c56 c63 c72 c84 tv3"],
-    RissaSulSile: ["SurfDeJeso", "01-restera c2 c7 c27 c34 c36 c45 c53 c79 tv0 tv4"],
+    RissaSulSile: ["SurfDeJeso", "01-restera c2 c7 c27 c34 c36 c45 c53 c79 c87 tv0 tv4"],
     PolkaDeFero: ["RissaSulSile", "c5 c6 c11 c18 c20 c33 c69 c75 c83 tv1 tv5"],
-    TangoDeLeBote: ["NoteSulSile", "c3 c8 c9 c12 c21 c23 c48 c55 c65 c73"],
-    SurfDeJeso: ["Barufa", "c0 c17 c24 c26 c31 c49 c61 c66 c76 c81 tv2"],
+    TangoDeLeBote: ["NoteSulSile", "c3 c8 c9 c12 c21 c23 c48 c55 c65 c73 c86"],
+    SurfDeJeso: ["Barufa", "c0 c17 c24 c26 c31 c49 c61 c66 c76 c81 c85 tv2"],
     NoteSulSile: ["Lanterne", "02-notte c15 c28 c30 c32 c50 c57 c64 c68 c70 c82"],
     DiscoNeon: ["SurfDeJeso", "c13 c19 c25 c37 c40 c43 c52 c58 c67 c74 c80"],
     Lanterne: ["TangoDeLeBote", "c16 c38 c41 c46 c54 c59 c62 c71 c78"]
