@@ -1444,8 +1444,8 @@
   };
   // Ogni arena ha la sua musica. Sfondando il muro si passa a quella dell'arena accanto (se e' la stessa, al brano che le fa da riserva).
   const LOTTA = {
-    Barufa: ["DiscoNeon", "00-palestra 03-tempesta c1 c4 c29 c35 c39 c44 c60 c77"],
-    FurlanaDeFero: ["PolkaDeFero", "c10 c14 c22 c42 c47 c51 c56 c63 c72 c84 tv3"],
+    Barufa: ["DiscoNeon", "00-palestra 03-tempesta c1 c4 c29 c35 c39 c44 c60 c77 c88"],
+    FurlanaDeFero: ["PolkaDeFero", "c10 c14 c22 c42 c47 c51 c56 c63 c72 c84 c89 tv3"],
     RissaSulSile: ["SurfDeJeso", "01-restera c2 c7 c27 c34 c36 c45 c53 c79 c87 tv0 tv4"],
     PolkaDeFero: ["RissaSulSile", "c5 c6 c11 c18 c20 c33 c69 c75 c83 tv1 tv5"],
     TangoDeLeBote: ["NoteSulSile", "c3 c8 c9 c12 c21 c23 c48 c55 c65 c73 c86"],
