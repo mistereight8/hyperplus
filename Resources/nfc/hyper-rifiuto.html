@@ -147,6 +147,8 @@
     sberla: function () { rumore(0.25, 0.1, 0, 500); tono(110, 0.3, "square", 0.08, 0, 55); },
     plop: function () { tono(160, 0.25, "sine", 0.18, 0, 50); rumore(0.3, 0.08, 0, 400); },
     trombetta: function () { var n = [[392, 0], [370, 0.42], [349, 0.84], [330, 1.26]]; for (var j = 0; j < n.length; j++) tono(n[j][0], j === 3 ? 1.2 : 0.38, "square", 0.06, n[j][1], j === 3 ? 300 : n[j][0] * 0.97); },
+    fischio: function () { tono(1500, 0.42, "sine", 0.06, 0, 260); },
+    risata: function () { for (var j = 0; j < 8; j++) tono(j % 2 ? 250 : 330, 0.1, "square", 0.045, j * 0.15, j % 2 ? 200 : 270); },
     tic: function () { tono(1200, 0.05, "square", 0.05); },
     spegni: function () { tono(1500, 0.35, "sine", 0.05, 0, 40); }
   };
@@ -183,6 +185,54 @@
   // ---------------------------------------------------------------- la scena
   var polvere = [], muccaY = -40, terra = 172, plopT = -1, tonfoT = -1, fineT = -1;
   function fascia(y, h, col) { l.fillStyle = col; l.fillRect(0, y, W, h); }
+  // Scena disegnata (figure di Giulio, in demo/): la nutria di chi rifiuta trema, le piomba in testa la cacca con gli occhiali,
+  // poi la mucca ride e la indica. Le figure si mettono a piena risoluzione sotto alla tela a pixel (coordinate 1280 x 720).
+  var NUOVA = null, FIG = ["rifiuto.jpg", "rifiuto-f.jpg", "rifiuto-p.jpg", "rifiuto-c.png"].map(function (n) { var q = new Image(); q.src = "demo/" + n; return q; });
+  var CADE = 2.3, sotto = null, sopra = null;
+  // fotogrammi della mucca: 0 ride a testa indietro, 1 col dito al cielo, 2 risata piena, 3 si china, 4 sorride, 5 ride, 6 indica
+  var RIDE = [[4, 0.42], [5, 0.12], [2, 0.16], [5, 0.12], [2, 0.16], [0, 0.14], [1, 0.2], [0, 0.14], [1, 0.2], [5, 0.12], [2, 0.18], [4, 0.14], [3, 0.42], [4, 0.12], [6, 0.24]];
+  function mossa(q) { var tot = 0, j; for (j = 0; j < RIDE.length; j++) tot += RIDE[j][1]; q = q % tot; for (j = 0; j < RIDE.length; j++) { q -= RIDE[j][1]; if (q < 0) return RIDE[j][0]; } return 4; }
+  function scenaDisegnata(t, k, dt) {
+    sotto = sopra = null;
+    if (k < CADE) {
+      fascia(22, 30, "rgba(10,0,24,0.7)");
+      P.scriviOmbra(l, "HAI RIFIUTATO LA SFIDA DI", W / 2, 26, 1, "#fff", "#000", "centro"); P.scriviOmbra(l, String(R.da || "").slice(0, 14), W / 2, 36, 2, AZZ, "#14002e", "centro");
+      var giu = k - CADE + 0.42; if (giu > 0) una("fischio", S.fischio);
+      sopra = function (g) {
+        var om = Math.max(0, Math.min(1, giu / 0.42)); g.fillStyle = "rgba(0,0,0," + (0.25 + 0.35 * om) + ")"; g.beginPath(); g.ellipse(322, 640, 90 + 70 * om, 14 + 6 * om, 0, 0, 6.3); g.fill();
+        if (window.HyperPixel) window.HyperPixel.disegna(g, R.mio || "01-nane", 322 + (Math.floor(t * 26) % 2) * 5, 642, 1, 5);
+        if (giu > 0) { g.imageSmoothingEnabled = false; g.drawImage(FIG[3], 322 - 172, Math.min(170, -320 + giu * giu * 2780), 345, 312); }
+      };
+      return;
+    }
+    if (plopT < 0) { plopT = t; una("plop", S.plop); una("sberla", S.sberla); tremito = 9; }
+    var q = k - CADE;
+    if (q > 0.45) una("mu", S.muggito); if (q > 0.9) una("risata", S.risata); if (q > 2.7) una("risata2", S.risata);
+    l.clearRect(0, 0, W, H);
+    sotto = function (g) {
+      var z = 1 + 0.22 * Math.max(0, 1 - q / 0.16), m = mossa(q), fw = FIG[1].naturalWidth / 2, fh = FIG[1].naturalHeight / 4;
+      g.save(); g.translate(640, 360); g.scale(z, z); g.translate(-640, -360); g.drawImage(FIG[0], 0, 0, 1280, 720);
+      g.drawImage(FIG[1], (m % 2) * fw + 2, Math.floor(m / 2) * fh + 2, fw - 4, fh - 4, 565, 161, fw - 4, fh - 4);
+      if (q < 0.5 || (q > 3 && Math.floor(q / 0.9) % 3 === 0)) g.drawImage(FIG[2], 158, 167);      // prima dritto, poi si affloscia; ogni tanto ci riprova
+      P.scrivi(g, "HAI RIFIUTATO LA SFIDA", 640, 655, 2, "#fff", "centro"); P.scrivi(g, "DI " + String(R.da || "").slice(0, 14), 640, 673, 2, AZZ, "centro");
+      g.restore();
+      if (q < 0.12) { g.fillStyle = "rgba(255,255,255," + (1 - q / 0.12) * 0.8 + ")"; g.fillRect(0, 0, 1280, 720); }
+    };
+    piove(t, k - 5.1, dt);
+    if (k > 5.1) una("tromba", S.trombetta);
+    if (pieno > 0) {
+      fascia(47, 26, "rgba(10,0,24,0.75)"); P.scriviOmbra(l, "GAME OVER", W / 2, 50, 2, "#fff", "#ff2d95", "centro");
+      continua(t);
+    }
+  }
+  function continua(t) {
+      var kn = t - pieno, n = Math.max(0, 9 - Math.floor(kn / 0.22));
+      if (Math.floor(kn / 0.22) !== scena.ultimoTic) { scena.ultimoTic = Math.floor(kn / 0.22); S.tic(); }
+      fascia(H / 2 - 12, 44, "rgba(0,0,0,0.85)");
+      P.scriviOmbra(l, "CONTINUE?", W / 2, H / 2 - 7, 2, "#fff36b", "#ff2d95", "centro");
+      P.scriviOmbra(l, String(n), W / 2, H / 2 + 11, 2, n <= 3 ? "#ff3d3d" : "#fff", "#000", "centro");
+      if (n === 0 && fineT < 0) fineT = t + 0.35;
+  }
   function scena(t, dt) {
     var k = t - ACCENDI;
     cielo(t);
@@ -200,7 +250,9 @@
       P.scriviOmbra(l, "CAGAINBRAGHE RILEVATO", W / 2, 98, 2, "#fff36b", "#000", "centro");
       return;
     }
-    // 2. la Mucca del Giudizio piomba dall'alto
+    if (NUOVA === null) NUOVA = FIG.every(function (q) { return q.complete && q.naturalWidth; });
+    if (NUOVA) return scenaDisegnata(t, k, dt);
+    // 2. la Mucca del Giudizio piomba dall'alto (disegno di riserva, se le figure non ci sono)
     var kc = k - 1.05, mh = 36 * 3, mw = 50 * 3, mx = 150;
     var my = Math.min(terra - mh, -mh + kc * kc * 900);
     if (my >= terra - mh && tonfoT < 0) {
@@ -257,14 +309,7 @@
     if (k > 3.9) { una("tromba", S.trombetta); fascia(47, 26, "rgba(10,0,24,0.75)"); P.scriviOmbra(l, "GAME OVER", W / 2, 50, 2, "#fff", "#ff2d95", "centro");
       P.scriviOmbra(l, "HAI RIFIUTATO LA SFIDA DI " + String(R.da || "").slice(0, 12), W / 2, 65, 1, AZZ, "#000", "centro"); }
     // 6. CONTINUE? sullo schermo pieno
-    if (pieno > 0) {
-      var kn = t - pieno, n = Math.max(0, 9 - Math.floor(kn / 0.22));
-      if (Math.floor(kn / 0.22) !== scena.ultimoTic) { scena.ultimoTic = Math.floor(kn / 0.22); S.tic(); }
-      fascia(H / 2 - 12, 44, "rgba(0,0,0,0.85)");
-      P.scriviOmbra(l, "CONTINUE?", W / 2, H / 2 - 7, 2, "#fff36b", "#ff2d95", "centro");
-      P.scriviOmbra(l, String(n), W / 2, H / 2 + 11, 2, n <= 3 ? "#ff3d3d" : "#fff", "#000", "centro");
-      if (n === 0 && fineT < 0) fineT = t + 0.35;
-    }
+    if (pieno > 0) continua(t);
   }
 
   // ---------------------------------------------------------------- monitor a tubo sullo schermo vero
@@ -274,10 +319,12 @@
     if (tremito > 0.5) { ox = Math.round((Math.random() - 0.5) * tremito) * s; oy = Math.round((Math.random() - 0.5) * tremito) * s; }
     c.fillStyle = "#000"; c.fillRect(0, 0, w, h);
     c.imageSmoothingEnabled = false;
-    c.save(); c.translate(w / 2 + ox, h / 2 + oy); c.scale(sx, sy); c.drawImage(lo, -dw / 2, -dh / 2, dw, dh); c.restore();
+    c.save(); c.translate(w / 2 + ox, h / 2 + oy); c.scale(sx, sy);
+    function piena(f) { if (!f) return; c.save(); c.beginPath(); c.rect(-dw / 2, -dh / 2, dw, dh); c.clip(); c.translate(-dw / 2, -dh / 2); c.scale(dw / 1280, dh / 720); c.imageSmoothingEnabled = true; f(c); c.restore(); c.imageSmoothingEnabled = false; }
+    piena(sotto); c.drawImage(lo, -dw / 2, -dh / 2, dw, dh); piena(sopra); c.restore();
     if (sy >= 1 && sx >= 1) {
       var x = (w - dw) / 2, y = (h - dh) / 2, passo = Math.max(2, Math.round(s / 2));
-      c.fillStyle = "rgba(0,0,0,0.25)";
+      c.fillStyle = sotto ? "rgba(0,0,0,0.12)" : "rgba(0,0,0,0.25)";
       for (var yy = y; yy < y + dh; yy += passo * 2) c.fillRect(x, yy, dw, passo);
       var g = c.createRadialGradient(w / 2, h / 2, Math.min(dw, dh) * 0.4, w / 2, h / 2, Math.max(dw, dh) * 0.75);
       g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,0.6)");
@@ -291,7 +338,7 @@
     if (cv.width !== innerWidth || cv.height !== innerHeight) { cv.width = innerWidth; cv.height = innerHeight; }
     var w = cv.width, h = cv.height;
     c.clearRect(0, 0, w, h);
-    if (t > 12) return;                                          // sicurezza
+    if (t > 15) return;                                          // sicurezza
     if (t < GLITCH) {                                            // lo schermo vero si guasta
       una("glitch", S.glitch);
       var kk = t / GLITCH, n = 6 + Math.floor(kk * 30);

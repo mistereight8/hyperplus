@@ -864,7 +864,7 @@ final class NFCRetroPanel: NSObject {
 
 // MARK: - Scherzo per chi rifiuta una sfida (pagina hyper-rifiuto.html)
 
-/// Sopra tutto lo schermo, trasparente e attraversabile dai clic, circa 11 secondi. Non parte se lo schermo è duplicato
+/// Sopra tutto lo schermo, trasparente e attraversabile dai clic, circa 13 secondi. Non parte se lo schermo è duplicato
 /// o c'è una chiamata in corso, e non parte per gli inviti scaduti senza risposta.
 enum NFCRifiuto {
     private static var win: NSWindow?
@@ -892,7 +892,7 @@ enum NFCRifiuto {
         web.loadFileURL(dir.appendingPathComponent("hyper-rifiuto.html"), allowingReadAccessTo: dir)
         w.orderFrontRegardless()
         win = w
-        DispatchQueue.main.asyncAfter(deadline: .now() + 11.0) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 13.5) {
             win?.orderOut(nil)
             (win?.contentView as? WKWebView)?.loadHTMLString("", baseURL: nil)
             win = nil
