@@ -70,6 +70,8 @@ window.NFC.illustrate = [
   "c68",
   "c69",
   "c70",
+  "c71",
+  "c72",
   "00-palestra",
   "01-restera",
   "02-notte",
@@ -124,11 +126,13 @@ window.NFC.illustrate = [
     "c68",
     "c69",
     "c70",
+    "c71",
+    "c72",
     "01-restera"
   ];
   const pioggia = ["03-tempesta", "c2", "c29"];           // c15 sta sotto al viadotto: li' non piove
   // da dove comincia il pavimento che scorre in prospettiva: piu' in basso dove acqua ed erba arrivano fin li'
-  const PAVIMENTO = { c0: 880, c31: 820, c32: 840, c34: 820, c50: 868, c56: 862, c62: 872, c65: 850, c68: 850, c69: 840, "01-restera": 920, "02-notte": 880, "03-tempesta": 900 };
+  const PAVIMENTO = { c0: 880, c31: 820, c32: 840, c34: 820, c50: 868, c56: 862, c62: 872, c65: 850, c68: 850, c69: 840, c71: 866, "01-restera": 920, "02-notte": 880, "03-tempesta": 900 };
   const nebbia = ["c32", "c38", "c34", "c5", "c1", "c39"];
   const neve = ["c33", "c35"];
   const luce = ["c13", "c19", "c24", "c25", "c30", "c37", "c40", "c43", "c45", "c46"];
@@ -239,8 +243,9 @@ window.NFC.illustrate = [
     } else {
       let foglia = vento.includes(id),
         fiocco = neve.includes(id),
+        petalo = id === "c71",                         // i ciliegi di Piazza Pola
         brace = id === "c42" || id === "c4";
-      for (let j = 0; j < (foglia ? 10 : fiocco ? 45 : 23); j++) {
+      for (let j = 0; j < (petalo ? 26 : foglia ? 10 : fiocco ? 45 : 23); j++) {
         let u =
           ((j * 587 + t * (foglia ? 1.4 : 0.18)) % 2130) -
           105 -
@@ -251,7 +256,11 @@ window.NFC.illustrate = [
         c.save();
         c.translate(u, v);
         c.rotate(t * 0.026 + j);
-        c.fillStyle = fiocco
+        c.fillStyle = petalo
+          ? j % 3
+            ? "#ff9fc8d8"
+            : "#ffdbe9d8"
+          : fiocco
           ? "#fffcf2bc"
           : foglia
             ? j % 2
@@ -261,7 +270,7 @@ window.NFC.illustrate = [
               ? "#ff8a26ce"
               : "#ffeba783";
         c.beginPath();
-        c.ellipse(0, 0, foglia ? 7 : fiocco ? 3 : 2, foglia ? 2.6 : brace ? 5 : 2, 0, 0, 7);
+        c.ellipse(0, 0, foglia ? 7 : fiocco ? 3 : 2, petalo ? 4 : foglia ? 2.6 : brace ? 5 : 2, 0, 0, 7);
         c.fill();
         c.restore();
       }

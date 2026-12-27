@@ -1445,14 +1445,14 @@
   // Ogni arena ha la sua musica. Sfondando il muro si passa a quella dell'arena accanto (se e' la stessa, al brano che le fa da riserva).
   const LOTTA = {
     Barufa: ["DiscoNeon", "00-palestra 03-tempesta c1 c4 c29 c35 c39 c44 c60"],
-    FurlanaDeFero: ["PolkaDeFero", "c10 c14 c22 c42 c47 c51 c56 c63 tv3"],
+    FurlanaDeFero: ["PolkaDeFero", "c10 c14 c22 c42 c47 c51 c56 c63 c72 tv3"],
     RissaSulSile: ["SurfDeJeso", "01-restera c2 c7 c27 c34 c36 c45 c53 tv0 tv4"],
     PolkaDeFero: ["RissaSulSile", "c5 c6 c11 c18 c20 c33 c69 tv1 tv5"],
     TangoDeLeBote: ["NoteSulSile", "c3 c8 c9 c12 c21 c23 c48 c55 c65"],
     SurfDeJeso: ["Barufa", "c0 c17 c24 c26 c31 c49 c61 c66 tv2"],
     NoteSulSile: ["Lanterne", "02-notte c15 c28 c30 c32 c50 c57 c64 c68 c70"],
     DiscoNeon: ["SurfDeJeso", "c13 c19 c25 c37 c40 c43 c52 c58 c67"],
-    Lanterne: ["TangoDeLeBote", "c16 c38 c41 c46 c54 c59 c62"]
+    Lanterne: ["TangoDeLeBote", "c16 c38 c41 c46 c54 c59 c62 c71"]
   };
   const PERARENA = {};
   Object.keys(LOTTA).forEach((n) => LOTTA[n][1].split(" ").forEach((a) => { PERARENA[a] = n; }));
