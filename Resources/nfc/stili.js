@@ -592,6 +592,21 @@
         }
       });
     }
+    if (i === 65 && k === 2 && t > 4 && t < 34) {
+      // sguardo magnetico: un lampo sulle lenti, poi il fascio dorato con le onde che vanno verso l'altro
+      const x = g.x + g.verso * 62, y = N.terra - g.y - 366 + (g.piega || 0) * 14, lampo = Math.max(0, 1 - Math.abs(t - 9) / 6), a = Math.min(1, Math.max(0, (t - 9) / 5)) * Math.min(1, Math.max(0, (34 - t) / 8)), L = 600 * Math.min(1, Math.max(0, (t - 8) / 7));
+      c.save(); c.translate(x, y); c.scale(g.verso, 1);
+      if (L > 1) {
+        const G = c.createLinearGradient(0, 0, L, 0); G.addColorStop(0, "rgba(255,214,90," + 0.85 * a + ")"); G.addColorStop(1, "rgba(255,70,110,0)");
+        c.fillStyle = G; c.beginPath(); c.moveTo(0, -7); c.lineTo(L, -92); c.lineTo(L, 92); c.lineTo(0, 7); c.closePath(); c.fill();
+        for (let q = 0; q < 7; q++) {
+          const u = ((t * 0.05 + q / 7) % 1), w = u * L;
+          c.globalAlpha = a * (1 - u) * 0.95; c.lineWidth = 9; c.strokeStyle = q % 2 ? "#ff4f78" : "#fff0b4"; c.beginPath(); c.ellipse(w, 0, 10 + 20 * u, 9 + 84 * u, 0, 0, 7); c.stroke();
+        }
+      }
+      if (lampo > 0) { c.globalAlpha = lampo; c.fillStyle = "#fffbe0"; c.rotate(0.3); c.beginPath(); for (let q = 0; q < 8; q++) { const r = q % 2 ? 10 : 78 * lampo; c.lineTo(Math.cos((q * pi) / 4) * r, Math.sin((q * pi) / 4) * r); } c.closePath(); c.fill(); }
+      c.restore();
+    }
     if (i === 62 && k === 3 && t > 6 && t < 42) {
       // glissando: la scala di tasti che si lascia dietro
       const n = Math.min(9, Math.floor((Math.min(t, 24) - 6) / 1.9)), a = t > 28 ? 1 - (t - 28) / 14 : 1;

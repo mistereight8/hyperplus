@@ -78,7 +78,9 @@
     nfc62: ["nota", "#9b8cff", "#ffffff", ["DELAY... LAY... AY...", "RIVERBERO!", "MURO DI SUONO!"], ["sonoro", "vortice", "accordi"], "cerchi", "headbang", 32],
     nfc63: ["nota", "#ffd52b", "#ffffff", ["ARPEGGIO!", "GLISSANDO!", "EL TASTÓN!"], ["stelle", "tagli", "bassi"], "bolle", "twist", 24],
     nfc64: ["tassina", "#ff5a2a", "#ffe9cf", ["DOPIO!", "PSSSSSS!", "RISTRETO!"], ["esplode", "nebbia", "ristreto"], "bolle", "robot", 28],
-    nfc65: ["nota", "#ff9a1e", "#fff0c8", ["FIIIIIIS-CIO!", "BZZZZT!", "ONDESE!"], ["sonoro", "scossa", "ondese"], "fulmini", "headbang", 26]
+    nfc65: ["nota", "#ff9a1e", "#fff0c8", ["FIIIIIIS-CIO!", "BZZZZT!", "ONDESE!"], ["sonoro", "scossa", "ondese"], "fulmini", "headbang", 26],
+    nfc66: ["fiore", "#ff3b5c", "#ffe3a0", ["TE ME VARDI?", "UN DO TRE!", "EL LIMÓN!"], ["sguardo", "mazurca", "limonfatal"], "orbita", "valzer", 32],
+    nfc67: ["basket", "#ff8a2a", "#fff0dc", ["CIUFF!", "TUM TUM TUM!", "S-CIACIADA!"], ["canestro", "rimbalzi", "sciaciada"], "scosse", "pogo", 24]
   };
   S.dati = TAB;
   const OBJ = (c, n, f, r) => {
@@ -981,7 +983,7 @@
         q = tappe[k + 1];
       for (let j = 4; j >= 0; j--) {
         const w = Math.max(0, u - j * 0.09);
-        ogg(c, "sfera", 0, E.x + p[0] + (q[0] - p[0]) * w, T0() + p[1] + (q[1] - p[1]) * w, 40, 0, al * (j ? 0.16 : 1));
+        ogg(c, E.o === "basket" ? "basket" : "sfera", 0, E.x + p[0] + (q[0] - p[0]) * w, T0() + p[1] + (q[1] - p[1]) * w, 40, 0, al * (j ? 0.16 : 1));
       }
       c.save();
       c.globalAlpha = al * (1 - u);
@@ -989,7 +991,7 @@
       c.textAlign = "center";
       c.lineWidth = 11;
       c.strokeStyle = "#120a18";
-      const pt = [100, 500, 1000, 250, 5000, 750][(k + b) % 6];
+      const pt = E.o === "basket" ? "TUM!" : [100, 500, 1000, 250, 5000, 750][(k + b) % 6];
       c.strokeText(pt, E.x + p[0], T0() + p[1] - 74 - 50 * u);
       c.fillStyle = "#ffe63c";
       c.fillText(pt, E.x + p[0], T0() + p[1] - 74 - 50 * u);
@@ -2089,6 +2091,146 @@
     ogg(c, "rugby", e / 2, E.x, T0() - 260 - 520 * Math.sin((PI * cl((e - 6) / 34)) / 2), 100 + 30 * Math.sin(e * 0.1), 0, al);
     for (let j = 0; j < 12; j++) fumo(c, null, j, E.x + (caso(j) - 0.5) * 700, T0() - 20, 60, 0.6 * al * Math.abs(Math.sin(e * 0.2 + j)));
   };
+  // ---------------------------------------------------------------- Gino Peafighe
+  function cuor(c, x, y, r, col, alfa, giro) {
+    if (alfa <= 0.02 || r < 1) return;
+    c.save();
+    c.globalAlpha *= Math.min(1, alfa);
+    c.translate(x, y); c.rotate(giro || 0); c.scale(r, r);
+    c.beginPath(); c.moveTo(0, 0.95); c.bezierCurveTo(-1.5, -0.1, -0.95, -1.15, 0, -0.42); c.bezierCurveTo(0.95, -1.15, 1.5, -0.1, 0, 0.95); c.closePath();
+    c.lineWidth = 0.2; c.lineJoin = "round"; c.strokeStyle = "#2a0614"; c.stroke();
+    const g = c.createLinearGradient(-0.6, -0.9, 0.5, 0.9);
+    g.addColorStop(0, "#ff9db0"); g.addColorStop(0.35, col); g.addColorStop(1, "#8e0a28"); c.fillStyle = g; c.fill();
+    c.beginPath(); c.ellipse(-0.48, -0.38, 0.2, 0.11, -0.6, 0, 7); c.fillStyle = "rgba(255,255,255,.85)"; c.fill();
+    c.restore();
+  }
+  // sguardo: chi lo prende negli occhi vede cerchi e cuori
+  F.sguardo = (c, e, E, s) => {
+    const al = cl(e / 4) * cl((E.fine - e) / 9), y = T0() - 330;
+    if (s < 0) {
+      c.save();
+      for (let j = 0; j < 6; j++) {
+        const r = ((e * 5 + j * 52) % 312) + 14;
+        c.globalAlpha = al * 0.75 * (1 - r / 330);
+        c.lineWidth = 20; c.strokeStyle = j % 2 ? "#ffb52e" : "#ff3b5c";
+        c.beginPath(); c.arc(E.x, y, r, 0, 7); c.stroke();
+      }
+      c.restore();
+    }
+    for (let j = 0; j < 9; j++) {
+      const a = (j * 2 * PI) / 9 + e * 0.13, dav = Math.sin(a) >= 0;
+      if (dav !== s > 0) continue;
+      cuor(c, E.x + Math.cos(a) * 150 * esce(e / 8), y - 60 + Math.sin(a) * 42 - e * 1.1, 20 + 8 * caso(j), j % 3 ? "#ff3b5c" : "#ff7aa0", al, 0.35 * Math.sin(e * 0.2 + j));
+    }
+  };
+  // mazurca: le note saltano fuori a ogni pedata, col giro di stelle
+  F.mazurca = (c, e, E, s) => {
+    F.stelle(c, e, E, s);
+    if (s < 0) return;
+    for (let j = 0; j < 8; j++) {
+      const t = e - (j % 3) * 4, u = t / 30, a = -PI * (0.12 + 0.76 * ((j * 0.37) % 1));
+      if (t < 0 || u >= 1) continue;
+      ogg(c, "nota", j, E.x + Math.cos(a) * 330 * esce(u), T0() - 230 + Math.sin(a) * 290 * esce(u) + 90 * u * u, 34, 0.4 * Math.sin(t * 0.35 + j), 1 - dolce((u - 0.6) / 0.4));
+    }
+  };
+  // el limón fatal: boccetta di dopobarba che spruzza, cuore gigante dietro, cuori rose e petali che girano attorno a chi lo prende
+  F.limonfatal = (c, e, E, s) => {
+    const al = cl(e / 5) * cl((E.fine - e) / 10), batte = 1 + 0.07 * Math.sin(e * 0.55);
+    if (s < 0) {
+      cuor(c, E.x, T0() - 330, 330 * esce(e / 11) * batte, "#ff2f58", al * 0.92, 0.04 * Math.sin(e * 0.2));
+      cuor(c, E.x, T0() - 330, 225 * esce(e / 14) * batte, "#ff86a4", al * 0.7, 0.04 * Math.sin(e * 0.2));
+    }
+    const n = 30;
+    for (let j = 0; j < n; j++) {
+      const a = (j * 2 * PI) / n * 3 + e * 0.21, dav = Math.sin(a) >= 0;
+      if (dav !== s > 0) continue;
+      const h = ((j / n) * 560 + e * 7) % 560, r = (120 + h * 0.5) * esce(e / 11) * (1 + 1.5 * dolce((e - E.fine + 14) / 14)), x = E.x + Math.cos(a) * r, y = T0() - 10 - h + Math.sin(a) * 40, k = dav ? 1 : 0.75;
+      if (j % 3 === 0) cuor(c, x, y, 27 * k * (0.8 + 0.5 * caso(j)), "#ff3b5c", al, 0.4 * Math.sin(e * 0.2 + j));
+      else if (j % 3 === 1) ogg(c, "fiore", 0, x, y, 210 * k, a + e * 0.05, al);
+      else ogg(c, "petalo", e / 2 + j, x, y, 34 * k, a, al);
+    }
+    if (s < 0) return;
+    // nuvola di profumo e boccetta
+    const su = esce(e / 9), bx = E.x - E.dir * 390, by = T0() - 505 + 900 * (1 - su) * (e < 9 ? 1 : 0), preme = Math.max(0, Math.sin(e * 0.62)), via = 700 * dolce((e - 50) / 11);
+    for (let j = 0; j < 16; j++) {
+      const u = ((e + caso(j) * 17) % 17) / 17, x = bx + E.dir * (60 + 330 * u), y = by - 78 + (caso(j + 4) - 0.35) * 240 * u, r = 16 + 62 * u, g = c.createRadialGradient(x, y, 0, x, y, r), q = 0.5 * al * Math.sin(PI * u) * cl((e - 8) / 5);
+      g.addColorStop(0, "rgba(250,255,190," + q + ")"); g.addColorStop(1, "rgba(214,240,120,0)");
+      c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+    }
+    c.save();
+    c.globalAlpha = al; c.translate(bx, by - via); c.scale(E.dir * 0.8, 0.8); c.rotate(0.14 + 0.03 * Math.sin(e * 0.6)); c.lineJoin = "round";
+    const scat = (x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); },
+      tinta = (a, b, d) => { const g = c.createLinearGradient(-84, 0, 84, 0); g.addColorStop(0, a); g.addColorStop(0.35, b); g.addColorStop(1, d); c.fillStyle = g; };
+    c.lineWidth = 13; c.strokeStyle = "#1a0c12";
+    scat(-24, -92 + 14 * preme, 70, 34, 9); c.stroke(); tinta("#8a5a12", "#ffe59a", "#a86c14"); c.fill();                  // spruzzino
+    scat(-20, -62, 40, 30, 6); c.stroke(); tinta("#7a4c0c", "#ffd566", "#94600f"); c.fill();
+    scat(-84, -36, 168, 196, 30); c.stroke(); tinta("#7fae1e", "#f0ff9a", "#8dbb22"); c.fill();
+    c.globalAlpha = al * 0.35; scat(-68, -20, 30, 160, 14); c.fillStyle = "#ffffff"; c.fill(); c.globalAlpha = al;
+    scat(-64, 30, 128, 84, 10); c.fillStyle = "#fff6dc"; c.fill(); c.lineWidth = 4; c.strokeStyle = "#8e0a28"; c.stroke();
+    c.scale(E.dir, 1);                                       // la scritta si legge sempre dritta
+    c.fillStyle = "#8e0a28"; c.textAlign = "center"; c.textBaseline = "middle"; c.font = "900 24px NFC,'Arial Black',Impact,Arial"; c.fillText("EL LIMÓN", 0, 58, 112);
+    c.font = "900 17px NFC,'Arial Black',Impact,Arial"; c.fillText("DOPOBARBA", 0, 88, 104);
+    c.restore();
+  };
+  // ---------------------------------------------------------------- Pie'
+  // tabellone e canestro: dietro il tabellone e mezzo ferro, davanti rete e l'altro mezzo
+  function canestro(c, x, y, k, dir, s, rete, trema) {
+    c.save(); c.translate(x, y); c.scale(dir * k, k); c.rotate(trema || 0); c.lineJoin = "round"; c.lineCap = "round";
+    if (s < 0) {
+      c.fillStyle = "#e9eef4"; c.lineWidth = 12; c.strokeStyle = "#140c16"; c.beginPath(); c.rect(-190, -250, 380, 236); c.stroke(); c.fill();
+      const g = c.createLinearGradient(0, -250, 0, -14); g.addColorStop(0, "rgba(120,190,240,.42)"); g.addColorStop(1, "rgba(255,255,255,.1)"); c.fillStyle = g; c.fill();
+      c.lineWidth = 9; c.strokeStyle = "#ff6a1e"; c.strokeRect(-178, -238, 356, 212); c.strokeRect(-70, -132, 140, 98);
+      c.lineWidth = 17; c.strokeStyle = "#140c16"; c.beginPath(); c.ellipse(0, 10, 92, 22, 0, PI, 2 * PI); c.stroke();
+      c.lineWidth = 9; c.strokeStyle = "#c93a10"; c.stroke();
+    } else {
+      const giu = 118 + 34 * rete;
+      c.lineWidth = 6; c.strokeStyle = "#ffffff";
+      for (let j = 0; j <= 8; j++) for (const d of [-1, 1]) {
+        const a = -88 + j * 22, b = Math.max(-1, Math.min(1, (a + d * 46) / 88)) * (50 + 16 * rete);
+        c.beginPath(); c.moveTo(a, 12 + 20 * Math.sqrt(Math.max(0, 1 - (a / 90) * (a / 90)))); c.quadraticCurveTo((a + b) / 2 * (1 + 0.16 * rete), 70, b, giu); c.stroke();
+      }
+      c.lineWidth = 17; c.strokeStyle = "#140c16"; c.beginPath(); c.ellipse(0, 10, 92, 22, 0, 0, PI); c.stroke();
+      c.lineWidth = 9; c.strokeStyle = "#ff6a1e"; c.stroke();
+    }
+    c.restore();
+  }
+  // tiro da tre: il canestro scende sopra la testa e la palla ci passa dentro
+  F.canestro = (c, e, E, s) => {
+    const y = T0() - 560 - 420 * (1 - esce(e / 6)) - 520 * dolce((e - 30) / 8), dentro = cl(1 - Math.abs(e - 13) / 6), al = cl((E.fine - e) / 4);
+    c.save(); c.globalAlpha = al;
+    canestro(c, E.x, y, 0.86, E.dir, s, dentro, 0);
+    if (s > 0 && e > 5) {
+      const py = e < 11 ? cadi(e - 5, y - 330, y - 30, 6) : e < 17 ? y - 30 + 190 * ((e - 11) / 6) : T0() - 390 - 14 * (e - 17) + 1.3 * (e - 17) * (e - 17), px = e < 17 ? E.x : E.x + E.dir * 13 * (e - 17);
+      ogg(c, "basket", 0, px, py, 52, e * 0.2, al);
+      if (dentro > 0) canestro(c, E.x, y, 0.86, E.dir, s, dentro, 0);
+      if (e > 17) F.stelle(c, e - 17, Object.assign({}, E, { q: 0.35 }), 1);
+    }
+    c.restore();
+  };
+  // s-ciaciada: canestro gigante dietro, pallone enorme che lo sfonda, tabellone in mille tochi
+  F.sciaciada = (c, e, E, s) => {
+    const cade = 9, t = e - cade, y = T0() - 470 - 500 * (1 - esce(e / 7)), al = cl((E.fine - e) / 9);
+    c.save(); c.globalAlpha = al;
+    if (s < 0) {
+      if (t < 2) canestro(c, E.x, y, 1.75, E.dir, -1, 0, 0);
+      if (t >= 0) crepe(c, E.x, E.seme, esce(t / 8), al, E.col);
+      c.restore();
+      return;
+    }
+    if (t >= 1) for (let j = 0; j < 26; j++) {               // vetri del tabellone
+      const a = -PI * caso(j * 3 + E.seme), v = 14 + 24 * caso(j + 2), r = 20 + 34 * caso(j * 5), x = E.x + (caso(j) - 0.5) * 520 + Math.cos(a) * v * t, h = y - 230 + 360 * caso(j + 9) + Math.sin(a) * v * t * 0.7 + 0.62 * t * t;
+      c.save(); c.translate(x, h); c.rotate(j + t * 0.16 * (j % 2 ? 1 : -1)); c.beginPath(); c.moveTo(-r, r * 0.5); c.lineTo(r * 0.2, -r); c.lineTo(r, r * 0.6); c.closePath();
+      c.lineWidth = 5; c.strokeStyle = "#140c16"; c.stroke(); c.fillStyle = j % 4 ? "#d9ecf8" : "#ff6a1e"; c.fill(); c.restore();
+    }
+    const R = 190, by = e < cade ? cadi(e, -300, T0() - R * 0.75, cade) : T0() - R * 0.75 - 210 * Math.exp(-t * 0.07) * Math.abs(Math.sin(t * 0.2)) - 900 * dolce((e - 46) / 14);
+    if (e > 1) { c.save(); c.translate(E.x, by); if (t >= 0 && t < 5) c.scale(1.18 - t * 0.036, 0.78 + t * 0.044); ogg(c, "basket", 0, 0, 0, R, e * 0.07, al); c.restore(); }
+    if (t >= 0) {
+      for (let j = 0; j < 14; j++) { const v = j % 2 ? 1 : -1, q = esce(t / 22); fumo(c, null, j, E.x + v * (90 + (130 + 26 * j) * q), T0() - 20 - 40 * caso(j) * q, 50 + 50 * q, 0.7 * (1 - t / 30)); }
+      anello(c, E.col2, E.x, T0(), 90 + 560 * esce(t / 14), 26 * (1 - t / 16), cl(1 - t / 16), 0.2);
+      F.stelle(c, t, Object.assign({}, E, { q: 0.6 }), 1);
+    }
+    c.restore();
+  };
   F.petali = (c, e, E, s) => {
     // ventagli rossi che si aprono in cerchio, con petali al vento
     const al = cl(e / 5) * cl((E.fine - e) / 10);
@@ -2231,7 +2373,7 @@
       c.restore();
     }
   };
-  const PEZZI = { nfc49: ["pancioco", "camembert", "baguette"], nfc50: ["secia", "secia", "mocio"], nfc51: ["scaimetro", "scaimetro", "oseo"], nfc52: ["tasto", "guanto", "tasto"], nfc53: ["cuore", "libro", "libro"], nfc54: ["canoeo", "saame", "saame"], nfc56: ["ciucio", "acqua", "persuto"], nfc58: ["fongo", "rostbif", "pentola"], nfc64: ["tassina", "fumo", "tassina"] };      // chi lancia una cosa diversa per ogni speciale
+  const PEZZI = { nfc49: ["pancioco", "camembert", "baguette"], nfc50: ["secia", "secia", "mocio"], nfc51: ["scaimetro", "scaimetro", "oseo"], nfc52: ["tasto", "guanto", "tasto"], nfc53: ["cuore", "libro", "libro"], nfc54: ["canoeo", "saame", "saame"], nfc56: ["ciucio", "acqua", "persuto"], nfc58: ["fongo", "rostbif", "pentola"], nfc64: ["tassina", "fumo", "tassina"], nfc66: ["fiore", "petalo", "fiore"] };      // chi lancia una cosa diversa per ogni speciale
   const scheda = (id) => {
     // visto una volta sola, su un Mac Intel di prova: senza scheda l'effetto si disegna lo stesso, la partita non si ferma, e resta scritto nel registro
     const t = TAB[id] || (N.avviso && N.avviso("effetti senza scheda: " + id), TAB.nfc3);
@@ -2343,7 +2485,9 @@
     nfc62: ["Te go batuo... batuo... batuo...", "Bis? O ga za fato a copia!"],
     nfc63: ["Te go sonà tuta a scaea!", "Bianco, nero e viola: el to ocio!"],
     nfc64: ["Servìo al banco. Al tapeto, ansi!", "Dopio, ristreto, e ti destirà!"],
-    nfc65: ["Bis no se fa: go zà brusà e valvole!", "Te go sentìo distorto... desso anca visto!"]
+    nfc65: ["Bis no se fa: go zà brusà e valvole!", "Te go sentìo distorto... desso anca visto!"],
+    nfc66: ["Tre divorzi, na Barchetta e desso anca ti!", "El do de picche? Mai acetà!"],
+    nfc67: ["Canestro! E el tabeon ringrassia!", "Tre ponti, e casa!"]
   };
   Object.keys(FRASI).forEach((id) => (N.dati[id].frasi = FRASI[id]));
   // Nomi di pugno e calcio, uno per personaggio (Nane e Bepi li avevano gia'), e qualche speciale che ripeteva la super.
@@ -2410,7 +2554,9 @@
     nfc62: ["Manico storto", "Calcio in riverbero"],
     nfc63: ["Pugno staccato", "Pedale de l'organo"],
     nfc64: ["Pugno pressà", "Scarponada"],
-    nfc65: ["Pugno a valvole", "Calcio sul pedae"]
+    nfc65: ["Pugno a valvole", "Calcio sul pedae"],
+    nfc66: ["Rosa Traditrice", "Peada de mocassin"],
+    nfc67: ["Pugneto", "Scarpa da basket"]
   };
   Object.keys(COLPI).forEach((id) => COLPI[id].forEach((nome, k) => (N.dati[id].mosse[k].nome = nome)));
   [["nfc11", 3, "Morso alla caviglia"], ["nfc12", 2, "Rimbalzo di pancia"], ["nfc33", 2, "Nebbia gelata"], ["nfc46", 2, "Pedale Sbrega a ritorno"]].forEach(([id, k, nome]) => (N.dati[id].mosse[k].nome = nome));

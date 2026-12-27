@@ -41,7 +41,7 @@
     function luogo(id) {                                         // arena di casa del personaggio, dietro al tabellone
       var k = -1, a = null;
       N.personaggi.forEach(function (p, i) { if (p.id === id) k = i; });
-      var n = N.luoghi && N.luoghi[k] && N.luoghi[k][0];
+      var n = N.casa && N.casa(k) && N.casa(k)[0];
       N.scene.forEach(function (s) { if (s.nome === n) a = s.id; });
       a = a || "01-restera";
       if (!fondi[a]) { var im = new Image(); im.src = "scene/" + a + "/arena.jpg"; fondi[a] = im; }
@@ -97,7 +97,7 @@
       testo(c, N.dati[id].nome.toUpperCase(), 1380, 164, 84, "#fff8df", "center", 1000);
       if (capo && t > 26) testo(c, "“Il fiume è mio.”", 1380, 246, 40, "#8ff5dc", "center");
       var luogoN = -1; N.personaggi.forEach(function (p, i) { if (p.id === id) luogoN = i; });
-      if (N.luoghi && N.luoghi[luogoN] && !capo) testo(c, N.luoghi[luogoN][0], 1380, 236, 32, "#cfc6ea", "center", 900);
+      if (N.casa && N.casa(luogoN) && !capo) testo(c, N.casa(luogoN)[0], 1380, 236, 32, "#cfc6ea", "center", 900);
       if (daSbloccare(id) && colleghi.indexOf(id) >= 0 && t > 26) testo(c, "NUTRIA DA SBLOCCARE: SE VINCI È TUA", 1380, 288, 34, "#6affef", "center", 1000);
       if (t > 50 && Math.floor(t / 22) % 2) testo(c, o.tocco ? "TOCCA PER COMBATTERE" : "INVIO PER COMBATTERE", 1380, 1010, 40, ORO, "center");
     }

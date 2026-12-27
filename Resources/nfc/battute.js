@@ -73,8 +73,20 @@
     nfc62: ["Te o ripeto: ahia... ahia... ahia...", "Go na copia mi, ti gnanca l'originae!", "Volume a ondese!", "Sta fermo che ariva l'eco!", "Un muro cussì no o fa gnanca un geometra!", "Te sento lontan... lontan... lontan..."],
     nfc63: ["Do, re, mi... bote!", "Ocio ai tasti, che i morde!", "Go e man svelte, ti a facia lenta!", "Te cavo na otava de denti!", "Tira su a coppoea, che te saeudo!", "Bianchi, neri... e ti in meso!"],
     nfc64: ["Lungo o ristreto? Par ti, distirà!", "Vapor a nove bar: levate!", "Te macino fin fin!", "Sospeso? Sì, par aria!", "Senza sùcaro: ti xe amaro!", "Stanote no te dormi, garantìo!"],
-    nfc65: ["Prova, prova... sì, te sento tremar!", "Go e valvole calde e a man pesante!", "Sta sera sòno mi, valtri scoltè!", "Un, do, un do... bota!", "Te cavo el jack e bona note!", "Più volume? Ghe xe solo l'ondese!"]
+    nfc65: ["Prova, prova... sì, te sento tremar!", "Go e valvole calde e a man pesante!", "Sta sera sòno mi, valtri scoltè!", "Un, do, un do... bota!", "Te cavo el jack e bona note!", "Più volume? Ghe xe solo l'ondese!"],
+    nfc67: ["Uno contro uno, chi perde torna casa!", "Tira ti, che mi intanto segno!", "Te passo in mezo ae gambe!", "Te ciapi stopa'!", "Tre passi? No, tre ponti!", "Ocio aea bala!"]
   };
+  // Gino Peafighe ci prova prima di menare. SPINTE: solo con le nutrie inventate (i colleghi sono persone vere). Ai piccoli niente corteggiamenti: li invita a ballare.
+  var GINO = ["Amore, te ga da far dopo?"],
+    SPINTE = ["To pare xelo un ladro? Parché el ga rubà le stele dal cielo par metartele nei oci... e anca do meloni dal frutarolo.", "Ti xe cussì {bon|bona} che te magnaria fora anca el piato.", "A go el motore ingolfà, me dè na spinta?",
+      "*Anca ti te vol un sigaro col peo?", "*Se te ciapo te sbrego come na carta da caramela."],
+    BALLO = ["Vien che te insegno a mazurca!", "Un, do, tre... ocio ai piè!"], PICCOLI = { nfc56: 1, nfc57: 1, nfc67: 1 },
+    PICCHE = ["Sì: go da menarte ti!", "Go el gato da petenar!", "Do de picche, e te meno!", "Va' a cambiar dopobarba!", "Torna in Barchetta, va'!", "Ciò, xe la quarta volta che te o dixi!", "Mejo soi che mal compagnai!", "A rosa tientea pal funeral!"], OCI = ["Desso te insegno mi a baear!", "Ocio ai to mocassini!"];
+  function corteggia(l, id) {
+    var n = +id.replace("nfc", "") || 0;
+    if (PICCOLI[id]) return BALLO;
+    return n >= 36 ? GINO : GINO.concat(GINO, adatte(l, id));
+  }
   // botta e risposta: la seconda frase risponde proprio alla prima. Vanno bene per chiunque
   var COPPIE = [
     ["Te vedo palido!", "Xe el riflesso dea to paura!"], ["Gatu fato testamento?", "Sì, te go assà i debiti!"], ["Xe l'ultima volta che te vedo in pie!", "E a prima che te vedo par tera!"],
@@ -171,7 +183,10 @@
   }
   function per(id1, id2, seme, ricorda) {
     var k = [id1, id2, seme >>> 0].join(), primo = caso(k + "chi") % 2, a = primo ? id2 : id1, b = primo ? id1 : id2, t, u;
-    if (caso(k + "coppia") % 4 < 3) { var q = scegli(COPPIE, k + "quale", ricorda); t = q[0]; u = q[1]; }      // tre volte su quattro botta e risposta vera
+    if ((id1 === "nfc66") !== (id2 === "nfc66")) {        // la prima parola e' sempre di Gino
+      primo = id1 === "nfc66" ? 0 : 1; b = primo ? id1 : id2;
+      t = scegli(corteggia(SPINTE, b), k + "gino", ricorda); u = scegli(PICCOLI[b] ? OCI : PICCHE, k + "picche", ricorda);
+    } else if (caso(k + "coppia") % 4 < 3) { var q = scegli(COPPIE, k + "quale", ricorda); t = q[0]; u = q[1]; }      // tre volte su quattro botta e risposta vera
     else {
       t = scegli(adatte(SFIDE[a] || RISPOSTE, b), k + "sfida", ricorda);
       u = scegli(adatte(RISPOSTE, a).filter(function (f) { return f !== t; }), k + "risposta", ricorda);
@@ -201,15 +216,16 @@
     if (t < 0 || t > DURATA) return;
     var y0 = 210;
     voci.forEach(function (v, i) {
-      c.save(); c.font = FONT; c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round";
-      var r = righe(c, v.testo, 640), w = 72 + Math.max.apply(null, r.map(function (x) { return c.measureText(x).width; })), h = 46 + r.length * 62, y = y0 + h / 2;
+      var lunga = v.testo.length > 70; c.save(); c.font = lunga ? FONT.replace("60px", "50px") : FONT; c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round";
+      var r = righe(c, v.testo, lunga ? 760 : 640), w = 72 + Math.max.apply(null, r.map(function (x) { return c.measureText(x).width; })), h = 46 + r.length * 62, y = y0 + h / 2;
       y0 += h + 34;
-      var e = t - i * SECONDA, p = pos[v.chi], lato = v.chi ? 1 : -1, x = Math.max(w / 2 + 30, Math.min(1890 - w / 2, 960 + lato * 50));
+      var e = t - i * SECONDA, p0 = pos[v.chi], p = { x: p0.x, y: Math.max(p0.y, y - h / 2 - 26) }, lato = v.chi ? 1 : -1, x = Math.max(w / 2 + 30, Math.min(1890 - w / 2, 960 + lato * 50));
       if (e >= 0) {
         var u = Math.min(1, e / 13), k = 1 + 2.7 * Math.pow(u - 1, 3) + 1.7 * Math.pow(u - 1, 2), via = Math.min(1, Math.max(0, (t - DURATA + 26) / 12));
         c.globalAlpha = Math.min(1, u * 3) * (1 - via);
         c.translate(p.x, p.y); c.scale(k, k); c.translate(-p.x, -p.y);            // il fumetto esce dalla bocca
         c.translate(x, y); c.rotate(lato * -0.018 + Math.sin(t * 0.05 + i) * 0.004); c.translate(-x, -y);
+        p.x = v.chi ? Math.max(p.x, x + w / 2 + 34) : Math.min(p.x, x - w / 2 - 34);      // la coda esce sempre dal fumetto, anche da uno largo
         var L = x - w / 2, R = x + w / 2, S = y - h / 2, G = y + h / 2, a = 34, b = v.chi ? R : L, cy = Math.min(G - a - 24, Math.max(S + a + 20, p.y - 40));
         var forma = function (dx, dy) {
           c.beginPath(); c.moveTo(L + a + dx, S + dy);
@@ -222,7 +238,7 @@
         forma(12, 14); c.fillStyle = COL[v.chi]; c.fill(); c.lineWidth = 9; c.strokeStyle = "#120a18"; c.stroke();
         forma(0, 0); c.fillStyle = "#fffaf0"; c.fill(); c.stroke();
         c.fillStyle = "#1c1230";
-        r.forEach(function (x1, j) { c.fillText(x1, x, y + (j - (r.length - 1) / 2) * 62 + 2, 660); });
+        r.forEach(function (x1, j) { c.fillText(x1, x, y + (j - (r.length - 1) / 2) * 62 + 2, lunga ? 780 : 660); });
       }
       c.restore();
     });

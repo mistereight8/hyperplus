@@ -6,15 +6,15 @@ await new Promise(r => srv.on('listening', r));
 const script = fs.readFileSync(DIR + '/hyper-scripts.txt', 'utf8').split('\n').filter(x => x && x[0] !== '#'), cod = process.argv.slice(2);
 const b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
 let ok = 0, ko = 0; const dico = (n, x, e) => { x ? ok++ : ko++; console.log(x ? 'ok  ' : 'ERRORE', n, e === undefined ? '' : JSON.stringify(e)); };
-const ids = [...Array(65)].map((_, i) => i < 2 ? ['01-nane', '02-bepi'][i] : 'nfc' + (i + 1)), liberi = ids.slice(0, 30), come = {}; ids.slice(30).forEach(i => come[i] = 'vinci');
+const ids = [...Array(66)].map((_, i) => i < 2 ? ['01-nane', '02-bepi'][i] : 'nfc' + (i + 1)), GINO = 'nfc66', chiuse = ids.slice(30).filter(i => i !== GINO), liberi = ids.slice(0, 30).concat(GINO), come = {}; chiuse.forEach(i => come[i] = 'vinci');
 async function apri(m) {
   const p = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage(); p.err = []; p.on('pageerror', e => p.err.push(e.message));
   await p.addInitScript(([m, s]) => { window.INVIATI = []; window.NFC_MATCH = Object.assign({ seme: 5, me: 1, online: false, cpu: 2, difficolta: 2, sigla: false, apertura: false, modo: 'partita', p1: { personaggio: 'nfc3', nome: 'Giulio' }, p2: { personaggio: 'nfc7', nome: 'CPU' } }, m); window.NFC_SCRIPTS = s; window.NFC_TEST_SEND = o => INVIATI.push(o); }, [m, script]);
   await p.goto(`http://localhost:${srv.address().port}/hyper-host.html`); return p;
 }
 const menu = () => ({ come: JSON.parse(JSON.stringify(come)), premio: 'attesa', menu: { cpu: { scelta: { p1: liberi.slice(), p2: liberi.slice() } }, torneo: {}, plotter: {}, scuola: {} } });
-const attesi = ['tutti', ['nfc38', 'nfc39', 'nfc41'], ['nfc36', 'nfc37', 'nfc40', 'nfc44', 'nfc45', 'nfc46', 'nfc47', 'nfc48'], ["nfc42", "nfc43", "nfc49"], ["nfc54", "nfc55", "nfc56", "nfc57", "nfc58"], ["nfc46", "nfc59", "nfc60", "nfc61", "nfc62", "nfc63"]];
-for (let q = 0; q < 6; q++) {
+const attesi = ['tutti', ['nfc38', 'nfc39', 'nfc41'], ['nfc36', 'nfc37', 'nfc40', 'nfc44', 'nfc45', 'nfc46', 'nfc47', 'nfc48'], ["nfc42", "nfc43", "nfc49"], ["nfc54", "nfc55", "nfc56", "nfc57", "nfc58"], ["nfc46", "nfc59", "nfc60", "nfc61", "nfc62", "nfc63"], ["nfc67"]];
+for (let q = 0; q < 7; q++) {
   const p = await apri(Object.assign(menu(), { premio: 'si' })); await p.waitForFunction(() => window.NFCHost && NFCHost.info().menu && document.querySelector('.hm .cod'), null, { timeout: 60000 }); await p.waitForTimeout(900);
   if (!q) await p.screenshot({ path: '/tmp/cod0.png' });
   await p.click('.hm .cod'); await p.keyboard.type('mpctab'); await p.keyboard.press('Enter');
@@ -22,8 +22,8 @@ for (let q = 0; q < 6; q++) {
   await p.keyboard.type(q % 2 ? cod[q].toUpperCase() : ' ' + cod[q] + ' '); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
   const r = await p.evaluate(() => ({ t: document.querySelector('.hk p').textContent, m: INVIATI.filter(o => o.t === 'codice'), come: Object.keys(NFC_MATCH.come), p1: NFC_MATCH.menu.cpu.scelta.p1 }));
   await p.screenshot({ path: `/tmp/cod${q + 2}.png` });
-  const a = attesi[q] === 'tutti' ? ids.slice(30) : attesi[q];
-  dico('codice ' + q, r.m.length === 1 && JSON.stringify(r.m[0].v) === JSON.stringify(attesi[q]) && a.every(i => r.p1.includes(i) && !r.come.includes(i)) && r.p1.length === 30 + a.length && r.come.length === ids.length - 30 - a.length, r.t);
+  const a = attesi[q] === 'tutti' ? chiuse : attesi[q];
+  dico('codice ' + q, r.m.length === 1 && JSON.stringify(r.m[0].v) === JSON.stringify(attesi[q]) && a.every(i => r.p1.includes(i) && !r.come.includes(i)) && r.p1.length === 31 + a.length && r.p1.includes('nfc67') === (q === 6) && r.come.length === chiuse.length - (q === 6 ? 0 : a.length), r.t);
   await p.keyboard.press('Enter'); await p.waitForTimeout(150); if (!q) { dico('tutte aperte: schermata del premio finale', await p.evaluate(() => HyperPremio.aperta() && document.querySelectorAll('.hp-finale .hp-c').length === 4)); await p.waitForTimeout(500); await p.screenshot({ path: '/tmp/finale.png' }); await p.keyboard.press('Enter'); await p.waitForTimeout(100); dico('si chiude', await p.evaluate(() => !HyperPremio.aperta())); }
   dico('Invio chiude e resta il menu', await p.evaluate(() => !HyperCodice.aperta() && NFCHost.info().menu));
   await p.click('.hm .cod'); await p.keyboard.type(cod[q]); await p.keyboard.press('Enter'); await p.waitForTimeout(80); dico('due volte: le avevi gia\'', (await p.textContent('.hk p')).includes('avevi')); await p.keyboard.press('Escape');

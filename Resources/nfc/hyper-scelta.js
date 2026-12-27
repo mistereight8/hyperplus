@@ -21,10 +21,11 @@
  */
 (function () {
   "use strict";
-  var COL = 11, PRONTI = 40, RUOTA = 185;
+  var PRONTI = 40, RUOTA = 185;
   var COLORI = ["#6affef", "#ff9167"], LIVELLI = ["FACILE", "NORMALE", "DIFFICILE"];
   // geometria toccabile, nel quadro 1920x1080
-  var GRIGLIA = { x: 464, y: 128, px: 90, py: 126, lw: 83, lh: 118, k: 6 }, LIVRIGA = { x: 660, x1: 1260, y: 320, passo: 126 };
+  var GRIGLIA = { x: 464, y: 128, px: 90, py: 126, lw: 83, lh: 118, k: 6 }, FITTA = { x: 464, y: 128, px: 82.5, py: 126, lw: 76, lh: 118, k: 6 }, LIVRIGA = { x: 660, x1: 1260, y: 320, passo: 126 };
+  var ORA = { G: GRIGLIA, COL: 11, quanti: 66 };              // griglia aperta adesso: 11 colonne, 12 quando c'e' anche chi di solito sta nascosto
   var TAVOLA = { col: 14, x: 64, y: 626, px: 128, alta: 440, max: 73, frecce: [230, 1690], fy: 330 };
   function passoY(n) { return Math.min(TAVOLA.max, TAVOLA.alta / Math.ceil(n / TAVOLA.col)); }
   var CX = 226, PIEDI = 862, ENTRA = 12, RULLO = 20;       // centro del lottatore, quota dei piedi, durata dell'entrata e del giro a caso
@@ -35,10 +36,10 @@
     nfc17: [53, 21, 66], nfc18: [44, 18, 58], nfc19: [60, 19, 62], nfc20: [44, 20, 70], nfc21: [56, 20, 62], nfc22: [48, 18, 58], nfc23: [52, 20, 66], nfc24: [52, 20, 64],
     nfc25: [44, 21, 66], nfc26: [52, 21, 64], nfc27: [43, 19, 58], nfc28: [48, 21, 64], nfc29: [55, 18, 58], nfc30: [46, 18, 58], nfc31: [54, 17, 58], nfc32: [49, 19, 60],
     nfc33: [56, 21, 66], nfc34: [60, 21, 64], nfc35: [51, 22, 64], nfc36: [51, 17, 56], nfc37: [51, 17, 62], nfc38: [62, 17, 56], nfc39: [46, 18, 58], nfc40: [42, 18, 58],
-    nfc41: [62, 18, 58], nfc42: [49, 17, 62], nfc43: [56, 18, 58], nfc44: [49, 19, 60], nfc45: [52, 19, 60], nfc46: [46, 16, 62], nfc47: [52, 17, 62], nfc48: [51, 16, 54], nfc49: [41, 17, 58], nfc50: [44, 15, 60], nfc51: [52, 12, 54], nfc52: [48, 13, 60], nfc53: [46, 17, 56], nfc54: [51, 13, 54], nfc55: [56, 11, 52], nfc56: [48, 21, 78], nfc57: [50, 15, 58], nfc58: [54, 14, 56], nfc59: [48, 15, 60], nfc60: [45, 14, 60], nfc61: [51, 11, 58], nfc62: [41, 14, 60], nfc63: [51, 13, 62], nfc64: [59, 25, 50], nfc65: [49, 21, 54]
+    nfc41: [62, 18, 58], nfc42: [49, 17, 62], nfc43: [56, 18, 58], nfc44: [49, 19, 60], nfc45: [52, 19, 60], nfc46: [46, 16, 62], nfc47: [52, 17, 62], nfc48: [51, 16, 54], nfc49: [41, 17, 58], nfc50: [44, 15, 60], nfc51: [52, 12, 54], nfc52: [48, 13, 60], nfc53: [46, 17, 56], nfc54: [51, 13, 54], nfc55: [56, 11, 52], nfc56: [48, 21, 78], nfc57: [50, 15, 58], nfc58: [54, 14, 56], nfc59: [48, 15, 60], nfc60: [45, 14, 60], nfc61: [51, 11, 58], nfc62: [41, 14, 60], nfc63: [51, 13, 62], nfc64: [59, 25, 50], nfc65: [49, 21, 54], nfc66: [47, 17, 60], nfc67: [50, 19, 62]
   };
   var CALCI = ["nfc5", "nfc8", "nfc22", "nfc27", "nfc32", "nfc38", "nfc44", "nfc45", "nfc47"];                 // chi conferma con un calcio
-  var OGGETTI = { nfc47: "bao", nfc48: "taleggio", nfc44: "sfera", nfc20: "fumo", nfc33: "fumo", nfc39: "fumo", nfc42: "fumo", nfc40: "squadra", nfc49: "baguette", nfc50: "secia", nfc51: "oseo", nfc52: "tastiera", nfc53: "cuore", nfc54: "canoeo", nfc55: "limone", nfc56: "ciucio", nfc57: "balon", nfc58: "fongo", nfc64: "tassina", nfc65: "nota" }, LARGHI = {};
+  var OGGETTI = { nfc47: "bao", nfc48: "taleggio", nfc44: "sfera", nfc20: "fumo", nfc33: "fumo", nfc39: "fumo", nfc42: "fumo", nfc40: "squadra", nfc49: "baguette", nfc50: "secia", nfc51: "oseo", nfc52: "tastiera", nfc53: "cuore", nfc54: "canoeo", nfc55: "limone", nfc56: "ciucio", nfc57: "balon", nfc58: "fongo", nfc64: "tassina", nfc65: "nota", nfc66: "fiore", nfc67: "basket" }, LARGHI = {};
   // pose che l'incontro usera' subito: [azione, punto dell'animazione, altezza]
   var POSE = [[-1, 0, 0], [-1, 0, 1], [0, 0.3, 0], [1, 0.3, 0], [0, 0.6, 1], [1, 0.6, 0], [2, 0.5, 0], [3, 0.5, 0], [4, 0.4, 0]];
   // evento della schermata -> suono di suono.js
@@ -64,7 +65,10 @@
   };
 
   function crea(o) {
-    var N = o.nfc, tutti = N.personaggi, quanti = tutti.length, righeG = Math.ceil(quanti / COL);
+    // chi e' nascosto non compare finche' uno dei due non ce l'ha (in rete gli elenchi li hanno tutti e due uguali, quindi la griglia e' la stessa)
+    var chiHa = (o.elenco1 || []).concat(o.elenco2 || [], o.fisso2 || []);
+    var N = o.nfc, tutti = N.personaggi.filter(function (p) { return !p.nascosto || chiHa.indexOf(p.id) >= 0; }), quanti = tutti.length, COL = quanti > 66 ? 12 : 11, righeG = Math.ceil(quanti / COL);
+    ORA = { G: COL > 11 ? FITTA : GRIGLIA, COL: COL, quanti: quanti };
     // le arene premio non si vedono nella griglia: le puo' pescare solo il dado (o la ruota), e solo se uno dei due ha gia' il loro personaggio
     var premi = N.arenePremio || {}, hanno = (o.elenco1 || []).concat(o.elenco2 || []),
       aperte = N.scene.filter(function (a) { return !premi[a.id]; }), arene = aperte.concat(N.scene.filter(function (a) { return premi[a.id] && hanno.indexOf(premi[a.id]) >= 0; }));
@@ -178,7 +182,7 @@
     // La memoria visiva V ricorda solo QUANDO e' cambiato qualcosa: le animazioni si ricavano da li' e dal tick.
     // Quello che non si muove (fondali, griglia, scritte, schede) si prepara una volta in tele alla misura dello schermo.
     var tono = window.HyperIntro.tono, rumore = window.HyperIntro.rumore;
-    var W = 1920, H = 1080, G = GRIGLIA, CARATTERE = N.CARATTERE || 'NFC,"Arial Black",Impact,Arial,sans-serif';
+    var W = 1920, H = 1080, G = ORA.G, CARATTERE = N.CARATTERE || 'NFC,"Arial Black",Impact,Arial,sans-serif';
     var ORO = "#ffce42", CREMA = "#fff4d8", FONDO = "#0f0e1c", SCURO = "#0d0a18", PI = Math.PI;
     var tocco = o.tocco !== undefined ? !!o.tocco : !!(window.NFC_MATCH && window.NFC_MATCH.tocco);
     var io = o.cpu ? 0 : (o.me || 1) - 1;                       // i lucchetti sono quelli di chi guarda
@@ -196,7 +200,7 @@
     tutti.forEach(function (p, i) { immagine(N.ritratto ? N.ritratto(i) || "personaggi/" + p.id + "/ritratto.png" : "personaggi/" + p.id + "/ritratto.png", function (im) { ritratti[i] = im; caricati++; }); });
     arene.forEach(function (a) { immagine("scene/" + a.id + "/anteprima.jpg", function (im) { viste[a.id] = im; caricati++; }); });
     function luogo(i) {                                         // arena di casa del personaggio
-      var n = N.luoghi && N.luoghi[i] && N.luoghi[i][0];
+      var n = N.casa && N.casa(i) && N.casa(i)[0];
       for (var j = 0; j < N.scene.length; j++) if (premi[N.scene[j].id] === tutti[i].id || (N.scene[j].nome === n && !(N.dati[tutti[i].id] || {}).bonus)) return N.scene[j];
       return null;
     }
@@ -720,7 +724,7 @@
         var u = lim(t / 6), s = 1 + 1.1 * Math.pow(1 - u, 2) + (e < 14 ? 0.55 * Math.exp(-e / 3) : 0), nome = scritta(tutti[n].nome.toUpperCase(), 68, e < 20 && (T >> 1) & 1 ? ORO : "#ffffff", w - (w > 800 ? 330 : 70));
         var tr = (t > 4 && t < 12 ? 5 * (1 - (t - 4) / 8) * Math.sin(t * 2.6) : 0);
         metti(c, nome, i ? x + w - 24 : x + 20, yy + 33 + tr, i ? "right" : "left", s, u * 1.5);
-        if (w > 800) testo(c, chiuso ? "???" : N.luoghi && N.luoghi[n] ? N.luoghi[n][0] : "", i ? x + 24 : x + w - 30, yy + 34, 30, q.col2, i ? "left" : "right", 270, lim((t - 5) / 6));
+        if (w > 800) testo(c, chiuso ? "???" : N.casa && N.casa(n) ? N.casa(n)[0] : "", i ? x + 24 : x + w - 30, yy + 34, 30, q.col2, i ? "left" : "right", 270, lim((t - 5) / 6));
         if (!chiuso) {
           var lm2 = Math.min(500, w * 0.55), xb = (i ? 18 : lm2 + 34) + x + 102, lb = w - lm2 - 34 - 102 - 30, pz = lb / 10;
           for (j = 0; j < 3; j++) for (var h = 0; h < 10; h++) {   // le tacche si riempiono una dopo l'altra
@@ -1049,8 +1053,8 @@
   window.HyperScelta = {
     crea: crea, griglia: GRIGLIA,
     cella: function (x, y) {                                  // numero della casella sotto il punto, -1 se fuori
-      var k = Math.floor((x - GRIGLIA.x) / GRIGLIA.px), r = Math.floor((y - GRIGLIA.y) / GRIGLIA.py);
-      return k < 0 || k >= COL || r < 0 ? -1 : r * COL + k;
+      var G = ORA.G, k = Math.floor((x - G.x) / G.px), r = Math.floor((y - G.y) / G.py), n = r * ORA.COL + k;
+      return k < 0 || k >= ORA.COL || r < 0 || n >= ORA.quanti ? -1 : n;
     },
     livello: function (x, y) {                                // 1, 2, 3 oppure 0
       var l = Math.floor((y - LIVRIGA.y) / LIVRIGA.passo) + 1;

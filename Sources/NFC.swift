@@ -461,7 +461,7 @@ final class NFCCenter: NSObject {
     /// Elenco dei personaggi: sbloccati e come si sbloccano gli altri.
     func showCollection() {
         let u = NFCUnlocks.unlocked()
-        let all = NFCGame.characters()
+        let all = NFCGame.characters().filter { u.contains($0.id) || !NFCUnlocks.hidden.contains($0.id) }
         let locked = all.filter { !u.contains($0.id) }
         var t = "Sbloccati: \(all.count - locked.count) su \(all.count).\n\n"
         if !locked.isEmpty {
@@ -595,7 +595,9 @@ enum NFCUnlocks {
     /// Due lucchetti: escono tutti insieme quando si hanno tutti gli altri (premio finale), o uno alla volta battendo in 1 contro 1 chi li usa.
     static let doubleLocked = ["nfc50", "nfc51", "nfc52", "nfc53"]
     /// Solo con un codice: niente torneo, niente diploma, e non contano per il premio finale.
-    static let codeOnly = ["nfc54", "nfc55", "nfc56", "nfc57", "nfc58", "nfc59", "nfc60", "nfc61", "nfc62", "nfc63"]
+    static let codeOnly = ["nfc54", "nfc55", "nfc56", "nfc57", "nfc58", "nfc59", "nfc60", "nfc61", "nfc62", "nfc63"] + hidden
+    /// Finche' non ce l'ha, a un collega non si dice nemmeno che c'e'.
+    static let hidden = ["nfc67"]
     static let cpuWinsNeeded = 10, giftsNeeded = 10, colleaguesNeeded = 5
 
     // --- progressi di questo Mac
@@ -678,7 +680,7 @@ enum NFCUnlocks {
 
     static func unlocked() -> Set<String> {
         let p = progress, map = characterMap()
-        if p.all == true { return Set(NFCGame.characters().map { $0.id }) }
+        if p.all == true { return Set(NFCGame.characters().map { $0.id }).subtracting(Set(hidden).subtracting((p.codes ?? []) + (p.duels ?? []))) }
         var s = Set(NFCGame.characters().filter { !$0.secret }.map { $0.id })
         if let mine = map[AppCore.shared.myId] { s.insert(mine) }
         for b in p.beaten { if let c = map[b] { s.insert(c) } }
@@ -714,7 +716,7 @@ enum NFCUnlocks {
     static func hints() -> [String: String] {
         let u = unlocked()
         var out: [String: String] = [:]
-        for c in NFCGame.characters() where !u.contains(c.id) { out[c.id] = howTo(c.id) }
+        for c in NFCGame.characters() where !u.contains(c.id) && !hidden.contains(c.id) { out[c.id] = howTo(c.id) }
         return out
     }
 

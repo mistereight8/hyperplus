@@ -1,0 +1,44 @@
+{
+  "id": "nfc67",
+  "nome": "Pié",
+  "num": 66,
+  "col": "#ff8a2a",
+  "key": "ball",
+  "h": 84,
+  "v": 11,
+  "segreto": true,
+  "sottotitolo": "S-ciaciada",
+  "frasi": [
+    "Canestro! E el tabeon ringrassia!",
+    "Tre ponti, e casa!"
+  ],
+  "mosse": [
+    {
+      "nome": "Pugneto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Scarpa da basket",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Tiro da tre",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Palegio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "S-ciaciada",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 66,
+  "build": 1.41,
+  "angle": -0.23,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png",
+  "codice": true,
+  "nascosto": true
+}

@@ -1,0 +1,42 @@
+{
+  "id": "nfc66",
+  "nome": "Gino Peafighe",
+  "num": 65,
+  "col": "#ff3b5c",
+  "key": "heart",
+  "h": 116,
+  "v": 9,
+  "segreto": false,
+  "sottotitolo": "Il Casanova del Sile",
+  "frasi": [
+    "Tre divorzi, na Barchetta e desso anca ti!",
+    "El do de picche? Mai acetà!"
+  ],
+  "mosse": [
+    {
+      "nome": "Rosa Traditrice",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada de mocassin",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Sguardo Magnetico",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Liscio Letale",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "El Limón Fatal",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 65,
+  "build": 1.41,
+  "angle": -0.23,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}
