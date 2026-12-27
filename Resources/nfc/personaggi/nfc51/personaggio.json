@@ -1,16 +1,16 @@
 {
   "id": "nfc51",
-  "nome": "Gian Oseo",
+  "nome": "Gian Fringueo",
   "num": 50,
   "col": "#ffcf5a",
   "key": "bird",
   "h": 109,
   "v": 9,
   "segreto": true,
-  "sottotitolo": "Svoeo de osei",
+  "sottotitolo": "Svoeo de fringuei",
   "frasi": [
-    "Svoeo de osei!",
-    "Svoeo de osei!"
+    "Svoeo de fringuei!",
+    "Svoeo de fringuei!"
   ],
   "mosse": [
     {
@@ -30,7 +30,7 @@
       "tipo": "contatto"
     },
     {
-      "nome": "Svoeo de osei",
+      "nome": "Svoeo de fringuei",
       "tipo": "proiettile"
     }
   ],

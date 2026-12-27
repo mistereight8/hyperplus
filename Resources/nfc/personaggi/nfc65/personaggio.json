@@ -1,0 +1,42 @@
+{
+  "id": "nfc65",
+  "nome": "Amplificator",
+  "num": 64,
+  "col": "#ff9a1e",
+  "key": "wave",
+  "h": 118,
+  "v": 9,
+  "segreto": true,
+  "sottotitolo": "Volume a ondese",
+  "frasi": [
+    "Bis no se fa: go zà brusà e valvole!",
+    "Te go sentìo distorto... desso anca visto!"
+  ],
+  "mosse": [
+    {
+      "nome": "Pugno a valvole",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio sul pedae",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Larsen",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Jack in presa",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Volume a ondese",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 64,
+  "build": 1.41,
+  "angle": -0.23,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

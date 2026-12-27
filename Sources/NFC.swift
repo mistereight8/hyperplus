@@ -265,7 +265,7 @@ final class NFCCenter: NSObject {
         NSApp.activate(ignoringOtherApps: true)
         guard a.runModal() == .alertFirstButtonReturn else { return }
         let pers = NFCGame.startCharacter(), disp = NFCUnlocks.availableIds()
-        let scene = NFCGame.scenes(), scena = scene.isEmpty ? "01-restera" : scene[Int.random(in: 0..<scene.count)].id
+        let scene = NFCGame.scenes().filter { !NFCUnlocks.prizeScenes.contains($0.id) }, scena = scene.isEmpty ? "01-restera" : scene[Int.random(in: 0..<scene.count)].id
         let id = String(UUID().uuidString.prefix(8)).lowercased()
         let seme = Int.random(in: 1...2_000_000_000)
         let panel = NFCRetroPanel(["modo": "attesa", "a": name, "mio": NFCGame.startCharacter(), "palio": 1, "secondi": 45, "muto": !core.soundsOn], seconds: 45)
@@ -424,9 +424,11 @@ final class NFCCenter: NSObject {
                 let level = ((o["chi"] as? [Any])?.last as? Int) ?? 2
                 let suffered = ((r["danni"] as? [String: Any])?["p2"] as? Int) ?? -1
                 NFCUnlocks.update { p in
-                    // livello bonus: la prima volta Plotterone, chi ce l'ha gia' trova Magnificator S
+                    // livello bonus: la prima volta Plotterone, chi ce l'ha gia' trova Magnificator S (o Amplificator, se gioca con uno della band)
                     if isBonus {
-                        if let chi = o["chi"] as? [Any], chi.count > 1, chi[1] as? String == NFCUnlocks.magnificator { p.magnificator = true }
+                        let lui = ((o["chi"] as? [Any]) ?? []).dropFirst().first as? String
+                        if lui == NFCUnlocks.magnificator { p.magnificator = true }
+                        else if lui == NFCUnlocks.amplificator { p.amplificator = true }
                         else { p.plotter = true }
                     }
                     else if level == 3 { p.cpuHard += 1 }
@@ -513,8 +515,8 @@ final class NFCCenter: NSObject {
             let theirs2 = chi.count > 1 ? (chi[m.me == 1 ? 1 : 0] as? String) ?? "" : ""
             NFCUnlocks.update { p in
                 if !p.beaten.contains(peer) { p.beaten.append(peer) }
-                // chi gioca con un super segreto e perde lo fa sbloccare all'altro
-                if NFCUnlocks.doubleLocked.contains(theirs2), !(p.duels ?? []).contains(theirs2) { p.duels = (p.duels ?? []) + [theirs2] }
+                // chi gioca con una nutria sbloccata e perde la fa sbloccare all'altro: vale per tutte, anche super segrete, cyborg e quelle col codice
+                if NFCGame.characters().contains(where: { $0.id == theirs2 && $0.secret }), !(p.duels ?? []).contains(theirs2) { p.duels = (p.duels ?? []) + [theirs2] }
                 if theirDamage == 0 { p.perfect += 1 }
             }
         } else {
@@ -559,7 +561,7 @@ final class NFCCenter: NSObject {
 /// - Personaggi dei colleghi: ognuno ha il proprio da subito; quello di un collega si sblocca battendolo in una sfida
 ///   giocata fino in fondo. Il collegamento personaggio → collega è automatico dal nome in Hyper+ quando non ci sono
 ///   dubbi; altrimenti lo assegna a mano l'amministratore dal menu del pallino in pianta.
-/// - Bonus: Plotterone (si batte nel livello bonus del plotter), Magnificator S (rifacendo quella sfida quando si ha gia' Plotterone), Ciccio Nèga (10 vittorie contro il computer al livello
+/// - Bonus: Plotterone (si batte nel livello bonus del plotter), Magnificator S e Amplificator (rifacendo quella sfida quando si ha gia' Plotterone; il secondo solo con uno della band), Ciccio Nèga (10 vittorie contro il computer al livello
 ///   difficile), Il Fantasma del Sile (una vittoria senza subire danni), Babbo Nutria (10 gettoni regalati, esclusi
 ///   quelli pagati perdendo le sfide), La Gran Nutria del Sile (5 colleghi diversi battuti).
 /// I progressi sono di questo Mac; l'elenco degli sbloccati è pubblicato per tutti (collezione).
@@ -586,7 +588,10 @@ enum NFCUnlocks {
     /// Chi si riconosce dal nome completo: solo l'impronta (FNV-1a), i cognomi non stanno nei sorgenti.
     private static let fullNames: [UInt32: String] = [0x814757e7: "nfc36", 0xd240b4d4: "nfc38"]
     private static func mark(_ t: String) -> UInt32 { return t.utf8.reduce(2166136261 as UInt32) { ($0 ^ UInt32($1)) &* 16777619 } }
-    static let plotterone = "nfc31", ciccio = "nfc32", fantasma = "nfc33", babbo = "nfc34", granNutria = "nfc35", magnificator = "nfc64"
+    static let plotterone = "nfc31", ciccio = "nfc32", fantasma = "nfc33", babbo = "nfc34", granNutria = "nfc35", magnificator = "nfc64", amplificator = "nfc65"
+    static let cyborgs = [magnificator, amplificator]
+    /// Arene che non si scelgono: solo nel livello bonus, o col dado.
+    static let prizeScenes = ["c91", "c92"]
     /// Due lucchetti: escono tutti insieme quando si hanno tutti gli altri (premio finale), o uno alla volta battendo in 1 contro 1 chi li usa.
     static let doubleLocked = ["nfc50", "nfc51", "nfc52", "nfc53"]
     /// Solo con un codice: niente torneo, niente diploma, e non contano per il premio finale.
@@ -601,12 +606,13 @@ enum NFCUnlocks {
         var cpuHard = 0                // vittorie contro il computer al livello difficile
         var plotter = false            // Plotterone battuto nel livello bonus
         var magnificator: Bool?        // Magnificator S battuto rifacendo il livello bonus (facoltativo, come gli altri campi nuovi)
+        var amplificator: Bool?        // Amplificator, idem, giocando con uno della band
         var paidInGame = 0             // gettoni pagati perdendo le sfide (non contano come regali)
         var diploma: Bool?             // promosso alla Scuola di rissa
         var gift: String?              // nutria scelta come premio del diploma
         var all: Bool?                 // codice di sblocco: tutte le nutrie (i progressi veri restano contati a parte)
         var codes: [String]?           // nutrie sbloccate con un codice
-        var duels: [String]?           // super segreti vinti in 1 contro 1 a chi li stava usando
+        var duels: [String]?           // nutrie segrete vinte in 1 contro 1 a chi li stava usando
         var tournament: [String]?      // personaggi dei colleghi battuti in torneo (facoltativo: i progressi gia' salvati non ce l'hanno)
     }
     static var progress: Progress {
@@ -681,15 +687,16 @@ enum NFCUnlocks {
         if let g = p.gift { s.insert(g) }
         if p.plotter { s.insert(plotterone) }
         if p.magnificator == true { s.insert(magnificator) }
+        if p.amplificator == true { s.insert(amplificator) }
         if p.cpuHard >= cpuWinsNeeded { s.insert(ciccio) }
         if p.perfect >= 1 { s.insert(fantasma) }
         if giftsGiven() >= giftsNeeded { s.insert(babbo) }
         if Set(p.beaten).count >= colleaguesNeeded { s.insert(granNutria) }
-        // Magnificator S non conta: chi aveva gia' il premio finale non lo deve perdere
-        let others = Set(NFCGame.characters().map { $0.id }).subtracting(doubleLocked).subtracting(codeOnly).subtracting([magnificator])
+        // i due cyborg non contano: chi aveva gia' il premio finale non lo deve perdere
+        let others = Set(NFCGame.characters().map { $0.id }).subtracting(doubleLocked).subtracting(codeOnly).subtracting(cyborgs)
         s.subtract(doubleLocked)
         s.subtract(Set(codeOnly).subtracting(p.codes ?? []))
-        s.formUnion(Set(p.duels ?? []).intersection(doubleLocked))
+        s.formUnion(p.duels ?? [])
         if others.count > 1 && others.isSubset(of: s) { s.formUnion(doubleLocked) }
         return s
     }
@@ -714,7 +721,7 @@ enum NFCUnlocks {
     /// Premio del diploma: "si" mai diplomato, "attesa" diplomato e premio da scegliere, "" gia' scelto.
     static var prize: String { let p = progress; return p.gift != nil ? "" : p.diploma == true ? "attesa" : "si" }
     static func takePrize(_ id: String) {
-        guard prize == "attesa", !doubleLocked.contains(id), !codeOnly.contains(id), id != magnificator, !unlocked().contains(id), NFCGame.characters().contains(where: { $0.id == id }) else { return }
+        guard prize == "attesa", !doubleLocked.contains(id), !codeOnly.contains(id), !cyborgs.contains(id), !unlocked().contains(id), NFCGame.characters().contains(where: { $0.id == id }) else { return }
         update { $0.gift = id }
     }
 
@@ -742,14 +749,15 @@ enum NFCUnlocks {
             return "battilo in torneo, o batti il collega in una sfida (personaggio non ancora assegnato)"
         }
         if doubleLocked.contains(id) {
-            let others = NFCGame.characters().filter { !doubleLocked.contains($0.id) && !codeOnly.contains($0.id) && $0.id != magnificator }, u = unlocked()
+            let others = NFCGame.characters().filter { !doubleLocked.contains($0.id) && !codeOnly.contains($0.id) && !cyborgs.contains($0.id) }, u = unlocked()
             return "batti in 1 contro 1 chi la sta usando, o sblocca tutte le altre nutrie (\(others.filter { u.contains($0.id) }.count)/\(others.count))"
         }
-        if codeOnly.contains(id) { return "serve un codice" }
+        if codeOnly.contains(id) { return "serve un codice, o batti in 1 contro 1 chi la sta usando" }
         let p = progress
         switch id {
         case plotterone: return "battilo nel livello bonus del plotter"
         case magnificator: return unlocked().contains(plotterone) ? "rifai la sfida di Plotterone: ghe xe na sorpresa" : "prima batti Plotterone, po' rifai la sfida"
+        case amplificator: return "rifai la sfida di Plotterone con uno della band"
         case ciccio: return "vinci \(cpuWinsNeeded) partite contro il computer a livello difficile (\(min(p.cpuHard, cpuWinsNeeded))/\(cpuWinsNeeded))"
         case fantasma: return "vinci una partita senza subire danni (contro il computer almeno a livello normale)"
         case babbo: return "regala \(giftsNeeded) gettoni (\(min(giftsGiven(), giftsNeeded))/\(giftsNeeded))"

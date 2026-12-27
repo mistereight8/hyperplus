@@ -417,7 +417,7 @@
   };
   // la lente del monocolo di nfc4 passa davanti all'occhio: li' la palpebra non si disegna
   const LENTI = { nfc4: [[115.6, 68], [117.9, 68], [118.4, 82], [116, 82]] };
-  const ACCESI = { nfc64: [162.3, 126.8, 6, "255,40,20"], nfc64b: [162.3, 126.8, 6, "255,40,20"], nfc31: [137.5, 46.5, 8, "255,70,20"], nfc33: [117.5, 60, 10, "190,255,240"], nfc35: [148.5, 67, 9, "170,255,60"] };
+  const ACCESI = { nfc65: [170.5, 84.8, 6, "255,60,20"], nfc65b: [170.5, 84.8, 6, "255,60,20"], nfc64: [162.3, 126.8, 6, "255,40,20"], nfc64b: [162.3, 126.8, 6, "255,40,20"], nfc31: [137.5, 46.5, 8, "255,70,20"], nfc33: [117.5, 60, 10, "190,255,240"], nfc35: [148.5, 67, 9, "170,255,60"] };
   const scurisci = (col, k) => "rgb(" + [1, 3, 5].map((j) => Math.round(parseInt(col.substr(j, 2), 16) * k)).join(",") + ")";
   // quanto e' chiuso l'occhio al tick t: un battito ogni due-tre secondi, ogni tanto doppio. Ognuno ha i suoi tempi.
   function battito(t, seme) {

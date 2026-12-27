@@ -48,7 +48,7 @@ Liming Sbregavento|Raffica de raviòi|Ventaglio|Tempesta di seta|bao|pf|ff7954|1
 Sergio Taleggio|Colata filante|Taleggiata|Stagionatura estrema|cheese|gh|ffe575|9|105
 Ludovic Panduro|Pan a chocolate|Formajo che spussa|Baguette sul cueo|bread|sw|7fb0ff|10|99
 Tania Netatuto|Secia in facia|Ocio che xe bagnà|Te neto via|bucket|sw|2fd0c4|11|97
-Gian Oseo|Scaìmetro volante|Fora scaea|Svoeo de osei|bird|sh|ffcf5a|9|108
+Gian Fringueo|Scaìmetro volante|Fora scaea|Svoeo de fringuei|bird|sh|ffcf5a|9|108
 Laura Picchio|Sfonda tastiera|Toc toc toc|Picchio pneumatico|keys|pf|ff8a2a|9|103
 Diego Biscottin|Cuor de sùcaro|Fora dal Piano|Variante generàe|heart|sh|ff4a5e|9|105
 Marco Saeame|Canoeo volante|Saeame in testa|Canoi e saeame|cannolo|sh|e2703a|8|112
@@ -61,7 +61,8 @@ Fede Babbamia|Slap sismico|Contrattempo|Terremoto in Mi|wave|ll|4f8dff|9|118
 Ale Battipentoe|Rullata|Piatto volante|Batteria de pentoe|wave|fw|ffb84a|11|108
 Combo|Delay|Riverbero infinito|Muro di suono|wave|ww|9b8cff|8|112
 Andrea Tastón|Arpeggiatore|Glissando|El Tastón|wave|pd|ffd52b|11|106
-Magnificator S|Dopio spreso|Colpo de vapor|Ristreto mortae|cup|wh|ff3a22|8|122`.split("\n"),
+Magnificator S|Dopio spreso|Colpo de vapor|Ristreto mortae|cup|wh|ff3a22|8|122
+Amplificator|Larsen|Jack in presa|Volume a ondese|wave|wh|ff9a1e|9|118`.split("\n"),
     old = N.figura,
     ready = [N.pronto],
     PI = Math.PI;
@@ -270,7 +271,7 @@ Magnificator S|Dopio spreso|Colpo de vapor|Ristreto mortae|cup|wh|ff3a22|8|122`.
     c.restore();
   }
   N.sparo = paintShot;
-  const VISI = { nfc49: [114, 62, 84], nfc50: [116, 50, 84], nfc51: [118, 48, 84], nfc52: [114, 46, 84], nfc53: [112, 46, 84], nfc54: [136, 58, 84], nfc55: [118, 62, 72], nfc56: [146, 84, 124], nfc57: [168, 68, 112], nfc58: [124, 82, 86], nfc59: [122, 78, 84], nfc60: [104, 91, 84], nfc61: [112, 82, 80], nfc62: [126, 84, 82], nfc63: [136, 92, 86], nfc64: [148, 124, 90] };
+  const VISI = { nfc49: [114, 62, 84], nfc50: [116, 50, 84], nfc51: [118, 48, 84], nfc52: [114, 46, 84], nfc53: [112, 46, 84], nfc54: [136, 58, 84], nfc55: [118, 62, 72], nfc56: [146, 84, 124], nfc57: [168, 68, 112], nfc58: [124, 82, 86], nfc59: [122, 78, 84], nfc60: [104, 91, 84], nfc61: [112, 82, 80], nfc62: [126, 84, 82], nfc63: [136, 92, 86], nfc64: [148, 124, 90], nfc65: [161, 78, 100] };
   function data(i, row) {
     let [nome, prima, seconda, supernome, key, style, hex, v, h] = row.split("|"),
       id = "nfc" + (i + 1),
@@ -419,7 +420,8 @@ Magnificator S|Dopio spreso|Colpo de vapor|Ristreto mortae|cup|wh|ff3a22|8|122`.
       [400, 46, 20, "raffica"],
       [30, 42, 200, "onda"],
       [30, 48, 110, "sisma"],
-      [28, 48, 120, "raffica"]
+      [28, 48, 120, "raffica"],
+      [29, 48, 118, "raffica"]
     ];
     let [power, recovery, height, signature] = profiles[i - 2],
       spec = ms[2],
@@ -534,6 +536,11 @@ Magnificator S|Dopio spreso|Colpo de vapor|Ristreto mortae|cup|wh|ff3a22|8|122`.
       ms[3] = { kind: "", attive: [[13, 15], [20, 22], [27, 29]], fine: 49, r: 500, danno: 46, stop: 11, spinta: 46 };
       ms[4] = { kind: "", attive: [[18, 20], [26, 28], [34, 36], [44, 47]], fine: 68, r: 900, danno: 84, stop: 13, spinta: 10 };
     }
+    if (i === 64) {                                                                             // Amplificator: fischio che torna indietro piu' alto, scossa lunga dal jack, tre muri di suono
+      ms[2] = { kind: "w", eco: 26, lancio: 28, quota: 210, attive: [[13, 14]], fine: 45, r: 390, danno: 78, stop: 17, spinta: 24 };
+      ms[3] = { kind: "", attive: [[15, 17], [22, 24], [29, 31]], fine: 52, r: 560, danno: 44, stop: 12, spinta: -26 };
+      ms[4] = { kind: "", attive: [[17, 19], [27, 29], [38, 42]], fine: 66, r: 1000, danno: 112, stop: 15, spinta: 26 };
+    }
     if (ult.kind === "d") {
       ult.spinta = 100 + Number(h);
       ult.r = 320 + +v * 4;
@@ -554,7 +561,7 @@ Magnificator S|Dopio spreso|Colpo de vapor|Ristreto mortae|cup|wh|ff3a22|8|122`.
       segreto: i >= 30,
       doppio: i >= 49 && i < 53,                                 // due lucchetti: si aprono solo quando si hanno tutti gli altri
       codice: i >= 53 && i < 63,                       // Magnificator S (63) si vince rifacendo la sfida di Plotterone
-      bonus: i === 63,                                // si aprono solo con un codice
+      bonus: i >= 63,                                // si aprono solo con un codice
       sottotitolo: supernome,
       frasi: [extra[i] || supernome + "!", extra[i] || prima + "!"],
       mosse: ["Diretto", "Calcio", prima, seconda, supernome].map((nome, k) => ({
@@ -589,7 +596,7 @@ Magnificator S|Dopio spreso|Colpo de vapor|Ristreto mortae|cup|wh|ff3a22|8|122`.
         };
         im.onerror = () => no(Error("Immagine " + i));
         im.src = "personaggi/" + id + "/parti/posa.png";
-        if (i === 55 || i === 58 || i === 62 || i === 63) {
+        if (i === 55 || i === 58 || i === 62 || i === 63 || i === 64) {
           const due = (set.extra.colpo = new Image());
           due.onload = () => { due.lw = due.width / 2; due.lh = due.height / 2; due.pronta = true; };
           due.src = "personaggi/" + id + "/parti/colpo.png";
@@ -866,6 +873,8 @@ Magnificator S|Dopio spreso|Colpo de vapor|Ristreto mortae|cup|wh|ff3a22|8|122`.
     nfc55: [[0,0],[0,0], "M136 86 L192 85 222 82 236 75 256 74 256 92 232 98 192 107 187 120 134 116Z", { sopra: 1, tira: [142, 182], sopraY: 1, avanti: 26 }],
     // guardia: il prosciutto sta sotto al braccio, libero c'e' il pugno davanti. nfc56b = posa del colpo (colpo.png): braccio teso, il prosciutto gira sul polso
     nfc56: [[0,0],[0,0], "M176 144 L190 140 199 134 199 125 208 120 222 124 224 142 214 152 206 156 184 157 174 152Z", { sopra: 1, tira: [180, 200], sopraY: 1, avanti: 24 }],
+    nfc65: [[0,0],[0,0], "M154 128 L166 136 208 140 206 112 256 112 256 168 230 168 200 188 158 188 153 172Z", { sopra: 1, tira: [184, 204], sopraY: 1, avanti: 22 }],
+    nfc65b: [[0,0],[0,0], "M154 128 L170 136 256 128 256 188 158 188 153 172Z", { sopra: 1, tira: [184, 208], sopraY: 1, avanti: 26 }],
     nfc64: [[0,0],[0,0], "M162 172 L170 170 178 160 177.5 140 214 138 216 176 200 202 186 214 160 210Z", { sopra: 1, tira: [164, 174], sopraY: 1, avanti: 24 }],
     nfc64b: [[0,0],[0,0], "M162 161 L170 157 256 152 256 197 180 197 162 194Z", { sopra: 1, tira: [190, 214], sopraY: 1, avanti: 26 }],
     nfc56b: [[0,0],[0,0], "M172 139 L200 141 232 146 256 143 256 180 236 178 200 180 172 178Z", { sopra: 1, tira: [178, 226], sopraY: 1, avanti: 24, clava: [248.3, 161.8] }],
@@ -1014,7 +1023,7 @@ Magnificator S|Dopio spreso|Colpo de vapor|Ristreto mortae|cup|wh|ff3a22|8|122`.
     nfc19: [66,62], nfc20: [65,62], nfc21: [0,60], nfc23: [0,60], nfc25: [64,60], nfc26: [71,63], nfc27: [62,58], nfc28: [58,54],
     nfc30: [76,63], nfc31: [65,78], nfc32: [63,65], nfc33: [58,73], nfc34: [63,74], nfc35: [0,64], nfc36: [69,69], nfc37: [69,69],
     nfc38: [66,68], nfc39: [64,65], nfc40: [60,60], nfc41: [70,69], nfc42: [91,69], nfc43: [66,68], nfc44: [72,73], nfc45: [68,70],
-    nfc46: [70,70], nfc47: [90,92], nfc48: [64,63], nfc49: [62,60], nfc50: [64,61], nfc51: [65,60], nfc52: [65,62], nfc53: [60,55], nfc54: [62,58], nfc55: [54,53], nfc56: [71,70], nfc57: [74,67], nfc58: [55,61], nfc59: [66,64], nfc60: [60,58], nfc61: [60,59], nfc62: [70,67], nfc63: [71,65], nfc64: [63,63]
+    nfc46: [70,70], nfc47: [90,92], nfc48: [64,63], nfc49: [62,60], nfc50: [64,61], nfc51: [65,60], nfc52: [65,62], nfc53: [60,55], nfc54: [62,58], nfc55: [54,53], nfc56: [71,70], nfc57: [74,67], nfc58: [55,61], nfc59: [66,64], nfc60: [60,58], nfc61: [60,59], nfc62: [70,67], nfc63: [71,65], nfc64: [63,63], nfc65: [60,60]
   };
   // Calcio: dove si aprono le gambe (y), fin dove arriva la gamba d'appoggio, dove comincia quella che calcia sotto il ginocchio.
   const inguine = {
@@ -1022,12 +1031,12 @@ Magnificator S|Dopio spreso|Colpo de vapor|Ristreto mortae|cup|wh|ff3a22|8|122`.
     nfc11: [188,67,82], nfc13: [188,62,83], nfc14: [183,59,92], nfc15: [190,65,84], nfc16: [186,66,83], nfc17: [190,66,83], nfc18: [197,54,78],
     nfc33: [203,75,75], nfc35: [205,66,84], nfc20: [183,64,85], nfc25: [191,66,79], nfc26: [191,79,84], nfc27: [183,69,88], nfc28: [183,59,79], nfc30: [184,73,91], nfc31: [183,59,90],
     nfc32: [183,71,92], nfc34: [183,65,93], nfc36: [197,68,88], nfc37: [194,70,92], nfc38: [194,62,88], nfc39: [183,56,92], nfc40: [183,51,86],
-    nfc41: [183,63,97], nfc43: [183,63,94], nfc44: [183,67,97], nfc45: [188,61,94], nfc46: [183,70,100], nfc47: [194,83,94], nfc48: [196,56,87], nfc49: [183,56,87], nfc50: [184,62,82], nfc51: [183,58,93], nfc52: [183,60,90], nfc53: [196,56,84], nfc54: [178,56,90], nfc55: [166,52,66], nfc56: [206,68,98], nfc57: [190,68,104], nfc58: [204,60,95], nfc59: [190,66,93], nfc60: [200,60,94], nfc61: [174,60,96], nfc62: [193,70,104], nfc63: [183,71,106], nfc64: [208,62,84]
+    nfc41: [183,63,97], nfc43: [183,63,94], nfc44: [183,67,97], nfc45: [188,61,94], nfc46: [183,70,100], nfc47: [194,83,94], nfc48: [196,56,87], nfc49: [183,56,87], nfc50: [184,62,82], nfc51: [183,58,93], nfc52: [183,60,90], nfc53: [196,56,84], nfc54: [178,56,90], nfc55: [166,52,66], nfc56: [206,68,98], nfc57: [190,68,104], nfc58: [204,60,95], nfc59: [190,66,93], nfc60: [200,60,94], nfc61: [174,60,96], nfc62: [193,70,104], nfc63: [183,71,106], nfc64: [208,62,84], nfc65: [192,58,92]
   };
   // Bordo davanti della gamba che calcia, dalla riga 176 alla 232 ogni 4: serve a raccordare la coscia al polpaccio senza gradino al ginocchio.
-  const stinco = {"nfc64":[95,96,96,96,97,100,102,105,105,104,104,105,107,111,120],"nfc61":[100,101,102,103,104,105,107,108,109,112,114,113,116,120,124],"nfc62":[113,115,116,116,117,118,119,119,120,121,123,124,124,125,126],"nfc63":[113,118,120,120,120,120,120,120,122,123,124,124,126,127,132],"nfc60":[100,103,106,108,109,109,110,110,111,112,113,114,112,114,117],"nfc59":[106,108,110,111,112,112,111,114,114,114,114,113,116,117,119],"nfc54":[110,111,113,114,114,115,115,116,117,118,117,118,120,121,124],"nfc55":[85,85,86,87,88,89,89,90,91,91,92,90,90,91,93],"nfc56":[116,116,116,117,118,119,119,121,122,122,123,127,128,131,135],"nfc57":[123,123,123,123,122,121,120,119,118,118,118,120,126,128,131],"nfc58":[114,115,116,116,117,118,118,118,119,120,122,122,123,126,129],"nfc50":[102,105,105,106,107,107,107,108,108,109,108,108,109,110,113],"nfc51":[115,114,114,114,114,113,113,113,113,113,112,111,112,112,114],"nfc52":[114,114,114,115,115,115,114,115,117,115,116,118,118,120,125],"nfc53":[104,106,106,107,107,108,107,107,106,107,108,107,108,109,112],"nfc49":[105,106,106,106,107,107,108,107,109,109,107,108,109,112,116],"nfc3":[122,124,124,123,122,120,118,116,116,115,116,112,114,118,132],"nfc4":[104,108,108,108,106,105,104,102,102,102,90,88,92,96,100],"nfc5":[117,120,120,120,118,117,116,114,113,114,114,109,112,122,130],"nfc6":[120,124,126,127,126,126,125,124,121,120,122,121,119,125,137],"nfc7":[116,118,120,121,120,118,117,116,115,116,115,114,112,112,112],"nfc8":[107,106,106,105,104,103,102,101,100,100,100,98,96,96,99],"nfc9":[116,117,118,120,120,120,118,117,116,114,112,110,110,110,108],"nfc11":[119,122,123,122,122,120,118,120,120,120,112,110,112,117,130],"nfc13":[112,116,120,122,121,120,120,119,117,114,114,114,112,110,115],"nfc14":[130,132,132,130,128,128,126,125,123,124,123,120,120,122,127],"nfc15":[116,119,122,123,122,122,120,120,119,118,112,112,110,112,116],"nfc17":[118,122,124,124,125,126,124,123,120,121,120,114,112,114,118],"nfc33":[132,130,128,122,121,118,110,106,105,108,118,126,130,130,42],"nfc35":[140,142,143,143,143,142,139,136,134,130,127,124,122,128,136],"nfc20":[124,126,126,125,124,124,122,121,120,121,117,114,116,119,126],"nfc25":[120,122,124,125,124,124,123,121,120,122,122,119,116,118,124],"nfc26":[136,135,130,130,132,132,134,134,126,126,126,125,118,119,125],"nfc27":[122,124,126,125,123,121,118,117,114,112,109,107,106,112,120],"nfc28":[112,114,116,116,115,114,112,112,110,110,110,109,106,104,108],"nfc30":[128,130,132,132,132,132,130,130,128,127,126,126,125,124,126],"nfc31":[134,132,130,128,126,124,123,122,121,126,132,141,143,143,134],"nfc32":[130,128,127,124,123,121,118,116,112,112,114,122,130,135,137],"nfc34":[138,136,135,135,135,134,132,128,121,121,125,136,140,142,138],"nfc36":[114,116,118,119,119,119,119,118,120,120,120,117,118,122,126],"nfc37":[116,119,121,122,122,121,121,120,120,120,120,121,121,124,128],"nfc38":[110,113,116,116,117,116,116,117,118,118,119,118,118,122,127],"nfc39":[114,114,114,114,116,117,116,116,117,116,116,117,118,122,131],"nfc41":[120,120,120,120,120,120,121,121,122,122,122,122,118,120,122],"nfc43":[114,115,115,116,115,116,116,116,118,119,119,120,121,124,128],"nfc44":[110,113,114,115,115,114,116,116,117,118,118,118,120,122,127],"nfc45":[114,115,115,116,116,117,118,118,118,118,118,122,126,129,138],"nfc46":[119,119,119,119,120,120,119,119,120,119,120,120,122,124,127],"nfc47":[104,105,106,107,109,110,111,112,113,114,116,117,119,120,122],"nfc48":[102,105,109,112,113,114,113,113,114,114,114,112,114,116,121]};
+  const stinco = {"nfc65":[104,109,113,117,119,119,119,118,115,113,111,109,107,111,123],"nfc64":[95,96,96,96,97,100,102,105,105,104,104,105,107,111,120],"nfc61":[100,101,102,103,104,105,107,108,109,112,114,113,116,120,124],"nfc62":[113,115,116,116,117,118,119,119,120,121,123,124,124,125,126],"nfc63":[113,118,120,120,120,120,120,120,122,123,124,124,126,127,132],"nfc60":[100,103,106,108,109,109,110,110,111,112,113,114,112,114,117],"nfc59":[106,108,110,111,112,112,111,114,114,114,114,113,116,117,119],"nfc54":[110,111,113,114,114,115,115,116,117,118,117,118,120,121,124],"nfc55":[85,85,86,87,88,89,89,90,91,91,92,90,90,91,93],"nfc56":[116,116,116,117,118,119,119,121,122,122,123,127,128,131,135],"nfc57":[123,123,123,123,122,121,120,119,118,118,118,120,126,128,131],"nfc58":[114,115,116,116,117,118,118,118,119,120,122,122,123,126,129],"nfc50":[102,105,105,106,107,107,107,108,108,109,108,108,109,110,113],"nfc51":[115,114,114,114,114,113,113,113,113,113,112,111,112,112,114],"nfc52":[114,114,114,115,115,115,114,115,117,115,116,118,118,120,125],"nfc53":[104,106,106,107,107,108,107,107,106,107,108,107,108,109,112],"nfc49":[105,106,106,106,107,107,108,107,109,109,107,108,109,112,116],"nfc3":[122,124,124,123,122,120,118,116,116,115,116,112,114,118,132],"nfc4":[104,108,108,108,106,105,104,102,102,102,90,88,92,96,100],"nfc5":[117,120,120,120,118,117,116,114,113,114,114,109,112,122,130],"nfc6":[120,124,126,127,126,126,125,124,121,120,122,121,119,125,137],"nfc7":[116,118,120,121,120,118,117,116,115,116,115,114,112,112,112],"nfc8":[107,106,106,105,104,103,102,101,100,100,100,98,96,96,99],"nfc9":[116,117,118,120,120,120,118,117,116,114,112,110,110,110,108],"nfc11":[119,122,123,122,122,120,118,120,120,120,112,110,112,117,130],"nfc13":[112,116,120,122,121,120,120,119,117,114,114,114,112,110,115],"nfc14":[130,132,132,130,128,128,126,125,123,124,123,120,120,122,127],"nfc15":[116,119,122,123,122,122,120,120,119,118,112,112,110,112,116],"nfc17":[118,122,124,124,125,126,124,123,120,121,120,114,112,114,118],"nfc33":[132,130,128,122,121,118,110,106,105,108,118,126,130,130,42],"nfc35":[140,142,143,143,143,142,139,136,134,130,127,124,122,128,136],"nfc20":[124,126,126,125,124,124,122,121,120,121,117,114,116,119,126],"nfc25":[120,122,124,125,124,124,123,121,120,122,122,119,116,118,124],"nfc26":[136,135,130,130,132,132,134,134,126,126,126,125,118,119,125],"nfc27":[122,124,126,125,123,121,118,117,114,112,109,107,106,112,120],"nfc28":[112,114,116,116,115,114,112,112,110,110,110,109,106,104,108],"nfc30":[128,130,132,132,132,132,130,130,128,127,126,126,125,124,126],"nfc31":[134,132,130,128,126,124,123,122,121,126,132,141,143,143,134],"nfc32":[130,128,127,124,123,121,118,116,112,112,114,122,130,135,137],"nfc34":[138,136,135,135,135,134,132,128,121,121,125,136,140,142,138],"nfc36":[114,116,118,119,119,119,119,118,120,120,120,117,118,122,126],"nfc37":[116,119,121,122,122,121,121,120,120,120,120,121,121,124,128],"nfc38":[110,113,116,116,117,116,116,117,118,118,119,118,118,122,127],"nfc39":[114,114,114,114,116,117,116,116,117,116,116,117,118,122,131],"nfc41":[120,120,120,120,120,120,121,121,122,122,122,122,118,120,122],"nfc43":[114,115,115,116,115,116,116,116,118,119,119,120,121,124,128],"nfc44":[110,113,114,115,115,114,116,116,117,118,118,118,120,122,127],"nfc45":[114,115,115,116,116,117,118,118,118,118,118,122,126,129,138],"nfc46":[119,119,119,119,120,120,119,119,120,119,120,120,122,124,127],"nfc47":[104,105,106,107,109,110,111,112,113,114,116,117,119,120,122],"nfc48":[102,105,109,112,113,114,113,113,114,114,114,112,114,116,121]};
   // Dove finisce il raccordo per chi ha stivali o piedi larghi: oltre, il bordo e' gia' quello della scarpa e la fascia diventerebbe una scheggia. Per loro la fascia si puo' stringere ma non allargare.
-  const raccordo = { nfc31: 206, nfc32: 214, nfc33: 206, nfc34: 210, nfc54: 210, nfc56: 212, nfc64: 214 };
+  const raccordo = { nfc31: 206, nfc32: 214, nfc33: 206, nfc34: 210, nfc54: 210, nfc56: 212, nfc64: 214, nfc65: 214 };
   // La Gran Nutria ha il ginocchio che sporge fino al bordo del disegno: girando con la gamba farebbe uno spuntone, quindi si arrotonda.
   const ginocchio = { nfc35: [[164, 129], [174, 123], [183, 118], [191, 124], [200, 127], [209, 125], [218, 120], [232, 118]] };
   const finoA = (id, y) => {
@@ -1039,7 +1048,7 @@ Magnificator S|Dopio spreso|Colpo de vapor|Ristreto mortae|cup|wh|ff3a22|8|122`.
     return v[j - 1][1] + (v[j][1] - v[j - 1][1]) * q;
   };
   // Quanto e' largo il raccordo dell'anca sotto alla coscia (26 x 21): meno per chi ci farebbe un bozzo.
-  const bacino = { nfc64: [14, 11, -4, 0], nfc61: [14, 11, -4, 0], nfc62: [14, 11, -4, 0], nfc63: [14, 11, -4, 0], nfc60: [14, 11, -4, 0], nfc59: [14, 11, -4, 0], nfc37: [15, 12, -4, 0], nfc46: [14, 11, -4, 0], nfc8: [11, 9, -3, 0], nfc30: [20, 13, -4, 0], nfc44: [18, 11, -4, 0], nfc50: [18, 13, -4, 0], nfc51: [12, 9, -4, 0], nfc52: [12, 9, -4, 0], nfc53: [17, 13, -3, -2], nfc54: [14, 11, -4, 0], nfc55: [12, 9, -4, 0], nfc56: [12, 9, -4, 0], nfc57: [14, 10, -4, 0], nfc58: [14, 11, -4, 0] };
+  const bacino = { nfc65: [14, 11, -4, 0], nfc64: [14, 11, -4, 0], nfc61: [14, 11, -4, 0], nfc62: [14, 11, -4, 0], nfc63: [14, 11, -4, 0], nfc60: [14, 11, -4, 0], nfc59: [14, 11, -4, 0], nfc37: [15, 12, -4, 0], nfc46: [14, 11, -4, 0], nfc8: [11, 9, -3, 0], nfc30: [20, 13, -4, 0], nfc44: [18, 11, -4, 0], nfc50: [18, 13, -4, 0], nfc51: [12, 9, -4, 0], nfc52: [12, 9, -4, 0], nfc53: [17, 13, -3, -2], nfc54: [14, 11, -4, 0], nfc55: [12, 9, -4, 0], nfc56: [12, 9, -4, 0], nfc57: [14, 10, -4, 0], nfc58: [14, 11, -4, 0] };
   // Gonne, tonaca e cappotto nel calcio: il panno resta intero e si apre a ventaglio, la gamba sale da sotto.
   // cima (0-256) e cerniera (0-144) del panno, contorno di quel che spunta sotto l'orlo e caviglia in pixel della posa, colore della gamba, quanto la segue il panno, fondo del panno
   // e quel che della gamba sta prima della cerniera (non deve restare a terra).
@@ -1204,6 +1213,7 @@ Magnificator S|Dopio spreso|Colpo de vapor|Ristreto mortae|cup|wh|ff3a22|8|122`.
   snodi.nfc62 = [[141, 217], [200, 230], [208, 286], 26, 23, "M152 248 L152 200 160 197 200 214 256 250 256 320 186 320 184 258 176 244 152 240Z", 15];
   snodi.nfc63 = [[130, 222], [204, 232], [208, 290], 15, 22, "M144 242 L144 218 186 216 214 220 256 255 256 320 184 320 184 256 176 241 150 237Z", 14];
   snodi.nfc64 = [[128, 246], [174, 250], [177, 290], 27, 24, "M124 262 L130 250 141 242 154 237 174 236 256 262 256 320 134 320 134 270Z", 13, 0, 13];
+  snodi.nfc65 = [[155, 230], [192, 246], [176, 288], 21, 26, "M126 236 L140 226 154 222 155 197 172 197 200 210 256 250 256 320 152 320 152 264 124 264Z", 15, 0, 17, 46];
   for (const k of ["nfc46", "nfc59", "nfc60", "nfc62", "nfc63"]) snodi[k][7] = 1;      // lo strumento sta davanti all'anca: li' sotto non si ridisegna niente
   const senzaGamba = new WeakMap();
   function monco(im, via) {
@@ -1261,6 +1271,7 @@ Magnificator S|Dopio spreso|Colpo de vapor|Ristreto mortae|cup|wh|ff3a22|8|122`.
       strada += l;
       if (ultimo) c.rect(13, -v[4], 90, v[3] + v[4]);
       if (ultimo) c.rect(l * 0.7, -v[4] - (v[8] ? 30 : 12), 90, v[3] + v[4] + (v[8] ? 42 : 24));
+      if (ultimo && v[9]) c.rect(l * 0.3, -v[4] - v[9], 90, v[9]);      // piede lungo davanti a uno stinco inclinato all'indietro
       c.clip();
       // lungo l'asse il disegno si allunga di q, di traverso resta com'e'
       if (!ultimo) c.scale(q, 1);
@@ -1559,7 +1570,7 @@ Magnificator S|Dopio spreso|Colpo de vapor|Ristreto mortae|cup|wh|ff3a22|8|122`.
   // ---- prese: g.presa = {q, ang, est, lean, giu, punto, misto} la prepara la regia.
   // ang/est = dove va la mano vista dalla spalla (gradi, 0 avanti, 90 in alto, 180 dietro); punto = bersaglio in pixel dai piedi.
   // Chi ha un oggetto davanti aggancia con quello: qui il punto di contatto, in pixel della posa.
-  const ganci = { nfc64: [208, 156], nfc61: [222, 118], nfc62: [214, 146], nfc63: [214, 108], nfc60: [212, 118], nfc59: [216, 104], nfc18: [212, 196], nfc26: [200, 226], nfc37: [234, 120], nfc38: [238, 133], nfc40: [222, 104], nfc41: [226, 116], nfc42: [224, 122], nfc45: [228, 108], nfc46: [226, 94], nfc47: [220, 96], nfc48: [226, 132], nfc49: [228, 104], nfc50: [205.4, 124.3], nfc51: [227.3, 88.4], nfc52: [216.4, 87.9], nfc53: [212.1, 113], nfc54: [240, 98], nfc55: [242, 84], nfc56: [214, 136], nfc57: [222, 143], nfc58: [246, 112] };
+  const ganci = { nfc65: [240, 138], nfc64: [208, 156], nfc61: [222, 118], nfc62: [214, 146], nfc63: [214, 108], nfc60: [212, 118], nfc59: [216, 104], nfc18: [212, 196], nfc26: [200, 226], nfc37: [234, 120], nfc38: [238, 133], nfc40: [222, 104], nfc41: [226, 116], nfc42: [224, 122], nfc45: [228, 108], nfc46: [226, 94], nfc47: [220, 96], nfc48: [226, 132], nfc49: [228, 104], nfc50: [205.4, 124.3], nfc51: [227.3, 88.4], nfc52: [216.4, 87.9], nfc53: [212.1, 113], nfc54: [240, 98], nfc55: [242, 84], nfc56: [214, 136], nfc57: [222, 143], nfc58: [246, 112] };
   // Dove si afferra il corpo dell'altro (unita' della posa davanti all'asse): 22 va bene quasi per tutti, qui chi e' magro davanti o panciuto.
   // Quando il braccio e' teso in presa, questi avanzi del braccio disegnato (o della sua manica vuota) spariscono dal corpo.
   const avanzi = {
@@ -1573,10 +1584,10 @@ Magnificator S|Dopio spreso|Colpo de vapor|Ristreto mortae|cup|wh|ff3a22|8|122`.
   };
   // Omero in presa: raggio alla spalla e al gomito, per chi ha braccia piu' sottili del normale.
   const omeri = { nfc4: [9, 6.5], nfc8: [9, 8], nfc9: [13, 9], nfc13: [11, 8.5], nfc20: [12.5, 9], nfc22: [13, 8.5], nfc24: [12.5, 9], nfc28: [10, 8], nfc32: [13, 9.5], nfc44: [12.5, 11] };
-  const petti = { nfc64: 22, nfc61: 14, nfc62: 14, nfc63: 12, nfc60: 14, nfc59: 16, nfc4: 3, nfc7: 12, nfc8: -6, nfc11: 14, nfc12: 32, nfc13: 8, nfc21: 18, nfc26: 40, nfc27: 17, nfc28: 2, nfc31: 32, nfc33: 16, nfc34: 32, nfc35: 32, nfc39: 12, nfc40: 10, nfc41: 14, nfc42: 8, nfc46: 4, nfc47: 2, nfc48: 44, nfc49: 4, nfc50: 2, nfc51: 8, nfc52: 22, nfc53: 4, nfc54: 10, nfc55: 2, nfc56: 20, nfc57: 14, nfc58: 12 };
+  const petti = { nfc65: 18, nfc64: 22, nfc61: 14, nfc62: 14, nfc63: 12, nfc60: 14, nfc59: 16, nfc4: 3, nfc7: 12, nfc8: -6, nfc11: 14, nfc12: 32, nfc13: 8, nfc21: 18, nfc26: 40, nfc27: 17, nfc28: 2, nfc31: 32, nfc33: 16, nfc34: 32, nfc35: 32, nfc39: 12, nfc40: 10, nfc41: 14, nfc42: 8, nfc46: 4, nfc47: 2, nfc48: 44, nfc49: 4, nfc50: 2, nfc51: 8, nfc52: 22, nfc53: 4, nfc54: 10, nfc55: 2, nfc56: 20, nfc57: 14, nfc58: 12 };
   // Chi ha un oggetto in mano ci carica sopra l'altro con tutto il corpo: busto, braccia, mani e oggetto restano il disegno originale, un pezzo solo.
   // Qui il punto dell'oggetto su cui l'altro poggia, in pixel della posa.
-  const appoggi = { nfc64: [200, 152], nfc61: [214, 122], nfc62: [206, 150], nfc63: [204, 110], nfc60: [206, 122], nfc59: [212, 104], nfc49: [226, 104], nfc50: [205.4, 124.3], nfc51: [227.3, 88.4], nfc52: [216.4, 87.9], nfc53: [212.1, 113], nfc54: [240, 98], nfc55: [242, 84], nfc56: [214, 136], nfc57: [222, 143], nfc58: [246, 112], nfc48: [198, 114], nfc38: [238, 133], nfc26: [200, 226], nfc37: [228, 114], nfc41: [212, 82], nfc42: [208, 112], nfc45: [226, 104], nfc47: [214, 84], nfc11: [196, 146], nfc33: [200, 74], nfc16: [204, 140], nfc40: [198, 52] };
+  const appoggi = { nfc65: [232, 128], nfc64: [200, 152], nfc61: [214, 122], nfc62: [206, 150], nfc63: [204, 110], nfc60: [206, 122], nfc59: [212, 104], nfc49: [226, 104], nfc50: [205.4, 124.3], nfc51: [227.3, 88.4], nfc52: [216.4, 87.9], nfc53: [212.1, 113], nfc54: [240, 98], nfc55: [242, 84], nfc56: [214, 136], nfc57: [222, 143], nfc58: [246, 112], nfc48: [198, 114], nfc38: [238, 133], nfc26: [200, 226], nfc37: [228, 114], nfc41: [212, 82], nfc42: [208, 112], nfc45: [226, 104], nfc47: [214, 84], nfc11: [196, 146], nfc33: [200, 74], nfc16: [204, 140], nfc40: [198, 52] };
   // Ambra: busto e braccio un pezzo solo, il treppiede (con la mano che lo stringe) e' un pezzo a se' e fa leva sui puntali.
   // polso e puntali in pixel della posa; braccio = contorno di manica e avambraccio fino al polso.
   const leve = { nfc40: { polso: [186, 127], piede: [222, 305], braccio: "M101 116 L110 102 124 97 134 100 143 112 151 126 164 130 176 130 183 122 193 134 189 144 176 150 162 158 150 159 138 154 124 143 114 138 105 134Z", via: "M140 90 L180 110 178 128 189 143 189 151 160 170 140 170Z" } };
@@ -1853,7 +1864,7 @@ Magnificator S|Dopio spreso|Colpo de vapor|Ristreto mortae|cup|wh|ff3a22|8|122`.
     }
     if (i === 32) c.globalAlpha = 0.88;
     // Gio: quando mena passa alla seconda posa, col prosciutto in mano
-    const due = (i === 55 ? (k === 0 || k === 4) && t < m.fine - 2 : i === 58 ? k === 4 && t < 17 : i === 62 ? (k === 2 || k === 4) && t < m.fine - 2 : i === 63 && (k === 0 || k === 3 || k === 4) && t < m.fine - 2) && t > 0 && !P && N.immagini[g.id].extra.colpo.pronta, chi = due ? g.id + "b" : g.id;
+    const due = (i === 55 ? (k === 0 || k === 4) && t < m.fine - 2 : i === 58 ? k === 4 && t < 17 : i === 62 ? (k === 2 || k === 4) && t < m.fine - 2 : i >= 63 && (k === 0 || k === 3 || k === 4) && t < m.fine - 2) && t > 0 && !P && N.immagini[g.id].extra.colpo.pronta, chi = due ? g.id + "b" : g.id;
     if (due) im = N.immagini[g.id].extra.colpo;
     if (g.id === s.giocatori[1 - n].id && n === 1) im = N.specchio(chi, im);
     usa(g.id, im);
@@ -1922,7 +1933,7 @@ Magnificator S|Dopio spreso|Colpo de vapor|Ristreto mortae|cup|wh|ff3a22|8|122`.
       bend += jab*(g.pose === 1 ? 8 : g.pose === 2 ? 12 : -5);
     }
     if (i===39 && k===0) lean *= 0.45;
-    if (duck && [20,21,22,23,28,32,41,63].includes(i)) bend=Math.min(bend,22);
+    if (duck && [20,21,22,23,28,32,41,63,64].includes(i)) bend=Math.min(bend,22);
     if (duck) {
       // accucciato: meno schiacciamento, piu' ginocchio e busto in avanti
       bend = Math.min(bend, 38);
@@ -1943,7 +1954,7 @@ Magnificator S|Dopio spreso|Colpo de vapor|Ristreto mortae|cup|wh|ff3a22|8|122`.
       // sotto il peso: busto e ginocchia li guida la presa
       lean += P.lean;
       bend = Math.max(-11, bend + P.giu);
-      if ([20, 21, 22, 23, 28, 32, 41, 63].includes(i)) bend = Math.min(bend, 24);
+      if ([20, 21, 22, 23, 28, 32, 41, 63, 64].includes(i)) bend = Math.min(bend, 24);
       if (i === 11) bend = Math.min(bend, 12);
     }
     // Puntali fermi a terra e mano sullo strumento: da inclinazione del treppiede e del busto escono ginocchia e bacino.
@@ -2070,7 +2081,7 @@ Magnificator S|Dopio spreso|Colpo de vapor|Ristreto mortae|cup|wh|ff3a22|8|122`.
           spinta = Math.max(0, bend + rise * v) * (g.y ? 0.5 : 0.28 + 0.1 * duck) * Math.sin(PI * u);
         return [
           dx + (72 - dx) * u + step * v + spinta - ((y - 154) * Math.sin(rot)) / BR,
-          154 + (y - 154) * Math.cos(rot) + bend * (1 - u) - Math.min(rise, (fondo - hip) * (i === 63 ? 0.16 : 0.43)) * v,
+          154 + (y - 154) * Math.cos(rot) + bend * (1 - u) - Math.min(rise, (fondo - hip) * (i >= 63 ? 0.16 : 0.43)) * v,
           rot
         ];
       }

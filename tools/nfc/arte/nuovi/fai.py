@@ -1,4 +1,4 @@
-# pose e ritratti di Tania, Gian Oseo, Laura e Diego dai disegni (guardia + ritratto); stampa le tabelle per cast.js
+# pose e ritratti di Tania, Gian Fringueo, Laura e Diego dai disegni (guardia + ritratto); stampa le tabelle per cast.js
 from figura import *;import os,sys,json,re
 R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../../../Resources/nfc/personaggi/')
 def pre(a):f=a.astype(np.float32);f[...,:3]*=f[...,3:]/255;return f

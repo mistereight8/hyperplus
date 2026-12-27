@@ -97,13 +97,13 @@
   }
   N.crea = function (op) {
     op = op || {};
-    // Sfida secca contro Plotterone, o contro Magnificator S per chi l'ha gia' battuto. Solo Hyper+ decide lo sblocco.
-    const cyborg = !!op.p2 && op.p2.personaggio === "nfc64";
+    // Sfida secca contro Plotterone, o contro i cyborg per chi l'ha gia' battuto. Solo Hyper+ decide lo sblocco.
+    const cyborg = { nfc64: ["c91", "Magnificator S"], nfc65: ["c92", "Amplificator"] }[(op.p2 || {}).personaggio];
     if (op.modo === "bonus-plotter")
       op = Object.assign({}, op, {
         cpu: 2,
-        scena: op.scena || (cyborg ? "c91" : "c27"),
-        p2: cyborg ? { personaggio: "nfc64", nome: "Magnificator S" } : { personaggio: "nfc31", nome: "Plotterone" }
+        scena: op.scena || (cyborg ? cyborg[0] : "c27"),
+        p2: cyborg ? { personaggio: op.p2.personaggio, nome: cyborg[1] } : { personaggio: "nfc31", nome: "Plotterone" }
       });
     const scelte = [op.p1 || { personaggio: NET }, op.p2 || { personaggio: "02-bepi" }].map(copia);
     const allenamento = op.modo === "allenamento";
@@ -136,7 +136,7 @@
     };
     if (
       !/^tv[0-5]$/.test(s.scena) &&
-      !/^c([0-9]|[1-8][0-9]|9[01])$/.test(s.scena) &&
+      !/^c([0-9]|[1-8][0-9]|9[0-2])$/.test(s.scena) &&
       s.scena !== "02-notte" &&
       s.scena !== "03-tempesta" &&
       s.scena !== "01-restera" &&
@@ -300,7 +300,7 @@
     function accanto() {
       const l = ["01-restera", "02-notte", "03-tempesta"];
       if (s.scena === "c52" || s.scena === "c53") return s.scena === "c52" ? "c53" : "c52";   // l'ufficio e il suo prato: si sfonda la vetrata
-      for (let i = 0; i < 92; i++) l.push("c" + i);
+      for (let i = 0; i < 91; i++) l.push("c" + i);                      // c91 e c92 (case dei cyborg) no: di li' non si passa
       for (let i = 0; i < 6; i++) l.push("tv" + i);
       let k = s.partita % l.length;
       if (l[k] === s.scena) k = (k + 7) % l.length;

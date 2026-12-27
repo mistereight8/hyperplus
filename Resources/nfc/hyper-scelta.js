@@ -35,10 +35,10 @@
     nfc17: [53, 21, 66], nfc18: [44, 18, 58], nfc19: [60, 19, 62], nfc20: [44, 20, 70], nfc21: [56, 20, 62], nfc22: [48, 18, 58], nfc23: [52, 20, 66], nfc24: [52, 20, 64],
     nfc25: [44, 21, 66], nfc26: [52, 21, 64], nfc27: [43, 19, 58], nfc28: [48, 21, 64], nfc29: [55, 18, 58], nfc30: [46, 18, 58], nfc31: [54, 17, 58], nfc32: [49, 19, 60],
     nfc33: [56, 21, 66], nfc34: [60, 21, 64], nfc35: [51, 22, 64], nfc36: [51, 17, 56], nfc37: [51, 17, 62], nfc38: [62, 17, 56], nfc39: [46, 18, 58], nfc40: [42, 18, 58],
-    nfc41: [62, 18, 58], nfc42: [49, 17, 62], nfc43: [56, 18, 58], nfc44: [49, 19, 60], nfc45: [52, 19, 60], nfc46: [46, 16, 62], nfc47: [52, 17, 62], nfc48: [51, 16, 54], nfc49: [41, 17, 58], nfc50: [44, 15, 60], nfc51: [52, 12, 54], nfc52: [48, 13, 60], nfc53: [46, 17, 56], nfc54: [51, 13, 54], nfc55: [56, 11, 52], nfc56: [48, 21, 78], nfc57: [50, 15, 58], nfc58: [54, 14, 56], nfc59: [48, 15, 60], nfc60: [45, 14, 60], nfc61: [51, 11, 58], nfc62: [41, 14, 60], nfc63: [51, 13, 62], nfc64: [59, 25, 50]
+    nfc41: [62, 18, 58], nfc42: [49, 17, 62], nfc43: [56, 18, 58], nfc44: [49, 19, 60], nfc45: [52, 19, 60], nfc46: [46, 16, 62], nfc47: [52, 17, 62], nfc48: [51, 16, 54], nfc49: [41, 17, 58], nfc50: [44, 15, 60], nfc51: [52, 12, 54], nfc52: [48, 13, 60], nfc53: [46, 17, 56], nfc54: [51, 13, 54], nfc55: [56, 11, 52], nfc56: [48, 21, 78], nfc57: [50, 15, 58], nfc58: [54, 14, 56], nfc59: [48, 15, 60], nfc60: [45, 14, 60], nfc61: [51, 11, 58], nfc62: [41, 14, 60], nfc63: [51, 13, 62], nfc64: [59, 25, 50], nfc65: [49, 21, 54]
   };
   var CALCI = ["nfc5", "nfc8", "nfc22", "nfc27", "nfc32", "nfc38", "nfc44", "nfc45", "nfc47"];                 // chi conferma con un calcio
-  var OGGETTI = { nfc47: "bao", nfc48: "taleggio", nfc44: "sfera", nfc20: "fumo", nfc33: "fumo", nfc39: "fumo", nfc42: "fumo", nfc40: "squadra", nfc49: "baguette", nfc50: "secia", nfc51: "oseo", nfc52: "tastiera", nfc53: "cuore", nfc54: "canoeo", nfc55: "limone", nfc56: "ciucio", nfc57: "balon", nfc58: "fongo", nfc64: "tassina" }, LARGHI = {};
+  var OGGETTI = { nfc47: "bao", nfc48: "taleggio", nfc44: "sfera", nfc20: "fumo", nfc33: "fumo", nfc39: "fumo", nfc42: "fumo", nfc40: "squadra", nfc49: "baguette", nfc50: "secia", nfc51: "oseo", nfc52: "tastiera", nfc53: "cuore", nfc54: "canoeo", nfc55: "limone", nfc56: "ciucio", nfc57: "balon", nfc58: "fongo", nfc64: "tassina", nfc65: "nota" }, LARGHI = {};
   // pose che l'incontro usera' subito: [azione, punto dell'animazione, altezza]
   var POSE = [[-1, 0, 0], [-1, 0, 1], [0, 0.3, 0], [1, 0.3, 0], [0, 0.6, 1], [1, 0.6, 0], [2, 0.5, 0], [3, 0.5, 0], [4, 0.4, 0]];
   // evento della schermata -> suono di suono.js
@@ -64,7 +64,10 @@
   };
 
   function crea(o) {
-    var N = o.nfc, tutti = N.personaggi, quanti = tutti.length, righeG = Math.ceil(quanti / COL), arene = N.scene;
+    var N = o.nfc, tutti = N.personaggi, quanti = tutti.length, righeG = Math.ceil(quanti / COL);
+    // le arene premio non si vedono nella griglia: le puo' pescare solo il dado (o la ruota), e solo se uno dei due ha gia' il loro personaggio
+    var premi = N.arenePremio || {}, hanno = (o.elenco1 || []).concat(o.elenco2 || []),
+      aperte = N.scene.filter(function (a) { return !premi[a.id]; }), arene = aperte.concat(N.scene.filter(function (a) { return premi[a.id] && hanno.indexOf(premi[a.id]) >= 0; }));
 
     // ================================================================== logica (deterministica, solo interi)
     function indice(id) { for (var i = 0; i < quanti; i++) if (tutti[i].id === id) return i; return -1; }
@@ -114,7 +117,7 @@
     // fasi: 0 personaggi, 3 livello (solo contro il computer), 4 arena (idem), 1 ruota delle arene, 2 finito
     function avanti() { S.att = 0; if (o.scena) S.fase = 2; else if (o.cpu) { S.fase = 4; S.ak = 0; S.rip[0] = 0; } else { S.fase = 1; S.arena = estrai(arene.length); } }
     function sfoglia(d) {                                    // caselle in fila, a capo in fondo alla riga come se fossero una sola striscia
-      var n = arene.length + 1, K = TAVOLA.col, r = Math.ceil(n / K), v = S.ar;
+      var n = aperte.length + 1, K = TAVOLA.col, r = Math.ceil(n / K), v = S.ar;
       if (d === 1) v = (v + n - 1) % n; else if (d === 2) v = (v + 1) % n;
       else { var k = v % K, q = ((v / K) | 0) + (d === 4 ? r - 1 : 1); v = Math.min(n - 1, (q % r) * K + k); }
       S.ar = v;
@@ -123,7 +126,7 @@
       var nuovi = tasti & ~S.prec[0], d = direzione(nuovi), salto = tasti >> 8;
       if (nuovi & 128) { if (S.ak) S.ak = 0; else S.fase = 3; return; }
       if (S.ak) return;
-      if (salto && salto <= arene.length + 1 && salto !== S.prec[0] >> 8) { S.ar = salto - 1; S.rip[0] = 0; }
+      if (salto && salto <= aperte.length + 1 && salto !== S.prec[0] >> 8) { S.ar = salto - 1; S.rip[0] = 0; }
       if (d) { sfoglia(d); S.rip[0] = 0; }
       else if (tasti & 15) { if (++S.rip[0] >= 18) { sfoglia(direzione(tasti)); S.rip[0] = 13; } }
       else S.rip[0] = 0;
@@ -194,7 +197,7 @@
     arene.forEach(function (a) { immagine("scene/" + a.id + "/anteprima.jpg", function (im) { viste[a.id] = im; caricati++; }); });
     function luogo(i) {                                         // arena di casa del personaggio
       var n = N.luoghi && N.luoghi[i] && N.luoghi[i][0];
-      for (var j = 0; j < arene.length; j++) if (arene[j].nome === n) return arene[j];
+      for (var j = 0; j < N.scene.length; j++) if (premi[N.scene[j].id] === tutti[i].id || (N.scene[j].nome === n && !(N.dati[tutti[i].id] || {}).bonus)) return N.scene[j];
       return null;
     }
     var luoghi = tutti.map(function (p, i) { return luogo(i); });
@@ -818,7 +821,7 @@
     function preparaTavola() {                                  // le miniature stanno ferme: una tela sola
       if (tavola && (tavolaN === caricati || T % 10)) return tavola;
       tavolaN = caricati;
-      var n = arene.length + 1, py = passoY(n), h = py * Math.ceil(n / TAVOLA.col) + 20, i;
+      var n = aperte.length + 1, py = passoY(n), h = py * Math.ceil(n / TAVOLA.col) + 20, i;
       tavola = tela(W * z, h * z);
       var c = tavola.getContext("2d"); c.setTransform(z, 0, 0, z, 0, 10 * z);
       for (i = 0; i < n; i++) miniatura(c, i, TAVOLA.x + (i % TAVOLA.col) * TAVOLA.px, ((i / TAVOLA.col) | 0) * py, TAVOLA.px - 8, py - 8, 0.62);
@@ -847,7 +850,7 @@
       c.restore();
     }
     function scegliArena(c) {
-      var n = arene.length + 1, py = passoY(n), i, j, K = TAVOLA.col, v = S.ar, h = T - V.arDa, ok = S.ak, x = W / 2;
+      var n = aperte.length + 1, py = passoY(n), i, j, K = TAVOLA.col, v = S.ar, h = T - V.arDa, ok = S.ak, x = W / 2;
       prepara(T - V.faseDa);
       posaTela(c, preparaSala(), -ex, -ey);
       testata(c, "SCEGLI L\u2019ARENA", tocco ? "Scorri o tocca un\u2019arena, toccala di nuovo per confermare   \u2022   il dado va a caso" : "FRECCE per sfogliare, INVIO per confermare   \u2022   il dado, o " + diTasto("spec1") + ", va a caso   \u2022   " + diTasto("parata") + " indietro");
@@ -1053,6 +1056,8 @@
       var l = Math.floor((y - LIVRIGA.y) / LIVRIGA.passo) + 1;
       return x < LIVRIGA.x || x > LIVRIGA.x1 || l < 1 || l > 3 ? 0 : l;
     },
+    // quante arene si vedono nella griglia
+    quante: function (N) { var p = N.arenePremio || {}; return N.scene.filter(function (a) { return !p[a.id]; }).length; },
     arena: function (x, y, quante) {                    // casella + 1 (1 = dado), -1 e -2 le frecce, -3 la vetrina, 0 niente
       var n = quante + 1, k = Math.floor((x - TAVOLA.x) / TAVOLA.px), r = Math.floor((y - TAVOLA.y) / passoY(n)), v = r * TAVOLA.col + k;
       if (k >= 0 && k < TAVOLA.col && r >= 0 && v < n) return v + 1;

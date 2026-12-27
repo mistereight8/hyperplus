@@ -64,7 +64,7 @@
     nfc48: ["fuso", "#ffc02e", "#fff4c0", ["FILA!", "TALEGGIATA!", "FORMÀJO!"], ["colata", "stelle", "colata"], "bolle", "budino", 34],
     nfc49: ["pancioco", "#5f9dff", "#fff1d6", ["MA COA MERDA!", "CHE SPUSSA!", "SUL CUEO!"], ["esplode", "puzza", "baguettata"], "orbita", "cancan", 30],
     nfc50: ["secia", "#2fd0c4", "#eafffb", ["SPLASH!", "XE BAGNÀ!", "NETO!"], ["secchiata", "schiuma", "mociada"], "bolle", "giravolta", 32],
-    nfc51: ["scaimetro", "#ffcf5a", "#fff6d8", ["UNO A UN!", "FORA SCAEA!", "VARDA L'OSETO!"], ["esplode", "stelle", "stormo"], "orbita", "marcia", 36],
+    nfc51: ["scaimetro", "#ffcf5a", "#fff6d8", ["UNO A UN!", "FORA SCAEA!", "VARDA EL FRINGUEO!"], ["esplode", "stelle", "stormo"], "orbita", "marcia", 36],
     nfc52: ["tasto", "#ff8a2a", "#fff0dc", ["INVIO!", "TOC TOC TOC!", "PICCHIO!"], ["esplode", "raffica", "picchio"], "scosse", "headbang", 24],
     nfc53: ["cuore", "#ff4a5e", "#ffe0e6", ["CIUCIA!", "FORA DAL PIANO!", "ADOTÀ!"], ["esplode", "librata", "schianto"], "orbita", "twist", 34],
     nfc54: ["canoeo", "#ff8a4a", "#fff3dc", ["CANÒEO!", "SAEAME!", "SAEAMADA!"], ["esplode", "schianto", "salumeria"], "orbita", "valzer", 40],
@@ -77,7 +77,8 @@
     nfc61: ["pentola", "#ffb84a", "#fff0cf", ["RULLATA!", "PIATTO VOLANTE!", "BATTERIA DE PENTOE!"], ["raffica", "stelle", "pioggia"], "cerchi", "headbang", 24],
     nfc62: ["nota", "#9b8cff", "#ffffff", ["DELAY... LAY... AY...", "RIVERBERO!", "MURO DI SUONO!"], ["sonoro", "vortice", "accordi"], "cerchi", "headbang", 32],
     nfc63: ["nota", "#ffd52b", "#ffffff", ["ARPEGGIO!", "GLISSANDO!", "EL TASTÓN!"], ["stelle", "tagli", "bassi"], "bolle", "twist", 24],
-    nfc64: ["tassina", "#ff5a2a", "#ffe9cf", ["DOPIO!", "PSSSSSS!", "RISTRETO!"], ["esplode", "nebbia", "ristreto"], "bolle", "robot", 28]
+    nfc64: ["tassina", "#ff5a2a", "#ffe9cf", ["DOPIO!", "PSSSSSS!", "RISTRETO!"], ["esplode", "nebbia", "ristreto"], "bolle", "robot", 28],
+    nfc65: ["nota", "#ff9a1e", "#fff0c8", ["FIIIIIIS-CIO!", "BZZZZT!", "ONDESE!"], ["sonoro", "scossa", "ondese"], "fulmini", "headbang", 26]
   };
   S.dati = TAB;
   const OBJ = (c, n, f, r) => {
@@ -1733,6 +1734,64 @@
     c.fillStyle = "#120a10"; c.beginPath(); c.arc(0, -136, 8, 0, 7); c.fill();
     c.restore();
   };
+  // ondese: dietro all'altro si alza un muro di casse, le valvole si arroventano e la manopola passa il dieci
+  F.ondese = (c, e, E, s) => {
+    const cala = cl((E.fine - e) / 9), caldo = dolce((e - 6) / 34), colpo = (n) => Math.exp(-Math.max(0, e - n) * 0.16) * (e >= n ? 1 : 0), b = Math.max(colpo(0), colpo(10), colpo(21)), L = 172, H = 176;
+    c.save();
+    c.globalAlpha = cala;
+    if (s < 0) {
+      for (let r = 0; r < 4; r++) for (let j = 0; j < 5; j++) {
+        const su = esce((e - r * 2.5 - Math.abs(j - 2)) / 10), x = E.x + (j - 2) * (L + 5), testa = r === 3, h = testa ? 92 : H, y = T0() + 10 - (r < 3 ? r * (H + 3) : 3 * (H + 3)) + 760 * (1 - su), z = 1 + 0.03 * b * Math.sin(e * 2 + j + r);
+        if (su <= 0) continue;
+        c.save(); c.translate(x, y - h / 2); c.scale(z, z);
+        c.fillStyle = "#0c080e"; c.fillRect(-L / 2 - 4, -h / 2 - 4, L + 8, h + 8);
+        c.fillStyle = "#2a2430"; c.fillRect(-L / 2, -h / 2, L, h);
+        if (testa) {
+          c.fillStyle = "#bdb4a6"; c.fillRect(-L / 2 + 12, 2, L - 24, 28);
+          for (let k = 0; k < 6; k++) { c.fillStyle = "#15111a"; c.beginPath(); c.arc(-L / 2 + 30 + k * 20, 16, 7, 0, 7); c.fill(); }
+          c.fillStyle = e % 8 < 5 ? "#ffb030" : "#c85a10"; c.beginPath(); c.arc(L / 2 - 24, 16, 8, 0, 7); c.fill();
+          c.fillStyle = "#e9e0cf"; c.font = "900 24px NFC,Arial"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("SILE CITY", 0, -20, L - 40);
+        } else {
+          c.fillStyle = "#6d6455"; c.fillRect(-L / 2 + 10, -h / 2 + 10, L - 20, h - 20);
+          c.fillStyle = "rgba(20,14,20,.32)"; for (let k = 0; k < 9; k++) { c.fillRect(-L / 2 + 10, -h / 2 + 12 + k * 18, L - 20, 5); }
+          const g = c.createRadialGradient(0, 0, 4, 0, 0, 66 + 8 * b); g.addColorStop(0, "#1a141c"); g.addColorStop(0.3, "#463b40"); g.addColorStop(0.9, "#1d161e"); g.addColorStop(1, "rgba(29,22,30,0)");
+          c.fillStyle = g; c.beginPath(); c.arc(0, 0, 66 + 8 * b, 0, 7); c.fill();
+          if (b > 0.1) { c.globalAlpha = cala * b * 0.7; c.strokeStyle = E.col; c.lineWidth = 7; c.beginPath(); c.arc(0, 0, 70 + 18 * b, 0, 7); c.stroke(); }
+        }
+        c.restore();
+      }
+      c.restore();
+      return;
+    }
+    // tre onde quadre che lo attraversano
+    [0, 10, 21].forEach((n, q) => {
+      const t = e - n;
+      if (t < 0 || t > 22) return;
+      for (let j = 0; j < 3; j++) anello(c, j % 2 ? "#ffffff" : j ? "#ff5a1e" : E.col, E.x, T0() - 260, 60 + (34 + 6 * q) * Math.max(0, t - j * 2), (26 + 6 * q) * (1 - t / 23), cala * cl(1 - t / 22), 1);
+      c.strokeStyle = q % 2 ? "#fff0c8" : E.col; c.lineWidth = 12 * (1 - t / 23) + 2; c.lineJoin = "round"; c.globalAlpha = cala * (1 - t / 23); c.beginPath();
+      for (let j = 0; j <= 28; j++) { const x = E.x - 560 + j * 40, a = (j % 2 ? 1 : -1) * (60 + 26 * q) * Math.sin((PI * j) / 28) * (1 - t / 30); c.lineTo(x, T0() - 260 + a); c.lineTo(x + 40, T0() - 260 + a); }
+      c.stroke(); c.globalAlpha = cala;
+    });
+    // valvole ai lati, sempre piu' calde
+    for (const lato of [-1, 1]) {
+      const x = E.x + lato * 300, y = T0() - 60 + 500 * (1 - esce(e / 9));
+      c.save(); c.translate(x, y);
+      const g = c.createRadialGradient(0, -110, 4, 0, -110, 150 + 60 * caldo); g.addColorStop(0, "rgba(255,190,70," + (0.35 + 0.5 * caldo) + ")"); g.addColorStop(1, "rgba(255,90,10,0)"); c.fillStyle = g; c.fillRect(-220, -330, 440, 440);
+      c.fillStyle = "#0c080e"; c.fillRect(-46, -4, 92, 56); c.fillStyle = "#8c7f70"; c.fillRect(-40, 2, 80, 44); c.fillStyle = "rgba(255,255,255,.35)"; c.fillRect(-30, 2, 12, 44);
+      c.beginPath(); c.moveTo(-40, 0); c.lineTo(-40, -150); c.quadraticCurveTo(-40, -206, 0, -212); c.quadraticCurveTo(40, -206, 40, -150); c.lineTo(40, 0); c.closePath();
+      c.fillStyle = "rgba(255,210,140," + (0.22 + 0.3 * caldo) + ")"; c.fill(); c.lineWidth = 7; c.strokeStyle = "#0c080e"; c.stroke(); c.lineWidth = 2.5; c.strokeStyle = "rgba(255,255,255,.8)"; c.stroke();
+      c.strokeStyle = caldo > 0.6 ? "#fff6d0" : "#ffb030"; c.lineWidth = 6; c.beginPath(); for (let k = 0; k <= 10; k++) c.lineTo(k % 2 ? 20 : -20, -36 - k * 11); c.stroke();
+      c.restore();
+    }
+    // la manopola: dieci, undici
+    c.translate(E.x + E.dir * 300, T0() - 400 - 700 * (1 - esce(e / 8)) + 4 * Math.sin(e * 2.2) * b);
+    const giro = -2.4 + 5.2 * dolce((e - 2) / 24);
+    c.beginPath(); c.arc(0, 0, 92, 0, 7); c.fillStyle = "#0c080e"; c.fill(); c.beginPath(); c.arc(0, 0, 80, 0, 7); c.fillStyle = "#d9d0c0"; c.fill();
+    for (let k = 0; k <= 11; k++) { const a = -PI / 2 - 2.4 + (4.8 * k) / 11; c.save(); c.rotate(a + PI / 2); c.fillStyle = k === 11 ? "#ff2a1a" : "#2a2430"; c.fillRect(-4, -76, 8, k === 11 ? 24 : 15); c.restore(); }
+    c.beginPath(); c.arc(0, 0, 50, 0, 7); c.fillStyle = "#1a141c"; c.fill(); c.save(); c.rotate(Math.min(2.45, giro)); c.fillStyle = "#fff6d0"; c.fillRect(-5, -50, 10, 34); c.restore();
+    if (e > 24) { c.font = "italic 900 84px NFC,Arial"; c.textAlign = "center"; c.textBaseline = "middle"; c.lineWidth = 14; c.strokeStyle = "#0c080e"; c.lineJoin = "round"; c.strokeText("11!", 150, -10); c.fillStyle = "#ff3a1a"; c.fillText("11!", 150, -10); }
+    c.restore();
+  };
   // picchio: becca sempre nello stesso punto, poi cede il pavimento
   F.picchio = (c, e, E, s) => {
     if (s < 0) {
@@ -2241,7 +2300,7 @@
     nfc19: ["Cagate in man e tirate na s-ciafa!", "Te ne do a do a do, fin che e deventa dispari!"],
     nfc20: ["Te vanto e te giro come un calseto!", "Te do na petenada!"],
     nfc21: ["Desso tiro fora a savata!", "To nona in carioea!"],
-    nfc22: ["Rossa de peo, mata par l'oseo!", "Dona nana, tuta tana!"],
+    nfc22: ["Rossa de peo, mata de sarveo!", "Dona nana, tuta tana!"],
     nfc23: ["Come te go fato, te desfo!", "Ti, sta casa no xe un albergo!"],
     nfc24: ["Do schei de mona in scarsea no fa mai mal!", "Articolo quinto: chi ga i schei ga sempre vinto!"],
     nfc25: ["Ghe sboro!", "Te cavo i oci e me i magno col brodeto!"],
@@ -2270,7 +2329,7 @@
     nfc48: ["A boca no xe straca, se no a sa da vaca!", "Xe rivà queo del formaio!"],
     nfc49: ["Vuto el pan coa merda?", "Voilà, ciapa e porta a casa!"],
     nfc50: ["Desso te lustro come un specio!", "Go netà anca ti!"],
-    nfc51: ["Varda l'oseto!", "Te si fora scaea!"],
+    nfc51: ["Varda el fringueo!", "Te si fora scaea!"],
     nfc52: ["Toc toc! Chi xe? So mi!", "Dai e dai, el muro casca!"],
     nfc53: ["Dolse mi, amaro ti!", "Te si fora dal Piano!"],
     nfc54: ["Dolse prima, saeà dopo!", "Baciamo le mani... e i denti!"],
@@ -2283,7 +2342,8 @@
     nfc61: ["Concerto finìo: desso lava e pentoe!", "Bachete mie, ossi tui!"],
     nfc62: ["Te go batuo... batuo... batuo...", "Bis? O ga za fato a copia!"],
     nfc63: ["Te go sonà tuta a scaea!", "Bianco, nero e viola: el to ocio!"],
-    nfc64: ["Servìo al banco. Al tapeto, ansi!", "Dopio, ristreto, e ti destirà!"]
+    nfc64: ["Servìo al banco. Al tapeto, ansi!", "Dopio, ristreto, e ti destirà!"],
+    nfc65: ["Bis no se fa: go zà brusà e valvole!", "Te go sentìo distorto... desso anca visto!"]
   };
   Object.keys(FRASI).forEach((id) => (N.dati[id].frasi = FRASI[id]));
   // Nomi di pugno e calcio, uno per personaggio (Nane e Bepi li avevano gia'), e qualche speciale che ripeteva la super.
@@ -2349,7 +2409,8 @@
     nfc61: ["Bacheta in fronte", "Gran cassa"],
     nfc62: ["Manico storto", "Calcio in riverbero"],
     nfc63: ["Pugno staccato", "Pedale de l'organo"],
-    nfc64: ["Pugno pressà", "Scarponada"]
+    nfc64: ["Pugno pressà", "Scarponada"],
+    nfc65: ["Pugno a valvole", "Calcio sul pedae"]
   };
   Object.keys(COLPI).forEach((id) => COLPI[id].forEach((nome, k) => (N.dati[id].mosse[k].nome = nome)));
   [["nfc11", 3, "Morso alla caviglia"], ["nfc12", 2, "Rimbalzo di pancia"], ["nfc33", 2, "Nebbia gelata"], ["nfc46", 2, "Pedale Sbrega a ritorno"]].forEach(([id, k, nome]) => (N.dati[id].mosse[k].nome = nome));

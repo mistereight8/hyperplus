@@ -1153,7 +1153,7 @@
     squadra: "righello", campana: "campana", fattura: "cassa", rotolo: "carta", salvagente: "gomma", pacco: "regalo", batuffolo: "sputo", cubi: "glitch", rosa: "acqua", rugby: "palla", pedale0: "chitarra", gonna: "ventaglio",
     fuso: "formaggio", pancioco: "polenta", camembert: "formaggio", baguette: "paglia", secia: "acqua", mocio: "acqua", scaimetro: "righello", oseo: "anatra", tasto: "cassa", tastiera: "cassa", cuore: "vetro", libro: "borsa", canoeo: "polenta", saame: "carne", limone: "gomma", ciucio: "anatra", balon: "palla", pasticio: "polenta", fongo: "polenta", rostbif: "carne", persuto: "carne", pentola: "campana", bao: "polenta", raviolo: "polenta", acqua: "acqua", sile: "acqua", fumo: "fumo" };
   // id: [materiale, scena 1, scena 2, super, carica] - stesse scene di spettacolo.js, che se presente ha la precedenza
-  C.puzza = C.nebbia; C.baguettata = C.librata = C.stelle; C.secchiata = C.geyser; C.schiuma = C.nebbia; C.mociada = C.onda; C.picchio = C.raffica; C.salumeria = C.pioggia; C.pianto = C.geyser; C.spremuta = C.colata; C.ragu = C.sommerge; C.ristreto = C.colata; C.accordi = C.concerto; C.bassi = C.crollo;
+  C.puzza = C.nebbia; C.baguettata = C.librata = C.stelle; C.secchiata = C.geyser; C.schiuma = C.nebbia; C.mociada = C.onda; C.picchio = C.raffica; C.salumeria = C.pioggia; C.pianto = C.geyser; C.spremuta = C.colata; C.ragu = C.sommerge; C.ristreto = C.colata; C.ondese = C.concerto; C.accordi = C.concerto; C.bassi = C.crollo;
   const CHI = {
     "01-nane": ["pesce", "esplode", "stelle", "onda", "bolle"], "02-bepi": ["sasso", "crepa", "stelle", "crollo", "scosse"], nfc3: ["stoffa", "esplode", "stelle", "schianto", "fiamme"], nfc4: ["monete", "esplode", "raffica", "pioggia", "orbita"],
     nfc5: ["catena", "catene", "stelle", "catene", "fiamme"], nfc6: ["vetro", "fiammata", "stelle", "fiammata", "bolle"], nfc7: ["pugno", "raffica", "stelle", "raffica", "fiamme"], nfc8: ["chiodo", "tagli", "tagli", "inchioda", "vento"],
@@ -1170,7 +1170,8 @@
     nfc49: ["paglia", "esplode", "puzza", "baguettata", "orbita"],
     nfc50: ["acqua", "secchiata", "schiuma", "mociada", "bolle"], nfc51: ["righello", "esplode", "stelle", "stormo", "orbita"], nfc52: ["cassa", "esplode", "raffica", "picchio", "scosse"], nfc53: ["vetro", "esplode", "librata", "schianto", "orbita"],
     nfc54: ["polenta", "esplode", "schianto", "salumeria", "orbita"], nfc55: ["gomma", "esplode", "tagli", "spremuta", "orbita"], nfc56: ["anatra", "esplode", "pianto", "schianto", "bolle"], nfc57: ["palla", "rimbalzi", "crepa", "fulmini", "fulmini"], nfc58: ["polenta", "esplode", "schianto", "ragu", "orbita"], nfc59: ["chitarra", "sonoro", "stelle", "accordi", "cerchi"], nfc60: ["chitarra", "crepa", "crepa", "bassi", "scosse"], nfc61: ["catena", "raffica", "esplode", "pioggia", "cerchi"], nfc62: ["chitarra", "sonoro", "vortice", "accordi", "cerchi"], nfc63: ["flipper", "rimbalzi", "tagli", "accordi", "bolle"],
-    nfc64: ["vetro", "esplode", "nebbia", "ristreto", "bolle"]
+    nfc64: ["vetro", "esplode", "nebbia", "ristreto", "bolle"],
+    nfc65: ["chitarra", "sonoro", "scossa", "ondese", "fulmini"]
   };
   function scenaDi(o) {                                // [scena, materiale, 1 se super] di una mossa speciale
     const c = CHI[o.id] || null, t = W.NFC && W.NFC.spettacolo && W.NFC.spettacolo.dati && W.NFC.spettacolo.dati[o.id], k = o.k >= 2 ? o.k : 2;
@@ -1439,7 +1440,8 @@
     sigla: [{ f: "Treviso.mp3", v: 1, una: true }],
     menu: [{ f: "AlBanco.mp3", v: 1, a: 47.6, da: 0.55, secco: true }, { f: "Passegiada.mp3", v: 0.72, da: 4.6154, a: 96.9231 }, { f: "Galeria.mp3", v: 0.66, da: 3.75, a: 78.75 }, { f: "Caigo.mp3", v: 0.72, da: 5, a: 85 }, { f: "Spriseto.mp3", v: 0.68, da: 4.0678, a: 85.4237 }],
     lotta: [{ f: "Barufa.mp3", v: 0.66, da: 6.3158, a: 107.3684 }, { f: "FurlanaDeFero.mp3", v: 0.66, da: 6.6667, a: 100 }, { f: "RissaSulSile.mp3", v: 0.92, a: 95.98, da: 0, secco: true }, { f: "PolkaDeFero.mp3", v: 0.66, da: 6, a: 90 }, { f: "TangoDeLeBote.mp3", v: 0.66, da: 7.6190, a: 83.8095 },
-      { f: "SurfDeJeso.mp3", v: 0.66, da: 5.7143, a: 85.7143 }, { f: "NoteSulSile.mp3", v: 0.66, da: 7.2727, a: 94.5455 }, { f: "DiscoNeon.mp3", v: 0.66, da: 7.6190, a: 83.8095 }, { f: "Lanterne.mp3", v: 0.66, da: 6.9565, a: 90.4348 }, { f: "Temporae.mp3", v: 0.7, da: 6.9565, a: 104.3478 }, { f: "Maree.mp3", v: 0.7, da: 5.4545, a: 92.7273 }, { f: "Tramontana.mp3", v: 0.7, da: 6.3158, a: 94.7368 }],
+      { f: "SurfDeJeso.mp3", v: 0.66, da: 5.7143, a: 85.7143 }, { f: "NoteSulSile.mp3", v: 0.66, da: 7.2727, a: 94.5455 }, { f: "DiscoNeon.mp3", v: 0.66, da: 7.6190, a: 83.8095 }, { f: "Lanterne.mp3", v: 0.66, da: 6.9565, a: 90.4348 }, { f: "Temporae.mp3", v: 0.7, da: 6.9565, a: 104.3478 }, { f: "Maree.mp3", v: 0.7, da: 5.4545, a: 92.7273 }, { f: "Tramontana.mp3", v: 0.7, da: 6.3158, a: 94.7368 },
+      { f: "Inceppato.mp3", v: 0.68, da: 6.8571, a: 89.1429 }, { f: "CafeCorreto.mp3", v: 0.72, da: 5.4545, a: 92.7273 }, { f: "Ondese.mp3", v: 0.68, da: 6.4865, a: 97.2973 }],
     vittoria: [{ f: "FestaDeSagra.mp3", v: 0.62, da: 3.6364, a: 90.9091 }, { f: "ValzerDeLaVitoria.mp3", v: 0.62, da: 3.8710, a: 65.8065 }, { f: "MarciaDeiCampioni.mp3", v: 0.62, da: 3.8095, a: 80 },
       { f: "Stadio.mp3", v: 0.62, da: 3.3333, a: 56.6667 }, { f: "Balera.mp3", v: 0.62, da: 3.9344, a: 66.8852 }, { f: "InLevare.mp3", v: 0.62, da: 6, a: 66 }, { f: "Galopo.mp3", v: 0.62, da: 3.0769, a: 52.3077 }, { f: "Cabinato.mp3", v: 0.58, da: 3.2, a: 54.4 }, { f: "Arcobaen.mp3", v: 0.66, da: 3.8095, a: 64.7619 }]
   };
@@ -1453,7 +1455,9 @@
     SurfDeJeso: ["Barufa", "c0 c17 c24 c26 c31 c49 c61 c66 c76 c81 c85 tv2"],
     NoteSulSile: ["Lanterne", "02-notte c15 c28 c30 c32 c50 c57 c64 c68 c70 c82"],
     DiscoNeon: ["SurfDeJeso", "c13 c19 c25 c37 c40 c43 c52 c58 c67 c74 c80"],
-    Lanterne: ["TangoDeLeBote", "c16 c38 c41 c46 c54 c59 c62 c71 c78 c91"]
+    Lanterne: ["TangoDeLeBote", "c16 c38 c41 c46 c54 c59 c62 c71 c78"],
+    CafeCorreto: ["Lanterne", "c91"],
+    Ondese: ["DiscoNeon", "c92"]
   };
   const PERARENA = {};
   Object.keys(LOTTA).forEach((n) => LOTTA[n][1].split(" ").forEach((a) => { PERARENA[a] = n; }));
@@ -1461,6 +1465,7 @@
   function brano(nome, l, seme) {
     if (nome === "menu") { if (mu.insieme) mu.turno.menu = Math.abs(Math.floor(+seme || 0)) % l.length; return delMenu(); }
     if (nome === "vittoria") return festa(seme);
+    if (nome === "lotta" && mu.capo) return diLotta(CAPI[mu.capo]);
     if (nome === "lotta" && mu.band) return (mu.dellaBand = mu.dellaBand || delleBand(seme));
     const n = nome === "lotta" && PERARENA[mu.scena];
     return n ? diLotta(mu.cambiata === n ? LOTTA[n][0] : n) : mu.insieme ? l[Math.abs(Math.floor(+seme || 0)) % l.length] : scegli(nome, l, seme);
@@ -1508,11 +1513,13 @@
     const l = ["Temporae", "Maree", "Tramontana"].map(diLotta);
     return mu.insieme ? l[Math.abs(Math.floor(+seme || 0)) % l.length] : aTurno("band", l);
   }
+  // Plotterone e i due cyborg si portano dietro il loro brano, chiunque li usi: vengono prima della band. Se sono in due, vale il secondo giocatore
+  const CAPI = { nfc31: "Inceppato", nfc64: "CafeCorreto", nfc65: "Ondese" };
   const BAND = ["nfc46", "nfc59", "nfc60", "nfc61", "nfc62", "nfc63"];
   // arena in corso: se cambia a meta' incontro la musica la segue
   function arena(a, chi) {
     try {
-      if (chi) mu.band = chi.some((g) => BAND.indexOf(g.id) >= 0);
+      if (chi) { mu.band = chi.some((g) => BAND.indexOf(g.id) >= 0); mu.capo = chi.map((g) => g.id).filter((i) => CAPI[i]).pop() || ""; }
       if (!a || a === mu.scena) return;
       const prima = mu.scena; mu.scena = a;
       if (mu.nome !== "lotta" || !mu.su || mu.nastro || mu.ferma) { mu.cambiata = ""; return; }

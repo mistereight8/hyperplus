@@ -31,7 +31,7 @@
     nfc20: ["Varda che te cambio i conotati!", "Bruti in fasse, bei in strasse!", "Te fasso a piega!", "Te ga i cavei che siga aiuto!", "Do colpi de forbese e via!", "Desso te sugo mi!"],
     nfc21: ["No sta corer, che te vien fame!", "Cambiate e mudande, che te finissi in ospedal!", "Gatu magnà? Parché desso te serve forsa!", "Go tirà su oto fioi, no go paura de ti!", "Metite a majeta, che desso te sui!", "Na volta se portava rispeto!"],
     nfc22: ["Co capita un bon bocon, mona chi no ghe ne profita!", "Co se xe in baeo, bisogna baear!", "Desso se baea come che digo mi!", "Un passo avanti e uno sui to pie!", "Te fasso girar come na trotoa!", "A musica a meto mi!"],
-    nfc23: ["Te mando in leto coi calcagni par da drio!", "Cossa vuto, el sangue a fete?", "Te missio come a poenta!", "Te giro sul tajer!", "Poenta e osei: ti te si l'oseo!", "Te serve do ore de fogo basso!"],
+    nfc23: ["Te mando in leto coi calcagni par da drio!", "Cossa vuto, el sangue a fete?", "Te missio come a poenta!", "Te giro sul tajer!", "Poenta e tocio: manca solo che ti!", "Te serve do ore de fogo basso!"],
     nfc24: ["I schei fa baear i sorzi!", "Te resti in braghe de tea!", "No me sporco e man par cussì poco!", "Ti gnaca col bilieto te entravi!", "A classe no xe aqua!", "Inchinate, che te vien comodo!"],
     nfc25: ["Te speto fora!", "Te verzo a testa e te meto i sarvei in scarsea!", "Alsa el voeume, che no te sento pianzar!", "Te sento za vibrar!", "Gasa a tavoeta e te passo sora!", "Desso te sente i bassi nea pansa!"],
     nfc26: ["Chi va de note ga dee bote!", "Te fasso baear sensa musica!", "Te mando fora tempo!", "Do giri de disco e te si par tera!", "Sta note no se dorme!", "Te grato come un disco vecio!"],
@@ -59,7 +59,7 @@
     nfc48: ["Te grato come un pecorin!", "Te si ont{o bisonto|a bisonta}!", "Te meto soto sal!", "Te lasso stagionar par tera!", "Spusso mi o spussi ti?", "Te fondo come na feta sora a poenta!"],
     nfc49: ["Vuto un pan a chocolate? Ma coa merda!", "Mon Dieu, che spussa... xe el me formajo!", "Te dago na baguette sul cueo!", "Oh là là, varda che muso!", "Mi so pan duro, ti te si moeca!", "In Francia e in Veneto, te e ciapi listesso!"],
     nfc50: ["Cavate e scarpe, che go pena lavà!", "Desso te passo el mocio in facia!", "Ocio, che te sbrissi!", "Go netà de pezo!", "Na passada e te sparissi!", "Qua xe tuto sporco, scominsio da ti!"],
-    nfc51: ["Varda l'oseto!", "Te misuro mi, uno a un!", "Dio te varda, e mi anca!", "Te si do miimetri storto!", "Desso te indrisso!", "Prega in pressa, che scominsio!"],
+    nfc51: ["Varda el fringueo!", "Te misuro mi, uno a un!", "Dio te varda, e mi anca!", "Te si do miimetri storto!", "Desso te indrisso!", "Prega in pressa, che scominsio!"],
     nfc52: ["Toc toc! Ghe xe calcun là dentro?", "Batto più forte dei tasti!", "Porta el casco, che desso picchio!", "Te sfondo come na tastiera!", "Mi co scominsio no me fermo più!", "Ga da essar pronto par geri!"],
     nfc53: ["Vuto un dolseto? Ciapa!", "El Piano no te prevede!", "Te cambio destinasion d'uso!", "So dolse, ma fasso cariar i denti!", "Ti te si zona a riscio!", "Serve na variante: ti par tera!"],
     nfc54: ["Vuto un canoeo? Ciapa!", "Bacio e mani... e papina!", "Te tajo a fete come un saeame!", "Mi so de Sicilia, ma e mane xe venete!", "Dolse el canoeo, dura a man!", "Desso te ligo co el spago!"],
@@ -72,7 +72,8 @@
     nfc61: ["Te sono come na pentoea!", "Uno, do, tre, quatro... sonàe!", "Vien qua che te bato el tempo su a crapa!", "Covercio in testa e silensio!", "A pasta xe pronta, e anca ti!", "Go roto diese bachete, manca a to schena!"],
     nfc62: ["Te o ripeto: ahia... ahia... ahia...", "Go na copia mi, ti gnanca l'originae!", "Volume a ondese!", "Sta fermo che ariva l'eco!", "Un muro cussì no o fa gnanca un geometra!", "Te sento lontan... lontan... lontan..."],
     nfc63: ["Do, re, mi... bote!", "Ocio ai tasti, che i morde!", "Go e man svelte, ti a facia lenta!", "Te cavo na otava de denti!", "Tira su a coppoea, che te saeudo!", "Bianchi, neri... e ti in meso!"],
-    nfc64: ["Lungo o ristreto? Par ti, distirà!", "Vapor a nove bar: levate!", "Te macino fin fin!", "Sospeso? Sì, par aria!", "Senza sùcaro: ti xe amaro!", "Stanote no te dormi, garantìo!"]
+    nfc64: ["Lungo o ristreto? Par ti, distirà!", "Vapor a nove bar: levate!", "Te macino fin fin!", "Sospeso? Sì, par aria!", "Senza sùcaro: ti xe amaro!", "Stanote no te dormi, garantìo!"],
+    nfc65: ["Prova, prova... sì, te sento tremar!", "Go e valvole calde e a man pesante!", "Sta sera sòno mi, valtri scoltè!", "Un, do, un do... bota!", "Te cavo el jack e bona note!", "Più volume? Ghe xe solo l'ondese!"]
   };
   // botta e risposta: la seconda frase risponde proprio alla prima. Vanno bene per chiunque
   var COPPIE = [
