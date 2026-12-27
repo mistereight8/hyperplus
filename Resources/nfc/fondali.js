@@ -72,6 +72,10 @@ window.NFC.illustrate = [
   "c70",
   "c71",
   "c72",
+  "c73",
+  "c74",
+  "c75",
+  "c76",
   "00-palestra",
   "01-restera",
   "02-notte",
@@ -128,11 +132,15 @@ window.NFC.illustrate = [
     "c70",
     "c71",
     "c72",
+    "c73",
+    "c74",
+    "c75",
+    "c76",
     "01-restera"
   ];
   const pioggia = ["03-tempesta", "c2", "c29"];           // c15 sta sotto al viadotto: li' non piove
   // da dove comincia il pavimento che scorre in prospettiva: piu' in basso dove acqua ed erba arrivano fin li'
-  const PAVIMENTO = { c0: 880, c31: 820, c32: 840, c34: 820, c50: 868, c56: 862, c62: 872, c65: 850, c68: 850, c69: 840, c71: 866, "01-restera": 920, "02-notte": 880, "03-tempesta": 900 };
+  const PAVIMENTO = { c0: 880, c31: 820, c32: 840, c34: 820, c50: 868, c56: 862, c62: 872, c65: 850, c68: 850, c69: 840, c71: 866, c75: 850, c76: 862, "01-restera": 920, "02-notte": 880, "03-tempesta": 900 };
   const nebbia = ["c32", "c38", "c34", "c5", "c1", "c39"];
   const neve = ["c33", "c35"];
   const luce = ["c13", "c19", "c24", "c25", "c30", "c37", "c40", "c43", "c45", "c46"];

@@ -13,8 +13,8 @@ async function apri(m, W = 960, H = 600, invia) {
   await p.goto(`http://localhost:${srv.address().port}/hyper-host.html`);
   await p.waitForFunction(() => window.NFCHost && NFCHost.info().stato, null, { timeout: 60000 });
   const z = Math.min(W / 1920, H / 1080), a = (x, y) => [(W - 1920 * z) / 2 + x * z, (H - 1080 * z) / 2 + y * z];
-  p.casella = n => a(464 + 90 * (n % 11) + 41, 128 + 126 * (n / 11 | 0) + 59); p.livello = l => a(900, 320 + 126 * (l - 1) + 50);
-  p.c = () => p.evaluate(() => { const i = NFCHost.info(); return i.stato.c ? { c: i.stato.c.c, ok: i.stato.c.ok, fase: i.stato.c.fase, liv: i.stato.c.liv } : { chi: i.chi }; });
+  p.casella = n => a(464 + 90 * (n % 11) + 41, 128 + 126 * (n / 11 | 0) + 59); p.livello = l => a(900, 320 + 126 * (l - 1) + 50); p.punto = a;
+  p.c = () => p.evaluate(() => { const i = NFCHost.info(); return i.stato.c ? { c: i.stato.c.c, ok: i.stato.c.ok, fase: i.stato.c.fase, liv: i.stato.c.liv, ar: i.stato.c.ar } : { chi: i.chi }; });
   p.f = async (fn, ms = 15000) => { const t = Date.now(); let i; do { i = await p.c(); if (fn(i)) return i; await attendi(50); } while (Date.now() - t < ms); return Object.assign(i, { scaduto: 1 }); };
   return p;
 }
@@ -27,7 +27,13 @@ const ids = null, tutti = []; for (let i = 0; i < 63; i++) tutti.push(i < 2 ? ['
   await p.mouse.dblclick(...p.casella(45)); i = await p.f(x => x.ok && x.ok[0]); dico('doppio clic: scelto e confermato', i.c[0] === 45 && i.ok[0] === 1 && !i.ok[1], i);
   await p.mouse.dblclick(...p.casella(0)); i = await p.f(x => x.fase === 3); dico("doppio clic sull'avversario: si passa al livello", i.fase === 3 && i.c[1] === 0, i);
   await p.mouse.click(...p.livello(3)); i = await p.f(x => x.liv === 3); dico('clic sul livello', i.liv === 3 && i.fase === 3, i); await attendi(700);
-  await p.mouse.click(...p.livello(3)); i = await p.f(x => x.chi, 20000); dico('si combatte coi personaggi scelti', i.chi && i.chi[0] === 'nfc46' && i.chi[1] === '01-nane' && i.chi[3] === 3, i);
+  await p.mouse.click(...p.livello(3)); i = await p.f(x => x.fase === 4); dico("poi si sceglie l'arena: parte dal dado", i.fase === 4 && i.ar === 0, i); await attendi(400);
+  await p.mouse.click(...p.punto(1690, 330)); i = await p.f(x => x.ar === 1); dico('freccia: arena dopo', i.ar === 1, i);
+  await p.keyboard.press('ArrowLeft', { delay: 40 }); await p.f(x => x.ar === 0); await attendi(200); await p.keyboard.press('ArrowLeft', { delay: 40 }); const n = await p.evaluate(() => NFC.scene.length); i = await p.f(x => x.ar === n); dico("a sinistra del dado c'e' l'ultima arena", i.ar === n, i);
+  await p.keyboard.press('Space', { delay: 40 }); i = await p.f(x => x.fase === 3); dico('PARATA torna al livello', i.fase === 3, i); await attendi(300); await p.keyboard.press('Enter', { delay: 40 }); await p.f(x => x.fase === 4); await attendi(300);
+  const [cx, cy, sc] = await p.evaluate(() => { const n = NFC.scene.length + 1; for (let y = 630; y < 1080; y += 6) for (let x = 70; x < 1850; x += 20) if (HyperScelta.arena(x, y, n - 1) === 31) return [x + 40, y + 20, NFC.scene[29].id]; });
+  await p.mouse.click(...p.punto(cx, cy)); i = await p.f(x => x.ar === 30); dico('clic su una miniatura', i.ar === 30, i); await attendi(700);
+  await p.mouse.click(...p.punto(cx, cy)); i = await p.f(x => x.chi, 20000); dico("l'arena e' quella scelta", i.chi && i.chi[2] === sc, [i, sc]); dico('si combatte coi personaggi scelti', i.chi && i.chi[0] === 'nfc46' && i.chi[1] === '01-nane' && i.chi[3] === 3, i);
   await p.mouse.click(...p.casella(9)); await attendi(200); dico('nessun errore', !p.err.length, p.err); await p.context().close(); }
 { const p = await apri({ scelta: { p1: tutti.slice(0, 20), p2: tutti } }, 1400, 600); await attendi(300);
   await p.mouse.dblclick(...p.casella(40)); await attendi(500); const i = await p.c(); dico('una nutria col lucchetto non si conferma (finestra larga)', i.c[0] === 40 && !i.ok[0], i);

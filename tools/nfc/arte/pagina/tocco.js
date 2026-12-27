@@ -23,7 +23,7 @@
   function info() { return window.NFCHost ? NFCHost.info() : null; }
 
   // le immagini stanno in pochi file: si caricano subito, mentre si guarda la copertina
-  var PACCHI = 15, fatti = 0, pr = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
+  var PACCHI = 16, fatti = 0, pr = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
   Object.defineProperty(HTMLImageElement.prototype, "src", { configurable: true, get: pr.get, set: function (v) { pr.set.call(this, (window.NFC_IMG && window.NFC_IMG[String(v).replace(/^\.\//, "")]) || v); } });
   function pacco(n, volte) {
     var x = document.createElement("script"); x.src = "immagini-" + n + ".js";
@@ -140,7 +140,22 @@
       var l = HyperScelta.livello(x, y);
       if (!l) return;
       if (s.liv === l) conferma(); else NFCHost._altera(function (q) { q.c.liv = l; });
+    } else if (s.fase === 4) {
+      if (Date.now() - strisciato < 400) return;
+      var a = HyperScelta.arena(x, y, NFC.scene.length);
+      if (a > 0 && s.ar !== a - 1) NFCHost._altera(function (q) { q.c.ar = a - 1; });
+      else if (a > 0 || a === -3) conferma();
+      else if (a) freccia(a === -1 ? "ArrowLeft" : "ArrowRight");
     }
+  });
+  // le arene si sfogliano anche strisciando il dito
+  var strisciato = 0, parte = null;
+  function freccia(k) { tasto(true, k); setTimeout(function () { tasto(false, k); }, 50); }
+  $("c").addEventListener("pointerdown", function (e) { parte = punto(e); });
+  $("c").addEventListener("pointerup", function (e) {
+    var i = info(), s = i && i.stato && i.stato.c, p = punto(e), dx = parte ? p[0] - parte[0] : 0; parte = null;
+    if (!tocca || !i || !i.intro || !s || s.fase !== 4 || Math.abs(dx) < 45) return;
+    strisciato = Date.now(); freccia(dx < 0 ? "ArrowRight" : "ArrowLeft");
   });
   // la musica sul telefono parte solo dentro un tocco: a ogni dito alzato si riprova
   addEventListener("touchend", function () { var i = info(); if (i && i.intro && !i.finita) tasto(true, "KeyZ"); }, { passive: true });

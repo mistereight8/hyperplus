@@ -14,7 +14,8 @@
  *
  * Tasti: frecce = muovi, PUGNO o CALCIO = conferma, SPECIALE = a caso, PARATA = torna indietro.
  * Contro il computer i tasti del giocatore 1 scelgono il proprio personaggio, poi l'avversario, poi il livello.
- * Tocchi: HyperScelta.cella(x, y) e HyperScelta.livello(x, y) dicono cosa c'e' in un punto del quadro 1920x1080.
+ * Contro il computer si sceglie anche l'arena: la casella 0 e' il dado (a caso), le altre si sfogliano. In sfida decide sempre la ruota.
+ * Tocchi: HyperScelta.cella(x, y), HyperScelta.livello(x, y) e HyperScelta.arena(x, y, quante) dicono cosa c'e' in un punto del quadro 1920x1080.
  * Suoni: li fa suono.js (NFCSuono.suona); se manca restano i bip di SUONI.
  * JavaScript ES2017 (Safari di macOS Mojave).
  */
@@ -24,6 +25,8 @@
   var COLORI = ["#6affef", "#ff9167"], LIVELLI = ["FACILE", "NORMALE", "DIFFICILE"];
   // geometria toccabile, nel quadro 1920x1080
   var GRIGLIA = { x: 464, y: 128, px: 90, py: 126, lw: 83, lh: 118, k: 6 }, LIVRIGA = { x: 660, x1: 1260, y: 320, passo: 126 };
+  var TAVOLA = { col: 14, x: 64, y: 626, px: 128, alta: 440, max: 73, frecce: [230, 1690], fy: 330 };
+  function passoY(n) { return Math.min(TAVOLA.max, TAVOLA.alta / Math.ceil(n / TAVOLA.col)); }
   var CX = 226, PIEDI = 862, ENTRA = 12, RULLO = 20;       // centro del lottatore, quota dei piedi, durata dell'entrata e del giro a caso
   // dove sta il muso nel ritratto: centro x, centro y, larghezza inquadrata, in centesimi dell'immagine
   var TESTE = {
@@ -80,7 +83,7 @@
     }
     var S = { tick: 0, fase: 0, att: 0, tempo: o.tempo | 0, rng: ((o.seme ^ 0x5bd1e995) >>> 0) || 1,
       c: [partenza(0, o.iniziale1), partenza(1, o.fisso2 || o.iniziale2)], ok: [0, o.fisso2 ? 1 : 0],
-      prec: [0, 0], rip: [0, 0], no: [0, 0], arena: 0, liv: Math.max(1, Math.min(3, o.livello | 0 || 2)) };
+      prec: [0, 0], rip: [0, 0], no: [0, 0], arena: 0, ar: 0, ak: 0, liv: Math.max(1, Math.min(3, o.livello | 0 || 2)) };
 
     function estrai(m) { var x = S.rng; x ^= x << 13; x ^= x >>> 17; x ^= x << 5; S.rng = x >>> 0; return S.rng % m; }
     function acaso(i) {
@@ -108,8 +111,27 @@
       if (nuovi & 64) S.c[i] = acaso(i);
       if (nuovi & 48) { if (ammessi[i][S.c[i]]) S.ok[i] = 1; else S.no[i] = 24; }
     }
-    // fasi: 0 personaggi, 3 livello (solo contro il computer), 1 ruota delle arene, 2 finito
-    function avanti() { S.att = 0; if (o.scena) S.fase = 2; else { S.fase = 1; S.arena = estrai(arene.length); } }
+    // fasi: 0 personaggi, 3 livello (solo contro il computer), 4 arena (idem), 1 ruota delle arene, 2 finito
+    function avanti() { S.att = 0; if (o.scena) S.fase = 2; else if (o.cpu) { S.fase = 4; S.ak = 0; S.rip[0] = 0; } else { S.fase = 1; S.arena = estrai(arene.length); } }
+    function sfoglia(d) {                                    // caselle in fila, a capo in fondo alla riga come se fossero una sola striscia
+      var n = arene.length + 1, K = TAVOLA.col, r = Math.ceil(n / K), v = S.ar;
+      if (d === 1) v = (v + n - 1) % n; else if (d === 2) v = (v + 1) % n;
+      else { var k = v % K, q = ((v / K) | 0) + (d === 4 ? r - 1 : 1); v = Math.min(n - 1, (q % r) * K + k); }
+      S.ar = v;
+    }
+    function proponi(tasti) {
+      var nuovi = tasti & ~S.prec[0], d = direzione(nuovi), salto = tasti >> 8;
+      if (nuovi & 128) { if (S.ak) S.ak = 0; else S.fase = 3; return; }
+      if (S.ak) return;
+      if (salto && salto <= arene.length + 1 && salto !== S.prec[0] >> 8) { S.ar = salto - 1; S.rip[0] = 0; }
+      if (d) { sfoglia(d); S.rip[0] = 0; }
+      else if (tasti & 15) { if (++S.rip[0] >= 18) { sfoglia(direzione(tasti)); S.rip[0] = 13; } }
+      else S.rip[0] = 0;
+      if (nuovi & 64) { S.ar = 0; S.ak = 1; } else if (nuovi & 48) S.ak = 1;
+    }
+    function decidi() {                                         // il dado fa girare la ruota intera, un'arena scelta solo gli ultimi scatti
+      S.fase = 1; S.att = S.ar ? 46 : 0; S.arena = S.ar ? S.ar - 1 : estrai(arene.length);
+    }
     function passo(a, b) {
       S.tick++;
       if (S.fase === 0) {
@@ -138,6 +160,10 @@
         else if (n & 10) S.liv = Math.min(3, S.liv + 1);
         if (n & 128) { S.fase = 0; S.ok[o.fisso2 ? 0 : 1] = 0; }
         else if (n & 48) avanti();
+      } else if (S.fase === 4) {
+        proponi(a);
+        S.prec = [a, b];
+        if (S.fase === 4 && S.ak) { if (++S.att >= 14) decidi(); } else S.att = 0;
       } else if (S.fase === 1) { if (++S.att >= RUOTA) S.fase = 2; }
     }
     function finita() {
@@ -252,11 +278,11 @@
     function guarda() {
       var i;
       if (!V) V = { tick: S.tick, nato: S.tick, c: S.c.slice(), da: [S.tick, S.tick], prima: S.c.slice(), ok: S.ok.slice(), okDa: [S.ok[0] ? S.tick - 99 : -999, S.ok[1] ? S.tick - 99 : -999], via: [-999, -999],
-        no: [-999, -999], n: S.no.slice(), giro: [-999, -999], fase: S.fase, faseDa: S.tick - 99, daFase: S.fase, liv: S.liv, livDa: S.tick, att2: attivo(1) };
+        no: [-999, -999], n: S.no.slice(), giro: [-999, -999], fase: S.fase, faseDa: S.tick - 99, daFase: S.fase, liv: S.liv, livDa: S.tick, ar: S.ar, arPrima: S.ar, arDa: S.tick - 99, ak: S.ak, att2: attivo(1) };
       if (S.tick < V.tick) {                                    // stato riallineato dalla rete: si spostano indietro anche i ricordi
         var d = V.tick - S.tick;
         ["da", "okDa", "via", "no", "giro"].forEach(function (k) { V[k][0] -= d; V[k][1] -= d; });
-        V.faseDa -= d; V.livDa -= d; V.nato -= d;
+        V.faseDa -= d; V.livDa -= d; V.nato -= d; V.arDa -= d;
       }
       V.tick = S.tick;
       for (i = 0; i < 2; i++) {
@@ -274,11 +300,13 @@
         if (V.giro[i] > 0 && S.tick - V.giro[i] >= RULLO) { V.giro[i] = -999; dice("fermo", i); }
       }
       if (attivo(1) !== V.att2) { V.att2 = attivo(1); V.da[1] = S.tick; }
+      if (S.ar !== V.ar) { V.arPrima = V.ar; V.ar = S.ar; V.arDa = S.tick; dice("muovi", 0); }
+      if (S.ak !== V.ak) { V.ak = S.ak; if (S.fase === 4) dice(S.ak ? "conferma" : "annulla", 0); }
       if (S.liv !== V.liv) { V.liv = S.liv; V.livDa = S.tick; dice("livello", S.liv); }
       if (S.fase !== V.fase) {
         V.daFase = V.fase; V.fase = S.fase; V.faseDa = S.tick; V.livDa = S.tick; V.passata = -1; V.fatti = {};
         if (S.fase === 3) dice("pannello");
-        if (V.daFase === 3 && S.fase === 1) dice("deciso", S.liv);
+        if (V.daFase === 3 && S.fase === 4) dice("deciso", S.liv);
       }
     }
     function dice(nome, a) {                                    // il motore audio nuovo; i bip restano solo dove manca
@@ -776,6 +804,69 @@
       metti(c, scritta("ARENA", 90, ORO), W / 2, 150, "center", 1, lim(t / 8));
       for (j = 0; j < 2; j++) testo(c, tutti[S.c[j]].nome.toUpperCase(), j ? W - 60 : 60, 990, 58, COLORI[j], j ? "right" : "left", 760, lim(t / 10));
     }
+    // ------------------------------------------------------------------ scelta dell'arena: una grande da sfogliare, sotto tutte le miniature, la prima e' il dado
+    function dado(c, x, y, r, faccia, giro) {
+      c.save(); c.translate(x, y); c.rotate(giro || 0);
+      var q = r * 0.3, i, P2 = [[0, 0, 0, 0, 1, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0, 0, 0, 1], [1, 0, 0, 0, 1, 0, 0, 0, 1], [1, 0, 1, 0, 0, 0, 1, 0, 1], [1, 0, 1, 0, 1, 0, 1, 0, 1], [1, 0, 1, 1, 0, 1, 1, 0, 1]][faccia];
+      function quadro(k) { c.beginPath(); c.moveTo(-r * k + q, -r * k); c.arcTo(r * k, -r * k, r * k, r * k, q); c.arcTo(r * k, r * k, -r * k, r * k, q); c.arcTo(-r * k, r * k, -r * k, -r * k, q); c.arcTo(-r * k, -r * k, r * k, -r * k, q); c.closePath(); }
+      quadro(1.1); c.fillStyle = SCURO; c.fill(); quadro(1); c.fillStyle = CREMA; c.fill();
+      c.fillStyle = "#c8402e"; c.beginPath();
+      for (i = 0; i < 9; i++) if (P2[i]) { var a = (i % 3 - 1) * r * 0.55, b = (((i / 3) | 0) - 1) * r * 0.55; c.moveTo(a + r * 0.17, b); c.arc(a, b, r * 0.17, 0, 7); }
+      c.fill(); c.restore();
+    }
+    var tavola = null, tavolaN = -1;
+    function preparaTavola() {                                  // le miniature stanno ferme: una tela sola
+      if (tavola && (tavolaN === caricati || T % 10)) return tavola;
+      tavolaN = caricati;
+      var n = arene.length + 1, py = passoY(n), h = py * Math.ceil(n / TAVOLA.col) + 20, i;
+      tavola = tela(W * z, h * z);
+      var c = tavola.getContext("2d"); c.setTransform(z, 0, 0, z, 0, 10 * z);
+      for (i = 0; i < n; i++) miniatura(c, i, TAVOLA.x + (i % TAVOLA.col) * TAVOLA.px, ((i / TAVOLA.col) | 0) * py, TAVOLA.px - 8, py - 8, 0.62);
+      return tavola;
+    }
+    function miniatura(c, i, x, y, w, h, a) {
+      var im = i && viste[arene[i - 1].id];
+      lamina(c, x + 1, y, w, h, 5); c.fillStyle = i ? "#241c44" : "#5a2a86"; c.fill();
+      c.save(); lamina(c, x + 1, y, w, h, 5); c.clip();
+      if (im) { c.globalAlpha = a; copri(c, im, x - 6, y, w + 14, h); c.globalAlpha = 1; }
+      c.restore();
+      if (!i) dado(c, x + w / 2, y + h / 2, h * 0.33, 4, -0.12);
+    }
+    function vetrina(c, v, x, y, w, h, bordo, nitida) {      // un'arena in grande (o il dado che rotola)
+      lamina(c, x - w / 2 - 9, y - h / 2 - 9, w + 18, h + 18, h * 0.07); c.fillStyle = bordo; c.fill();
+      c.save(); lamina(c, x - w / 2, y - h / 2, w, h, h * 0.068); c.clip();
+      if (v) {
+        var a = arene[v - 1], im = nitida ? grande(a) : viste[a.id];
+        if (im) copri(c, im, x - w / 2 - h * 0.07, y - h / 2, w + h * 0.14, h); else { c.fillStyle = "#241c44"; c.fillRect(x - w, y - h, w * 2, h * 2); }
+      } else {
+        var g = c.createLinearGradient(0, y - h / 2, 0, y + h / 2); g.addColorStop(0, "#7a3cb4"); g.addColorStop(1, "#2a1450"); c.fillStyle = g; c.fillRect(x - w, y - h / 2, w * 2, h);
+        c.globalAlpha = 0.3; retino(c, "#ffce42", x - w / 2 - 40, y, w + 80, h / 2, 22, 0.5, 9); c.globalAlpha = 1;
+        var t = nitida ? T % 100 : 60, u = lim(t / 26), salta = Math.abs(Math.sin(u * PI * 2)) * (1 - u) * h * 0.22;
+        dado(c, x, y - salta, h * 0.24, t < 26 ? ((T / 4) | 0) % 6 : (Math.floor(T / 100) * 5 + 4) % 6, nitida ? (1 - u) * 7 - 0.12 : -0.12);
+      }
+      c.restore();
+    }
+    function scegliArena(c) {
+      var n = arene.length + 1, py = passoY(n), i, j, K = TAVOLA.col, v = S.ar, h = T - V.arDa, ok = S.ak, x = W / 2;
+      prepara(T - V.faseDa);
+      posaTela(c, preparaSala(), -ex, -ey);
+      testata(c, "SCEGLI L\u2019ARENA", tocco ? "Scorri o tocca un\u2019arena, toccala di nuovo per confermare   \u2022   il dado va a caso" : "FRECCE per sfogliare, INVIO per confermare   \u2022   il dado, o " + diTasto("spec1") + ", va a caso   \u2022   " + diTasto("parata") + " indietro");
+      var batte = ok ? 1.04 : 1 + 0.05 * Math.exp(-h / 4), d = v - V.arPrima; if (d > n / 2) d -= n; if (d < -n / 2) d += n;
+      var s = Math.abs(d) === 1 && h < 9 ? d * Math.pow(1 - h / 9, 2) : 0;
+      for (j = -2; j <= 2; j++) if (j) { var xx = x + (j + s) * 590 + (j > 0 ? 40 : -40); if (Math.abs(xx - x) > 380 && xx > -400 - ex && xx < W + 400 + ex) { c.globalAlpha = 0.5; vetrina(c, ((v + j) % n + n) % n, xx, 326, 440, 248, "#2c2450", false); c.globalAlpha = 1; } }
+      x += s * 120;
+      vetrina(c, v, x, 326, 700 * batte, 394 * batte, ok && !((T >> 2) & 1) ? ORO : "#ffffff", true);
+      metti(c, scritta(v ? arene[v - 1].nome.toUpperCase() : "A CASO", 72, ok ? ORO : "#fff6dc", 1500), W / 2, 566, "center", 1 + 0.25 * Math.pow(1 - lim(h / 6), 2));
+      if (!ok) for (i = 0; i < 2; i++) {           // le due frecce, anche da toccare
+        var fx = TAVOLA.frecce[i] + (i ? 1 : -1) * 6 * Math.abs(Math.sin(T * 0.08)), g = i ? 1 : -1;
+        c.beginPath(); c.arc(TAVOLA.frecce[i], TAVOLA.fy, 58, 0, 7); c.fillStyle = "rgba(13,10,26,.86)"; c.fill(); c.lineWidth = 5; c.strokeStyle = ORO; c.stroke();
+        c.beginPath(); c.moveTo(fx - g * 15, TAVOLA.fy - 26); c.lineTo(fx + g * 17, TAVOLA.fy); c.lineTo(fx - g * 15, TAVOLA.fy + 26); c.lineWidth = 13; c.lineCap = "round"; c.lineJoin = "round"; c.stroke();
+      }
+      posaTela(c, preparaTavola(), 0, TAVOLA.y - 10);
+      var k = 1.3 + 0.12 * Math.exp(-h / 3), cw = (TAVOLA.px - 8) * k, ch = (py - 8) * k, cx = TAVOLA.x + (v % K) * TAVOLA.px + TAVOLA.px / 2 - 4, cy = TAVOLA.y + ((v / K) | 0) * py + py / 2 - 4;
+      lamina(c, cx - cw / 2 - 6, cy - ch / 2 - 6, cw + 12, ch + 12, 7); c.fillStyle = ok || (T >> 3) & 1 ? ORO : "#ffffff"; c.fill();
+      miniatura(c, v, cx - cw / 2, cy - ch / 2, cw, ch, 1);
+    }
     var sala = null;
     function preparaSala() {                                    // fondo della ruota: i colori dei due che si incontrano
       if (sala) return sala;
@@ -810,7 +901,8 @@
     }
     // Lavori pesanti spalmati un pezzo per fotogramma mentre gira la ruota: cosi' ne' il VS ne' l'incontro partono con uno strappo.
     function prepara(t) {
-      if (t === 4 || t === 10) { preparaMeta(t === 4 ? 0 : 1); return; }
+      if (t >= 4 && !meta[0]) { preparaMeta(0); return; }
+      if (t >= 10 && !meta[1]) { preparaMeta(1); return; }
       if (t === 74) { preparaCampo(); return; }
       if (t < 14 || !N.caricato || scaldati >= 2 * POSE.length || V.scaldato === T) return;
       V.scaldato = T;
@@ -893,7 +985,7 @@
       if (k === z && misura.w === cv.width && misura.h === cv.height) return;
       misura.w = cv.width; misura.h = cv.height; z = k;
       OX = (cv.width - W * z) / 2; OY = (cv.height - H * z) / 2; ex = OX / z; ey = OY / z;
-      scritte = {}; quante = 0; quinte = [null, null]; foglio = [null, null]; carte = [null, null]; meta = [null, null]; campo = null; sala = null; P = [null, null]; veli = [null, null];
+      scritte = {}; quante = 0; tavola = null; quinte = [null, null]; foglio = [null, null]; carte = [null, null]; meta = [null, null]; campo = null; sala = null; P = [null, null]; veli = [null, null];
     }
     function vicine() {                                         // da fermi si preparano le nutrie accanto al cursore: il primo spostamento non singhiozza
       var i = o.cpu ? (S.ok[0] ? 1 : 0) : io, t = T - V.da[i];
@@ -936,9 +1028,10 @@
         sopra(c, 0); sopra(c, 1);
         carta(c, 0, 0); carta(c, 1, 0);
         vicine();
-      } else if (o.scena || S.att >= VS0) versus(c);
+      } else if (f === 4) scegliArena(c);
+      else if (o.scena || S.att >= VS0) versus(c);
       else arenaScelta(c);
-      if (f === 1 && t < 8) velo(c, 0.75 * (1 - t / 8));
+      if ((f === 1 && V.daFase !== 4 || f === 4) && t < 8) velo(c, 0.75 * (1 - t / 8));
       c.restore();
     }
 
@@ -959,6 +1052,12 @@
     livello: function (x, y) {                                // 1, 2, 3 oppure 0
       var l = Math.floor((y - LIVRIGA.y) / LIVRIGA.passo) + 1;
       return x < LIVRIGA.x || x > LIVRIGA.x1 || l < 1 || l > 3 ? 0 : l;
+    },
+    arena: function (x, y, quante) {                    // casella + 1 (1 = dado), -1 e -2 le frecce, -3 la vetrina, 0 niente
+      var n = quante + 1, k = Math.floor((x - TAVOLA.x) / TAVOLA.px), r = Math.floor((y - TAVOLA.y) / passoY(n)), v = r * TAVOLA.col + k;
+      if (k >= 0 && k < TAVOLA.col && r >= 0 && v < n) return v + 1;
+      if (Math.abs(y - TAVOLA.fy) < 170) { if (x < 590) return -1; if (x > 1330) return -2; return -3; }
+      return 0;
     }
   };
 })();

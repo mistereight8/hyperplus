@@ -183,10 +183,11 @@
     var r = cv.getBoundingClientRect(), z = Math.min(r.width / 1920, r.height / 1080);
     return [(e.clientX - r.left - (r.width - 1920 * z) / 2) / z, (e.clientY - r.top - (r.height - 1080 * z) / 2) / z];
   }
-  function casella(p) {                                // comando della casella sotto al punto: 1-63 nutrie, 201-203 livelli, 0 niente
+  function casella(p) {                                // comando della casella sotto al punto: 1-63 nutrie (o l'arena), 201-203 livelli, 301-303 frecce e vetrina delle arene, 0 niente
     if (!gioco || !introFinita || finita || inPausa || inMenu || incontro() || !window.HyperScelta) return 0;
     var s = gioco.stato().c; if (!s) return 0;
     if (s.fase === 3) { var l = window.HyperScelta.livello(p[0], p[1]); return l ? 200 + l : 0; }
+    if (s.fase === 4) { var a = s.ak ? 0 : window.HyperScelta.arena(p[0], p[1], window.NFC.scene.length); return a < 0 ? 300 - a : a; }
     var n = s.fase === 0 ? window.HyperScelta.cella(p[0], p[1]) : -1;
     return n >= 0 && n < window.NFC.personaggi.length && !s.ok[tocca(s)] ? n + 1 : 0;
   }
@@ -198,7 +199,8 @@
     if (scuola) { var q = sotto(e); return void window.NFCHost.tocca(q[0], q[1]); }
     if (siRigioca()) return torneo ? prosegui() : ancora();
     var v = casella(sotto(e)); if (!v) return;
-    var s = gioco.stato().c, qui = s.fase === 3 ? 200 + s.liv : s.c[tocca(s)] + 1, ora = Date.now();
+    if (v > 300) { toccati |= v === 303 ? 16 : v - 300; return void musica(); }
+    var s = gioco.stato().c, qui = s.fase === 3 ? 200 + s.liv : s.fase === 4 ? s.ar + 1 : s.c[tocca(s)] + 1, ora = Date.now();
     if (qui === v || (puntato === v && ora - puntatoT < 600)) { toccati |= 16; puntato = -1; }
     else { salto = puntato = v; puntatoT = ora; }
     musica();
