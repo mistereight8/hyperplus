@@ -1,0 +1,42 @@
+{
+  "id": "nfc64",
+  "nome": "Magnificator S",
+  "num": 63,
+  "col": "#ff3a22",
+  "key": "cup",
+  "h": 126,
+  "v": 8,
+  "segreto": true,
+  "sottotitolo": "Ristreto mortae",
+  "frasi": [
+    "Servìo al banco. Al tapeto, ansi!",
+    "Dopio, ristreto, e ti destirà!"
+  ],
+  "mosse": [
+    {
+      "nome": "Pugno pressà",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Scarponada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Dopio spreso",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Colpo de vapor",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Ristreto mortae",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 63,
+  "build": 1.41,
+  "angle": -0.23,
+  "posa": "parti/posa.png",
+  "ritratto": "ritratto.png"
+}

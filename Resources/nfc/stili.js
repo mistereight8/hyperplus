@@ -577,6 +577,21 @@
       }
       c.restore();
     }
+    if (i === 63 && k === 3 && t > 5 && t < 46) {
+      // getto di vapore dal pugno: tre sbuffi, uno per colpo
+      const att = N.tempi[g.id][3].attive;
+      att.forEach((f, j) => {
+        for (let q = 0; q < 13; q++) {
+          const u = (t - f[0] + 4 - q * 0.45) / 13;
+          if (u <= 0 || u >= 1) continue;
+          const r = 26 + 92 * u, x = g.x + g.verso * (205 + 470 * (1 - (1 - u) * (1 - u))), y = N.terra - g.y - 318 + (q % 3 - 1) * 66 * u - 40 * u * u + 7 * Math.sin(q * 2.1 + t * 0.4), G = c.createRadialGradient(x, y, 0, x, y, r);
+          const a = 0.5 * Math.sin(pi * Math.min(1, u * 1.25 + 0.12)) + 0.08;
+          G.addColorStop(0, "rgba(255,255,255," + a + ")"); G.addColorStop(0.55, "rgba(246,240,232," + a * 0.72 + ")"); G.addColorStop(1, "rgba(236,226,216,0)");
+          c.fillStyle = G;
+          c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+        }
+      });
+    }
     if (i === 62 && k === 3 && t > 6 && t < 42) {
       // glissando: la scala di tasti che si lascia dietro
       const n = Math.min(9, Math.floor((Math.min(t, 24) - 6) / 1.9)), a = t > 28 ? 1 - (t - 28) / 14 : 1;

@@ -3,10 +3,10 @@
   const widths = [
     100, 100, 110, 80, 111, 105, 115, 85, 108, 92, 88, 123, 91, 94, 106, 114, 96, 115, 110, 92, 106, 89,
     117, 88, 105, 95, 82, 83, 98, 112, 119, 105, 87, 125, 117, 121, 112, 106, 85, 91, 90, 101, 94, 79, 113,
-    88, 84, 109, 104, 98, 106, 112, 110, 112, 100, 88, 84, 112, 112, 106, 106, 108, 112
+    88, 84, 109, 104, 98, 106, 112, 110, 112, 100, 88, 84, 112, 112, 106, 106, 108, 112, 118
   ];
   const hits =
-    "net quake return tax pull dizzy lift slide slow feint lift bounce tax bounce pull quake trap slide dizzy wind steal spin slow tax push spin slide lift dizzy tax trap bounce phase bounce push trap quake glitch trap stun push slow pull knot lift push spin slow slow spin lift quake tax quake spin slow push slow push quake stun phase lift".split(
+    "net quake return tax pull dizzy lift slide slow feint lift bounce tax bounce pull quake trap slide dizzy wind steal spin slow tax push spin slide lift dizzy tax trap bounce phase bounce push trap quake glitch trap stun push slow pull knot lift push spin slow slow spin lift quake tax quake spin slow push slow push quake stun phase lift quake".split(
       " "
     );
   ids.forEach((id, i) => {
@@ -20,10 +20,10 @@
     d.h = [
       100, 100, 92, 82, 109, 89, 104, 111, 97, 102, 86, 96, 87, 99, 114, 97, 101, 110, 98, 105, 78, 97, 89,
       106, 103, 91, 108, 94, 103, 105, 118, 95, 111, 99, 121, 83, 111, 96, 91, 101, 96, 88, 104, 106, 114,
-      102, 93, 109, 107, 101, 109, 105, 107, 111, 103, 54, 76, 97, 114, 118, 108, 112, 106
+      102, 93, 109, 107, 101, 109, 105, 107, 111, 103, 54, 76, 97, 114, 118, 108, 112, 106, 138
     ][i];
     if (i >= 35)
-      d.build = [1.55, 1.42, 1.37, 1.35, 1.32, 1.31, 1.41, 1.41, 1.21, 1.44, 1.37, 1.28, 1.23, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41][i - 35];
+      d.build = [1.55, 1.42, 1.37, 1.35, 1.32, 1.31, 1.41, 1.41, 1.21, 1.44, 1.37, 1.28, 1.23, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41][i - 35];
     for (let k = 0; k < 4; k++) {
       let m = ms[k],
         off = ((i * 7 + k * 5) % 5) - 2;
@@ -33,7 +33,7 @@
         m.r +=
           Math.floor(
             (((i >= 35
-              ? [155, 142, 137, 135, 132, 131, 141, 141, 121, 144, 137, 128, 123, 141, 141, 141, 141, 141, 141, 141, 141, 141, 141, 141, 141, 141, 141, 141][i - 35]
+              ? [155, 142, 137, 135, 132, 131, 141, 141, 121, 144, 137, 128, 123, 141, 141, 141, 141, 141, 141, 141, 141, 141, 141, 141, 141, 141, 141, 141, 141][i - 35]
               : widths[i]) -
               100) *
               97 +
@@ -73,6 +73,7 @@
     if (i === 10 || i === 25 || i === 38) p.x += Math.floor((t * 41) / 100) * p.dir;
     if (i === 32) p.y = 145 + N.curve.c[t];
     if (i === 35 && p.k === 2) p.y = 309 - p.j * 66;
+    if (i === 63 && p.k === 2) p.y = (p.j % 2 ? 150 : 300);     // prima tazzina alta, seconda bassa
     if (i === 62 && p.k === 2) p.y = p.j % 2 ? 312 : 118;                  // alti (ci si abbassa) e bassi (si saltano)
     if ((i === 45 && p.k === 2) || (i === 60 && p.k === 3)) {
       let g = s.giocatori[p.da];
@@ -101,6 +102,10 @@
         if (atterra) b.stordito += 16;
       }
       if (i === 60 && k === 4) b.vy = a.t > 46 ? 24 : 0;                  // Ale: l'ultimo colpo di grancassa
+      if (i === 63) {                                  // Magnificator S: il vapore appanna e rallenta, l'ultima colata sbalza
+        if (k === 3) b.slow = Math.max(b.slow || 0, 46);
+        if (k === 4) b.vy = a.t >= N.tempi[a.id][4].attive[3][0] ? 26 : 0;
+      }
       if (i === 62 && k === 4) {                                         // Andrea: i primi tasti fanno saltellare, l'ultimo catapulta
         const via = a.t >= N.tempi[a.id][4].attive[2][0];
         b.vy = via ? 32 : 8;

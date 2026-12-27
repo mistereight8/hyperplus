@@ -83,8 +83,47 @@
       })
   );
   N.pronto = Promise.all([N.pronto].concat(carica));
+  // tazzina di vetro col doppio fondo, espresso e crema: gira su se stessa, il caffe' resta dentro (e' ristretto)
+  N.tazza = function (c, l, h, pieno, spesso) {        // origine al centro della base, l = mezza bocca
+    const b = l * 0.72, q = (u) => b + (l - b) * u, yc = -h * (0.1 + 0.78 * pieno), lc = q(0.1 + 0.78 * pieno) - spesso * 1.4;
+    c.save();
+    c.lineJoin = c.lineCap = "round";
+    for (const [w, col] of [[spesso * 3.6, "#120a10"], [spesso * 1.9, "#dfe8ee"], [spesso * 0.7, "#ffffff"]]) {
+      c.lineWidth = w; c.strokeStyle = col;
+      c.beginPath(); c.moveTo(l * 0.95, -h * 0.82); c.bezierCurveTo(l * 1.72, -h * 0.98, l * 1.66, -h * 0.2, b * 1.12, -h * 0.26); c.stroke();
+    }
+    const corpo = (d) => {
+      c.beginPath(); c.moveTo(-l + d, -h); c.quadraticCurveTo(-l + d * 1.02, -h * 0.3, -b + d, -d * 1.1); c.quadraticCurveTo(0, d ? -d : l * 0.1, b - d, -d * 1.1); c.quadraticCurveTo(l - d * 1.02, -h * 0.3, l - d, -h); c.closePath();
+    };
+    corpo(0); c.lineWidth = spesso * 1.6; c.strokeStyle = "#120a10"; c.stroke();
+    c.fillStyle = "rgba(226,238,246,.36)"; c.fill();
+    if (pieno > 0.02) {
+      const g = c.createLinearGradient(0, yc, 0, 0);
+      g.addColorStop(0, "#5a2408"); g.addColorStop(0.45, "#2c0f05"); g.addColorStop(1, "#180804");
+      c.save(); corpo(spesso * 1.3); c.clip();
+      c.globalAlpha *= 0.93; c.fillStyle = g; c.fillRect(-l, yc, 2 * l, h);
+      const m = c.createLinearGradient(-l, 0, l, 0);
+      m.addColorStop(0, "#a85a14"); m.addColorStop(0.35, "#f0aa3e"); m.addColorStop(0.6, "#d98a26"); m.addColorStop(1, "#8a4510");
+      c.fillStyle = m; c.fillRect(-l, yc, 2 * l, h * 0.15);
+      c.restore();
+      c.fillStyle = "#e8a040"; c.beginPath(); c.ellipse(0, yc, Math.max(1, lc), l * 0.11, 0, 0, 7); c.fill();
+      c.fillStyle = "rgba(255,226,160,.6)"; c.beginPath(); c.ellipse(-lc * 0.25, yc - l * 0.02, lc * 0.45, l * 0.04, 0, 0, 7); c.fill();
+    }
+    c.lineWidth = spesso * 0.6; c.strokeStyle = "rgba(255,255,255,.9)"; c.beginPath(); c.ellipse(0, -h, l * 0.97, l * 0.13, 0, 0, 7); c.stroke();
+    c.fillStyle = "rgba(255,255,255,.5)"; c.beginPath(); c.moveTo(-l * 0.8, -h * 0.9); c.quadraticCurveTo(-l * 0.8, -h * 0.4, -b * 0.8, -h * 0.14); c.lineTo(-b * 0.6, -h * 0.14); c.quadraticCurveTo(-l * 0.6, -h * 0.4, -l * 0.6, -h * 0.9); c.closePath(); c.fill();
+    c.restore();
+  };
+  function tassina(c, f, r) {
+    c.save();
+    c.rotate((f || 0) * 0.42);
+    c.translate(-r * 0.12, r * 0.72);
+    N.tazza(c, r * 0.78, r * 1.4, 0.72, r * 0.055);
+    c.restore();
+    return true;
+  }
   // Disegna l'oggetto centrato, con raggio r. f = fotogramma (anche con la virgola: si prende il piu' vicino).
   N.oggetto = function (c, nome, f, r) {
+    if (nome === "tassina") return tassina(c, f, r);
     const d = dati[nome],
       im = immagini[nome];
     if (!d || !im || !im.naturalWidth) return false;
@@ -128,7 +167,7 @@
     nfc11: "pesce", nfc12: "stinco", nfc13: "coppe", nfc14: "sfera", nfc15: "balla", nfc16: "sasso", nfc17: "anatra", nfc18: "copertone",
     nfc21: "borsetta", nfc22: "gonna", nfc23: "polenta", nfc24: "oro", nfc26: "disco", nfc27: "ruota", nfc28: "squadra", nfc29: "campana",
     nfc30: "fattura", nfc31: "rotolo", nfc32: "salvagente", nfc34: "pacco", nfc36: "batuffolo", nfc38: "cubi", nfc41: "rosa", nfc43: "catena2",
-    nfc45: "rugby", nfc48: "fuso", nfc49: "pancioco", nfc50: "secia", nfc51: "scaimetro", nfc52: "tasto", nfc53: "cuore", nfc54: "canoeo", nfc55: "limone", nfc56: "ciucio", nfc57: "balon", nfc58: "pasticio"
+    nfc45: "rugby", nfc48: "fuso", nfc49: "pancioco", nfc50: "secia", nfc51: "scaimetro", nfc52: "tasto", nfc53: "cuore", nfc54: "canoeo", nfc55: "limone", nfc56: "ciucio", nfc57: "balon", nfc58: "pasticio", nfc64: "tassina"
   };
   const cache = {};
   function luce(col) {
@@ -515,14 +554,19 @@
           N.oggetto(c, "batuffolo", q + t / 5, 17 + 9 * caso(q + 2));
           c.restore();
         }
-      if (["grappa", "vino", "polenta", "rosa", "fuso"].includes(nome)) {
+      if (["grappa", "vino", "polenta", "rosa", "fuso", "tassina"].includes(nome)) {
         // goccioline che si staccano
         for (let q = 0; q < 6; q++) {
           const u = (caso(q) + t * 0.045) % 1;
           c.globalAlpha = (1 - u) * a0;
           c.save();
           c.translate(-55 - 95 * u, (caso(q + 5) - 0.5) * 60 + 55 * u * u);
-          N.oggetto(c, nome, q, 15 * (1 - u * 0.6));
+          if (nome === "tassina") {
+            c.fillStyle = q % 2 ? "#3a1406" : "#d98a26";
+            c.beginPath();
+            c.ellipse(0, 0, 13 * (1 - u * 0.6), 9 * (1 - u * 0.6), 0, 0, 7);
+            c.fill();
+          } else N.oggetto(c, nome, q, 15 * (1 - u * 0.6));
           c.restore();
         }
       }

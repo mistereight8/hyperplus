@@ -76,7 +76,8 @@
     nfc60: ["nota", "#4f8dff", "#fff4dc", ["SLAP!", "CONTRATTEMPO!", "TERREMOTO IN MI!"], ["crepa", "crepa", "bassi"], "scosse", "pogo", 28],
     nfc61: ["pentola", "#ffb84a", "#fff0cf", ["RULLATA!", "PIATTO VOLANTE!", "BATTERIA DE PENTOE!"], ["raffica", "stelle", "pioggia"], "cerchi", "headbang", 24],
     nfc62: ["nota", "#9b8cff", "#ffffff", ["DELAY... LAY... AY...", "RIVERBERO!", "MURO DI SUONO!"], ["sonoro", "vortice", "accordi"], "cerchi", "headbang", 32],
-    nfc63: ["nota", "#ffd52b", "#ffffff", ["ARPEGGIO!", "GLISSANDO!", "EL TASTÓN!"], ["stelle", "tagli", "bassi"], "bolle", "twist", 24]
+    nfc63: ["nota", "#ffd52b", "#ffffff", ["ARPEGGIO!", "GLISSANDO!", "EL TASTÓN!"], ["stelle", "tagli", "bassi"], "bolle", "twist", 24],
+    nfc64: ["tassina", "#ff5a2a", "#ffe9cf", ["DOPIO!", "PSSSSSS!", "RISTRETO!"], ["esplode", "nebbia", "ristreto"], "bolle", "robot", 28]
   };
   S.dati = TAB;
   const OBJ = (c, n, f, r) => {
@@ -1669,6 +1670,69 @@
     c.restore();
     ogg(c, "pentola", 0, px, py, R, E.dir * 1.75 * gira, cala);
   };
+  // ristreto: il gruppo cala dall'alto, la tazza gigante si chiude attorno all'altro e si riempie fino alla crema
+  F.ristreto = (c, e, E, s) => {
+    const cala = cl((E.fine - e) / 9), giu = esce(e / 9), su = dolce((e - 50) / 12), pieno = 0.86 * dolce((e - 12) / 34), y0 = T0() - 590 - 760 * (1 - giu) - 820 * su, L = 236, H = 470, vibra = e > 12 && e < 50 ? 3 * Math.sin(e * 2.3) : 0;
+    c.save();
+    c.globalAlpha = cala;
+    if (s < 0) {
+      // piattino e retro della tazza
+      c.fillStyle = "#120a10"; c.beginPath(); c.ellipse(E.x, T0() + 8, 360 * giu, 44 * giu, 0, 0, 7); c.fill();
+      c.fillStyle = "#cfd6dc"; c.beginPath(); c.ellipse(E.x, T0() + 2, 350 * giu, 37 * giu, 0, 0, 7); c.fill();
+      c.fillStyle = "#f4f7f9"; c.beginPath(); c.ellipse(E.x, T0() - 2, 300 * giu, 25 * giu, 0, 0, 7); c.fill();
+      c.restore();
+      return;
+    }
+    // due getti
+    const ap = dolce((e - 10) / 4) * (1 - dolce((e - 46) / 6)), fondo = T0() - H * (0.1 + 0.78 * pieno);
+    if (ap > 0) for (const d of [-54, 54]) for (const [w, col] of [[34, "#1c0903"], [25, "#5a2408"], [9, "#d98a26"]]) {
+      c.strokeStyle = col; c.lineWidth = w * ap; c.lineCap = "round"; c.beginPath(); c.moveTo(E.x + d, y0 + 92);
+      for (let q = 1; q <= 6; q++) c.lineTo(E.x + d + 4 * Math.sin(e * 0.9 + q * 1.4 + d), y0 + 92 + ((fondo - y0 - 92) * q) / 6);
+      c.stroke();
+    }
+    c.save();
+    c.globalAlpha = 0.9 * cala * giu;
+    c.translate(E.x, T0() + 4 - 640 * (1 - giu));
+    N.tazza(c, L, H, pieno, 9);
+    c.restore();
+    // schizzi dove cade
+    if (ap > 0.2) for (let j = 0; j < 14; j++) {
+      const t = (e * 1.0 + caso(j) * 13) % 13, a = -PI * (0.15 + 0.7 * caso(j + E.seme)), w = 8 + 9 * caso(j * 3), r = (11 - t * 0.6) * (0.6 + caso(j + 4));
+      c.fillStyle = j % 3 ? "#3a1406" : "#e8a040";
+      c.beginPath(); c.arc(E.x + (j % 2 ? 54 : -54) + Math.cos(a) * w * t, fondo + Math.sin(a) * w * t + 0.7 * t * t, Math.max(1, r), 0, 7); c.fill();
+    }
+    // vapore dalla bocca
+    if (e > 22) for (let j = 0; j < 9; j++) {
+      const u = ((e - 22) / 34 + caso(j)) % 1;
+      const x = E.x + (caso(j + 3) - 0.5) * 380 + 30 * Math.sin(u * 5 + j), y = T0() - H - 20 - 260 * u, r = 50 + 70 * u, g = c.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, "rgba(255,250,240," + 0.34 * Math.sin(PI * u) * cala + ")"); g.addColorStop(1, "rgba(255,250,240,0)");
+      c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+    }
+    // gruppo cromato col braccetto
+    c.translate(E.x + vibra, y0);
+    c.lineJoin = "round";
+    const cromo = (x, y, w, h, r) => {
+      const g = c.createLinearGradient(x, 0, x + w, 0);
+      g.addColorStop(0, "#5c6068"); g.addColorStop(0.18, "#f6f8fa"); g.addColorStop(0.42, "#9aa1a9"); g.addColorStop(0.7, "#e8ecef"); g.addColorStop(1, "#4a4d55");
+      c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+      c.lineWidth = 12; c.strokeStyle = "#120a10"; c.stroke(); c.fillStyle = g; c.fill();
+    };
+    c.save(); c.scale(E.dir, 1);
+    cromo(118, -22, 70, 34, 8);
+    c.beginPath(); c.moveTo(180, -30); c.lineTo(350, -2); c.quadraticCurveTo(378, 14, 350, 34); c.lineTo(180, 20); c.closePath();
+    c.lineWidth = 12; c.strokeStyle = "#120a10"; c.stroke(); c.fillStyle = "#26222b"; c.fill();
+    c.fillStyle = "rgba(255,255,255,.28)"; c.beginPath(); c.moveTo(190, -18); c.lineTo(344, 6); c.lineTo(340, 13); c.lineTo(190, -8); c.closePath(); c.fill();
+    c.restore();
+    cromo(-150, -210, 300, 150, 18);
+    cromo(-128, -62, 256, 82, 20);
+    cromo(-70, 18, 32, 74, 8); cromo(38, 18, 32, 74, 8);
+    // manometro
+    c.beginPath(); c.arc(0, -136, 58, 0, 7); c.lineWidth = 12; c.strokeStyle = "#120a10"; c.stroke(); c.fillStyle = "#f7f4ea"; c.fill();
+    c.strokeStyle = "#ff3a22"; c.lineWidth = 8; c.beginPath(); c.arc(0, -136, 44, -0.5, 0.75); c.stroke();
+    c.save(); c.translate(0, -136); c.rotate(-2.5 + 3 * dolce((e - 6) / 26) + 0.06 * Math.sin(e * 2)); c.strokeStyle = "#120a10"; c.lineWidth = 7; c.lineCap = "round"; c.beginPath(); c.moveTo(-10, 0); c.lineTo(42, 0); c.stroke(); c.restore();
+    c.fillStyle = "#120a10"; c.beginPath(); c.arc(0, -136, 8, 0, 7); c.fill();
+    c.restore();
+  };
   // picchio: becca sempre nello stesso punto, poi cede il pavimento
   F.picchio = (c, e, E, s) => {
     if (s < 0) {
@@ -2108,7 +2172,7 @@
       c.restore();
     }
   };
-  const PEZZI = { nfc49: ["pancioco", "camembert", "baguette"], nfc50: ["secia", "secia", "mocio"], nfc51: ["scaimetro", "scaimetro", "oseo"], nfc52: ["tasto", "guanto", "tasto"], nfc53: ["cuore", "libro", "libro"], nfc54: ["canoeo", "saame", "saame"], nfc56: ["ciucio", "acqua", "persuto"], nfc58: ["fongo", "rostbif", "pentola"] };      // chi lancia una cosa diversa per ogni speciale
+  const PEZZI = { nfc49: ["pancioco", "camembert", "baguette"], nfc50: ["secia", "secia", "mocio"], nfc51: ["scaimetro", "scaimetro", "oseo"], nfc52: ["tasto", "guanto", "tasto"], nfc53: ["cuore", "libro", "libro"], nfc54: ["canoeo", "saame", "saame"], nfc56: ["ciucio", "acqua", "persuto"], nfc58: ["fongo", "rostbif", "pentola"], nfc64: ["tassina", "fumo", "tassina"] };      // chi lancia una cosa diversa per ogni speciale
   const scheda = (id) => {
     // visto una volta sola, su un Mac Intel di prova: senza scheda l'effetto si disegna lo stesso, la partita non si ferma, e resta scritto nel registro
     const t = TAB[id] || (N.avviso && N.avviso("effetti senza scheda: " + id), TAB.nfc3);
@@ -2218,7 +2282,8 @@
     nfc60: ["Babbamia che bota!", "Senti el Mi? Xe a to testa che sona!"],
     nfc61: ["Concerto finìo: desso lava e pentoe!", "Bachete mie, ossi tui!"],
     nfc62: ["Te go batuo... batuo... batuo...", "Bis? O ga za fato a copia!"],
-    nfc63: ["Te go sonà tuta a scaea!", "Bianco, nero e viola: el to ocio!"]
+    nfc63: ["Te go sonà tuta a scaea!", "Bianco, nero e viola: el to ocio!"],
+    nfc64: ["Servìo al banco. Al tapeto, ansi!", "Dopio, ristreto, e ti destirà!"]
   };
   Object.keys(FRASI).forEach((id) => (N.dati[id].frasi = FRASI[id]));
   // Nomi di pugno e calcio, uno per personaggio (Nane e Bepi li avevano gia'), e qualche speciale che ripeteva la super.
@@ -2283,7 +2348,8 @@
     nfc60: ["Manico de basso", "Calcio in Mi"],
     nfc61: ["Bacheta in fronte", "Gran cassa"],
     nfc62: ["Manico storto", "Calcio in riverbero"],
-    nfc63: ["Pugno staccato", "Pedale de l'organo"]
+    nfc63: ["Pugno staccato", "Pedale de l'organo"],
+    nfc64: ["Pugno pressà", "Scarponada"]
   };
   Object.keys(COLPI).forEach((id) => COLPI[id].forEach((nome, k) => (N.dati[id].mosse[k].nome = nome)));
   [["nfc11", 3, "Morso alla caviglia"], ["nfc12", 2, "Rimbalzo di pancia"], ["nfc33", 2, "Nebbia gelata"], ["nfc46", 2, "Pedale Sbrega a ritorno"]].forEach(([id, k, nome]) => (N.dati[id].mosse[k].nome = nome));

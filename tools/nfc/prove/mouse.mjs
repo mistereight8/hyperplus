@@ -18,7 +18,7 @@ async function apri(m, W = 960, H = 600, invia) {
   p.f = async (fn, ms = 15000) => { const t = Date.now(); let i; do { i = await p.c(); if (fn(i)) return i; await attendi(50); } while (Date.now() - t < ms); return Object.assign(i, { scaduto: 1 }); };
   return p;
 }
-const ids = null, tutti = []; for (let i = 0; i < 63; i++) tutti.push(i < 2 ? ['01-nane', '02-bepi'][i] : 'nfc' + (i + 1));
+const ids = null, tutti = []; for (let i = 0; i < 64; i++) tutti.push(i < 2 ? ['01-nane', '02-bepi'][i] : 'nfc' + (i + 1));
 { const p = await apri({ scelta: { p1: tutti, p2: tutti } }); await attendi(400); let i;
   await p.mouse.move(...p.casella(4)); await attendi(80); dico('sopra a una nutria il puntatore diventa una manina', await p.evaluate(() => document.getElementById('c').style.cursor) === 'pointer');
   await p.mouse.click(...p.casella(4)); i = await p.f(x => x.c && x.c[0] === 4); dico('un clic sceglie Franco', i.c[0] === 4 && !i.ok[0], i);

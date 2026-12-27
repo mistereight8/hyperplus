@@ -71,7 +71,8 @@
     nfc60: ["Babbamia, che facia!", "Senti che basso, trema anca el Sil!", "Salta, salta... che po te speto soto!", "Quatro corde e te si in tera!", "El Mi basso no perdona!", "Rido mi, pianxi ti!"],
     nfc61: ["Te sono come na pentoea!", "Uno, do, tre, quatro... sonàe!", "Vien qua che te bato el tempo su a crapa!", "Covercio in testa e silensio!", "A pasta xe pronta, e anca ti!", "Go roto diese bachete, manca a to schena!"],
     nfc62: ["Te o ripeto: ahia... ahia... ahia...", "Go na copia mi, ti gnanca l'originae!", "Volume a ondese!", "Sta fermo che ariva l'eco!", "Un muro cussì no o fa gnanca un geometra!", "Te sento lontan... lontan... lontan..."],
-    nfc63: ["Do, re, mi... bote!", "Ocio ai tasti, che i morde!", "Go e man svelte, ti a facia lenta!", "Te cavo na otava de denti!", "Tira su a coppoea, che te saeudo!", "Bianchi, neri... e ti in meso!"]
+    nfc63: ["Do, re, mi... bote!", "Ocio ai tasti, che i morde!", "Go e man svelte, ti a facia lenta!", "Te cavo na otava de denti!", "Tira su a coppoea, che te saeudo!", "Bianchi, neri... e ti in meso!"],
+    nfc64: ["Lungo o ristreto? Par ti, distirà!", "Vapor a nove bar: levate!", "Te macino fin fin!", "Sospeso? Sì, par aria!", "Senza sùcaro: ti xe amaro!", "Stanote no te dormi, garantìo!"]
   };
   // botta e risposta: la seconda frase risponde proprio alla prima. Vanno bene per chiunque
   var COPPIE = [

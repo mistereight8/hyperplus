@@ -37,6 +37,7 @@
 <script src="hyper-scuola.js"></script>
 <script src="replay.js"></script>
 <script src="hyper-sfascia.js"></script>
+<script src="hyper-macchina.js"></script>
 <script src="hyper-menu.js"></script>
 <script src="hyper-tasti.js"></script>
 <script src="hyper-premio.js"></script>
@@ -254,11 +255,16 @@
   // stesso comportamento del gioco (passo, disegna, stato, carica, finita): per la rete è una cosa sola
   function creaPartita() {
     var N = window.NFC, scelta = null, lotta = null, chi = null, suoi = 0, voci = null, plotter = M.modo === "bonus-plotter";
+    // livello bonus: la prima volta Plotterone; chi ce l'ha gia' trova Magnificator S. Finche' non lo ha battuto, nella scelta resta scritto Plotterone
+    function haGia(id) { var l = M.scelta && M.scelta.p1; return !!l && l.indexOf(id) >= 0; }
+    function capo() { return haGia("nfc31") || M.p2.personaggio === "nfc64" ? "nfc64" : "nfc31"; }
     function apri(p1, p2, scena, livello, dopo) {
+      if (plotter && !dopo) { p2 = capo(); scena = p2 === "nfc64" ? "c91" : "c27"; }
       chi = [p1, p2, scena, livello];
-      if (plotter && !dopo && window.HyperSfascia && !M.online) {      // prima si sfascia il plotter, poi esce Plotterone
+      var prologo = p2 === "nfc64" && window.HyperMacchina ? window.HyperMacchina : window.HyperSfascia;
+      if (plotter && !dopo && prologo && !M.online) {      // prima si sfascia il plotter (o la macchina del caffe'), poi esce lui
         replay = null; scuola = null; voci = null; N.comandi = M.tocco ? null : COMANDI;
-        lotta = window.HyperSfascia.crea(N, { seme: M.seme, p1: p1, nome: M.p1.nome, scena: scena });
+        lotta = prologo.crea(N, { seme: M.seme, p1: p1, nome: M.p1.nome, scena: scena });
         if (N.prepara) N.prepara(lotta.stato());
         return;
       }
@@ -280,7 +286,7 @@
     if (M.scelta && window.HyperScelta)
       scelta = window.HyperScelta.crea({ nfc: N, seme: M.seme, me: M.me, cpu: M.online ? null : 2, nomi: [M.p1.nome, plotter ? "" : M.p2.nome],
         elenco1: M.scelta.p1, elenco2: M.scelta.p2, iniziale1: M.p1.personaggio, iniziale2: M.p2.personaggio,
-        fisso2: plotter ? "nfc31" : torneo ? torneo.primo() : null, scena: plotter ? "c27" : torneo ? "01-restera" : null, tempo: M.online ? 1200 : 0, livello: M.difficolta || 2, come: M.come });
+        fisso2: plotter ? (haGia("nfc64") ? "nfc64" : "nfc31") : torneo ? torneo.primo() : null, scena: plotter ? (haGia("nfc64") ? "c91" : "c27") : torneo ? "01-restera" : null, tempo: M.online ? 1200 : 0, livello: M.difficolta || 2, come: M.come });
     else apri(M.p1.personaggio, M.p2.personaggio, M.scena || "01-restera", M.difficolta || 2);
     function sopra(tela) {                               // cartelli della scuola e fumetti, in coordinate 1920x1080
       var c = tela.getContext("2d"), z = Math.min(tela.width / 1920, tela.height / 1080), s = lotta.stato();
@@ -552,7 +558,7 @@
   // promossi: si sceglie una nutria da sbloccare. M.premio: "si" mai preso, "attesa" diploma preso ma premio ancora da scegliere, "" gia' usato
   var rimandato = false;
   function premia(poi) {
-    var chiusi = window.NFC.personaggi.map(function (p) { return p.id; }).filter(function (id) { return M.come && M.come[id] && !window.NFC.dati[id].doppio && !window.NFC.dati[id].codice; });
+    var chiusi = window.NFC.personaggi.map(function (p) { return p.id; }).filter(function (id) { return M.come && M.come[id] && !window.NFC.dati[id].doppio && !window.NFC.dati[id].codice && !window.NFC.dati[id].bonus; });
     if (!M.premio || rimandato || !chiusi.length) return false;
     giu = {}; toccati = 0;
     return window.HyperPremio.apri({ dove: document.getElementById("palco"), ids: chiusi, nome: function (id) { return window.NFC.dati[id].nome; }, fine: poi,
@@ -561,7 +567,7 @@
   // aperte anche le ultime quattro (due lucchetti): si presentano una volta sola, al menu
   function finale() {
     var q = window.NFC.personaggi.filter(function (p) { return p.doppio; }).map(function (p) { return p.id; }), visto = "1";
-    if (M.online || !inMenu || M.premio === undefined || Tasti.aperta() || window.HyperCodice.aperta() || window.HyperPremio.aperta() || Object.keys(M.come || {}).some(function (k) { return !(window.NFC.dati[k] || {}).codice; })) return;
+    if (M.online || !inMenu || M.premio === undefined || Tasti.aperta() || window.HyperCodice.aperta() || window.HyperPremio.aperta() || Object.keys(M.come || {}).some(function (k) { var d = window.NFC.dati[k] || {}; return !d.codice && !d.bonus; })) return;
     try { visto = localStorage.getItem("nfc-finale"); localStorage.setItem("nfc-finale", "1"); } catch (e) { /* senza memoria: niente schermata */ }
     if (visto) return;
     Suono.suona("vittoria");
