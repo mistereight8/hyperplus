@@ -279,8 +279,91 @@
       c.strokeStyle = "#fff"; c.lineWidth = 0.022; c.stroke();
       c.restore();
     }
+    // ---------------- 1: le due nutrie in moto (figure in demo/moto.jpg, sagome in demo/moto-m.png). Se mancano resta il disegno a linee qui sotto
+    var MOTO = (function () {
+      var a = new Image(), m = new Image(), q = null;
+      a.src = "demo/moto.jpg"; m.src = "demo/moto-m.png";
+      return function () {
+        if (q) return q;
+        if (!a.complete || !a.naturalWidth || !m.complete || !m.naturalWidth) return null;
+        q = tela(a.naturalWidth, a.naturalHeight); var g = q.getContext("2d");
+        g.drawImage(a, 0, 0); g.globalCompositeOperation = "destination-in"; g.drawImage(m, 0, 0, q.width, q.height);
+        return q;
+      };
+    })(), usaMoto = false, TAGLIO = 1.35;
+    var DAVANTI = [[0, 0], [1.35, 0]], DIETRO = [[1.35, 0], [1.6, 0], [1.85, -0.36], [2.05, -0.36], [2.75, 0.63]];      // 0 = la sua corsia, 1 = al centro
+    function disegnaMoto(t) {
+      var w = cv.width, h = cv.height, U = Math.max(w / 1672, h / 941), q = MOTO(), dav = t < TAGLIO, YH = -2874, k, y;
+      suona("tron"); if (t > TAGLIO && t < TAGLIO + 0.05) suona("curva");
+      var bacio = fase(t, 2.6, T.tron), trema = (bacio * bacio * 9 + 1.2) * U;
+      c.fillStyle = "#010208"; c.fillRect(0, 0, w, h);
+      c.save(); c.translate(w / 2 + Math.sin(t * 91) * trema, h / 2 + Math.cos(t * 77) * trema);
+      var zoom = dav ? 1.06 - 0.04 * esci(t / TAGLIO) : 1.02 + bacio * 0.14; c.scale(U * zoom, U * zoom); c.translate(-836, -470);
+      // riflessi lunghi sul pavimento lucido
+      function corsia(l0, u, tt) { var cur = dav ? DAVANTI : DIETRO, a = u ? 1222 : 450; return a + (836 - a) * lato(cur, tt) * (l0 || 1); }
+      function xDi(u, tt) { return corsia(1, u, tt) + Math.sin(tt * 5.2 + u * 2) * 7; }
+      var COL2 = ["20,120,255", "255,30,45"], CH = ["#cfe8ff", "#ffd5d0"];
+      c.globalCompositeOperation = "lighter";
+      for (k = 0; k < 2; k++) [[-250, 0.30], [215, 0.24], [-120, 0.16], [330, 0.12]].forEach(function (z, j) {
+        c.globalAlpha = z[1] * (0.75 + 0.25 * Math.sin(t * 23 + j * 2 + k)); c.drawImage(palla(COL2[k]), xDi(k, t) + (k ? -z[0] : z[0]) - 38, 120 + j * 60, 76, 900); });
+      c.globalAlpha = 1;
+      // griglia: le righe corrono (davanti risalgono, da dietro scendono), i montanti sono fermi
+      var va = (t * (dav ? -4.2 : 6.2)) % 1; if (va < 0) va += 1;
+      function griglia(sp, al) {
+        c.strokeStyle = "rgba(96,176,255," + al + ")"; c.lineWidth = sp; c.beginPath();
+        for (k = -2; k < 9; k++) { y = YH + 1 / (0.00033967 - (k + va) * 0.00001465); c.moveTo(-300, y); c.lineTo(1972, y); }
+        for (k = -8; k <= 8; k++) { c.moveTo(836 + k * 0.0668 * (-80 - YH), -80); c.lineTo(836 + k * 0.0668 * (1040 - YH), 1040); }
+        c.stroke();
+      }
+      if (det > 0) griglia(7, 0.10); griglia(1.6, 0.62);
+      for (k = -2; k < 9; k++) { y = YH + 1 / (0.00033967 - (k + va) * 0.00001465); for (var n = -8; n <= 8; n++) { c.globalAlpha = 0.8; c.drawImage(palla("150,205,255"), 836 + n * 0.0668 * (y - YH) - 7, y - 7, 14, 14); } }
+      c.globalAlpha = 1;
+      // strisce di velocita'
+      if (det > 0) for (k = 0; k < 34; k++) {
+        var fx = caso(k + 11) * 1900 - 110, fv = (caso(k + 60) + t * (1.5 + caso(k) * 1.6)) % 1, fy = dav ? 1060 - fv * 1240 : fv * 1240 - 140, fl = 50 + 120 * caso(k + 5);
+        c.strokeStyle = "rgba(170,215,255," + (0.10 + 0.22 * caso(k + 33)) + ")"; c.lineWidth = 1.6; c.beginPath(); c.moveTo(fx, fy); c.lineTo(836 + (fx - 836) * (1 + fl / 3400), fy + fl); c.stroke();
+      }
+      c.globalCompositeOperation = "source-over";
+      // l'anno di oggi, in mezzo
+      var ins = insegna(String(anno), 108, "#38b6ff", "#eaf8ff", 300); c.globalAlpha = 1 - bacio; c.drawImage(ins, 836 - ins.width / 2, (dav ? 190 : 170) - ins.height / 2); c.globalAlpha = 1;
+      var entra = esci(fase(t, 0, 0.55));
+      for (var u = 0; u < 2; u++) {
+        var x = xDi(u, t), vx = (xDi(u, t + 0.03) - xDi(u, t - 0.03)) / 0.06, piega = lim(vx * (dav ? -0.00035 : 0.00035), -0.3, 0.3), S2 = 0.98, cw = q.width / 4, su = dav ? -(1 - entra) * 760 : Math.sin(t * 14 + u) * 2, y0 = 95 + su, yb = y0 + 652 * S2;
+        // scia di luce: segue la strada fatta davvero
+        var pti = [], da = dav ? y0 + 40 : yb - 8, fino = dav ? -140 : 1080, passi = 14, larg;
+        for (k = 0; k <= passi; k++) { y = da + (fino - da) * k / passi; var eta = Math.abs(y - da) / 1500; larg = (dav ? 34 : 42) * (y - YH) / (da - YH); pti.push([xDi(u, Math.max(dav ? 0 : TAGLIO, t - eta)) + (dav ? (u ? -30 : 30) : -Math.sin(piega) * 232 * (1 - k / passi)), y, larg]); }
+        c.globalCompositeOperation = "lighter";
+        var gr = c.createLinearGradient(0, da, 0, fino); gr.addColorStop(0, "rgba(" + COL2[u] + ",0.85)"); gr.addColorStop(1, "rgba(" + COL2[u] + ",0.35)");
+        c.fillStyle = gr; c.beginPath(); for (k = 0; k <= passi; k++) c.lineTo(pti[k][0] - pti[k][2], pti[k][1]); for (k = passi; k >= 0; k--) c.lineTo(pti[k][0] + pti[k][2], pti[k][1]); c.closePath(); c.fill();
+        [-1, 1].forEach(function (v) { c.beginPath(); for (k = 0; k <= passi; k++) c.lineTo(pti[k][0] + v * pti[k][2], pti[k][1]); c.lineJoin = "round"; c.strokeStyle = "rgba(" + COL2[u] + ",0.5)"; c.lineWidth = 20; c.stroke(); c.strokeStyle = CH[u]; c.lineWidth = 7; c.stroke(); });
+        c.globalAlpha = 0.5; c.drawImage(palla(COL2[u]), x - 330, yb - 330, 660, 480); c.globalAlpha = 0.22; c.drawImage(palla(COL2[u]), x - 420, y0 - 60, 840, 840); c.globalAlpha = 1;
+        c.globalCompositeOperation = "source-over";
+        c.save(); c.translate(x, y0 + 420); c.rotate(piega); c.scale(u ? -S2 : S2, S2); c.drawImage(q, ((dav ? 0 : 2) + u) * cw, 0, cw, q.height, -cw / 2, -420 / S2, cw, q.height); c.restore();
+        // scintille dalla ruota
+        if (det > 0) { c.globalCompositeOperation = "lighter"; for (k = 0; k < 26; k++) { var e = (caso(k + 70 + u * 40) + t * 2.6) % 1, an = (caso(k + 20 + u * 9) - 0.5) * 2.3, ds = e * 300 * (0.4 + caso(k + 7)), sx = x + Math.sin(an) * (60 + ds), sy = dav ? yb - 60 - Math.cos(an) * ds * 0.9 : yb - 110 + Math.cos(an) * ds;
+          c.strokeStyle = "rgba(" + (u ? "255,120,90" : "120,200,255") + "," + (1 - e) * 0.9 + ")"; c.lineWidth = 2.2; c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + Math.sin(an) * 16, sy + (dav ? -1 : 1) * Math.cos(an) * 16); c.stroke(); } c.globalCompositeOperation = "source-over"; }
+      }
+      if (bacio > 0) {                                           // si toccano: si apre il varco
+        suona("incontro"); c.globalCompositeOperation = "lighter"; var rr = bacio * 1100;
+        alone("180,120,255", 836, 470, 60 + rr, Math.min(1, bacio * 1.5)); alone("190,235,255", 836, 470, 30 + rr * 0.45, bacio);
+        c.fillStyle = "rgba(210,240,255," + 0.6 * bacio + ")"; c.fillRect(-400, 470 - 4 * (1 + bacio * 3), 2500, 8 * (1 + bacio * 3));
+        c.globalCompositeOperation = "source-over";
+      }
+      c.restore(); c.globalAlpha = 0.55; bordi(); c.globalAlpha = 1;
+      // i nomi, col carattere del gioco: arrivano dai lati e seguono la moto finche' non sterza verso il centro
+      var via = 1 - fase(t, 2.25, 2.5), en = esci(fase(t, 0.35, 0.7));
+      if (via > 0) for (u = 0; u < 2; u++) {
+        c.save(); c.globalAlpha = via; c.translate(w / 2, h / 2); c.scale(U, U); c.translate(-836, -470);
+        var no = u ? nome2 : nome1; c.font = "italic 900 74px NFC,'Arial Black',Impact,Arial,sans-serif"; c.textAlign = "center"; c.textBaseline = "alphabetic"; c.lineJoin = "round";
+        var ln = c.measureText(no).width, kn = ln > 520 ? 520 / ln : 1; c.translate(xDi(u, t) + (u ? 1 : -1) * (1 - en) * 900, 868); c.scale(kn, 1);
+        c.lineWidth = 18; c.strokeStyle = "#0a0616"; c.strokeText(no, 0, 0); c.fillStyle = CH[u]; c.fillText(no, 0, 0); c.restore();
+      }
+      var lm = 1 - Math.abs(t - TAGLIO) / 0.09; if (lm > 0) { c.fillStyle = "rgba(215,240,255," + lm * 0.85 + ")"; c.fillRect(0, 0, w, h); }   // stacco: da davanti a da dietro
+      if (t < 0.3) { c.fillStyle = "rgba(0,0,4," + (1 - t / 0.3) + ")"; c.fillRect(0, 0, w, h); }
+    }
     var scintille = [];
     function disegnaTron(t) {
+      if (usaMoto) return disegnaMoto(t);
       var w = cv.width, h = cv.height, cx = w / 2, oriz = h * 0.37, f = h * 1.25, camH = 2.4, vel = 9, AV = 4.2, j, k;
       suona("tron");
       if ((t > 0.75 && t < 0.8) || (t > 1.55 && t < 1.6)) suona("curva");
@@ -439,7 +522,7 @@
         }
         neon(0, 0, col, 14, 3, 0.9);
       }
-      scia("#38e8ff", 0); scia("#ff8a3d", Math.PI);
+      scia(usaMoto ? "#2f9bff" : "#38e8ff", 0); scia(usaMoto ? "#ff3b46" : "#ff8a3d", Math.PI);
       c.restore();
       // luce in fondo al tunnel
       var g = c.createRadialGradient(cx, cy, 0, cx, cy, R * (0.06 + k * 0.22));
@@ -616,6 +699,10 @@
     }
     function passo(ts) {
       if (!t0) t0 = ts;
+      if (!usaMoto && ora === 0 && !salto) {                    // si aspettano le figure, al massimo un secondo
+        if (MOTO()) { usaMoto = true; t0 = ts; } else if (ts - t0 < 1000) return;
+        else t0 = ts - 1;
+      }
       ora = (ts - t0) / 1000 + salto;
       var t = ora;
       misura(ts);
