@@ -23,7 +23,7 @@
   function info() { return window.NFCHost ? NFCHost.info() : null; }
 
   // le immagini stanno in pochi file: si caricano subito, mentre si guarda la copertina
-  var PACCHI = 14, fatti = 0, pr = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
+  var PACCHI = 15, fatti = 0, pr = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
   Object.defineProperty(HTMLImageElement.prototype, "src", { configurable: true, get: pr.get, set: function (v) { pr.set.call(this, (window.NFC_IMG && window.NFC_IMG[String(v).replace(/^\.\//, "")]) || v); } });
   function pacco(n, volte) {
     var x = document.createElement("script"); x.src = "immagini-" + n + ".js";

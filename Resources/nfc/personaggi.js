@@ -262,7 +262,7 @@
       const j = vicino ? 0 : 1,
         spalla = punto(vicino ? "spalla_vicina" : "spalla_lontana");
       const polso = vicino ? polso1 : polso2;
-      const gomito = giunto(spalla, polso, lung(asse(4 + j)), lung(asse(6 + j)), vicino ? 1 : -1);
+      const gomito = giunto(spalla, polso, lung(asse(4 + j)), lung(asse(6 + j)), vicino || !b ? 1 : -1);        // Nane: anche il gomito dietro sta in basso, come nel disegno
       segmento(4 + j, spalla, gomito);
       segmento(6 + j, gomito, polso);
     }
