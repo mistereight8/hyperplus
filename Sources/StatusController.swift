@@ -948,7 +948,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         }
         // chi non ha mai indicato nome e cognome: il nome attuale va tutto nel campo Nome
         let f = field("Nome", st.nome ?? core.myName, 184, "es. Davide  (o \"Sala riunioni\")")
-        let fc = field("Cognome", st.cognome ?? "", 154, "es. Perini")
+        let fc = field("Cognome", st.cognome ?? "", 154, "es. Rossi")
         let fk = field("Soprannome", st.nick ?? "", 124, "facoltativo, es. Bistecca")
         let dip = NSButton(radioButtonWithTitle: "Dipendente", target: nil, action: nil)
         dip.frame = NSRect(x: 0, y: 76, width: 280, height: 20)

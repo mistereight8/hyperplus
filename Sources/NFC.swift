@@ -564,9 +564,9 @@ enum NFCUnlocks {
 
     /// Personaggi dei colleghi e nomi con cui si riconoscono (minuscolo, senza accenti; nome completo o di battesimo/soprannome).
     static let colleagues: [(id: String, names: [String])] = [
-        ("nfc36", ["davide perini", "bistecca", "davide"]),
+        ("nfc36", ["bistecca", "davide"]),
         ("nfc37", ["giorgio"]),
-        ("nfc38", ["alberto dal bo", "cesare"]),
+        ("nfc38", ["cesare"]),
         ("nfc39", ["gizem"]),
         ("nfc40", ["ambra"]),
         ("nfc41", ["letizia", "leti"]),
@@ -579,6 +579,9 @@ enum NFCUnlocks {
         ("nfc48", ["sergio"]),
         ("nfc49", ["ludovic", "ludo"]),
     ]
+    /// Chi si riconosce dal nome completo: solo l'impronta (FNV-1a), i cognomi non stanno nei sorgenti.
+    private static let fullNames: [UInt32: String] = [0x814757e7: "nfc36", 0xd240b4d4: "nfc38"]
+    private static func mark(_ t: String) -> UInt32 { return t.utf8.reduce(2166136261 as UInt32) { ($0 ^ UInt32($1)) &* 16777619 } }
     static let plotterone = "nfc31", ciccio = "nfc32", fantasma = "nfc33", babbo = "nfc34", granNutria = "nfc35"
     /// Due lucchetti: escono tutti insieme quando si hanno tutti gli altri (premio finale), o uno alla volta battendo in 1 contro 1 chi li usa.
     static let doubleLocked = ["nfc50", "nfc51", "nfc52", "nfc53"]
@@ -646,10 +649,10 @@ enum NFCUnlocks {
             guard !full.isEmpty else { continue }
             let first = String(full.split(separator: " ").first ?? "")
             let short = norm(core.displayName(id))
-            // prima nome e cognome, poi soprannome, poi solo nome (es. "Alberto Dal Bo" o "Cesare" → Cesare Smanetton, non Albi)
+            // prima nome e cognome, poi soprannome, poi solo nome (chi si chiama come un altro ma ha un soprannome suo prende il personaggio del soprannome)
             var pick: String? = nil
             for key in [full, short, first] where pick == nil && !key.isEmpty {
-                pick = colleagues.first(where: { $0.names.contains(key) })?.id
+                pick = colleagues.first(where: { $0.names.contains(key) })?.id ?? fullNames[mark(key)]
             }
             if let p = pick, !taken.contains(p) { claims[p, default: []].append(id) }
         }

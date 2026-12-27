@@ -859,13 +859,13 @@ Andrea Tastón|Arpeggiatore|Glissando|El Tastón|wave|pd|ffd52b|11|106`.split("\
     // guardia: il prosciutto sta sotto al braccio, libero c'e' il pugno davanti. nfc56b = posa del colpo (colpo.png): braccio teso, il prosciutto gira sul polso
     nfc56: [[0,0],[0,0], "M176 144 L190 140 199 134 199 125 208 120 222 124 224 142 214 152 206 156 184 157 174 152Z", { sopra: 1, tira: [180, 200], sopraY: 1, avanti: 24 }],
     nfc56b: [[0,0],[0,0], "M172 139 L200 141 232 146 256 143 256 180 236 178 200 180 172 178Z", { sopra: 1, tira: [178, 226], sopraY: 1, avanti: 24, clava: [248.3, 161.8] }],
-    nfc57: [[0,0],[0,0], "M176 163 L181 160 197 148 208 147 206 136 216 126 226 127 234 138 236 150 230 158 216 162 206 173 194 177 182 174Z", { sopra: 1, tira: [186, 208], sopraY: 1, avanti: 26 }],
+    nfc57: [[0,0],[0,0], "M179 167 L200 152 203 148 208 147 206 136 216 126 226 127 234 138 236 150 230 158 216 162 206 173 194 177 182 174Z", { sopra: 1, tira: [200, 208], sopraY: 1, avanti: 26 }],
     nfc58: [[0,0],[0,0], "M162 113 L200 118 230 119 234 103 240 86 248 82 256 88 256 122 244 140 232 142 206 151 170 156 162 150Z", { sopra: 1, tira: [170, 210], sopraY: 1, avanti: 26 }],
-    nfc59: [[132,177],[202,112], "M84 192 L88 176 98 167 122 158 133 142 142 136 151 138 156 146 154 151 190 106 213 76 214 66 244 44 256 50 256 64 236 82 226 84 214 99 218 113 218 124 222 140 217 154 200 169 182 173 170 171 180 174 181 181 175 189 159 202 149 217 137 230 121 237 104 231 93 217 86 203Z", { sopra: 1, angolo: 0.5, avanti: 20, mano: ["M80 162 L97 168 108 168 122 170 131 173 135 180 136 187 128 192 100 191 90 192 80 189Z", 82, 114], coperto: "#faba00", buco: ["M84 196 L84 172 96 165 120 157 134 139 144 133 156 137 163 150 166 172 172 184 172 202 120 208 86 206Z", "#15141a"], dietro: ["M85 200 L173 194 173 212 160 220 150 226 138 233 122 238 104 232 92 218Z", "#2f2f37"] }],
+    nfc59: [[132,177],[202,112], "M84 192 L88 176 98 167 122 158 133 142 142 136 151 138 156 146 154 151 190 106 213 76 214 66 244 44 256 50 256 64 236 82 226 84 214 99 218 113 218 124 222 140 217 154 200 169 182 173 170 171 180 174 181 181 175 189 159 202 149 217 137 230 121 237 104 231 93 217 86 203Z", { sopra: 1, angolo: 0.22, avanti: 20, mano: ["M80 162 L97 168 108 168 122 170 131 173 135 180 136 187 128 192 100 191 90 192 80 189Z", 82, 114], coperto: "#faba00", buco: ["M84 196 L84 172 96 165 120 157 134 139 144 133 156 137 163 150 166 172 172 184 172 202 120 208 86 206Z", "#121013", -6, 62, 0.6], dietro: ["M85 200 L173 194 173 212 160 220 150 226 138 233 122 238 104 232 92 218Z", "#2b2c35", -84, -18, 0.85] }],
     nfc59b: [[0,0],[0,0], "M1 1 L3 1 3 3Z", { sopra: 1, tira: [1, 3], sopraY: 1, avanti: 0 }],
-    nfc60: [[110,195],[196,132], "M51 215 L55 204 68 199 78 190 89 183 100 171 107 159 118 153 129 157 129 167 122 175 123 180 205 99 200 91 200 81 204 73 240 62 248 70 256 74 256 98 239 99 231 112 217 112 207 120 208 132 203 150 202 160 190 170 168 180 148 181 141 185 127 199 125 205 132 206 139 201 145 206 143 213 134 219 124 223 115 234 108 247 97 257 84 259 70 251 58 235Z", { sopra: 1, angolo: 0.5, avanti: 20, mano: ["M58 184 L70 179 78 189 88 198 98 208 98 214 89 221 78 218 70 211 62 201Z", 62, 80], coperto: "#e4d7c6", buco: ["M68 198 L74 185 90 179 102 167 110 156 122 152 130 160 126 172 130 184 139 194 147 205 130 208 90 208 70 206Z", "#0241a1"], dietro: ["M52 203 L72 202 148 202 150 213 130 226 118 238 100 246 84 251 70 247 58 233Z", "#46566a"] }],
+    nfc60: [[110,195],[196,132], "M51 215 L55 204 68 199 78 190 89 183 100 171 107 159 118 153 129 157 129 167 122 175 123 180 205 99 200 91 200 81 204 73 240 62 248 70 256 74 256 98 239 99 231 112 217 112 207 120 208 132 203 150 202 160 190 170 168 180 148 181 141 185 127 199 125 205 132 206 139 201 145 206 143 213 134 219 124 223 115 234 108 247 97 257 84 259 70 251 58 235Z", { sopra: 1, angolo: 0.22, avanti: 20, mano: ["M58 184 L70 179 78 189 88 198 98 208 98 214 89 221 78 218 70 211 62 201Z", 62, 80], coperto: "#e4d7c6", buco: ["M68 198 L74 185 90 179 102 167 110 156 122 152 130 160 126 172 130 184 139 194 147 205 130 208 90 208 70 206Z", "#0b3c98", 16, 44, 0.8], dietro: ["M52 203 L72 202 148 202 150 213 130 226 118 238 100 246 84 251 70 247 58 233Z", -44, -14] }],
     nfc61: [[0,0],[0,0], "M148 118 L184 116 196 110 210 106 244 82 256 84 256 106 228 124 224 134 212 144 198 144 188 146 160 153 146 153Z", { sopra: 1, tira: [152, 186], avanti: 26, stecca: ["M50.5 106.5 L59 71 L66 71 L67 76 L58.6 107.4Z", 54, 109] }],
-    nfc62: [[118,190],[204,152], "M61 212 L64 194 76 184 88 178 106 176 122 168 130 159 140 154 148 157 148 166 143 176 190 151 191 142 200 138 208 134 213 131 215 127 220 121 256 118 256 142 243 143 232 152 219 151 213 155 213 166 205 179 190 189 170 192 157 189 149 183 142 190 142 197 147 204 148 212 140 219 124 223 114 230 108 238 98 243 86 243 74 235 65 224Z", { sopra: 1, angolo: 0.22, avanti: 20, mano: ["M80 186 L88 177 100 178 113 183 117 190 112 200 102 202 94 199 84 191Z", 82, 100], coperto: "#0b0a06", buco: ["M80 192 L88 176 106 172 122 166 134 154 144 152 150 160 148 176 152 190 150 206 120 208 84 206Z", "#4b413f"], dietro: ["M58 206 L70 196 152 196 162 200 160 216 142 224 118 231 104 242 88 243 72 235 62 218Z", "#1f1e1e"] }],
+    nfc62: [[118,190],[204,152], "M61 212 L64 194 76 184 88 178 106 176 122 168 130 159 140 154 148 157 148 166 143 176 190 151 191 142 200 138 208 134 213 131 215 127 220 121 256 118 256 142 243 143 232 152 219 151 213 155 213 166 205 179 190 189 170 192 157 189 149 183 142 190 142 197 147 204 148 212 140 219 124 223 114 230 108 238 98 243 86 243 74 235 65 224Z", { sopra: 1, angolo: 0.22, avanti: 20, mano: ["M80 186 L88 177 100 178 113 183 117 190 112 200 102 202 94 199 84 191Z", 82, 100], coperto: "#0b0a06", buco: ["M80 192 L88 176 106 172 122 166 134 154 144 152 150 160 148 176 152 190 150 206 120 208 84 206Z", "#46403e", -4, 52, 0.85], dietro: ["M58 206 L70 196 152 196 162 200 160 216 142 224 118 231 104 242 88 243 72 235 62 218Z", "#1d1c1c", -92, -12, 0.85] }],
     nfc63: [[0,0],[0,0], "M168 130 L180 134 193 126 191 114 190 100 220 96 222 118 212 138 186 158 172 155Z", { sopra: 1, tira: [169, 190], avanti: 28, stecca: ["M74 182 L90 183 98 180 134 179 176 177 196 175 203 177 216 196 214 210 211 217 140 221 76 224 69 214 69 198Z", 150, 200, 1, "M112 234 L112 210 190 206 204 222 200 232 150 234Z", "#28201d"], buco: ["M80 188 L98 179 160 179 184 186 184 206 84 208Z", "#1c1511"], dietro: ["M74 204 L186 202 194 217 140 220 78 222Z", "#28201d"] }],
     nfc63b: [[0,0],[0,0], "M1 1 L3 1 3 3Z", { sopra: 1, tira: [1, 3], sopraY: 1, avanti: 0, stecca: ["M74 182 L90 183 98 180 134 179 176 177 196 175 203 177 216 196 214 210 211 217 140 221 76 224 69 214 69 198Z", 150, 200, 1, "M112 234 L112 210 190 206 204 222 200 232 150 234Z", "#28201d"], buco: ["M80 188 L98 179 160 179 184 186 184 206 84 208Z", "#1c1511"], dietro: ["M74 204 L186 202 194 217 140 220 78 222Z", "#28201d"] }],
     nfc53: [[0,0],[0,0], "M141.9 100.5 L153.8 110.8 L192.7 108 L194.9 94.8 L185.8 65 L185.8 0 L256 0 L256 170.2 L197.2 170.2 L197.2 139.3 L176.7 150.7 L149.2 150.7 L139.4 143.2 L139.6 133.6 L142.8 124.5 L143.3 110.8Z", { sopra: 1, tira: [158, 185], sopraY: 1, avanti: 24, arnese: ["M194.5 110.8 L194.9 94.8 L185.8 65 L185.8 0 L256 0 L256 170.2 L197.2 170.2 L202.3 134.1 L197.2 124.5Z", "M137.8 97 L191.7 107.1 L195.6 112.6 L204.1 133.1 L197.2 139.3 L197.2 154.2 L137.8 154.2Z"], mazza: [197.7, 124.5] }],
@@ -1044,7 +1044,7 @@ Andrea Tastón|Arpeggiatore|Glissando|El Tastón|wave|pd|ffd52b|11|106`.split("\
     nfc42: [172, 50, "M170 256 L178 243 188 231.5 200 225.5 208 246 220 280 256 294 256 320 172 320 174 286 177 265Z", [196,258], "#b0682f", 0.74, 273]
   };
   // Fin dove arriva l'orlo (0-256) di chi ha la gonna lunga: camminando si tende fra le due gambe, non si apre.
-  const orli = { nfc21: 229, nfc22: 241, nfc23: 221, nfc24: 250, nfc29: 241 };
+  const orli = { nfc21: 229, nfc22: 241, nfc23: 221, nfc24: 250, nfc29: 241, nfc58: 224 };
   const panni = new WeakMap();
   // Liming calcia da dietro al vestito: nel disegno la coscia e' coperta e a stirarla si gonfia, quindi la gamba si disegna intera
   // (coscia, ginocchio e polpaccio in un profilo solo) e del disegno restano la scarpa e la caviglia coi fiori d'oro.
@@ -1187,11 +1187,13 @@ Andrea Tastón|Arpeggiatore|Glissando|El Tastón|wave|pd|ffd52b|11|106`.split("\
     nfc53: [[136, 210], [171, 238], [177, 293], 32, 28, "M111 241 L157 183 215 205 256 240 256 320 150 320 147 254Z"],
     nfc54: [[136, 200], [182, 232], [195, 287], 28, 28, "M115 222 L157 181 215 205 256 240 256 320 163 320 158 250Z"]
   };
+  snodi.nfc55 = [[128, 198], [142, 238], [153, 282], 20, 20, "M107 184 L122 184 124 203 141 203 141 184 150 184 200 240 200 320 124 320 118 250Z"];
   snodi.nfc59 = [[146, 222], [180, 246], [190, 284], 28, 25, "M112 242 L160 226 172 218 186 222 215 232 256 250 256 320 162 320 160 258Z"];
   snodi.nfc60 = [[142, 226], [181, 240], [189, 290], 26, 24, "M150 256 L153 204 162 206 200 226 256 250 256 320 160 320 156 252Z", 16];
   snodi.nfc61 = [[114, 200], [168, 214], [194, 288], 24, 20, "M114 226 L116 206 130 193 160 202 200 225 256 270 256 320 176 320 172 262 156 232 128 222Z", 13];
   snodi.nfc62 = [[141, 217], [200, 230], [208, 286], 26, 23, "M152 248 L152 200 160 197 200 214 256 250 256 320 186 320 184 258 176 244 152 240Z", 15];
   snodi.nfc63 = [[130, 222], [204, 232], [208, 290], 15, 22, "M144 242 L144 218 186 216 214 220 256 255 256 320 184 320 184 256 176 241 150 237Z", 14];
+  for (const k of ["nfc46", "nfc59", "nfc60", "nfc62", "nfc63"]) snodi[k][7] = 1;      // lo strumento sta davanti all'anca: li' sotto non si ridisegna niente
   const senzaGamba = new WeakMap();
   function monco(im, via) {
     let q = senzaGamba.get(im);
@@ -1209,7 +1211,7 @@ Andrea Tastón|Arpeggiatore|Glissando|El Tastón|wave|pd|ffd52b|11|106`.split("\
     const ux = (144 / LW(im)) * B, uy = 256 / LH(im), pt = (p) => [p[0] * ux, p[1] * uy], P = pt(v[0]), K = pt(v[1]), A = pt(v[2]),
       l1 = Math.hypot(K[0] - P[0], K[1] - P[1]), l2 = Math.hypot(A[0] - K[0], A[1] - K[1]), a1 = Math.atan2(K[1] - P[1], K[0] - P[0]), a2 = Math.atan2(A[1] - K[1], A[0] - K[0]),
       w = Math.min(13, l1 * 0.45, l2 * 0.45), anca = Math.min(12, l1 - w), u1 = [Math.cos(a1), Math.sin(a1)], u2 = [Math.cos(a2), Math.sin(a2)], smooth = (x) => x * x * (3 - 2 * x);
-    const pezzi = [], n1 = 6, n2 = 12;                       // [x, y, direzione, lunghezza, quanto gira] lungo la gamba disegnata
+    const pezzi = [], n1 = 6, n2 = 26;                       // [x, y, direzione, lunghezza, quanto gira] lungo la gamba disegnata
     for (let j = 0; j < n1; j++) { const q = (anca * j) / n1; pezzi.push([P[0] + u1[0] * q, P[1] + u1[1] * q, a1, anca / n1, coscia * smooth(j / n1)]); }
     pezzi.push([P[0] + u1[0] * anca, P[1] + u1[1] * anca, a1, l1 - w - anca, coscia]);
     let bx = K[0] - u1[0] * w, by = K[1] - u1[1] * w;
@@ -1223,6 +1225,11 @@ Andrea Tastón|Arpeggiatore|Glissando|El Tastón|wave|pd|ffd52b|11|106`.split("\
     for (const z of pezzi) giu += z[3] * Math.sin(z[2] + z[4] + r);
     const posto = terra - Y - (LH(im) * uy - A[1]) * Math.max(0, Math.cos(stinco + r)), q = giu > 1 ? Math.min(scala, Math.max(0.7, posto / giu)) : scala;
     let x = X, y = Y;
+    const alza = Math.min(1, Math.abs(coscia) * 1.6) * (v[7] ? 0 : 1), tondo = (d, m) => { const R = m * 0.62, e = Math.min(R, Math.max(0, d)); return m - alza * (R - Math.sqrt(Math.max(0, R * R - (R - e) * (R - e)))); };
+    if (alza > 0.02) {
+      c.save(); c.translate(X, Y); c.scale(1 / B, 1); c.rotate(r); c.beginPath(); c.arc(0, 0, Math.min(v[3], v[4]) * 0.98, 0, 7); c.clip(); c.translate(-P[0], -P[1]); c.scale(ux, uy); c.drawImage(im, 0, 0, LW(im), LH(im)); c.restore();
+    }
+    let strada = 0;
     pezzi.forEach((z, j) => {
       // dove la gamba gira, sul lato aperto le fasce si allontanano: ognuna sborda quanto basta sotto alla seguente
       const ultimo = j === pezzi.length - 1, l = z[3] * q, dopo = pezzi[j + 1], sbordo = dopo ? Math.min(9, 1.3 + Math.abs(dopo[2] + dopo[4] - z[2] - z[4]) * 30) : 0;
@@ -1234,7 +1241,13 @@ Andrea Tastón|Arpeggiatore|Glissando|El Tastón|wave|pd|ffd52b|11|106`.split("\
       c.rotate(z[2]);
       c.beginPath();
       const dentro = j > n1 && v[6] ? v[6] : v[3];
-      c.rect(j ? -0.6 : -3, -v[4], ultimo ? 14 : l + sbordo + (j ? 0.6 : 3), dentro + v[4]);
+      const x0 = j ? -0.6 : -3, x1 = ultimo ? 14 : l + sbordo;
+      if (j <= n1 && alza > 0.02) {                          // vicino all'anca il bordo e' tondo, non uno spigolo
+        const su = [], giu2 = [], quanti = j === n1 ? 14 : 2;
+        for (let e = 0; e <= quanti; e++) { const xx = x0 + ((x1 - x0) * e) / quanti, d = strada + Math.max(0, xx); su.push([xx, -tondo(d, v[4])]); giu2.push([xx, tondo(d, dentro)]); }
+        su.forEach((q, e) => (e ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]))); giu2.reverse().forEach((q) => c.lineTo(q[0], q[1])); c.closePath();
+      } else c.rect(x0, -v[4], x1 - x0, dentro + v[4]);
+      strada += l;
       if (ultimo) c.rect(13, -v[4], 90, v[3] + v[4]);
       if (ultimo) c.rect(l * 0.7, -v[4] - 12, 90, v[3] + v[4] + 24);
       c.clip();
@@ -1285,7 +1298,9 @@ Andrea Tastón|Arpeggiatore|Glissando|El Tastón|wave|pd|ffd52b|11|106`.split("\
           a.drawImage(im, t[1], t[2], LW(im), LH(im));
           a.restore();
         } else {
+          // tinta di fondo, e sopra (se ci sono gli scarti t[2], t[3]) la trama del vestito vero: niente toppe piatte
           a.fillStyle = t[1];
+          if (t.length > 3) { a.save(); a.globalCompositeOperation = "destination-over"; a.clip(new Path2D(t[0])); a.globalAlpha = t[4] || 0.75; a.drawImage(im, t[2], t[3], LW(im), LH(im)); a.restore(); }
           a.fill(new Path2D(t[0]));
         }
       }
@@ -2044,7 +2059,7 @@ Andrea Tastón|Arpeggiatore|Glissando|El Tastón|wave|pd|ffd52b|11|106`.split("\
           spinta = Math.max(0, bend + rise * v) * (g.y ? 0.5 : 0.28 + 0.1 * duck) * Math.sin(PI * u);
         return [
           dx + (72 - dx) * u + step * v + spinta - ((y - 154) * Math.sin(rot)) / BR,
-          154 + (y - 154) * Math.cos(rot) + bend * (1 - u) - Math.min(rise, (fondo - hip) * (g.y ? 0.6 : 0.43)) * v,
+          154 + (y - 154) * Math.cos(rot) + bend * (1 - u) - Math.min(rise, (fondo - hip) * (g.y ? 0.43 : 0.43)) * v,
           rot
         ];
       }
