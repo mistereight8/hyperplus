@@ -1450,7 +1450,7 @@
     PolkaDeFero: ["RissaSulSile", "c5 c6 c11 c18 c20 c33 c69 tv1 tv5"],
     TangoDeLeBote: ["NoteSulSile", "c3 c8 c9 c12 c21 c23 c48 c55 c65"],
     SurfDeJeso: ["Barufa", "c0 c17 c24 c26 c31 c49 c61 c66 tv2"],
-    NoteSulSile: ["Lanterne", "02-notte c15 c28 c30 c32 c50 c57 c64 c68"],
+    NoteSulSile: ["Lanterne", "02-notte c15 c28 c30 c32 c50 c57 c64 c68 c70"],
     DiscoNeon: ["SurfDeJeso", "c13 c19 c25 c37 c40 c43 c52 c58 c67"],
     Lanterne: ["TangoDeLeBote", "c16 c38 c41 c46 c54 c59 c62"]
   };

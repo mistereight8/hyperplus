@@ -69,6 +69,7 @@ window.NFC.illustrate = [
   "c67",
   "c68",
   "c69",
+  "c70",
   "00-palestra",
   "01-restera",
   "02-notte",
@@ -122,6 +123,7 @@ window.NFC.illustrate = [
     "c67",
     "c68",
     "c69",
+    "c70",
     "01-restera"
   ];
   const pioggia = ["03-tempesta", "c2", "c29"];           // c15 sta sotto al viadotto: li' non piove
