@@ -517,7 +517,7 @@ final class NFCCenter: NSObject {
             NFCUnlocks.update { p in
                 if !p.beaten.contains(peer) { p.beaten.append(peer) }
                 // chi gioca con una nutria sbloccata e perde la fa sbloccare all'altro: vale per tutte, anche super segrete, cyborg e quelle col codice
-                if NFCGame.characters().contains(where: { $0.id == theirs2 && $0.secret }), !NFCUnlocks.gods.contains(theirs2), !(p.duels ?? []).contains(theirs2) { p.duels = (p.duels ?? []) + [theirs2] }
+                if NFCGame.characters().contains(where: { $0.id == theirs2 && $0.secret }), !NFCUnlocks.gods.contains(theirs2), !NFCUnlocks.fresh.contains(theirs2), !(p.duels ?? []).contains(theirs2) { p.duels = (p.duels ?? []) + [theirs2] }
                 if theirDamage == 0 { p.perfect += 1 }
             }
         } else {
@@ -598,7 +598,9 @@ enum NFCUnlocks {
     /// Solo con un codice: niente torneo, niente diploma, e non contano per il premio finale.
     static let codeOnly = ["nfc54", "nfc55", "nfc56", "nfc57", "nfc58", "nfc59", "nfc60", "nfc61", "nfc62", "nfc63"] + hidden
     /// Finche' non ce l'ha, a un collega non si dice nemmeno che c'e'.
-    static let hidden = ["nfc67"] + gods
+    static let hidden = ["nfc67"] + gods + fresh
+    /// Personaggi del menu nuovo (seconda e terza pagina della scelta): si aprono tutti insieme col loro codice, nella scelta ci si arriva con la freccia.
+    static let fresh = (72...150).map { "nfc\($0)" }
     /// Boss finale del torneo: ogni volta che lo si batte se ne sblocca una, nell'ordine (l'ultima e' il vestito bianco della terza).
     static let gods = ["nfc68", "nfc69", "nfc70", "nfc71"]
     static let cpuWinsNeeded = 10, giftsNeeded = 10, colleaguesNeeded = 5
@@ -684,7 +686,7 @@ enum NFCUnlocks {
 
     static func unlocked() -> Set<String> {
         let p = progress, map = characterMap()
-        if p.all == true { return Set(NFCGame.characters().map { $0.id }) }
+        if p.all == true { return Set(NFCGame.characters().map { $0.id }).subtracting(fresh).union(p.codes ?? []) }      // il codice di tutte le nutrie non svela il menu nuovo
         var s = Set(NFCGame.characters().filter { !$0.secret }.map { $0.id })
         if let mine = map[AppCore.shared.myId] { s.insert(mine) }
         for b in p.beaten { if let c = map[b] { s.insert(c) } }

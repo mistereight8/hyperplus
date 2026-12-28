@@ -254,7 +254,11 @@ def missa(P,uscita,meta=-14.):
         i,j=[int((P.intro+q)*P.bar*SR) for q in(b0,b1)];w=int(.12*SR);c=np.interp(np.arange(n),[i-w,i,j-w,j],[0,1,1,0]);g=10**(db*c/20).astype(f32)
         for z in tot+rev:z*=g
     ir=riverbero(*getattr(P,"sala",(1.5,6500,3)))
-    for c in(0,1):tot[c]+=fftconvolve(rev[c],ir[c])[:n].astype(f32)*1.6
+    for c in(0,1):
+        x=rev[c];q=getattr(P,"tagli",())
+        if q:                                                                  # e anche la sala: il riverbero del pieno sfuma in un quarto invece di trascinarsi nel vuoto
+            i=int((P.intro+q[0])*P.bar*SR);a=x.copy();a[i:]=0;y=fftconvolve(a,ir[c])[:n];w=int(4*P.sixt*SR);y[i:i+w]*=np.linspace(1,.12,w)**1.5;y[i+w:]*=.12**1.5;tot[c]+=(y+fftconvolve(x-a,ir[c])[:n]).astype(f32)*1.6
+        else:tot[c]+=fftconvolve(x,ir[c])[:n].astype(f32)*1.6
     l,r=[np.ascontiguousarray(bq(bq(bq(x,"hp",32),"pk",190,.7,2.6),"hs",7500,.7,2.5)[:T],f32).copy() for x in tot]
     k=np.ascontiguousarray(bq((l+r)*.5,"hp",120),f32);L.comp(p(l),p(r),p(k),T,*F(SR,-17,2.2,.018,.16,8))
     tetto=10**(-1.9/20);g=1.

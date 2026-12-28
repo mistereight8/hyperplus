@@ -107,6 +107,11 @@ class Pezzo:
         l,r=s.st2(k);a=(pan+1)*np.pi/4
         for t in s.volte(b):
             tt=t+u*s.sixt+sw
+            for q in getattr(s,'tagli',()):              # dove il pezzo si svuota di colpo le code delle note di prima si fermano sul battere
+                T0=(s.intro+q)*s.bar;m=int((T0-tt)*SR)
+                if -.02*SR<m<0 and b<q:m=0
+                if 0<=m<len(x) and b<q:
+                    f=int(.05*SR);x=x[:m+f].copy();x[m:]=x[m:]*np.linspace(1,0,len(x)-m)**2
             add(l,tt,x,g*np.cos(a)*1.414);add(r,tt,x,g*np.sin(a)*1.414)
     def drum(s,b,pat,unita=1.,v=1.):   # pat: "k:x..x...;s:....x" ogni carattere = unita sedicesimi; X accento, x normale, - piano
         for q in pat.split(";"):

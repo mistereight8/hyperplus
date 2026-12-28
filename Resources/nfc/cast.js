@@ -1230,7 +1230,7 @@ Pié|Tiro da tre|Palegio|S-ciaciada|ball|pf|ff8a2a|11|70`.split("\n"),
   snodi.nfc59 = [[146, 222], [180, 246], [190, 284], 28, 25, "M112 242 L160 226 172 218 186 222 215 232 256 250 256 320 162 320 160 258Z"];
   snodi.nfc60 = [[142, 226], [181, 240], [189, 290], 26, 24, "M150 256 L153 204 162 206 200 226 256 250 256 320 160 320 156 252Z", 16];
   snodi.nfc61 = [[114, 200], [168, 214], [194, 288], 24, 20, "M114 226 L116 206 130 193 160 202 200 225 256 270 256 320 176 320 172 262 156 232 128 222Z", 13];
-  snodi.nfc62 = [[141, 217], [200, 230], [208, 286], 26, 23, "M152 248 L152 200 160 197 200 214 256 250 256 320 186 320 184 258 176 244 152 240Z", 15];
+  snodi.nfc62 = [[141, 217], [200, 230], [208, 286], 26, 23, "M152 248 L152 200 160 197 200 214 256 250 256 320 186 320 184 258 176 244 152 240Z", 0, 0, 0, 0, "M136 240 L140 214 147 198 166 200 190 208 202 218 206 232 203 246 196 254 184 252 176 241 160 236Z", "M184 256 L180 249 178 240 180 229 187 219 198 215 256 215 256 320 190 320 189 282 186 264Z", 0, 1.25];
   snodi.nfc63 = [[130, 222], [204, 232], [208, 290], 15, 22, "M144 242 L144 218 186 216 214 220 256 255 256 320 184 320 184 256 176 241 150 237Z", 14];
   snodi.nfc64 = [[128, 246], [174, 250], [177, 290], 27, 24, "M124 262 L130 250 141 242 154 237 174 236 256 262 256 320 134 320 134 270Z", 13, 0, 13];
   // con gli ultimi tre pezzi la gamba e' in due parti ritagliate per bene, coscia e stinco (quale sta sopra: 1 = lo stinco): serve a pantaloni a zampa e braghe corte
@@ -1326,7 +1326,7 @@ Pié|Tiro da tre|Palegio|S-ciaciada|ball|pf|ff8a2a|11|70`.split("\n"),
       posto = terra - Y - (LH(im) * uy - A[1]) * Math.max(0, Math.cos(stinco + r)), q = giu > 1 ? Math.min(scala, Math.max(0.7, posto / giu)) : scala, kx = X + (g1[0] * q) / B, ky = Y + g1[1] * q, parti = pezziGamba(im, v);
     const pezzo = (n, x, y, O, F, a) => {
       const d = Math.atan2(F[1] - O[1], F[0] - O[0]);
-      c.save(); c.translate(x, y); c.scale(1 / B, 1); c.rotate(a + r + d); c.scale(q, 1); c.rotate(-d); c.translate(-O[0], -O[1]); c.scale(ux, uy); c.drawImage(parti[n], 0, 0, LW(im), LH(im)); c.restore();
+      c.save(); c.translate(x, y); c.scale(1 / B, 1); c.rotate(a + r + d); c.scale(q, n ? 1 + ((v[13] || 1) - 1) * Math.min(1, Math.abs(a) * 1.4) : 1); c.rotate(-d); c.translate(-O[0], -O[1]); c.scale(ux, uy); c.drawImage(parti[n], 0, 0, LW(im), LH(im)); c.restore();
     };
     if (!v[12]) pezzo(1, kx, ky, K, A, stinco);
     pezzo(0, X, Y, P, K, coscia);

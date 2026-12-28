@@ -256,8 +256,10 @@
       ],
       libero
     );
+    // Nane: la mano davanti prende il remo da sotto. Il manico entra fra pollice e indice ed esce dal mignolo, il polso resta sotto al manico, in linea con la manica
+    const giro2 = b ? 0.05 + difesa * 0.21 : a - 1.12 + 0.35 * difesa;
     const polso1 = somma(mano, [-53, -12]),
-      polso2 = somma(presa2, [-28, 31]);
+      polso2 = b ? somma(presa2, [-28, 31]) : meno(presa2, ruota([50, -60], giro2));
     function braccio(vicino) {
       const j = vicino ? 0 : 1,
         spalla = punto(vicino ? "spalla_vicina" : "spalla_lontana");
@@ -283,7 +285,7 @@
     }
     braccio(true);
     parte(20, presa, a);
-    parte(10, polso2, 0.05 + difesa * 0.21);
+    parte(10, polso2, giro2);
     parte(lancio > 0.42 ? 9 : 8, polso1, -0.12 - 0.18 * libero);
     if (trapano > 0.72) c.drawImage(set.extra[2], 300, -350, 625, 320);
     if (g.rete > 0) N.mesh ? N.mesh(c, g) : c.drawImage(risorse["01-nane"].extra[2], -422, -1120, 920, 935);
