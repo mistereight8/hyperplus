@@ -1,0 +1,42 @@
+{
+  "id": "nfc172",
+  "nome": "Porco Dìghel",
+  "num": 145,
+  "col": "#2a5ad8",
+  "key": "wave",
+  "h": 112,
+  "v": 10,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "El banditor de la Serenissima",
+  "frasi": [
+    "Udite, udite: ti te si par tera!",
+    "E desso dìgheo a to mare!"
+  ],
+  "mosse": [
+    {
+      "nome": "Deo in te l'ocio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Zocoeada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Dìghelo ti!",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Contromossa",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Porco... Dìghel!",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 145,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

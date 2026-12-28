@@ -1,0 +1,42 @@
+{
+  "id": "nfc183",
+  "nome": "Dio Assassino",
+  "num": 113,
+  "col": "#c81e3a",
+  "key": "wave",
+  "h": 116,
+  "v": 13,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "El prega par ti, vanti",
+  "frasi": [
+    "Riposa in pase.",
+    "Inzenòciate, e prega."
+  ],
+  "mosse": [
+    {
+      "nome": "Lame del giudizio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada de mantide",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Passo dell'ombra",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Preghiera mortale",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Ultima preghiera",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 113,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

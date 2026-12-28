@@ -98,6 +98,7 @@
     function dillo(testo, durata) { if (consiglio !== testo || !consiglioT) avuti[testo] = (avuti[testo] || 0) + 1; consiglio = testo; consiglioT = durata || 130; }
 
     // ------------------------------------------------------------------ manichino
+    function piu(s) { return N.dio && N.dio.scarto ? N.dio.scarto(s) : 0; }      // chi e' largo sta piu' lontano per forza
     // F: "vieni" si avvicina, "conto" alla rovescia, "colpo" sta tirando, "pausa". resta = passi che mancano all'impatto
     var F, volo, mossa, pugnoT, vuoti, giro, lontano, calma, camminaT = -99, camminava = 0, ultimoC = 0;
     function cammina(verso) {                                  // mai due tocchi vicini: diventerebbe uno scatto
@@ -122,14 +123,14 @@
       if (F.fase === "conto" && !q) { F = { fase: "pausa", t: 34, resta: -1 }; }
       if (F.fase === "vieni") {
         if (!q || a.stordito || a.y || s.gelo) return 0;
-        var p = vicino(s, max || A.vieni);
-        if (p || Math.abs(a.x - b.x) > (max || A.vieni)) return p;
+        var p = vicino(s, (max || A.vieni) + piu(s));
+        if (p || Math.abs(a.x - b.x) > ((max || A.vieni) + piu(s))) return p;
         F = { fase: "conto", t: 78, tipo: tipo, resta: 79 + A.a(b), tocchi: 0 };
         return 0;
       }
       if (F.fase === "conto") {
-        if (--F.t > 0) return F.t > 12 ? vicino(s, max || A.tiene) : 0;
-        if (Math.abs(a.x - b.x) > (max || A.tiene) + 30 || a.y > 60 && tipo === "presa") { F = { fase: "vieni", t: 0, resta: -1 }; return 0; }
+        if (--F.t > 0) return F.t > 12 ? vicino(s, (max || A.tiene) + piu(s)) : 0;
+        if (Math.abs(a.x - b.x) > (max || A.tiene) + piu(s) + 30 || a.y > 60 && tipo === "presa") { F = { fase: "vieni", t: 0, resta: -1 }; return 0; }
         F.fase = "colpo"; F.t = 0;
         return A.bit;
       }
@@ -144,8 +145,8 @@
     function fermo(s, serve) {
       var d = Math.abs(s.giocatori[0].x - s.giocatori[1].x);
       lontano = d > 480 ? lontano + 1 : 0;
-      if (serve && d > serve) { return tranquillo(s.giocatori[lui]) ? vicino(s, serve) : 0; }
-      if (lontano > 210 && tranquillo(s.giocatori[lui])) return vicino(s, 430);
+      if (serve && d > serve + piu(s)) { return tranquillo(s.giocatori[lui]) ? vicino(s, serve + piu(s)) : 0; }
+      if (lontano > 210 && tranquillo(s.giocatori[lui])) return vicino(s, 430 + piu(s));
       return 0;
     }
     var mente = { attesa: 40, tieni: 0 }, semeMio = (op.seme || 4177) >>> 0;

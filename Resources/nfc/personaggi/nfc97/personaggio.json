@@ -1,0 +1,42 @@
+{
+  "id": "nfc97",
+  "nome": "Dio Lupo",
+  "num": 96,
+  "col": "#8fc8ff",
+  "key": "wave",
+  "h": 107,
+  "v": 11,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Quando che speta a luna",
+  "frasi": [
+    "El lupo perde el peo, no el visio!",
+    "Desso te ga fredo anca ti!"
+  ],
+  "mosse": [
+    {
+      "nome": "Ongia de giasso",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada de neve",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Ongie de giasso",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Caccia",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Uuuu aea luna",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 96,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

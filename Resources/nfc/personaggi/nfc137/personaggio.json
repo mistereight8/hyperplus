@@ -1,0 +1,42 @@
+{
+  "id": "nfc137",
+  "nome": "Rompibae",
+  "num": 185,
+  "col": "#ff3a2a",
+  "key": "wave",
+  "h": 105,
+  "v": 7,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Do, e pesanti",
+  "frasi": [
+    "Te e go rote, eh?",
+    "So vegnuo soeo par disturbar!"
+  ],
+  "mosse": [
+    {
+      "nome": "Bàea in facia",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Zocoeada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Girotondo de bae",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Bàea longa",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Tròtoea",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 185,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

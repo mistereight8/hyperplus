@@ -1,0 +1,42 @@
+{
+  "id": "nfc93",
+  "nome": "Dio Merda",
+  "num": 92,
+  "col": "#a8642e",
+  "key": "wave",
+  "h": 112,
+  "v": 8,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "L'imperator dea fossa",
+  "frasi": [
+    "Te ghe si ndà dentro coi do piè!",
+    "Porta fortuna, dise!"
+  ],
+  "mosse": [
+    {
+      "nome": "Pugno imperiae",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada d'oro",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Balota fumante",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Rotolon",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Alvo reae",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 92,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

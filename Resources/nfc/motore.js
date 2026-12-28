@@ -95,6 +95,16 @@
       box: [0, 438]
     };
   }
+  // due figure uguali in campo: una delle due e' tinta. Di solito la seconda; se una e' Dio Falso travestito, lui
+  N.doppione = (s, n) => {
+    const g = s.giocatori[n], b = s.giocatori[1 - n];
+    return !!b && g.id === b.id && (g.finge ? true : b.finge ? false : n === 1);
+  };
+  // Quanta vita ha ognuno. La barra resta a 1000 per tutti: cambia quanto pesa una botta. 200 = il doppio di una volta; i grossi arrivano a 232, i piccoli a 180.
+  // Chi ne ha di piu' della media picchia un po' piu' piano e viceversa, cosi' l'equilibrio fra i personaggi non si sposta. Contro il boss i conti sono i suoi.
+  N.scorza = (g) => (N.dati && N.dati[g.id] && N.dati[g.id].scorza) || 200;
+  N.botta = (n, a, b, s) => (s.dio || n <= 0 ? n : Math.max(1, Math.floor((n * 100 * (a ? 200 : 1)) / (N.scorza(b) * (a ? N.scorza(a) : 1)))));
+  N.cura = (g, n, s) => Math.min(1000, g.vita + (s && s.dio ? n : Math.floor((n * 100) / N.scorza(g))));
   N.crea = function (op) {
     op = op || {};
     // Sfida secca contro Plotterone, o contro i cyborg per chi l'ha gia' battuto. Solo Hyper+ decide lo sblocco.
@@ -146,6 +156,8 @@
       s.scena !== "00-palestra"
     )
       throw new Error("Scena non disponibile");
+    // a round finito Dio Falso torna lui
+    function smaschera() { s.giocatori.forEach((g, i) => { if (g.finge) { g.id = s.scelte[i].personaggio; g.finge = 0; } }); }
     function nuovoRound() {
       s.giocatori = s.scelte.map(lottatore);
       s.ia = { attesa: 0, tieni: 0 };
@@ -289,7 +301,7 @@
       if (u>27) { a.verso=d; b.verso=-d; }
       if (t===2 || t===30) s.suoni.push("fendente");
       if (u<40) return;
-      const danno=Math.min(b.vita,d===p.verso?130:120);
+      const danno=Math.min(b.vita,N.botta(d===p.verso?130:120,a,b,s));
       b.vita-=danno;
       s.danni[p.i?"p2":"p1"]+=danno;
       b.rialzo=24;
@@ -368,7 +380,7 @@
         b.x = 960 - d * 1120 + Math.floor(d * 1310 * u / 26);
         b.y = Math.max(0, Math.floor(430 * (676 - u * u) / 676));
         if (t === 66) {
-          const danno = Math.min(b.vita - 1, 40);
+          const danno = Math.min(b.vita - 1, N.botta(40, null, b, s));
           b.vita -= danno;
           s.danni[p.i ? "p1" : "p2"] += danno;
           b.rialzo = 24;
@@ -424,7 +436,7 @@
           n.a = para ? 1 : 2;
           if (para) { g.difesa = 9; s.suoni.push("parata"); }
           else {
-            g.vita = Math.max(1, g.vita - 70);
+            g.vita = Math.max(1, g.vita - N.botta(70, null, g, s));
             g.azione = -1; g.t = g.difesa = g.scatto = g.corsa = 0; g.connesso = null; g.basso = false;
             g.stordito = Math.max(g.stordito, 22); g.colpito = 11;
             s.gelo = Math.max(s.gelo, 6); s.scossa = Math.max(s.scossa, 9); s.suoni.push("colpo");
@@ -442,7 +454,7 @@
       const chi = s.giocatori.findIndex((g) => !s.lancio && !g.y && !g.stordito && g.vita && Math.abs(g.x - n.x) < 104);
       if (chi >= 0) {
         const g = s.giocatori[chi];
-        g.vita = Math.min(1000, g.vita + 130);
+        g.vita = N.cura(g, 130, s);
         n.preso = 1;
         n.a = chi;
         s.suoni.push("piena");
@@ -681,9 +693,10 @@
           parato:
             !(
               k < 2 &&
-              ((s.giocatori[i].pose === 1 && !b.basso) || (s.giocatori[i].pose === 2 && b.basso))
+              (((s.giocatori[i].pose === 1 || (N.colpoBasso && N.colpoBasso(s.giocatori[i], k))) && !b.basso) || (s.giocatori[i].pose === 2 && b.basso))
             ) &&
             b.difesa > 0 &&
+            !(N.sfondaGuardia && N.sfondaGuardia(s.giocatori[i], k)) &&
             !b.stordito &&
             !b.y &&
             b.verso === -dir
@@ -819,11 +832,11 @@
         const contro = !h.parato && h.k < 2 && b.azione >= 0 && b.t < mosse[b.id][b.azione].attive[0][0];
         const danno = perfetta ? 0 : Math.min(
           b.vita,
-          h.parato
+          N.botta(h.parato
             ? h.k >= 2
               ? Math.max(1, Math.floor(base / 9))
               : Math.max(1, Math.floor(m.danno / 16))
-            : Math.floor((base * Math.max(60, 100 - b.serie * 7)) / 100)
+            : Math.floor((base * Math.max(60, 100 - b.serie * 7)) / 100), a, b, s)
         );
         b.vita -= danno;
         s.danni[h.i ? "p2" : "p1"] += danno;
@@ -897,7 +910,7 @@
       const v = vite[0] === vite[1] ? 0 : vite[0] > vite[1] ? 1 : 2;
       if (v) s.punti[v - 1]++;
       s.round.push({ vincitore: v, vite, tempo: s.tempo, ko: vite.indexOf(0) >= 0 });
-      s.fase = "esito";
+      smaschera(); s.fase = "esito";
       s.attesa = 121;
       s.suoni.push("ko");
       s.gelo = 0;
@@ -944,7 +957,7 @@
           s.suoni.push("super");
           w.azione = 4;
         } else if (!--s.attesa) {
-          s.fase = "esito";
+          smaschera(); s.fase = "esito";
           s.attesa = 75;
         }
         return;
@@ -954,7 +967,7 @@
         a.t = Math.min(mosse[a.id][4].fine - 1, Math.floor(((143 - s.attesa) * mosse[a.id][4].fine) / 95));
         if (s.attesa === 98) s.suoni.push("botto");
         if (!--s.attesa) {
-          s.fase = "esito";
+          smaschera(); s.fase = "esito";
           s.attesa = 65;
           a.azione = -1;
         }

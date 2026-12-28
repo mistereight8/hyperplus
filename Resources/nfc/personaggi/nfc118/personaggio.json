@@ -1,0 +1,42 @@
+{
+  "id": "nfc118",
+  "nome": "Can d'un Can",
+  "num": 159,
+  "col": "#d8883a",
+  "key": "wave",
+  "h": 105,
+  "v": 7,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Uno comanda, uno mena",
+  "frasi": [
+    "Lù mena, mi firmo!",
+    "Do can, na soea fadiga!"
+  ],
+  "mosse": [
+    {
+      "nome": "Pugnòn",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada de anfibio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Can da lancio",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Tuti do",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Can sora can",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 159,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

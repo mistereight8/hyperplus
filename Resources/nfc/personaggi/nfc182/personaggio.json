@@ -1,0 +1,42 @@
+{
+  "id": "nfc182",
+  "nome": "Magna merda",
+  "num": 193,
+  "col": "#4aa02a",
+  "key": "wave",
+  "h": 107,
+  "v": 11,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Bon apetito a tuti",
+  "frasi": [
+    "Bona! Ghe xe el bis?",
+    "Ti no te magni? Dame qua!"
+  ],
+  "mosse": [
+    {
+      "nome": "Pironada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada de mosca",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Piron in panza",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Piato del dì",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Ghe xe anca el bis!",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 193,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

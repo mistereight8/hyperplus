@@ -1,0 +1,42 @@
+{
+  "id": "nfc199",
+  "nome": "Dio Maedetto",
+  "num": 123,
+  "col": "#8a2ae0",
+  "key": "wave",
+  "h": 116,
+  "v": 11,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Chi me varda, no dorme pì",
+  "frasi": [
+    "Te go segnà el nome sol libro.",
+    "Desso te manca soeo l'anema."
+  ],
+  "mosse": [
+    {
+      "nome": "Sgrafo negro",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada de corvo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Anema ladra",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Maedission",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Tempesta di anime viola",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 123,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

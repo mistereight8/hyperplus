@@ -1,0 +1,42 @@
+{
+  "id": "nfc206",
+  "nome": "Dio Bonazzo",
+  "num": 130,
+  "col": "#12a89a",
+  "key": "wave",
+  "h": 119,
+  "v": 10,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Varda che roba, varda",
+  "frasi": [
+    "Autografi dopo, grassie.",
+    "Mi no sudo: luso."
+  ],
+  "mosse": [
+    {
+      "nome": "Bicipite",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada de stalon",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Tre fèri",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Ociada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calcio della perfezione",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 130,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

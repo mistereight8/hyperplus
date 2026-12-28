@@ -191,7 +191,7 @@
     if (s.fase === 3) { var l = window.HyperScelta.livello(p[0], p[1]); return l ? 200 + l : 0; }
     if (s.fase === 4) { var a = s.ak ? 0 : window.HyperScelta.arena(p[0], p[1], window.HyperScelta.quante(window.NFC)); return a < 0 ? 300 - a : a; }
     var n = s.fase === 0 ? window.HyperScelta.cella(p[0], p[1]) : -1;
-    return n >= 0 && n < window.NFC.personaggi.length && !s.ok[tocca(s)] ? n + 1 : 0;
+    return n >= 0 && (n < window.NFC.personaggi.length || n === 249 || n === 250) && !s.ok[tocca(s)] ? n + 1 : 0;      // 250 e 251: le frecce che girano pagina
   }
   function tocca(s) { return M.online ? M.me - 1 : s.ok[0] ? 1 : 0; }      // di chi e' il cursore che si sta muovendo
   function clic(e) {
@@ -201,6 +201,7 @@
     if (scuola) { var q = sotto(e); return void window.NFCHost.tocca(q[0], q[1]); }
     if (siRigioca()) return torneo ? prosegui() : ancora();
     var v = casella(sotto(e)); if (!v) return;
+    if (v === 250 || v === 251) { salto = v; puntato = -1; return void musica(); }
     if (v > 300) { toccati |= v === 303 ? 16 : v - 300; return void musica(); }
     var s = gioco.stato().c, qui = s.fase === 3 ? 200 + s.liv : s.fase === 4 ? s.ar + 1 : s.c[tocca(s)] + 1, ora = Date.now();
     if (qui === v || (puntato === v && ora - puntatoT < 600)) { toccati |= 16; puntato = -1; }
@@ -235,10 +236,10 @@
     siglaEl.muted = b;
     if (introFinita) avviso(b ? "Audio spento: <b>M</b> per riaccenderlo." : "Audio acceso.", 1500);
   }
-  function musica() {                                  // "menu" durante la scelta, "lotta" durante l'incontro
+  function musica() {                                  // "menu" nel menu e nella scelta (sempre la stessa), "lotta" durante l'incontro, "tabellone" fra un incontro e l'altro dei tornei
     if (!introFinita || !gioco) return;
     var pagina = torneo && torneo.pagina();
-    try { Suono.volume(inPausa ? 0.3 : 1); if (incontro()) Suono.arena(gioco.stato().s.scena, gioco.stato().s.giocatori); Suono.musica(finita && !pagina ? "vittoria" : incontro() && !pagina ? "lotta" : "menu", M.seme); } catch (e) { /* senza musica */ }
+    try { Suono.volume(inPausa ? 0.3 : 1); if (incontro()) Suono.arena(gioco.stato().s.scena, gioco.stato().s.giocatori); Suono.musica(finita && !pagina ? "vittoria" : incontro() && !pagina ? "lotta" : pagina ? "tabellone" : "menu", M.seme); } catch (e) { /* senza musica */ }
   }
   // squillo di vittoria sopra alla musica di festa; tutti i suoni dell'incontro li decide suono.js leggendo il motore
   function vittoria() {
@@ -260,11 +261,14 @@
     // ... e se a sfidarlo e' uno della band di Giulio, Amplificator
     var BAND = ["nfc46", "nfc59", "nfc60", "nfc61", "nfc62", "nfc63"], CASE = { nfc31: "c27", nfc64: "c91", nfc65: "c92" };
     function capo(p1) { return !haGia("nfc31") ? "nfc31" : BAND.indexOf(p1) >= 0 ? "nfc65" : "nfc64"; }
+    if (plotter && !M.online && window.HyperMacchina && window.HyperMacchina.scalda && haGia("nfc31")) ["nfc64", "nfc65"].forEach(window.HyperMacchina.scalda);      // intanto che si sceglie
     function apri(p1, p2, scena, livello, dopo) {
       var dio = M.modo === "dio" || (!!torneo && torneo.T.dio);    // boss finale: regole sue, un round, tre forme
       if (dio) { p2 = "nfc68"; scena = "c93"; }
       if (plotter && !dopo) { p2 = capo(p1); scena = CASE[p2]; }
       chi = [p1, p2, scena, livello];
+      if (N.nuovi && N.nuovi.sgombera) N.nuovi.sgombera([p1, p2]);      // in memoria restano solo i due che combattono
+      if (scelta && !M.online && scelta.libera) { scelta.libera(); scelta = null; }
       var prologo = p2 !== "nfc31" && window.HyperMacchina ? window.HyperMacchina : window.HyperSfascia;
       if (plotter && !dopo && prologo && !M.online) {      // prima si sfascia il plotter (o la macchina del caffe'), poi esce lui
         replay = null; scuola = null; voci = null; N.comandi = M.tocco ? null : COMANDI;
@@ -286,7 +290,7 @@
       if (N.cronista) try { N.cronista.muto(localStorage.getItem("nfc-cronista") === "0"); } catch (x) { /* acceso */ }
       if (N.prepara) N.prepara(lotta.stato());
     }
-    torneo = M.torneo && M.scelta && window.HyperTorneo && window.HyperScelta ? window.HyperTorneo.crea({ nfc: N, elenco: M.avversari || N.personaggi.filter(function (p) { return !p.segreto; }).map(function (p) { return p.id; }), colleghi: M.colleghi, chiusi: Object.keys(M.come || {}), tocco: !!M.tocco, miei: function () { return (M.scelta && M.scelta.p1) || []; } }) : null;
+    torneo = M.torneo && M.scelta && window.HyperTorneo && window.HyperScelta ? window.HyperTorneo.crea({ nfc: N, dei: M.dei || "", elenco: M.avversari || N.personaggi.filter(function (p) { return !p.segreto; }).map(function (p) { return p.id; }), colleghi: M.colleghi, chiusi: Object.keys(M.come || {}), tocco: !!M.tocco, miei: function () { return (M.scelta && M.scelta.p1) || []; }, apre: function () { return apreTorneo(M.dei || ""); } }) : null;
     if (M.scelta && window.HyperScelta)
       scelta = window.HyperScelta.crea({ nfc: N, seme: M.seme, me: M.me, cpu: M.online ? null : 2, nomi: [M.p1.nome, plotter ? "" : M.p2.nome],
         elenco1: M.scelta.p1, elenco2: M.scelta.p2, iniziale1: M.p1.personaggio, iniziale2: M.p2.personaggio,
@@ -331,7 +335,7 @@
         }
         scelta.passo(a, b);
         var r = scelta.finita();
-        if (r && torneo) { if (!torneo.pagina()) torneo.inizia(r.p1, r.livello); }
+        if (r && torneo) { if (!torneo.pagina()) { torneo.inizia(r.p1, r.livello); musica(); } }
         else if (r) apri(r.p1, r.p2, r.scena, r.livello);
       },
       disegna: function (c) { if (replay && replay.attivo() && replay.disegna(c)) return; (lotta || scelta).disegna(c); if (lotta && !lotta.sfascia) sopra(c); },
@@ -387,7 +391,8 @@
     musica();
   }
   function scriviPausa() {
-      var N = window.NFC, q = gioco.chi(), m = N.dati[q[0]].mosse, k = function (t) { return t.split(" ").map(function (x) { return x === "+" ? " + " : "<kbd>" + x + "</kbd>"; }).join(""); };
+      var N = window.NFC, q = gioco.chi(), ora = gioco.stato().s, io = ora && ora.giocatori[0], m = N.dati[io && io.finge ? io.id : q[0]].mosse,      // Dio Falso travestito: le mosse che ha adesso
+         k = function (t) { return t.split(" ").map(function (x) { return x === "+" ? " + " : "<kbd>" + x + "</kbd>"; }).join(""); };
       var righe = M.tocco ? [["SPEC. 1", m[2].nome], ["SPEC. 2", m[3].nome], ["SUPER", m[4].nome], ["PRESA", "afferra e lancia"], ["2 x AVANTI", "scatto"], ["2 x INDIETRO", "schivata"]].map(function (x) { return "<tr><td><kbd>" + x[0] + "</kbd></td><td>" + pulito(x[1]) + "</td></tr>"; })
         : [["{P}", "pugno"], ["{K}", "calcio"], ["{PR}", "presa (o pugno e calcio insieme)"], ["{S1}", m[2].nome], ["{S2}", m[3].nome], ["{SU}", m[4].nome + " (super)"], ["{G}", "parata"], ["{DX} {DX}", "scatto in avanti"], ["{SX} {SX}", "schivata all’indietro"]].map(function (x) { return "<tr><td>" + x[0].split(" ").map(function (y) { return k(Tasti.testo(y).replace(/ /g, "\u00a0")); }).join("") + "</td><td>" + pulito(x[1]) + "</td></tr>"; });
       pausaEl.innerHTML = "<div><h1>PAUSA</h1><h2>" + pulito(N.dati[q[0]].nome) + "</h2><table>" + righe.join("") + "</table><p>Le mosse speciali si caricano con 7 colpi a segno.</p><p>" +
@@ -457,7 +462,12 @@
     inMenu = true; introFinita = false; modo = "";
     if (!M.online) invia({ t: "elenco" });             // qualcuno si e' sbloccato nel frattempo?
     gioco = null; torneo = null; scuola = null; replay = null; azzera();
-    if (!menu) menu = window.HyperMenu.crea({ dove: document.getElementById("palco"), voci: window.HyperMenu.VOCI, scegli: scegliModo, tasti: M.tocco ? null : apriTasti, codice: M.online ? null : apriCodice });
+    if (window.NFC && NFC.nuovi && NFC.nuovi.sgombera) NFC.nuovi.sgombera([]);
+    if (window.NFC && NFC.liberaArene) NFC.liberaArene("");      // al menu nessuna arena resta aperta
+    if (window.HyperMacchina && window.HyperMacchina.lascia) window.HyperMacchina.lascia();
+    if (window.NFC && NFC.dio && NFC.dio.lascia) NFC.dio.lascia();
+    if (menu && menu.voci !== vociMenu().length) { menu.el.parentNode.removeChild(menu.el); menu = null; }
+    if (!menu) preparaMenu();
     menu.mostra(dalVideo && !siglaSaltata);
     try { Suono.folla(0); Suono.tensione(0); Suono.volume(1); Suono.musica("menu", M.seme); } catch (e) { /* senza musica */ }
     clearInterval(menuT); menuP = -1;
@@ -465,8 +475,8 @@
   }
   function menuTasto(k) { if (Tasti.aperta() || window.HyperPremio.aperta() || window.HyperCodice.aperta()) return; var q = inMenu && menu && menu.tasto(k); if (q === "mosso") Suono.suona("muovi"); }
   function scegliModo(id) {
-    var q = JSON.parse(JSON.stringify(M.menu[id] || {}));      // copia: scuola e torneo cambiano le impostazioni strada facendo
-    ["torneo", "scuola", "dopo", "scena", "scelta", "avversari"].forEach(function (k) { delete M[k]; });
+    var q = JSON.parse(JSON.stringify(M.menu[id === "dei" || id === "bestie" ? "torneo" : id] || {})); if (id === "dei" || id === "bestie") q.dei = id;      // copia: scuola e torneo cambiano le impostazioni strada facendo
+    ["torneo", "dei", "scuola", "dopo", "scena", "scelta", "avversari"].forEach(function (k) { delete M[k]; });
     for (var k in q) M[k] = q[k];
     M.seme = 1 + Math.floor(Math.random() * 2000000000);
     modo = id; inMenu = false; clearInterval(menuT); menu.nascondi();
@@ -542,6 +552,7 @@
   }
   function seFinita() { var r = gioco.finita(); if (r && !finita) { finita = true; finitaAlle = Date.now(); fineIncontro(r); } }
   function fineIncontro(r) {                            // prima si rivede il K.O. al rallentatore, poi il ballo di chi ha vinto
+    if (torneo && M.dei && r.vincitore === 1) prendi([gioco.chi()[1]]);      // nei due tornei nuovi chi si batte e' subito giocabile
     invia({ t: "fine", r: r, f: f, chi: gioco.chi(), dio: gioco.stato().s && gioco.stato().s.modo === "dio" });
     // gli ultimi comandi restano in viaggio per un po': l'altro Mac deve arrivare allo stesso ultimo fotogramma
     if (M.online) { var n = 0, t = setInterval(function () { mandaComandi(); if (++n > 20) clearInterval(t); }, 50); }
@@ -581,15 +592,68 @@
   function apriCodice() {                              // codice giusto: le sue nutrie, subito qui e per sempre su questo Mac
     window.HyperCodice.apri({ dove: document.getElementById("palco"), fine: finale, prova: function (premio) {
       var tutte = window.NFC.personaggi.map(function (p) { return p.id; }), come = {}, nuove = [], k;
+      var dei = window.NFC.nuovi ? window.NFC.nuovi.ID : [], ogni = premio === "ogni", tuttiDei = ogni || premio === "nuovi"; if (ogni) premio = "tutti"; else if (tuttiDei) premio = dei;
       var miei = [M.scelta].concat(Object.keys(M.menu || {}).map(function (k) { return M.menu[k].scelta; })).reduce(function (a, q) { return a.concat((q && q.p1) || []); }, []), segrete = tutte.filter(function (id) { return window.NFC.dati[id].nascosto && miei.indexOf(id) < 0; });      // quelle nascoste: le apre il loro codice o quello di tutte, gli altri codici non le nominano
       for (k in M.come || {}) if (premio === "tutti" || premio.indexOf(k) >= 0) nuove.push(k); else come[k] = M.come[k];
-      segrete = segrete.filter(function (id) { if (premio !== "tutti" && premio.indexOf(id) < 0) return true; nuove.push(id); return false; });
-      Suono.suona("vittoria"); invia({ t: "codice", v: premio });
+      segrete = segrete.filter(function (id) { if (premio === "tutti" ? !ogni && dei.indexOf(id) >= 0 : premio.indexOf(id) < 0) return true; nuove.push(id); return false; });
+      Suono.suona("vittoria"); invia({ t: "codice", v: premio }); if (ogni) invia({ t: "codice", v: dei });
       if (!nuove.length) return "Codice giusto, ma le avevi già.";
       sbloccati(tutte.filter(function (id) { return !come[id] && segrete.indexOf(id) < 0; }), come, Object.keys(come).length ? M.premio : "");
+      if (tuttiDei) rifaiMenu();
+      if (ogni) return "Tutto, tutto, tutto! Le nutrie, gli Dei, il Bestiario Veneto e i loro due tornei.";
+      if (tuttiDei) { return "Godmode! Nella scelta le frecce portano agli Dei e al Bestiario Veneto. E nel menu ci sono i loro due tornei."; }
       return premio === "tutti" ? "Tutte le nutrie sono sbloccate!" : "Sbloccate: " + nuove.sort().map(function (id) { return window.NFC.dati[id].nome; }).join(", ") + ".";
     } });
   }
+  // dalla scelta si torna al menu anche senza tastiera
+  var alMenu = null;
+  setInterval(function () {
+    var c = !!(M.menu && !M.online && !inMenu && introFinita && !inPausa && !finita && gioco && gioco.stato().c), p = document.getElementById("palco") || document.body;
+    if (!alMenu) {
+      if (!c) return;
+      alMenu = document.createElement("button"); alMenu.type = "button"; alMenu.className = "almenu"; alMenu.setAttribute("aria-label", "Torna al menu"); alMenu.innerHTML = "<b>&#8249; Menu</b>";
+      alMenu.style.cssText = "position:absolute;z-index:9;padding:.32em .8em .26em;cursor:pointer;color:#fff4d8;border:.12em solid #ffb545;border-radius:.2em;outline:none;background:linear-gradient(#3b2a63,#1a1233);font:900 16px NFC,'Arial Narrow',Impact,Arial,sans-serif;letter-spacing:.04em;text-transform:uppercase;transform:skewX(-9deg);-webkit-appearance:none";
+      ["pointerdown", "pointerup", "touchstart", "touchend", "mousedown"].forEach(function (t) { alMenu.addEventListener(t, function (e) { e.stopPropagation(); }); });
+      alMenu.addEventListener("click", function (e) { e.stopPropagation(); alMenu.blur(); Suono.suona("conferma"); window.NFCHost.menu(); alMenu.style.display = "none"; });
+      p.appendChild(alMenu);
+    }
+    alMenu.style.display = c ? "block" : "none";
+    if (!c) return;
+    var w = p.clientWidth || innerWidth, h = p.clientHeight || innerHeight, z = Math.min(w / 1920, h / 1080);
+    alMenu.style.left = (w - 1920 * z) / 2 + 285 * z + "px"; alMenu.style.top = (h - 1080 * z) / 2 + 8 * z + "px"; alMenu.style.fontSize = Math.max(13, 34 * z) + "px";
+  }, 150);
+  // scala dei tornei: vinto il Torneo si apre il Bestiario Veneto, vinto quello si apre il Torneo degli Dei, vinto anche quello sono tutti giocabili. Il codice fa da scorciatoia
+  var vintoTorneo = false;
+  function miei() { var q = M.menu && M.menu.torneo && M.menu.torneo.scelta; return (q && q.p1) || []; }
+  function haBestie() {                                // il record di tempo (o Dio Nutria battuto) dice che il torneo e' gia' stato vinto, anche prima di questa versione
+    if (!window.NFC || !window.NFC.nuovi) return false;
+    if (vintoTorneo || haDei() || miei().indexOf("nfc68") >= 0) return true;
+    try { return [1, 2, 3].some(function (l) { return +localStorage.getItem("nfc-torneo-" + l) > 0; }); } catch (e) { return false; }
+  }
+  function apreTorneo(quale) {                         // torneo appena vinto: la riga da scrivere nel finale, solo la prima volta
+    var N = window.NFC, prima = apreTorneo.prima || {}; if (!N.nuovi) return "";
+    if (!quale) { var gia = haBestie(); vintoTorneo = true; return gia ? "" : "SI È APERTO IL BESTIARIO VENETO"; }
+    if (quale === "bestie") return prima.dei ? "" : "SI È APERTO IL TORNEO DEGLI DEI";
+    return prendi(N.nuovi.ID) ? "ORA DEI E BESTIE SONO TUTTI TUOI" : "";
+  }
+  function prendi(ids) {                               // personaggi nuovi vinti: subito nella scelta, e per sempre su questo Mac
+    var ho = miei(), l = ids.filter(function (id) { return window.NFC.dati[id].nuovo && ho.indexOf(id) < 0; });
+    apreTorneo.prima = { dei: haDei() };
+    if (!l.length) return 0;
+    invia({ t: "codice", v: l }); sbloccati(ho.concat(l), M.come);
+    return l.length;
+  }
+  function haDei() { var N = window.NFC; return !!(N && N.nuovi && miei().indexOf(N.nuovi.capo) >= 0); }
+  function vociMenu() { var l = window.HyperMenu.VOCI.slice(), b = haBestie(), d = haDei();
+    if (b) l.splice(2, 0, ["bestie", "Bestiario Veneto", d ? "in fondo, Chei Cani" : "vinci e apri gli Dei"]);
+    if (d) l.splice(3, 0, ["dei", "Torneo degli Dei", "sette dei in fila"]);
+    if (window.NFC && window.NFC.nuovi && !b) l = l.map(function (v) { return v[0] === "torneo" ? [v[0], v[1], "vinci e si apre altro"] : v; });
+    return l; }
+  function rifaiMenu() {                               // appena entrato il codice: la voce nuova si vede subito
+    if (!menu || !inMenu || menu.voci === vociMenu().length) return;
+    menu.nascondi(); menu.el.parentNode.removeChild(menu.el); menu = null; preparaMenu(); menu.mostra(false);
+  }
+  function preparaMenu() { var l = vociMenu(); menu = window.HyperMenu.crea({ dove: document.getElementById("palco"), voci: l, scegli: scegliModo, tasti: M.tocco ? null : apriTasti, codice: M.online ? null : apriCodice }); menu.voci = l.length; }
   function dopoScuola() {
     if (window.HyperPremio.aperta()) return;
     if (scuola && scuola.esito && scuola.esito.voto >= 2 && M.premio) { if (M.premio === "si") { M.premio = "attesa"; invia({ t: "diploma" }); } rimandato = false; if (premia(function () { rimandato = true; via(); })) return; }
@@ -675,6 +739,7 @@
     menu: function () { if (M.menu && !M.online && !inMenu && introFinita) apriMenu(); },
     scuola: function () { return scuola; },
     tocca: function (x, y) { if (!scuola) return ""; if (scuola.finito) { dopoScuola(); return "fine"; } return scuola.tocca(x, y); },
+    girapagina: function (v) { salto = v || 250; puntato = -1; },       // la freccia della scelta, toccata col dito
     _altera: function (fn) { var s = gioco.stato(); fn(s); gioco.carica(s); },          // solo per le prove automatiche
     info: function () { return { f: f, finita: finita, intro: introFinita, sigla: siglaInCorso, menu: inMenu, incontro: incontro(), pausa: inPausa, replay: !!(replay && replay.attivo()), torneo: torneo && torneo.pagina(), T: torneo && torneo.T, chi: gioco && gioco.chi(),
       riallineamenti: riallineamenti, impronte: impronte, qualita: window.devicePixelRatio, tela: [cv.width, cv.height], stato: gioco && gioco.stato() }; }
@@ -732,13 +797,15 @@
     requestAnimationFrame(ciclo);                      // prenotato subito: qualunque cosa succeda qui sotto, il gioco non si ferma
     ultimoCiclo = Date.now();
     misura(ts);
-    passi(performance.now(), 4, 250);                  // se resta indietro rispetto all'altro recupera fino a 4 passi per volta
-    if (gioco && introFinita && !giroTorneo()) try { gioco.disegna(cv); if (window.NFC.schermo) window.NFC.schermo.passa(cv); } catch (e) { guasto(e); }
+    try {
+      passi(performance.now(), 4, 250);                // se resta indietro rispetto all'altro recupera fino a 4 passi per volta
+      if (gioco && introFinita && !giroTorneo()) { gioco.disegna(cv); if (window.NFC.schermo) window.NFC.schermo.passa(cv); }
+    } catch (e) { saltato(e); }
     if (finita || inPausa) controller();                          // solo per il tasto Start: la logica e' ferma
     stato();
   }
   var guasti = {};
-  function guasto(e) {                                 // un fotogramma venuto male si salta: si scrive nel registro una volta e si riparte da una tela pulita
+  function saltato(e) {                                // un fotogramma venuto male si salta: si scrive nel registro una volta e si riparte da una tela pulita
     var m = String(e && e.message || e).slice(0, 120);
     if (!guasti[m]) { guasti[m] = 1; try { invia({ t: "log", m: "disegno: " + m + " " + String(e && e.stack || "").split("\n").slice(1, 4).join(" < ").replace(/https?:\S*\//g, "") }); } catch (x) { /* pazienza */ } }
     cv.width = cv.width;
@@ -777,6 +844,7 @@
   // poi si parte comunque (la logica non dipende dalle immagini)
   function parti() {
     if (!window.NFC || !window.NFC.crea) return guasto("Il gioco non si è caricato.");
+    rifaiMenu();                                       // il menu esce prima dei personaggi: chi ha gia' gli dei vede la loro voce appena ci sono
     var fatto = false, via = function () { if (!fatto) { fatto = true; avvia(); } };
     if (window.NFC.pronto && window.NFC.pronto.then) {
       var detti = {}; window.NFC.avviso = function (m) { if (!detti[m]) { detti[m] = 1; invia({ t: "log", m: m }); } };

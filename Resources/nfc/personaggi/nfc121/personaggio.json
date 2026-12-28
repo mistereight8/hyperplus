@@ -1,0 +1,42 @@
+{
+  "id": "nfc121",
+  "nome": "Can del Porco",
+  "num": 163,
+  "col": "#e09a4a",
+  "key": "wave",
+  "h": 100,
+  "v": 8,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "El can mena, el porco tien",
+  "frasi": [
+    "Bravo cagneto! A tore, sentite!",
+    "El can xe bon. Queo che tien el guinsaglio no!"
+  ],
+  "mosse": [
+    {
+      "nome": "Morso",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Sgrafo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Mòea el can",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Tira el guinsaglio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Can sensa cadena",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 163,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

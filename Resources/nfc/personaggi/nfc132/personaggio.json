@@ -1,0 +1,42 @@
+{
+  "id": "nfc132",
+  "nome": "Cervèl de Galina",
+  "num": 179,
+  "col": "#ff5a9a",
+  "key": "wave",
+  "h": 100,
+  "v": 11,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Un'idea ogni tanto",
+  "frasi": [
+    "Cossa gero drio far?",
+    "Go vinto? Mi? Co?"
+  ],
+  "mosse": [
+    {
+      "nome": "Becada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Sgrafo de zata",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Beca beca beca",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Vovo fresco",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Idea geniae",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 179,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

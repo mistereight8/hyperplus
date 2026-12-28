@@ -1,0 +1,42 @@
+{
+  "id": "nfc117",
+  "nome": "Fiol d'un Can",
+  "num": 158,
+  "col": "#ff8a2a",
+  "key": "wave",
+  "h": 105,
+  "v": 12,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Vien vanti, dai",
+  "frasi": [
+    "To pare no te ga insegnà gnente!",
+    "Mi pare ga fato scoea!"
+  ],
+  "mosse": [
+    {
+      "nome": "Un do",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada de scarpa",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Tira l'osso",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Morsa",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Rafega de strada",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 158,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

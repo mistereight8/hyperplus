@@ -1,0 +1,42 @@
+{
+  "id": "nfc110",
+  "nome": "Orco Can",
+  "num": 148,
+  "col": "#9ad03a",
+  "key": "wave",
+  "h": 112,
+  "v": 7,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Osso duro",
+  "frasi": [
+    "Ti si l'osso e mi el can!",
+    "Un osso no se nega a nissun!"
+  ],
+  "mosse": [
+    {
+      "nome": "Pugno verde",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada peosa",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Osso che svoea",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Ossada par tera",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Osso duro",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 148,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

@@ -1,0 +1,42 @@
+{
+  "id": "nfc103",
+  "nome": "Porca Miseria",
+  "num": 137,
+  "col": "#e8b02a",
+  "key": "wave",
+  "h": 107,
+  "v": 9,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Gnanca un scheo",
+  "frasi": [
+    "Go vinto... e so pì povara de prima!",
+    "Porca miseria, ti si pèso de mi!"
+  ],
+  "mosse": [
+    {
+      "nome": "Pugno sbuso",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Scarpa spaiada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Tarma in boca",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Borsein in fronte",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Tasche vode",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 137,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

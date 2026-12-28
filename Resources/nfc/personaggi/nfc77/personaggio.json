@@ -1,0 +1,42 @@
+{
+  "id": "nfc77",
+  "nome": "Dio Bueo",
+  "num": 76,
+  "col": "#2ad8c0",
+  "key": "wave",
+  "h": 114,
+  "v": 8,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "El giogo xe roto",
+  "frasi": [
+    "Go tirà l'aratro par miie ani, desso tiro ti!",
+    "El solco lo go fato co ti!"
+  ],
+  "mosse": [
+    {
+      "nome": "Zocoeo de turchese",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada de bronzo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Incornada d'oro",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Scossa dei polsi",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "El giogo se spaca",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 76,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

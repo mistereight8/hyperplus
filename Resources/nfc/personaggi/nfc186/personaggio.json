@@ -1,0 +1,42 @@
+{
+  "id": "nfc186",
+  "nome": "Tuti i Santi in Cariola",
+  "num": 200,
+  "col": "#8a5a2a",
+  "key": "wave",
+  "h": 96,
+  "v": 8,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Ora pro nobis, e spinzi",
+  "frasi": [
+    "Mi spinzo, e lori ciapa i meriti!",
+    "Posso riposarme, desso?"
+  ],
+  "mosse": [
+    {
+      "nome": "Sgrafon del santo gato",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Pugno de la coeonba",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Agneo in testa",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Coeonba in pichiada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Vegnì zo tuti!",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 200,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

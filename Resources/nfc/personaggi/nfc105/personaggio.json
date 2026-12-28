@@ -1,0 +1,42 @@
+{
+  "id": "nfc105",
+  "nome": "Porca Vaca",
+  "num": 139,
+  "col": "#ff7a9a",
+  "key": "wave",
+  "h": 108,
+  "v": 8,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Metà e metà, tuta rabia",
+  "frasi": [
+    "Porca mi, vaca ti!",
+    "Late no ghe n'è, ma s-ciafe sì!"
+  ],
+  "mosse": [
+    {
+      "nome": "Zocoeada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada in stàea",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Canpana voeante",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Do zocoi",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Mercà del bestiame",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 139,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

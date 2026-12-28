@@ -1,0 +1,42 @@
+{
+  "id": "nfc100",
+  "nome": "Dio Can Porco",
+  "num": 99,
+  "col": "#5a9aff",
+  "key": "wave",
+  "h": 110,
+  "v": 9,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Muso de can, panza de porco",
+  "frasi": [
+    "Mesi can, mesi porco: tuto rabioso!",
+    "Mio fradeo te speta de fora!"
+  ],
+  "mosse": [
+    {
+      "nome": "Pugno in cadena",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Zocoeada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Cadena che tira",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Panzada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "El tron dei do fradei",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 99,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

@@ -1,0 +1,42 @@
+{
+  "id": "nfc127",
+  "nome": "Testa da Àmoli",
+  "num": 173,
+  "col": "#a04ac8",
+  "key": "wave",
+  "h": 105,
+  "v": 9,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Maùra a punto",
+  "frasi": [
+    "Àmoi boni, àmoi mauri!",
+    "Te go assà soeo l'osso!"
+  ],
+  "mosse": [
+    {
+      "nome": "Pugno viola",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Scarpòn",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Amolo drito",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Amolo a campanìe",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Sesto rovesà",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 173,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

@@ -1,0 +1,42 @@
+{
+  "id": "nfc151",
+  "nome": "Gian Volpon",
+  "num": 205,
+  "col": "#ff6a2a",
+  "key": "wave",
+  "h": 107,
+  "v": 12,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Cavei longhi, idee curte",
+  "frasi": [
+    "Quel che te ga ciapà no gero mi!",
+    "A volpe no perde gnanca el peo!"
+  ],
+  "mosse": [
+    {
+      "nome": "Taio curto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Sandaeo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Foghi fati",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Passo falso",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Mie code",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 205,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

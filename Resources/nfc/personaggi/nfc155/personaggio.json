@@ -1,0 +1,42 @@
+{
+  "id": "nfc155",
+  "nome": "Dio Musso",
+  "num": 103,
+  "col": "#e0b050",
+  "key": "wave",
+  "h": 116,
+  "v": 6,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Testa dura come el Grapa",
+  "frasi": [
+    "Mi no me movo. Movete ti!",
+    "Go tirà caréti pì pesanti de ti!"
+  ],
+  "mosse": [
+    {
+      "nome": "Zocoeo de piera",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Scalsada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Tera che trema",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Crepa del Grapa",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Vien zò la montagna",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 103,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

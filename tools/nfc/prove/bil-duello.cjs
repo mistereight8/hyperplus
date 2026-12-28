@@ -1,0 +1,4 @@
+const { N, ids } = require('/home/claude/hyperplus/tools/nfc/prove/lib.cjs');
+function duello(a,b,q,liv){const g=N.crea({seme:5+q*71,scena:'c1',p1:{personaggio:a},p2:{personaggio:b},cpu:2,difficolta:liv});let s=g.stato(),ia={attesa:0,tieni:0},seme=q*7+3,k=0;while(!s.risultato&&k++<40000){let c=0;if(s.fase==='lotta'){if(s.gelo)c=s.giocatori[0].ultimo;else{const x=Object.assign({},s,{ia,seme});c=N.decidi(x,0);ia=x.ia;seme=x.seme;}}g.passo(c,0);s=g.stato();}return s.risultato?s.risultato.vincitore:0;}
+for(const id of process.argv.slice(2)){let v=0,t=0;for(const b of ids){if(b===id)continue;for(let q=0;q<2;q++){if(duello(id,b,q,2)===1)v++;if(duello(b,id,q+9,2)===2)v++;t+=2;}}console.log(id,Math.round(100*v/t)+'%',t);}
+for(const id of process.argv.slice(2))console.log(id,N.dati[id].ruolo,JSON.stringify(N.tempi[id].map(m=>[m.danno,m.fine,m.r||m.lancio,m.attive.length])));

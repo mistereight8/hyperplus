@@ -1,0 +1,42 @@
+{
+  "id": "nfc94",
+  "nome": "Dio Ladro",
+  "num": 93,
+  "col": "#2fb070",
+  "key": "wave",
+  "h": 107,
+  "v": 12,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Tuto quel che xe tuo",
+  "frasi": [
+    "Gera tuo? Desso no più!",
+    "Controea el portafogio!"
+  ],
+  "mosse": [
+    {
+      "nome": "Man svelta",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Sgambeto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Furto de vita",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Passo de scondon",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Svaligiada",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 93,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

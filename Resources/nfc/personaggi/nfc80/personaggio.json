@@ -1,0 +1,42 @@
+{
+  "id": "nfc80",
+  "nome": "Dio Macaco",
+  "num": 79,
+  "col": "#2ad06a",
+  "key": "wave",
+  "h": 112,
+  "v": 13,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Smeraldi, cavrioe e dispeti",
+  "frasi": [
+    "Varda che coa, varda che bota!",
+    "Te go fato far a figura del macaco!"
+  ],
+  "mosse": [
+    {
+      "nome": "Sberla de smeraldo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada volante",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Girandoea verde",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Cavrioea",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "El bal del macaco",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 79,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

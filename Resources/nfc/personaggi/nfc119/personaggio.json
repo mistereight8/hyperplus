@@ -1,0 +1,42 @@
+{
+  "id": "nfc119",
+  "nome": "Boia d'un Can",
+  "num": 160,
+  "col": "#c0402e",
+  "key": "wave",
+  "h": 112,
+  "v": 9,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Cuffia nera, ossi bianchi",
+  "frasi": [
+    "Sentà! Bravo.",
+    "El taio xe gratis!"
+  ],
+  "mosse": [
+    {
+      "nome": "Manarin",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada borciada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Carica basa",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Girotondo de lama",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Gran taieto",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 160,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

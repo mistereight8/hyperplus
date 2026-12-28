@@ -1,0 +1,42 @@
+{
+  "id": "nfc201",
+  "nome": "Dio Bolscevico",
+  "num": 125,
+  "col": "#c81e1e",
+  "key": "wave",
+  "h": 119,
+  "v": 6,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Compagno, tote sto martelon",
+  "frasi": [
+    "Da ognuno i so denti, a ognuno un martelon.",
+    "Freddo? Mi stago in canotiera."
+  ],
+  "mosse": [
+    {
+      "nome": "Sata de Siberia",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada da tenda",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Marteada giassada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Bala de giasso",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Martello dell'inverno eterno",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 125,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

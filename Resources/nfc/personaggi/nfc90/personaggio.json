@@ -1,0 +1,42 @@
+{
+  "id": "nfc90",
+  "nome": "Dio Serpente Avvelenato",
+  "num": 89,
+  "col": "#b04ae0",
+  "key": "wave",
+  "h": 114,
+  "v": 11,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Do denti e na bona boca",
+  "frasi": [
+    "Vien qua, che te dago un baso!",
+    "Do denti, e te si za a leto!"
+  ],
+  "mosse": [
+    {
+      "nome": "Sgrafo de squama",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada a frusta",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Lengua longa",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Spuacio verde",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Veen par tuti",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 89,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

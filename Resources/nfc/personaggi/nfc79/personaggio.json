@@ -1,0 +1,42 @@
+{
+  "id": "nfc79",
+  "nome": "Dio Canón",
+  "num": 78,
+  "col": "#ff8a1e",
+  "key": "wave",
+  "h": 114,
+  "v": 6,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Ogni pugno, na canonada",
+  "frasi": [
+    "Carica, mira... e scapa!",
+    "Casteo ciapà. Vanti n'altro!"
+  ],
+  "mosse": [
+    {
+      "nome": "Pugno de bastion",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peston de torion",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Canonada",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Do batarie",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Assedio",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 78,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

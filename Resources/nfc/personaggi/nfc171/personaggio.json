@@ -1,0 +1,42 @@
+{
+  "id": "nfc171",
+  "nome": "Zio Billy",
+  "num": 155,
+  "col": "#c0642a",
+  "key": "wave",
+  "h": 119,
+  "v": 9,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Sto saloon xe massa picoeo",
+  "frasi": [
+    "In sto paese ghe xe posto par un zio soeo!",
+    "Paga ti da bèvar, che mi go vinto!"
+  ],
+  "mosse": [
+    {
+      "nome": "Cazoto da saloon",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Zocoeada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Capeo voeante",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Cargada del bisonte",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Mezogiorno in piassa",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 155,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

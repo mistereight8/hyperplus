@@ -1,9 +1,12 @@
 /* Codici di sblocco: si scrivono dal menu. Qui ci sono solo le impronte (FNV-1a del testo in minuscolo, senza spazi): il codice non si legge nei sorgenti.
-   HyperCodice.apri({ dove, prova: function (premio) { return "testo"; } }) - premio: "tutti" o l'elenco delle nutrie. Un codice nuovo = una riga in CODICI - .tasto(evento) - .aperta() */
+   HyperCodice.apri({ dove, prova: function (premio) { return "testo"; } }) - premio: "tutti" (le nutrie), "nuovi" (Dei e Bestiario Veneto), "ogni" (proprio tutto) o l'elenco delle nutrie. Un codice nuovo = una riga in CODICI - .tasto(evento) - .aperta() */
 (function () {
   "use strict";
   var CODICI = {
     "3729889233": "tutti",
+    "2922578957": "ogni",
+    "4008306282": "ogni",
+    "4007244394": "nuovi",
     "4009327117": ["nfc38", "nfc39", "nfc41"],
     "1556344955": ["nfc36", "nfc37", "nfc40", "nfc44", "nfc45", "nfc46", "nfc47", "nfc48"],
     "3573187696": ["nfc42", "nfc43", "nfc49"],

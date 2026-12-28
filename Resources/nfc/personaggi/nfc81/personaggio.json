@@ -1,0 +1,42 @@
+{
+  "id": "nfc81",
+  "nome": "Dio Beco",
+  "num": 80,
+  "col": "#ff5a1e",
+  "key": "wave",
+  "h": 114,
+  "v": 9,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Corni de lava, zocoi de fogo",
+  "frasi": [
+    "Beco mi? Sì, e rovente!",
+    "Go i corni pì longhi dea to storia!"
+  ],
+  "mosse": [
+    {
+      "nome": "Pugno infogà",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Zocoeada de lava",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Incornada de fogo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Do bore",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Vulcan in testa",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 80,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

@@ -1,0 +1,42 @@
+{
+  "id": "nfc152",
+  "nome": "Dio Porsel",
+  "num": 100,
+  "col": "#ffb01e",
+  "key": "wave",
+  "h": 91,
+  "v": 14,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Picinìn, ma el scota",
+  "frasi": [
+    "Picoeo mi? Varda che bruseghi!",
+    "Nane, porta ea grea!"
+  ],
+  "mosse": [
+    {
+      "nome": "Zocoeto de fogo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peadina cativa",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Soe in man",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Bronsa in testa",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Mesodì de fogo",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 100,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

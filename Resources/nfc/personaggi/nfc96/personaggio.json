@@ -1,0 +1,42 @@
+{
+  "id": "nfc96",
+  "nome": "Dio Canaja",
+  "num": 95,
+  "col": "#ff8a3a",
+  "key": "wave",
+  "h": 110,
+  "v": 11,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "El ride sempre lu",
+  "frasi": [
+    "Ridi anca ti, che te passa!",
+    "Che bruta fassa che te ga desso!"
+  ],
+  "mosse": [
+    {
+      "nome": "Gancio d'oro",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada in schena",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Ridada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Assalto del branco",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Pugni d'oro",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 95,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

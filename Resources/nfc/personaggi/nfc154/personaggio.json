@@ -1,0 +1,42 @@
+{
+  "id": "nfc154",
+  "nome": "Dio Sorze",
+  "num": 102,
+  "col": "#ffc23a",
+  "key": "wave",
+  "h": 110,
+  "v": 11,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Paron del graner",
+  "frasi": [
+    "El formajo xe mio. E anca ea casa!",
+    "Trapoe? Ghe ne magno do a coeasion!"
+  ],
+  "mosse": [
+    {
+      "nome": "Ongia del graner",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada de paia",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Bissaboa de gran",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Semensa mata",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Racolto finio",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 102,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

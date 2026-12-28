@@ -600,7 +600,7 @@ enum NFCUnlocks {
     /// Finche' non ce l'ha, a un collega non si dice nemmeno che c'e'.
     static let hidden = ["nfc67"] + gods + fresh
     /// Personaggi del menu nuovo (seconda e terza pagina della scelta): si aprono tutti insieme col loro codice, nella scelta ci si arriva con la freccia.
-    static let fresh = (72...150).map { "nfc\($0)" }
+    static let fresh = (72...260).map { "nfc\($0)" }      // con posto per chi arriva dopo
     /// Boss finale del torneo: ogni volta che lo si batte se ne sblocca una, nell'ordine (l'ultima e' il vestito bianco della terza).
     static let gods = ["nfc68", "nfc69", "nfc70", "nfc71"]
     static let cpuWinsNeeded = 10, giftsNeeded = 10, colleaguesNeeded = 5

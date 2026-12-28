@@ -1,0 +1,42 @@
+{
+  "id": "nfc104",
+  "nome": "Porca Troia",
+  "num": 138,
+  "col": "#ff3a9a",
+  "key": "wave",
+  "h": 105,
+  "v": 9,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Tachi alti e man pesante",
+  "frasi": [
+    "Amore, te go rovinà el truco?",
+    "Coi tachi, e te go batuo istesso!"
+  ],
+  "mosse": [
+    {
+      "nome": "Borsetada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Taco a spio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Borsetada longa",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Girotondo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Sfilata finae",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 138,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

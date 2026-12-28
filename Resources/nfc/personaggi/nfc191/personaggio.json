@@ -1,0 +1,42 @@
+{
+  "id": "nfc191",
+  "nome": "Dio Scannato",
+  "num": 116,
+  "col": "#c0561e",
+  "key": "wave",
+  "h": 116,
+  "v": 10,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Roto ea cadena, scominsia el balo",
+  "frasi": [
+    "Magna i ossi, che fa ben!",
+    "No ghe xe cadena che me tegna."
+  ],
+  "mosse": [
+    {
+      "nome": "Falsada curta",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Sgrinfada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Falce incrosà",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Falce voeante",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Scanamento",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 116,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

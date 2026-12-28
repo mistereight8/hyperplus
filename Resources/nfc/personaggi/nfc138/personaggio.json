@@ -1,0 +1,42 @@
+{
+  "id": "nfc138",
+  "nome": "Lecacùl",
+  "num": 186,
+  "col": "#8fe02a",
+  "key": "wave",
+  "h": 107,
+  "v": 11,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Sempre al so servissio",
+  "frasi": [
+    "Complimenti, el casca benissimo!",
+    "Sempre a disposission!"
+  ],
+  "mosse": [
+    {
+      "nome": "Pugneto educà",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada verde",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Lecada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Complimenti",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Lecada finae",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 186,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

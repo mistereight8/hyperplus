@@ -536,7 +536,7 @@
   let platea = { k: "", l: [], ecc: 0, tick: -1, vita: [0, 0], voce: null, nonna: null, muti: 0 };
   N.pubblico = function (c, s, spostaX) {
     if ((N.regia && N.regia.dettaglio < 1) || !N.caricato) return;
-    const k = s.partita + s.scena + s.giocatori[0].id + s.giocatori[1].id;
+    const k = s.partita + s.scena + s.scelte[0].personaggio + s.scelte[1].personaggio;
     if (platea.k !== k || s.tick < platea.tick) {
       const ids = Object.keys(N.dati).filter((id) => !s.giocatori.some((g) => g.id === id) && (!N.dati[id].segreto || BAND.indexOf(id) >= 0) && id !== "02-bepi"), l = [], casa = ids.filter((id) => BAND.indexOf(id) >= 0);
       let q = s.partita >>> 0;
@@ -554,20 +554,20 @@
     const n = cl(s.tick - platea.tick, 0, 20), persa = platea.vita[0] + platea.vita[1] - s.giocatori[0].vita - s.giocatori[1].vita;
     platea.tick = s.tick;
     platea.vita = s.giocatori.map((g) => g.vita);
-    if (persa > 0) platea.ecc = Math.min(1.5, platea.ecc + persa / 130);
+    if (persa > 0) platea.ecc = Math.min(1.5, platea.ecc + persa / 65);
     platea.ecc *= Math.pow(0.985, n);
     // chi grida: si decide sul tempo dell'incontro, cosi' i due Mac vedono la stessa cosa
     const combo = Math.max(s.giocatori[0].combo, s.giocatori[1].combo), dado = caso((s.tick >> 2) + s.partita % 997);
     let genere = "";
     if (s.fase !== platea.fase && (s.fase === "esito" || s.fase === "chiudi")) genere = "ko";
-    else if (s.tick > platea.muti && persa >= 60 && dado < 0.55) genere = "colpo";
+    else if (s.tick > platea.muti && persa >= 30 && dado < 0.55) genere = "colpo";
     else if (s.tick > platea.muti && combo >= 3 && combo > platea.combo) genere = "combo";
     if (genere) {
       const liberi = [0, 1, 2, 3].filter((j) => !(OCCUPATI[s.scena] && OCCUPATI[s.scena].indexOf(j) >= 0) && (!RIVA[s.scena] || RIVA[s.scena] === (j < 2 ? -1 : 1)));
       platea.voce = { j: liberi[Math.floor(dado * 97) % liberi.length], t: s.tick, f: GRIDA[genere][Math.floor(caso(s.tick + 3) * GRIDA[genere].length)] };
       platea.muti = s.tick + 420;
     }
-    if ((persa >= 110 || (combo >= 5 && combo > platea.combo)) && s.fase === "lotta" && !platea.nonna && !s.nonna && dado < 0.5) platea.nonna = { t: s.tick, f: NONNA[Math.floor(caso(s.tick + 9) * NONNA.length)] };
+    if ((persa >= 56 || (combo >= 5 && combo > platea.combo)) && s.fase === "lotta" && !platea.nonna && !s.nonna && dado < 0.5) platea.nonna = { t: s.tick, f: NONNA[Math.floor(caso(s.tick + 9) * NONNA.length)] };
     platea.fase = s.fase;
     platea.combo = combo;
     const festa = s.fase === "esito" || s.fase === "gioia" ? 1.2 : 0, e = Math.max(platea.ecc, festa);
@@ -592,7 +592,7 @@
   N.pubblico.stato = () => platea;
   // sopra a tutto: il fumetto di chi grida e la nonna nell'angolo
   N.pubblico.voci = function (c, s) {
-    if (platea.k !== s.partita + s.scena + s.giocatori[0].id + s.giocatori[1].id) return;
+    if (platea.k !== s.partita + s.scena + s.scelte[0].personaggio + s.scelte[1].personaggio) return;
     const v = platea.voce, q = v ? s.tick - v.t : 999;
     if (v && q >= 0 && q < 110 && s.fase !== "fine" && s.fase !== "round") {
       const lato = v.j < 2 ? 0 : 1, e = cl(q / 7), k = (0.4 + 0.6 * e + 0.16 * Math.sin(e * PI)) * cl((110 - q) / 8);
@@ -635,7 +635,7 @@
       c.restore();
       c.save();
       c.globalAlpha = cl((z - 5) / 5) * cl((72 - z) / 8);
-      c.translate(960 + dir * 400, 940);
+      c.translate(960 + dir * 400, 826);              // sopra alla riga del cronista
       c.rotate(-0.05 * dir);
       c.font = "italic 900 54px NFC, Impact, Arial, sans-serif";
       c.textAlign = "center";

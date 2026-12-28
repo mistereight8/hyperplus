@@ -1,0 +1,42 @@
+{
+  "id": "nfc202",
+  "nome": "Dio Boiasso",
+  "num": 126,
+  "col": "#c83a1a",
+  "key": "wave",
+  "h": 121,
+  "v": 6,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "L'ultima paroea xe la mia",
+  "frasi": [
+    "El prossimo!",
+    "Tranquio: no te senti gnente."
+  ],
+  "mosse": [
+    {
+      "nome": "Pugno col feragio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada de goria",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Manarada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Cadena rota",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Ghigliottina infernale",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 126,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

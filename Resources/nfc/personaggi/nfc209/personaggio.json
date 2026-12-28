@@ -1,0 +1,42 @@
+{
+  "id": "nfc209",
+  "nome": "Dio Falso",
+  "num": 133,
+  "col": "#8a2ad8",
+  "key": "wave",
+  "h": 114,
+  "v": 10,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Mi so ti, ma mejo",
+  "frasi": [
+    "Mi no imbrojo: mi interpreto.",
+    "Chi xe quelo vero? Bea domanda."
+  ],
+  "mosse": [
+    {
+      "nome": "S-ciafa finta",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada da carneval",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Mascara volante",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Fintòn",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Ruba l'aspetto",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 133,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

@@ -1,0 +1,42 @@
+{
+  "id": "nfc195",
+  "nome": "Dio Vigliacco",
+  "num": 119,
+  "col": "#8a3ad8",
+  "key": "wave",
+  "h": 110,
+  "v": 12,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Tuti me teme! ...chi xe stà?",
+  "frasi": [
+    "Visto? Gnanca un sgrafo! ...squasi.",
+    "Mi no scapo: vago avanti par de là."
+  ],
+  "mosse": [
+    {
+      "nome": "Pugneto e via",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada scapando",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Finta morte",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Fuga divina",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Me son morto!",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 119,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

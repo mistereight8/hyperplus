@@ -64,7 +64,7 @@
   N.figura = function (c, s, g, indice) {
     const set = risorse[g.id],
       img =
-        indice === 1 && s.giocatori[0].id === g.id
+        N.doppione(s, indice)
           ? set.bis || (set.bis = set.parti.map((im, j) => N.specchio(g.id + j, im)))
           : set.parti,
       sn = set.snodi,

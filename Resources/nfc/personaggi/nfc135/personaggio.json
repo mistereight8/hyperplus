@@ -1,0 +1,42 @@
+{
+  "id": "nfc135",
+  "nome": "Ebete come el Paltàn",
+  "num": 182,
+  "col": "#a86a34",
+  "key": "wave",
+  "h": 103,
+  "v": 6,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Contento lu",
+  "frasi": [
+    "Ah ah! Bea! Ancora!",
+    "Te si sporco! Anca mi!"
+  ],
+  "mosse": [
+    {
+      "nome": "Manada de fango",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Stivaeto zaeo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Scivoeada",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Man che taca",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Tuto un paltan",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 182,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

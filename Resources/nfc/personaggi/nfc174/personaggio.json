@@ -1,0 +1,42 @@
+{
+  "id": "nfc174",
+  "nome": "Ascaro",
+  "num": 188,
+  "col": "#8a9a2a",
+  "key": "wave",
+  "h": 100,
+  "v": 13,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Signorsì, signorsì!",
+  "frasi": [
+    "Riposo! Ti, no mi.",
+    "Tre giorni de consegna, e scoa el piasal!"
+  ],
+  "mosse": [
+    {
+      "nome": "Cazoto de leva",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada in marcia",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Atenti!",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Marsc!",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Bareta d'ordinansa",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 188,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

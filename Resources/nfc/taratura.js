@@ -20,6 +20,7 @@
       u = corr[i];
     d.ruolo = tipi[r];
     d.peso = [0, 3, 1, -1, 2, -2][r];
+    d.scorza = [200, 224, 208, 192, 216, 184][r];          // vita: 200 = il doppio di una volta, chi e' piu' grosso ne ha di piu'
     d.v = d.v || (i ? 8 : 9);
     ms.forEach((m, k) => {
       if (k === 4 && m.danno * m.attive.length > 360) m.danno = Math.floor(336 / m.attive.length);

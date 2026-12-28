@@ -1,0 +1,42 @@
+{
+  "id": "nfc176",
+  "nome": "Spaca-Maroni",
+  "num": 190,
+  "col": "#e0521a",
+  "key": "wave",
+  "h": 112,
+  "v": 9,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Castagne de stagion, par tuti",
+  "frasi": [
+    "Te go spacà i maroni, eh?",
+    "Do rostìi e un goto de vin novo!"
+  ],
+  "mosse": [
+    {
+      "nome": "Cazoto de bosco",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada pelosa",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Maron in testa",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Marteada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Rostìa general",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 190,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

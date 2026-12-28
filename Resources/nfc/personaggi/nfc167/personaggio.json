@@ -1,0 +1,42 @@
+{
+  "id": "nfc167",
+  "nome": "Dio Cantante",
+  "num": 112,
+  "col": "#c98a3a",
+  "key": "wave",
+  "h": 114,
+  "v": 9,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "No vae na lira? Te 'o fasso védar",
+  "frasi": [
+    "Aplausi, che go cantà par do ore!",
+    "Sentà, che xe longa!"
+  ],
+  "mosse": [
+    {
+      "nome": "Sgrafon in sol",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada de baeo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Corda tirada",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Canto de la lira",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "El concerto xe finìo",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 112,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

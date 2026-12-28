@@ -1,0 +1,42 @@
+{
+  "id": "nfc131",
+  "nome": "Muso da Mona",
+  "num": 177,
+  "col": "#ff5ab0",
+  "key": "wave",
+  "h": 103,
+  "v": 8,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Verta tuto l'ano",
+  "frasi": [
+    "El mona sa tuto, e desso anca ti!",
+    "Go serà botega!"
+  ],
+  "mosse": [
+    {
+      "nome": "Gancio sbilenco",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Scarpa zaea",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Spruso saeà",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Pugni in sbriso",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Aqua alta",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 177,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

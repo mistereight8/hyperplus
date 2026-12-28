@@ -962,6 +962,7 @@
   // Prima dell'incontro si disegnano in piccolo le pose dei due lottatori: ritagli e luci sono pronti al primo colpo.
   N.prepara = function (s) {
     if (N.dio && (s.dio || s.giocatori.some((g) => N.dati[g.id].dio))) N.dio.prepara(s);
+    else if (N.dio && N.dio.lascia) N.dio.lascia([], s.scena);
     // incontro nuovo: si lascia la memoria di chi non combatte e delle arene di prima
     if (N.liberaFigure) N.liberaFigure(s.giocatori.map((g) => g.id));
     if (N.liberaArene) N.liberaArene(s.scena);
@@ -1429,7 +1430,7 @@
       c.fill();
       c.clip();
       const viso = N.immagini[g.id].parti[1];
-      c.drawImage(N.fissa(i && s.giocatori[0].id === g.id ? N.specchio(g.id + (g.id[0] === "n" ? "viso" : "1"), viso) : viso), 28, 30, 166, 156);
+      c.drawImage(N.fissa(N.doppione(s, i) && !viso.vuota ? N.specchio(g.id + (g.id[0] === "n" ? "viso" : "1"), viso) : viso), 28, 30, 166, 156);
       if (g.colpito > 5) {
         c.fillStyle = "rgba(255,60,40,.4)";
         c.fillRect(20, 20, 180, 180);
@@ -1494,7 +1495,7 @@
       oy = R.scena ? R.scena.oy : T ? T.f : 0,
       vivo = g.super === 100 || (g.vita > 0 && g.vita <= ROSSO),
       tick = vivo ? s.tick & ~3 : 0,
-      chiave = [g.id, s.giocatori[1 - i].id === g.id, g.nome, g.vita, Math.round(m.vita), g.super, s.punti[i], g.colpito > 5, tick, z, s.giocatori.some((q) => q.azione === 4 && q.t < 34)].join("|"),
+      chiave = [g.id, !!(N.immagini[g.id] && N.immagini[g.id].parti[1] && N.immagini[g.id].parti[1].vuota), N.doppione(s, i), g.nome, g.vita, Math.round(m.vita), g.super, s.punti[i], g.colpito > 5, tick, z, s.giocatori.some((q) => q.azione === 4 && q.t < 34)].join("|"),
       w = Math.ceil(960 * z),
       h = Math.ceil(296 * z);
     let p = pronti[i];
@@ -1658,11 +1659,11 @@
       c.fillRect(0, 0, 1920, 1080);
       c.restore();
       if (v && N.spettacolo) {
-        const px = 520;
+        const px = 520, grosso = N.dio && N.dio.largo ? N.dio.largo(s, g) : 0;     // chi e' largo balla un po' piu' a sinistra e un po' piu' piccolo: il cartello non deve coprirgli la faccia
         c.save();
         c.translate(0, 40);
         N.spettacolo.palco(c, g.id, px, eta, -1, u);
-        N.spettacolo.balla(c, s, v - 1, px, eta, N.spettacolo.scala(g.id));
+        N.spettacolo.balla(c, s, v - 1, px - (N.nuovi && N.nuovi.DI[g.id] ? Math.min(170, 90 + grosso * 1.6) : Math.min(120, grosso * 2)), eta, N.spettacolo.scala(g.id) * (N.nuovi && N.nuovi.DI[g.id] ? 0.94 - Math.min(0.12, grosso * 0.0024) : 1 - Math.min(0.16, grosso * 0.0028)));
         N.spettacolo.palco(c, g.id, px, eta, 1, u);
         c.restore();
       }
@@ -1719,8 +1720,8 @@
       c.restore();
     }
     // promemoria dei comandi, solo all'inizio del primo round (li passa chi ospita il gioco)
-    if (N.comandi && !s.replay && !s.round.length && (s.fase === "round" || (s.fase === "lotta" && s.tempo > 95 * 60))) {
-      const a = s.fase === "round" ? clamp((85 - s.attesa) / 20) : clamp((s.tempo - 95 * 60) / 40);
+    if (N.comandi && !s.replay && !s.round.length && (s.fase === "round" || (s.fase === "lotta" && s.tempo > (s.dio ? 196 : 95) * 60))) {
+      const a = s.fase === "round" ? clamp((85 - s.attesa) / 20) : clamp((s.tempo - (s.dio ? 196 : 95) * 60) / 40);
       c.save();
       c.globalAlpha = a * 0.92;
       let w = 0;
@@ -1837,6 +1838,7 @@
     };
     strato(-1);
     attori(c, s, [z * v.z, ox + z * tx, oy + z * ty]);
+    if (N.davanti) { c.save(); c.globalAlpha = 1; N.davanti(c, s); c.restore(); }
     if (R.misura) R.misura("luce", c);
 
     strato(1);

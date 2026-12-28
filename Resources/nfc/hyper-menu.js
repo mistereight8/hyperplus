@@ -19,7 +19,7 @@
     ".hm button.qui small { color: #6a2413; }" +
     ".hm button:active { transform: skewX(-9deg) translateY(.18em); box-shadow: 0 .06em 0 #0a0616; }" +
     ".hm.entra button { opacity: 0; transform: skewX(-9deg) translateY(2.6em); }" +
-    ".hm .tasti { position: absolute; right: .9em; top: .8em; z-index: 2; flex: none; margin: 0; padding: .38em .8em .3em; font-size: .8em; border-color: rgba(255,181,69,.6); } .hm .cod { right: 5.7em; } .hm .cod.solo { right: .9em; }" +
+    ".hm .fila.strette b { font-size: .84em; line-height: 1.37; } .hm .fila.fitte { flex-wrap: wrap; justify-content: center; } .hm .fila.fitte button { flex: 0 0 calc(25% - .95em); margin: .28em .45em; padding: .26em .25em .22em; } .hm .tasti { position: absolute; right: .9em; top: .8em; z-index: 2; flex: none; margin: 0; padding: .38em .8em .3em; font-size: .8em; border-color: rgba(255,181,69,.6); } .hm .cod { right: 5.7em; } .hm .cod.solo { right: .9em; }" +
     ".hm .invito { margin: 0; padding: .75em 0 .4em; color: #fff4d8; font: 900 1.25em NFC, 'Arial Narrow', Impact, Arial, sans-serif; letter-spacing: .09em; text-transform: uppercase; text-shadow: 0 .1em 0 #0a0616, 0 0 .6em #0a0616; }" +
     ".hm .invito.batte { -webkit-animation: hmbatte 1.1s infinite alternate; animation: hmbatte 1.1s infinite alternate; }" +
     "@-webkit-keyframes hmbatte { from { opacity: 1; } to { opacity: .35; } } @keyframes hmbatte { from { opacity: 1; } to { opacity: .35; } }";
@@ -27,7 +27,7 @@
     if (!document.getElementById("hm-stile")) { var st = document.createElement("style"); st.id = "hm-stile"; st.textContent = CSS; document.head.appendChild(st); }
     var el = document.createElement("div"), voci = o.voci || [], qui = 0, tasti = [], aperto = false;
     el.className = "hm";
-    el.innerHTML = '<div class="dietro"></div><div class="cop"></div><div class="giu">' + (voci.length ? '<div class="fila"></div>' : '<p class="invito"></p>') + "</div>";
+    el.innerHTML = '<div class="dietro"></div><div class="cop"></div><div class="giu">' + (voci.length ? '<div class="fila' + (voci.length > 6 ? ' fitte' : voci.length > 4 ? ' strette' : '') + '"></div>' : '<p class="invito"></p>') + "</div>";
     var cop = el.querySelector(".cop"), giu = el.querySelector(".giu"), fila = el.querySelector(".fila"), invito = el.querySelector(".invito");
     cop.style.backgroundImage = el.querySelector(".dietro").style.backgroundImage = "url(" + (o.copertina || "demo/copertina.jpg") + ")";
     voci.forEach(function (v, i) {
@@ -47,11 +47,20 @@
     }
     function punta(i) { qui = (i + tasti.length) % tasti.length; tasti.forEach(function (b, j) { b.className = j === qui ? "qui" : ""; }); }
     function prendi() { if (aperto && voci[qui]) { aperto = false; o.scegli(voci[qui][0]); } }
+    // le scritte stanno sempre dentro al loro pulsante, su qualunque schermo: se una non ci sta si stringono tutte insieme
+    function stringi() {
+      ["b", "small"].forEach(function (che) {
+        var l = [].slice.call(giu.querySelectorAll("button " + che)), f = 1;
+        l.forEach(function (e) { e.style.fontSize = ""; });
+        l.forEach(function (e) { if (e.scrollWidth > 0) f = Math.min(f, e.clientWidth * 0.95 / e.scrollWidth); });
+        if (f < 1) l.map(function (e) { return parseFloat(getComputedStyle(e).fontSize); }).forEach(function (p, i) { l[i].style.fontSize = p * f + "px"; });
+      });
+    }
     // nutrie, titolo e nome dello studio (1230 x 510 punti dell'immagine da 1280) stanno nello spazio sopra ai tasti
     function sistema(comeVideo) {
       var L = el.offsetWidth, A = el.offsetHeight, k, alto;
       if (!L || !A) return;
-      el.style.fontSize = Math.max(14, Math.min(34, A * 0.0436, L * 0.0229)) + "px";
+      el.style.fontSize = Math.max(14, Math.min(34, A * 0.0436, L * 0.0229)) + "px"; stringi();
       if (comeVideo) { k = Math.min(L / 1280, A / 720); metti(1280 * k, 720 * k, (L - 1280 * k) / 2, (A - 720 * k) / 2); return; }
       alto = A - giu.offsetHeight - Math.max(14, A * 0.04);
       k = Math.min(L / 1230, (alto + 2) / 510);
@@ -62,6 +71,7 @@
     addEventListener("resize", risistema);
     (o.dove || document.body).appendChild(el);
     if (tasti.length) punta(0);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(risistema);      // col carattere del gioco le misure cambiano
     return {
       el: el,
       sistema: risistema,

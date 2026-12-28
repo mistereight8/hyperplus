@@ -1,0 +1,42 @@
+{
+  "id": "nfc113",
+  "nome": "Orca Vaca",
+  "num": 151,
+  "col": "#d23a4e",
+  "key": "wave",
+  "h": 114,
+  "v": 6,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Colosso de stàea",
+  "frasi": [
+    "Monzarme mi? Prova!",
+    "Orca, come che te si cascà!"
+  ],
+  "mosse": [
+    {
+      "nome": "Sganasson",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peston",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Teremoto in stàea",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Canpanasso roto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Orca, che bota",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 151,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

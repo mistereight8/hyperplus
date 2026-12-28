@@ -81,6 +81,8 @@
     }
     return cache[id];
   };
+  // i secondi costumi dei personaggi nuovi si rifanno al volo: a partita finita lasciano la memoria
+  N.specchio.lascia = function (tieni) { Object.keys(cache).forEach(function (k) { if (/^nfc\d+b?-/.test(k) && !tieni(k)) { cache[k].width = cache[k].height = 1; delete cache[k]; } }); };
   N.personaggi = Object.keys(N.dati).map((id) => ({
     id,
     nome: N.dati[id].nome,

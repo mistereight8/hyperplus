@@ -1,0 +1,42 @@
+{
+  "id": "nfc83",
+  "nome": "Dio Orso",
+  "num": 82,
+  "col": "#4ab0ff",
+  "key": "wave",
+  "h": 116,
+  "v": 6,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "L'inverno el xe lu",
+  "frasi": [
+    "Me gavìo svejà. Mal par ti!",
+    "Desso torno a dormir. Ti anca!"
+  ],
+  "mosse": [
+    {
+      "nome": "Satada de giasso",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peston de neve",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "El Sile se giassa",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Abrasso de l'orso",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Vaeanga",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 82,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

@@ -1,0 +1,42 @@
+{
+  "id": "nfc196",
+  "nome": "Dio Bonino",
+  "num": 120,
+  "col": "#e8a81e",
+  "key": "wave",
+  "h": 110,
+  "v": 11,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Bon come el pan, dur come el sol",
+  "frasi": [
+    "Son bon, no mona.",
+    "Beee? Beee ti!"
+  ],
+  "mosse": [
+    {
+      "nome": "Pugno de luse",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada de agneo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Ragio de sol",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Testada benedeta",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Alba divina",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 120,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

@@ -1,0 +1,42 @@
+{
+  "id": "nfc181",
+  "nome": "Sensa-manego",
+  "num": 192,
+  "col": "#d83a2a",
+  "key": "wave",
+  "h": 112,
+  "v": 8,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Carpentier de poche speranse",
+  "frasi": [
+    "Gò vinto? E pensar che gò sbaglià tuto!",
+    "El manego el sarà da calche parte..."
+  ],
+  "mosse": [
+    {
+      "nome": "Cazoto col martèl",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada de tavoea",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Atressi roti",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Martèl sensa manego",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "No son bon de gnente!",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 192,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

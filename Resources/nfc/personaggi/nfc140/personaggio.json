@@ -1,0 +1,42 @@
+{
+  "id": "nfc140",
+  "nome": "Caval Donà",
+  "num": 194,
+  "col": "#ff3a3a",
+  "key": "wave",
+  "h": 114,
+  "v": 12,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "No vardarme in boca",
+  "frasi": [
+    "A caval donà no se varda in boca!",
+    "Tuti i denti, e ti?"
+  ],
+  "mosse": [
+    {
+      "nome": "Pugno de seda",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Zocoeo ferà",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Soriso che orba",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Trotada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Calsio de caval",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 194,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

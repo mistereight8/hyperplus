@@ -53,7 +53,7 @@
       segreto: true, doppio: false, codice: false, bonus: false, nascosto: true, costume: j === 3 ? "nfc70" : "", dio: true, frasi: VITTORIA[id],
       ruolo: j > 1 ? "potenza" : "distanza", peso: j > 1 ? 3 : 1, mosse: q[2].map((nome, k) => ({ nome, tipo: k > 1 ? "proiettile" : "contatto" }))
     });
-    const viso = document.createElement("canvas"); viso.width = 324; viso.height = 294;
+    const viso = document.createElement("canvas"); viso.width = 324; viso.height = 294; viso.vuota = true;
     N.immagini[id] = { posa: viso, parti: [null, viso], extra: {} };
   });
   if (N.spettacolo) Object.assign(N.spettacolo.dati, {
@@ -187,7 +187,7 @@
 
   // ================================================================== immagini: colori in .jpg, trasparenza in .png; si caricano solo quando servono
   const im = {}, FOGLI = ["e1", "e2", "e3", "e4", "e5", "e6"];
-  function carica(src, ok) { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; }
+  function carica(src, ok) { const i = new Image(); let n = 0; i.onload = () => ok(i); i.onerror = () => { if (++n > 60) ok(null); else setTimeout(() => { i.src = src; }, Math.min(5000, 700 * n)); }; i.src = src; }
   function figuraDi(n) {
     if (im[n]) return im[n].pronta ? im[n] : null;
     const q = (im[n] = { pronta: false, strati: {} });
@@ -209,6 +209,27 @@
     if (!q) { q = fogli[n] = { a: null, b: null }; carica("dio/" + n + ".jpg", (i) => { q.a = i; }); carica("dio/" + n + ".png", (i) => { q.b = i; }); }
     return q.a && q.b ? q : null;
   }
+  // un foglio disegnato resta aperto in memoria (32 MB i colori, 8 la maschera): se ne tengono due, gli altri tornano chiusi, gia' pronti da riaprire
+  let aperti = [], quando = 0;
+  const chiudi = (n) => { const q = fogli[n]; delete fogli[n]; if (q) [q.a, q.b].forEach((i) => { if (i) i.removeAttribute("src"); }); };
+  function apriFoglio(n) {
+    const F = foglio(n); quando = performance.now();
+    if (F && aperti[aperti.length - 1] !== n) {
+      aperti = aperti.filter((k) => k !== n).concat(n);
+      if (aperti.length > 2) { const k = aperti.shift(); chiudi(k); foglio(k); }
+    }
+    return F;
+  }
+  // finita la scena si richiudono tutti (solo disegno: l'orologio e' quello dello schermo, la partita non lo vede)
+  function richiudi() { if (aperti.length && performance.now() - quando > 1500) { const l = aperti; aperti = []; l.forEach((k) => { chiudi(k); foglio(k); }); } }
+  // chi non serve piu' lascia la memoria: tieni = inizio dei nomi dei disegni che restano. Si ricaricano da soli
+  function lascia(tieni, scena) {
+    FOGLI.forEach(chiudi); aperti = [];
+    Object.keys(im).forEach((k) => { const q = im[k]; if (!q || (tieni || []).some((t) => k === t || k.indexOf(t + "-") === 0)) return; if (q.cv) q.cv.width = q.cv.height = 0; else if (q.removeAttribute) q.removeAttribute("src"); else if (!q.pronta) return; delete im[k]; });
+    if (scena !== "c93") { [giorno, buio].forEach((i) => { if (i) i.removeAttribute("src"); }); if (giorno) giorno = null; if (buio) buio = null; }
+    celle.forEach((t) => { if (t) { t.cv.width = t.cv.height = 0; t.chi = ""; } });
+    if (tmp) tmp.width = tmp.height = 0;
+  }
   function strato(n, q) { const k = n + "-" + q; if (im[k] === undefined) { im[k] = null; carica("dio/" + k + ".png", (i) => { im[k] = i; }); } return im[k]; }
   // pose, nelle misure dei disegni: centro fra i piedi, suolo, altezza del corpo, mano (da dove esce il colpo), occhio, punti che luccicano
   const POSE = {
@@ -222,6 +243,7 @@
   const RIPOSO = ["argento", "oro", "titano", "bianco"], COLPO = ["argento2", "oro2", "titano", "bianco"], LUCE = ["rgba(255,244,200,", "rgba(255,255,226,", "rgba(255,214,206,", "rgba(255,255,255,"], BRACE = ["", "", "#ff4a1c", "#38ff62"], OCCHI = ["70,255,200", "60,255,150", "255,50,30", "60,255,110"];
   function prepara(s) {
     const l = s && s.dio ? [0, 1, 2] : s ? s.giocatori.map((g) => forma(g.id)).filter((f) => f >= 0) : [0, 1, 2];
+    if (s && !s.dio) { const t = []; l.forEach((f) => { t.push(RIPOSO[f], COLPO[f]); (TIRI[ID[f]] || []).forEach((q) => { if (q) t.push(q[0]); }); }); lascia(t, s.scena); }
     l.forEach((f) => { figuraDi(RIPOSO[f]); figuraDi(COLPO[f]); ["luce", "acqua", "brace"].forEach((q) => { if (q !== "brace" || f > 1) { strato(RIPOSO[f], q); strato(COLPO[f], q); } }); });
     (s && !s.dio ? [] : FOGLI).forEach(foglio);
     Object.keys(TIRI).forEach((id) => { if (l.indexOf(forma(id)) >= 0) TIRI[id].forEach((q) => q && figuraDi(q[0])); });
@@ -229,7 +251,7 @@
   }
   function visi() {                                          // i musi per le barre
     ID.forEach((id, j) => {
-      carica("personaggi/" + id + "/ritratto.png", (i) => { if (!i) return; const v = N.immagini[id].parti[1], r = [[92, 18, 138], [94, 8, 138], [82, 42, 156], [84, 56, 190]][j]; v.getContext("2d").drawImage(i, r[0], r[1], r[2], r[2] * 0.94, 0, 0, 324, 294); });
+      carica("personaggi/" + id + "/ritratto.png", (i) => { if (!i) return; const v = N.immagini[id].parti[1], r = [[92, 18, 138], [94, 8, 138], [82, 42, 156], [84, 56, 190]][j]; v.getContext("2d").drawImage(i, r[0], r[1], r[2], r[2] * 0.94, 0, 0, 324, 294); v.vuota = false; });
     });
   }
   visi();
@@ -443,11 +465,13 @@
   let giorno = null;
   const eclisse = (s) => { const D = s.dio; if (!D) return s.giocatori.some((g) => forma(g.id) > 1) ? 1 : 0; if (D.tras && D.tras.n === 2) return D.tras.t >= 84 ? 1 : 0; return D.f === 2 ? 1 : 0; };
   const penombra = (s) => { const q = s.dio && s.dio.tras; return q && q.n === 2 ? 0.93 * dolce((q.t - 14) / 68) * (1 - dolce((q.t - 90) / 76)) : 0; };
+  const tempio = () => { if (giorno === null) { giorno = false; carica("scene/c93/arena.jpg", (i) => { giorno = i; }); } return !!giorno; };
+  const pronto0 = N.sfondoPronto; N.sfondoPronto = (id) => id === "c93" ? tempio() : !pronto0 || pronto0(id);
   const fondo0 = N.fondale;
   N.fondale = function (c, s, p) {
     if (s.scena !== "c93") return fondo0(c, s, p);
     const nero = eclisse(s), t = s.tick, k = W / 1672;
-    if (giorno === null) { giorno = false; carica("scene/c93/arena.jpg", (i) => { giorno = i; }); }
+    tempio(); richiudi();
     const i = nero ? notte() : giorno;
     c.fillStyle = "#101018"; c.fillRect(0, 0, W, 1080);
     if (i) c.drawImage(i, 0, 0, W, 941 * k); else if (nero && giorno) c.drawImage(giorno, 0, 0, W, 941 * k);
@@ -487,7 +511,7 @@
   // ================================================================== ingresso, trasformazioni, fulmini
   const celle = [null, null], GRUPPI = { f1: ["e1", "e2"], f2: ["e3", "e4"], f4: ["e5", "e6"] };
   function monta(k, n, i, nera) {                             // fotogramma i (0-47) della sequenza n su una delle due tele di lavoro
-    const F = foglio(GRUPPI[n][i < 24 ? 0 : 1]);
+    const F = apriFoglio(GRUPPI[n][i < 24 ? 0 : 1]);
     if (!F) return null;
     const Q = F.a.width / 6, q = F.b.width / 6, x = i % 6, y = Math.floor((i % 24) / 6), chi = n + i + "/" + (nera || 0);
     let t = celle[k];
@@ -809,5 +833,5 @@
     c.save(); c.globalAlpha = 1; c.fillStyle = "#000"; c.fillRect(0, 0, 1920, 74 * a); c.fillRect(0, 1080 - 74 * a, 1920, 80); c.restore();
     return true;
   }
-  N.dio = { ID, camera, cinema, VITA, PELLE, INGRESSO, CADE, largo, scarto: (s) => largo(s, s.giocatori[0]) + largo(s, s.giocatori[1]), nuovo, decidi, passo, tieni, incassa, forza, salta, prepara, attori, barra, sopra, voci: VOCI, figuraDi, ritratto: (c, f, x, y, h, a) => { const n = "r-" + RIPOSO[Math.min(2, f)], F = figuraDi(n); if (!F) return; c.save(); c.globalAlpha *= a === undefined ? 1 : a; const w = (h * F.cv.width) / F.cv.height; c.drawImage(F.cv, x - w / 2, y - h, w, h); c.restore(); } };
+  N.dio = { ID, camera, cinema, VITA, PELLE, INGRESSO, CADE, largo, scarto: (s) => largo(s, s.giocatori[0]) + largo(s, s.giocatori[1]), nuovo, decidi, passo, tieni, incassa, forza, salta, prepara, lascia, attori, barra, sopra, voci: VOCI, figuraDi, ritratto: (c, f, x, y, h, a) => { const n = "r-" + RIPOSO[Math.min(2, f)], F = figuraDi(n); if (!F) return; c.save(); c.globalAlpha *= a === undefined ? 1 : a; const w = (h * F.cv.width) / F.cv.height; c.drawImage(F.cv, x - w / 2, y - h, w, h); c.restore(); } };
 })((window.NFC = window.NFC || {}));

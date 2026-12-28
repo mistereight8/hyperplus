@@ -1,0 +1,42 @@
+{
+  "id": "nfc197",
+  "nome": "Dio Prete",
+  "num": 121,
+  "col": "#8a2ab8",
+  "key": "wave",
+  "h": 116,
+  "v": 9,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "El predica ben e el tira pugni",
+  "frasi": [
+    "La messa xe finìa: và in pase.",
+    "Par penitensa, altri do round."
+  ],
+  "mosse": [
+    {
+      "nome": "Benedission",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada de sacrestia",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Incensada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Aqua santa",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Predica de do ore",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 121,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

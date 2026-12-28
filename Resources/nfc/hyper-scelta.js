@@ -25,8 +25,10 @@
   var COLORI = ["#6affef", "#ff9167"], LIVELLI = ["FACILE", "NORMALE", "DIFFICILE"];
   // geometria toccabile, nel quadro 1920x1080
   var GRIGLIA = { x: 464, y: 128, px: 90, py: 126, lw: 83, lh: 118, k: 6 }, FITTA = { x: 464, y: 128, px: 82.5, py: 126, lw: 76, lh: 118, k: 6 }, LIVRIGA = { x: 660, x1: 1260, y: 320, passo: 126 };
-  var ORA = { G: GRIGLIA, COL: 11, quanti: 66 };              // griglia aperta adesso: 11 colonne, 12 quando c'e' anche chi di solito sta nascosto
+  var ORA = { G: GRIGLIA, COL: 11, quanti: 66, base: 0, due: false };              // griglia aperta adesso: 11 colonne, 12 quando c'e' anche chi di solito sta nascosto
   var TAVOLA = { col: 14, x: 64, y: 626, px: 128, alta: 440, max: 73, frecce: [230, 1690], fy: 330 };
+  var FY = 470;                                               // quota delle frecce che girano pagina
+  var FRECCIA = 250, INDIETRO = 251, PAGINE = ["NUTRIE", "DEI", "BESTIARIO"], TITOLI = ["SCEGLI LA TUA NUTRIA", "SCEGLI IL TUO DIO", "SCEGLI LA TUA BESTIA"];                                          // comando del clic sulla freccia che gira pagina
   function passoY(n) { return Math.min(TAVOLA.max, TAVOLA.alta / Math.ceil(n / TAVOLA.col)); }
   var CX = 226, PIEDI = 862, ENTRA = 12, RULLO = 20;       // centro del lottatore, quota dei piedi, durata dell'entrata e del giro a caso
   // dove sta il muso nel ritratto: centro x, centro y, larghezza inquadrata, in centesimi dell'immagine
@@ -70,8 +72,20 @@
     var chiHa = (o.elenco1 || []).concat(o.elenco2 || [], o.fisso2 || []);
     var N = o.nfc, visti = N.personaggi.filter(function (p) { return !p.costume && (!p.nascosto || chiHa.indexOf(p.id) >= 0); }),
       tutti = visti.filter(function (p) { return !p.segreto; }).concat(visti.filter(function (p) { return p.segreto; })),      // prima quelle di tutti, poi quelle da sbloccare
-      numero = tutti.map(function (p) { return N.personaggi.indexOf(p); }), quanti = tutti.length, COL = quanti > 66 ? 12 : 11, righeG = Math.ceil(quanti / COL);
-    ORA = { G: COL > 11 ? FITTA : GRIGLIA, COL: COL, quanti: quanti };
+      nuovo = function (p) { return (N.dati[p.id] || {}).nuovo | 0; };      // 0 nutria, 1 dio, 2 bestiario veneto
+    tutti = [0, 1, 2].reduce(function (l, k) { return l.concat(tutti.filter(function (p) { return nuovo(p) === k; })); }, []);
+    // tre pagine: le nutrie, e (per chi ha il codice) gli Dei e il Bestiario Veneto. Si gira con le frecce, o passando il bordo della griglia
+    var numero = tutti.map(function (p) { return N.personaggi.indexOf(p); }), quanti = tutti.length;
+    function facciata(base, n, k) {
+      if (!k) { var col = n > 66 ? 12 : 11; return { base: base, n: n, COL: col, righe: Math.ceil(n / col), G: col > 11 ? FITTA : GRIGLIA, k: k }; }
+      for (var q = 7, px, py; q < 13; q++) { px = 990 / q; py = Math.round(px * 1.4); if (Math.ceil(n / q) * py <= 756) break; }      // le caselle piu' grandi che ci stanno
+      q = Math.min(q, 12);
+      return { base: base, n: n, COL: q, righe: Math.ceil(n / q), G: { x: 464, y: 128 + Math.max(0, Math.round((756 - Math.ceil(n / q) * py) * 0.4)), px: px, py: py, lw: px - 7, lh: py - 8, k: 6 }, k: k };
+    }
+    var PAG = [];
+    [0, 1, 2].forEach(function (k) { var l = tutti.filter(function (p) { return nuovo(p) === k; }).length; if (l) PAG.push(facciata(PAG.length ? PAG[PAG.length - 1].base + PAG[PAG.length - 1].n : 0, l, k)); });
+    function pagDi(n) { for (var p = PAG.length - 1; p > 0 && n < PAG[p].base;) p--; return p; }
+    var COL = PAG[0].COL, righeG = PAG[0].righe, BASE = 0, QP = PAG[0].n, pagina = 0;
     // le arene premio non si vedono nella griglia: le puo' pescare solo il dado (o la ruota), e solo se uno dei due ha gia' il loro personaggio
     var premi = N.arenePremio || {}, hanno = (o.elenco1 || []).concat(o.elenco2 || []),
       aperte = N.scene.filter(function (a) { return !premi[a.id]; }), arene = aperte.concat(N.scene.filter(function (a) { return premi[a.id] && hanno.indexOf(premi[a.id]) >= 0; }));
@@ -103,15 +117,20 @@
     function estrai(m) { var x = S.rng; x ^= x << 13; x ^= x >>> 17; x ^= x << 5; S.rng = x >>> 0; return S.rng % m; }
     function acaso(i) {
       var l = [];
-      for (var j = 0; j < quanti; j++) if (ammessi[i][j]) l.push(j);
-      return l[estrai(l.length)];
+      for (var j = 0; j < quanti; j++) if (ammessi[i][j] && pagDi(j) === pagDi(S.c[i])) l.push(j);
+      return l.length ? l[estrai(l.length)] : Math.max(0, ammessi[i].indexOf(true));
+    }
+    function gira(i, r, k) {                                 // k -1 pagina dopo, 1 pagina prima: stessa riga, dal lato da cui si entra
+      var q = PAG[(pagDi(S.c[i]) + PAG.length - k) % PAG.length];
+      S.c[i] = q.base + Math.min(q.n - 1, Math.min(q.righe - 1, r) * q.COL + (k < 0 ? 0 : q.COL - 1));
     }
     function direzione(b) { return b & 1 ? 1 : b & 2 ? 2 : b & 4 ? 4 : b & 8 ? 8 : 0; }
     function sposta(i, d) {
-      var r = (S.c[i] / COL) | 0, k = S.c[i] % COL;
-      if (d === 1) k = (k + COL - 1) % COL; else if (d === 2) k = (k + 1) % COL;
-      else if (d === 4) r = (r + righeG - 1) % righeG; else r = (r + 1) % righeG;
-      S.c[i] = Math.min(quanti - 1, r * COL + k);
+      var q = PAG[pagDi(S.c[i])], n = S.c[i] - q.base, r = (n / q.COL) | 0, k = n % q.COL;
+      if (PAG.length > 1 && ((d === 1 && !k) || (d === 2 && (k === q.COL - 1 || n === q.n - 1)))) return gira(i, r, d === 1 ? 1 : -1);
+      if (d === 1) k = (k + q.COL - 1) % q.COL; else if (d === 2) k = (k + 1) % q.COL;
+      else if (d === 4) r = (r + q.righe - 1) % q.righe; else r = (r + 1) % q.righe;
+      S.c[i] = q.base + Math.min(q.n - 1, r * q.COL + k);
     }
     function annullabile() { return !o.tempo || S.tempo > 0; }
     // i = giocatore di cui si muove il cursore, q = tastiera da cui arrivano i tasti
@@ -119,7 +138,8 @@
       var nuovi = tasti & ~S.prec[q], d = direzione(nuovi);
       if (S.ok[i]) { if ((nuovi & 128) && annullabile()) S.ok[i] = 0; return; }
       var salto = tasti >> 8;                                   // clic del mouse: numero della casella + 1, negli otto bit alti
-      if (salto && salto <= quanti && salto !== S.prec[q] >> 8) { S.c[i] = salto - 1; S.rip[i] = 0; }
+      if ((salto === FRECCIA || salto === INDIETRO) && PAG.length > 1) { if (salto !== S.prec[q] >> 8) { gira(i, 0, salto === FRECCIA ? -1 : 1); if (salto === INDIETRO) S.c[i] = PAG[pagDi(S.c[i])].base; S.rip[i] = 0; } }
+      else if (salto && salto <= quanti && salto !== S.prec[q] >> 8) { S.c[i] = salto - 1; S.rip[i] = 0; }
       if (d) { sposta(i, d); S.rip[i] = 0; }
       else if (tasti & 15) { if (++S.rip[i] >= 18) { sposta(i, direzione(tasti)); S.rip[i] = 12; } }
       else S.rip[i] = 0;
@@ -190,7 +210,7 @@
     // La memoria visiva V ricorda solo QUANDO e' cambiato qualcosa: le animazioni si ricavano da li' e dal tick.
     // Quello che non si muove (fondali, griglia, scritte, schede) si prepara una volta in tele alla misura dello schermo.
     var tono = window.HyperIntro.tono, rumore = window.HyperIntro.rumore;
-    var W = 1920, H = 1080, G = ORA.G, CARATTERE = N.CARATTERE || 'NFC,"Arial Black",Impact,Arial,sans-serif';
+    var W = 1920, H = 1080, G = PAG[0].G, CARATTERE = N.CARATTERE || 'NFC,"Arial Black",Impact,Arial,sans-serif';
     var ORO = "#ffce42", CREMA = "#fff4d8", FONDO = "#0f0e1c", SCURO = "#0d0a18", PI = Math.PI;
     var tocco = o.tocco !== undefined ? !!o.tocco : !!(window.NFC_MATCH && window.NFC_MATCH.tocco);
     var io = o.cpu ? 0 : (o.me || 1) - 1;                       // i lucchetti sono quelli di chi guarda
@@ -199,7 +219,8 @@
     function esce(u) { return 1 - Math.pow(1 - lim(u), 3); }
     function dolce(u) { u = lim(u); return u * u * (3 - 2 * u); }
     function caso(n) { var v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); }
-    function tela(w, h) { var x = document.createElement("canvas"); x.width = Math.max(1, Math.round(w)); x.height = Math.max(1, Math.round(h)); return x; }
+    var vive = [];                                              // le tele grandi: a scelta fatta si svuotano subito, senza aspettare il browser
+    function tela(w, h) { var x = document.createElement("canvas"); x.width = Math.max(1, Math.round(w)); x.height = Math.max(1, Math.round(h)); if (w * h > 20000) { vive.push(x); if (vive.length > 500) vive.shift(); } return x; }
     function scuro(col, k) { var v = parseInt(col.slice(1, 7), 16); return "rgb(" + [v >> 16, (v >> 8) & 255, v & 255].map(function (w) { return Math.round(Math.min(255, w * k)); }).join(",") + ")"; }
 
     // ------------------------------------------------------------------ immagini
@@ -216,6 +237,8 @@
     function grande(a) {                                        // la stessa in formato grande, solo quando serve
       if (!a) return null;
       if (/^tv/.test(a.id)) return viste[a.id];                  // quelle di Treviso hanno solo l'anteprima
+      var g = N.arenaGrande && N.arenaGrande(a.id);             // le tiene il gioco, e libera quelle vecchie
+      if (g) return g.naturalWidth ? g : viste[a.id];
       if (!grandi[a.id]) { grandi[a.id] = "attesa"; immagine("scene/" + a.id + "/arena.jpg", function (im) { grandi[a.id] = im; }); }
       return grandi[a.id] === "attesa" ? viste[a.id] : grandi[a.id];
     }
@@ -319,6 +342,11 @@
       if (S.ak !== V.ak) { V.ak = S.ak; if (S.fase === 4) dice(S.ak ? "conferma" : "annulla", 0); }
       if (S.liv !== V.liv) { V.liv = S.liv; V.livDa = S.tick; dice("livello", S.liv); }
       if (S.fase !== V.fase) {
+        if (S.fase >= 3 && !V.fase && S.ok[0] && (S.ok[1] || !o.fisso2)) {      // scelti i due: gli altri lasciano la memoria (solo disegno, chi serve si rifa')
+          var due = [vestito(0), o.fisso2 || vestito(1)];
+          if (N.liberaFigure) N.liberaFigure(due);
+          if (N.nuovi && N.nuovi.sgombera) N.nuovi.sgombera(due);
+        }
         V.daFase = V.fase; V.fase = S.fase; V.faseDa = S.tick; V.livDa = S.tick; V.passata = -1; V.fatti = {};
         if (S.fase === 3) dice("pannello");
         if (V.daFase === 3 && S.fase === 4) dice("deciso", S.liv);
@@ -577,7 +605,7 @@
       var u = r / RULLO, pos = 9 * (1 - Math.pow(1 - u, 2)), h = 462;
       c.save(); lamina(c, cx - 200, 190, 400, 610, 26); c.fillStyle = "#0b0718"; c.fill(); c.lineWidth = 8; c.strokeStyle = COLORI[i]; c.stroke(); c.clip();
       for (var j = -1; j < 3; j++) {
-        var k = Math.floor(pos) + j, n = k === 9 ? S.c[i] : Math.floor(caso(k + V.giro[i]) * quanti), y = 495 + (k - pos) * h;
+        var k = Math.floor(pos) + j, n = k === 9 ? S.c[i] : PAG[pagDi(S.c[i])].base + Math.floor(caso(k + V.giro[i]) * PAG[pagDi(S.c[i])].n), y = 495 + (k - pos) * h;
         if (y > 1240 || y < -40) continue;
         c.save(); c.translate(cx, y - h / 2); c.scale(3.86, 3.86); cella(c, n, -G.lw / 2, 0, 0, !ammessi[i][n], true); c.restore();
       }
@@ -585,10 +613,12 @@
     }
 
     // ------------------------------------------------------------------ griglia
-    var foglio = [null, null], sagoma = null;
+    var foglio = {}, sagoma = null;
+    function apriPagina(p) { var q = PAG[p]; pagina = p; G = q.G; COL = q.COL; righeG = q.righe; BASE = q.base; QP = q.n; ORA = { G: G, COL: COL, quanti: QP, base: BASE, due: PAG.length > 1 }; }
+    function pagVista() { return PAG.length > 1 ? pagDi(S.c[o.cpu ? (S.ok[0] && !o.fisso2 ? 1 : 0) : io]) : 0; }
     function chiGuarda() { return o.cpu ? (S.ok[0] && !o.fisso2 ? 1 : 0) : io; }     // scegliendo l'avversario valgono i suoi lucchetti
     function cella(c, i, x, y, k, chiuso, pulita) {
-      var im = ritratti[i], q = schede[i], v = TESTE[tutti[i].id] || [50, 20, 60], g;
+      var im = ritratti[i], q = schede[i], v = TESTE[tutti[i].id] || (nuovo(tutti[i]) ? [50, 50, 90] : [50, 20, 60]), g;
       c.save(); lamina(c, x, y, G.lw, G.lh, k); c.clip();
       g = c.createLinearGradient(x, y, x + 30, y + G.lh);
       if (chiuso) { g.addColorStop(0, "#9a8ee0"); g.addColorStop(1, "#4b4192"); } else { g.addColorStop(0, scuro(q.col, 0.95)); g.addColorStop(1, scuro(q.col, 0.22)); }
@@ -612,14 +642,14 @@
       c.restore();
     }
     function preparaGriglia() {
-      var g = chiGuarda(), f = foglio[g];
+      var g = chiGuarda(), casella = g + "/" + pagina, f = foglio[casella];
       if (f && (f.fatta === caricati || (caricati < quanti + arene.length && T % 20))) return f;
-      if (!f) f = foglio[g] = { c: tela((COL * G.px + 40) * z, (righeG * G.py + 40) * z) };
+      if (!f) f = foglio[casella] = { c: tela((COL * G.px + 40) * z, (righeG * G.py + 40) * z) };
       f.fatta = caricati;
       var c = f.c.getContext("2d");
       c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, f.c.width, f.c.height); c.setTransform(z, 0, 0, z, 20 * z, 20 * z);
-      for (var i = 0; i < quanti; i++) {
-        var x = (i % COL) * G.px, y = ((i / COL) | 0) * G.py, chiuso = !ammessi[g][i];
+      for (var j = 0; j < QP; j++) {
+        var i = BASE + j, x = (j % COL) * G.px, y = ((j / COL) | 0) * G.py, chiuso = !ammessi[g][i];
         lamina(c, x - 1, y - 1, G.lw + 2, G.lh + 5, G.k); c.fillStyle = "#07040f"; c.fill();
         cella(c, i, x, y, G.k, chiuso);
         lamina(c, x + 1.5, y + 1.5, G.lw - 3, G.lh - 3, G.k); c.lineWidth = 3; c.strokeStyle = chiuso ? "#4c4380" : scuro(schede[i].col, 0.62); c.stroke();
@@ -627,15 +657,27 @@
       }
       return f;
     }
-    function posto(n) { return [G.x + (n % COL) * G.px, G.y + ((n / COL) | 0) * G.py]; }
+    function posto(n) { n = Math.max(0, n - BASE); return [G.x + (n % COL) * G.px, G.y + ((n / COL) | 0) * G.py]; }
     function griglia(c, via) {                                  // via: 0 al suo posto, 1 uscita di scena
       var f = preparaGriglia(), eta = T - V.nato, i, q;
+      if (V.pagina === undefined) V.pagina = pagina;
+      if (V.pagina !== pagina) { V.pagPrima = V.pagina; V.pagina = pagina; V.giraDa = T; V.girato = false; dice("pannello"); }
+      var gp = T - (V.giraDa === undefined ? -99 : V.giraDa);
+      if (!via && gp >= 0 && gp < 18) {                         // si ribalta come una carta: prima sparisce la pagina vecchia, poi si apre la nuova
+        var nuova = pagina, u0 = gp / 18, lato0 = u0 < 0.5;
+        if (lato0) { apriPagina(V.pagPrima); f = preparaGriglia(); }
+        var mezzo = G.x + (COL * G.px) / 2, sx = Math.max(0.02, Math.abs(Math.cos(PI * u0))), alza = 1 + 0.05 * Math.sin(PI * u0);
+        c.save(); c.translate(mezzo, 520); c.transform(sx, (lato0 ? -0.05 : 0.05) * (1 - sx), 0, alza, 0, 0); c.translate(-mezzo, -520); c.drawImage(f.c, G.x - 20, G.y - 20, f.c.width / z, f.c.height / z);
+        c.globalAlpha = 0.5 * (1 - sx); c.fillStyle = "#07040f"; c.fillRect(G.x - 8, G.y, COL * G.px, righeG * G.py); c.restore();
+        if (lato0) apriPagina(nuova);
+        freccePagina(c); return;
+      }
       if (via) { c.save(); c.globalAlpha = 1 - via; posaTela(c, f.c, G.x - 20, G.y - 20 + 260 * via * via); c.restore(); return; }
       if (eta < 34) {                                           // apertura: le caselle arrivano a ventaglio
-        for (i = 0; i < quanti; i++) {
+        for (i = 0; i < QP; i++) {
           var u = esce((eta - (i % COL) - ((i / COL) | 0) * 2) / 12), r = z;
           if (!u) continue;
-          q = posto(i);
+          q = posto(BASE + i);
           var sw = G.px * r, sh = G.py * r, sx = (20 + (i % COL) * G.px - 4) * r, sy = (20 + ((i / COL) | 0) * G.py - 3) * r, w = G.px * (0.6 + 0.4 * u), h = G.py * (0.6 + 0.4 * u);
           c.globalAlpha = u; c.drawImage(f.c, sx, sy, sw, sh, q[0] - 4 + (G.px - w) / 2, q[1] - 3 + (G.py - h) / 2 + 60 * (1 - u), w, h);
         }
@@ -645,15 +687,26 @@
         var s = (T % 260) / 60;
         if (s < 1) { var rx = G.x - 200 + s * (COL * G.px + 400); c.save(); c.beginPath(); c.rect(G.x - 6, G.y, COL * G.px, righeG * G.py - 6); c.clip(); c.globalAlpha = 0.13; c.fillStyle = "#fff"; lamina(c, rx, G.y, 90, righeG * G.py, 90); c.fill(); c.restore(); }
       }
-      for (i = 1; i >= 0; i--) if (attivo(i) && !(i && o.fisso2)) cursore(c, i);
-      if (attivo(1) && !o.fisso2) for (i = 1; i >= 0; i--) targa(c, i);
-      else targa(c, 0);
+      freccePagina(c);
+      function qui(i) { return PAG.length < 2 || pagDi(S.c[i]) === pagina; }
+      for (i = 1; i >= 0; i--) if (attivo(i) && !(i && o.fisso2) && qui(i)) cursore(c, i);
+      if (attivo(1) && !o.fisso2) { for (i = 1; i >= 0; i--) if (qui(i)) targa(c, i); }
+      else if (qui(0)) targa(c, 0);
+    }
+    function freccePagina(c) {                                  // le due frecce ai lati, e sotto a loro dove portano
+      if (PAG.length < 2) return;
+      for (var i = 0; i < 2; i++) {
+        var x = i ? G.x + COL * G.px + 34 : G.x - 44, y = FY, d = i ? 1 : -1, b = 6 * Math.abs(Math.sin(T * 0.08)) * d;
+        c.beginPath(); c.arc(x, y, 40, 0, 7); c.fillStyle = "rgba(13,10,26,.92)"; c.fill(); c.lineWidth = 5; c.strokeStyle = ORO; c.stroke();
+        c.beginPath(); c.moveTo(x - d * 10 + b, y - 18); c.lineTo(x + d * 12 + b, y); c.lineTo(x - d * 10 + b, y + 18); c.lineWidth = 10; c.lineCap = "round"; c.lineJoin = "round"; c.strokeStyle = "#ffffff"; c.stroke();
+        testo(c, PAGINE[PAG[(pagina + PAG.length + d) % PAG.length].k], x, y + 62, 30, ORO, "center", 82);
+      }
     }
     function doveCursore(i) {                                   // scivola verso la casella nuova; nel giro a caso rimbalza qua e la'
       var r = rulloDi(i), t = T - V.da[i], a = posto(S.c[i]), b = posto(V.prima[i]);
-      if (r >= 0) return posto(Math.floor(caso(Math.floor(r / 3) + V.giro[i]) * quanti)).concat(0);
+      if (r >= 0) return posto(BASE + Math.floor(caso(Math.floor(r / 3) + V.giro[i]) * QP)).concat(0);
       var u = esce((t + 1.5) / 5);
-      if (Math.abs(a[0] - b[0]) > G.px * 1.5 || Math.abs(a[1] - b[1]) > G.py * 1.5) u = 1;
+      if (pagDi(S.c[i]) !== pagDi(V.prima[i]) || Math.abs(a[0] - b[0]) > G.px * 1.5 || Math.abs(a[1] - b[1]) > G.py * 1.5) u = 1;
       return [b[0] + (a[0] - b[0]) * u, b[1] + (a[1] - b[1]) * u, t];
     }
     function cursore(c, i) {
@@ -687,7 +740,7 @@
     }
 
     // ------------------------------------------------------------------ schede in basso: nome, mosse e doti (sul telefono stanno fra i comandi a schermo)
-    var VOCI = tocco ? ["SPEC. 1", "SPEC. 2", "SUPER"] : ["L", "O", "U"], carte = [null, null];
+    var VOCI = tocco || !window.HyperTasti ? ["SPEC. 1", "SPEC. 2", "SUPER"] : ["spec1", "spec2", "super"].map(function (a) { return window.HyperTasti.nome(a); }), carte = [null, null];
     var SX = tocco ? 236 : 24, DX = tocco ? 1700 : W - 24, YC = 888, AC = 182;
     var doti = (function () {                                   // ricavate dai numeri veri del combattimento, da 3 a 10 tacche
       var v = tutti.map(function (p) {
@@ -709,7 +762,7 @@
         g.save(); g.clip(); g.fillStyle = scuro(q.col, 0.3); g.fillRect(-20, 0, w + 40, 62); g.globalAlpha = 0.35; retino(g, scuro(q.col, 0.6), i ? 0 : w * 0.5, 0, w * 0.5, 62, 13, 1, 5); g.restore();
         g.fillStyle = COLORI[i]; lamina(g, -7.5, AC - 12, w, 6, 0.5); g.fill();
         if (chiave === "rullo") testo(g, "CHI SARÀ?", i ? w - 26 : 22, 106, 58, "#8f86bd", i ? "right" : "left", w - 60);
-        else if (!att) { testo(g, "AVVERSARIO", w - 26, 34, 50, "#8f86bd", "right", w - 60); testo(g, "Prima scegli la tua nutria", w - 26, 110, 36, "#cfc8f0", "right", w - 60); }
+        else if (!att) { testo(g, "AVVERSARIO", w - 26, 34, 50, "#8f86bd", "right", w - 60); testo(g, "Prima scegli chi mena", w - 26, 110, 36, "#cfc8f0", "right", w - 60); }
         else if (chiuso) {
           var come = righe((o.come && o.come[tutti[n].id]) || "sfidando i colleghi", w > 800 ? 50 : 36, 2);
           testo(g, "COME SI SBLOCCA", i ? w - 26 : 22, 84, 28, "#ff8f82", i ? "right" : "left", w - 60);
@@ -733,7 +786,7 @@
         var u = lim(t / 6), s = 1 + 1.1 * Math.pow(1 - u, 2) + (e < 14 ? 0.55 * Math.exp(-e / 3) : 0), nome = scritta(tutti[n].nome.toUpperCase(), 68, e < 20 && (T >> 1) & 1 ? ORO : "#ffffff", w - (w > 800 ? 330 : 70));
         var tr = (t > 4 && t < 12 ? 5 * (1 - (t - 4) / 8) * Math.sin(t * 2.6) : 0);
         metti(c, nome, i ? x + w - 24 : x + 20, yy + 33 + tr, i ? "right" : "left", s, u * 1.5);
-        if (!chiuso && costume(i)) testo(c, S.ok[i] === 2 ? "VESTITO BIANCO" : S.ok[i] ? "VESTITO NERO" : "PUGNO: NERO   CALCIO: BIANCO", i ? x + w - 24 : x + 20, yy - 24, 34, S.ok[i] ? "#ffffff" : ORO, i ? "right" : "left", w - 60);
+        if (!chiuso && costume(i)) testo(c, nuovo(tutti[n]) ? (S.ok[i] === 2 ? "CAVEI LONGHI" : S.ok[i] ? "CAVEI CURTI" : "PUGNO: CAVEI CURTI   CALCIO: LONGHI") : S.ok[i] === 2 ? "VESTITO BIANCO" : S.ok[i] ? "VESTITO NERO" : "PUGNO: NERO   CALCIO: BIANCO", i ? x + w - 24 : x + 20, yy - 24, 34, S.ok[i] ? "#ffffff" : ORO, i ? "right" : "left", w - 60);
         if (w > 800) testo(c, chiuso ? "???" : N.casa && N.casa(numero[n]) ? N.casa(numero[n])[0] : "", i ? x + 24 : x + w - 30, yy + 34, 30, q.col2, i ? "left" : "right", 270, lim((t - 5) / 6));
         if (!chiuso) {
           var lm2 = Math.min(500, w * 0.55), xb = (i ? 18 : lm2 + 34) + x + 102, lb = w - lm2 - 34 - 102 - 30, pz = lb / 10;
@@ -917,7 +970,9 @@
       return m;
     }
     // Lavori pesanti spalmati un pezzo per fotogramma mentre gira la ruota: cosi' ne' il VS ne' l'incontro partono con uno strappo.
+    function arenaPronta() { return !N.sfondoPronto || N.sfondoPronto(arene[S.arena].id); }      // lo chiede in anticipo: quando serve c'e' gia'
     function prepara(t) {
+      if (S.fase === 4) t = Math.min(t, 73); else if (t >= 1) arenaPronta();      // finche' si sceglie, l'arena vera non si sa ancora
       if (t >= 4 && !meta[0]) { preparaMeta(0); return; }
       if (t >= 10 && !meta[1]) { preparaMeta(1); return; }
       if (t === 74) { preparaCampo(); return; }
@@ -931,14 +986,14 @@
       } catch (e) { /* si prepareranno strada facendo */ }
     }
     function preparaCampo() {                                   // il primo fotogramma dell'incontro, senza barre: ci si arriva senza stacco
-      if (campo) return campo;
-      campo = { c: tela(W * z, H * z), s: null };
+      if (campo && campo.a === S.arena && (campo.vero || !arenaPronta())) return campo;           // fotografata senza sfondo: si rifa' appena arriva
+      campo = { a: S.arena, c: tela(W * z, H * z), s: null, vero: arenaPronta() };
       var c = campo.c.getContext("2d"), a = arene[S.arena], im = grande(a);
       c.setTransform(z, 0, 0, z, 0, 0); c.fillStyle = FONDO; c.fillRect(0, 0, W, H);
       if (im) copri(c, im, 0, 0, W, H);
       try {
         campo.s = N.crea({ seme: o.seme, p1: { personaggio: vestito(0) }, p2: { personaggio: vestito(1) }, scena: a.id, modo: "partita", cpu: null }).stato();
-        c.save(); N.fondale(c, campo.s, N.immagini); c.restore();
+        if (campo.vero) { c.save(); N.fondale(c, campo.s, N.immagini); c.restore(); }
       } catch (e) { /* resta l'immagine dell'arena */ }
       return campo;
     }
@@ -1002,14 +1057,15 @@
       if (k === z && misura.w === cv.width && misura.h === cv.height) return;
       misura.w = cv.width; misura.h = cv.height; z = k;
       OX = (cv.width - W * z) / 2; OY = (cv.height - H * z) / 2; ex = OX / z; ey = OY / z;
-      scritte = {}; quante = 0; tavola = null; quinte = [null, null]; foglio = [null, null]; carte = [null, null]; meta = [null, null]; campo = null; sala = null; P = [null, null]; veli = [null, null];
+      scritte = {}; quante = 0; tavola = null; quinte = [null, null]; foglio = {}; carte = [null, null]; meta = [null, null]; campo = null; sala = null; P = [null, null]; veli = [null, null];
     }
     function vicine() {                                         // da fermi si preparano le nutrie accanto al cursore: il primo spostamento non singhiozza
       var i = o.cpu ? (S.ok[0] ? 1 : 0) : io, t = T - V.da[i];
       if (S.fase || S.ok[i] || t < 16 || t > 40 || t % 6 || !N.caricato || V.vicina === T) return;
       V.vicina = T;
-      var n = S.c[i], r = (n / COL) | 0, k = n % COL, q = [r * COL + (k + 1) % COL, r * COL + (k + COL - 1) % COL, ((r + 1) % righeG) * COL + k, ((r + righeG - 1) % righeG) * COL + k][((t - 16) / 6) | 0];
-      if (q === undefined || q >= quanti || pronte[q]) return;
+      var n = S.c[i] - BASE, r = (n / COL) | 0, k = n % COL, q = [r * COL + (k + 1) % COL, r * COL + (k + COL - 1) % COL, ((r + 1) % righeG) * COL + k, ((r + righeG - 1) % righeG) * COL + k][((t - 16) / 6) | 0];
+      if (n < 0 || n >= QP || q === undefined || q >= QP || pronte[q + BASE]) return;
+      q += BASE;
       pronte[q] = 1; grande(luoghi[q]);
       try { var s = comodo([tutti[q].id, tutti[(q + 1) % quanti].id], 9); if (!prepara.c) prepara.c = tela(48, 48).getContext("2d"); prepara.c.setTransform(0.025, 0, 0, 0.025, 0, 0); N.figura(prepara.c, s, s.giocatori[0], 0); } catch (e) { /* pazienza */ }
     }
@@ -1023,7 +1079,7 @@
       return tolti;
     }
     function disegna(cv) {
-      misura(cv); T = S.tick; guarda();
+      misura(cv); T = S.tick; apriPagina(pagVista()); guarda();
       caldo = Math.max(0, (N.regia ? N.regia.dettaglio : 3) - freno());
       var c = cv.getContext("2d"), f = S.fase, t = T - V.faseDa;
       c.setTransform(z, 0, 0, z, OX, OY); c.globalAlpha = 1; c.globalCompositeOperation = "source-over"; c.imageSmoothingEnabled = true;
@@ -1034,7 +1090,7 @@
         if (f === 0) {
           var altro = o.cpu && S.ok[0] && !o.fisso2;
           if (V.altro !== altro) { V.altro = altro; V.titoloDa = T; }
-          testata(c, altro ? "SCEGLI L’AVVERSARIO" : "SCEGLI LA TUA NUTRIA", tocco ? "Tocca una nutria, toccala di nuovo per confermare" : "CLICCA una nutria, di nuovo per confermare   •   oppure FRECCE e INVIO   •   " + diTasto("spec1") + " a caso   •   " + diTasto("parata") + " indietro");
+          testata(c, altro ? "SCEGLI L’AVVERSARIO" : TITOLI[PAG[pagina].k], tocco ? "Tocca un personaggio, toccalo di nuovo per confermare" : "CLICCA un personaggio, di nuovo per confermare   •   oppure FRECCE e INVIO   •   " + diTasto("spec1") + " a caso   •   " + diTasto("parata") + " indietro");
           if (o.tempo) orologio(c);
           griglia(c, 0);
         } else {
@@ -1056,7 +1112,8 @@
       passo: passo, disegna: disegna, finita: finita,
       stato: function () { return JSON.parse(JSON.stringify(S)); },
       carica: function (x) { S = JSON.parse(JSON.stringify(x)); },
-      suoni: function () { return []; }
+      suoni: function () { return []; },
+      libera: function () { vive.forEach(function (x) { x.width = x.height = 1; }); vive = []; ritratti = []; viste = {}; grandi = {}; }      // dopo non si usa piu'
     };
   }
 
@@ -1064,7 +1121,9 @@
     crea: crea, griglia: GRIGLIA,
     cella: function (x, y) {                                  // numero della casella sotto il punto, -1 se fuori
       var G = ORA.G, k = Math.floor((x - G.x) / G.px), r = Math.floor((y - G.y) / G.py), n = r * ORA.COL + k;
-      return k < 0 || k >= ORA.COL || r < 0 || n >= ORA.quanti ? -1 : n;
+      if (ORA.due && Math.hypot(x - (G.x - 44), y - FY - 20) < 66) return INDIETRO - 1;      // le frecce che girano pagina
+      if (ORA.due && Math.hypot(x - (G.x + ORA.COL * G.px + 34), y - FY - 20) < 66) return FRECCIA - 1;
+      return k < 0 || k >= ORA.COL || r < 0 || n >= ORA.quanti ? -1 : n + ORA.base;
     },
     livello: function (x, y) {                                // 1, 2, 3 oppure 0
       var l = Math.floor((y - LIVRIGA.y) / LIVRIGA.passo) + 1;

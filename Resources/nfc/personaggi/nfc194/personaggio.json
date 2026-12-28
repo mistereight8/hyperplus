@@ -1,0 +1,42 @@
+{
+  "id": "nfc194",
+  "nome": "Boja Schèo",
+  "num": 161,
+  "col": "#e8a81e",
+  "key": "wave",
+  "h": 105,
+  "v": 14,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Schèi, schèi, schèi!",
+  "frasi": [
+    "El tacuin, gheto visto? Mi sì!",
+    "No robo: tegno da conto!"
+  ],
+  "mosse": [
+    {
+      "nome": "Sgrafa e scapa",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada in scarsea",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Schèo in fronte",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Man longa",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Piova de schèi",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 161,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

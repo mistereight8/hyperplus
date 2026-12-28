@@ -111,7 +111,7 @@
     if (i === 41 && k === 2) b.te = 93;
     if (i === 41 && k === 3 && b.te) {
       b.te = 0;
-      a.vita = Math.min(1000, a.vita + 68);
+      a.vita = N.cura(a, 68, s);
     }
     if (i === 47 && k === 2) b.collante = 46;
     if (i === 44 && k === 3) {

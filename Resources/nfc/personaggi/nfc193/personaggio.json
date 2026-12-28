@@ -1,0 +1,42 @@
+{
+  "id": "nfc193",
+  "nome": "Dio Schincion",
+  "num": 118,
+  "col": "#2f9a8a",
+  "key": "wave",
+  "h": 116,
+  "v": 9,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Te schinso come na nosea",
+  "frasi": [
+    "La to guardia? Carta vea!",
+    "Schincià, impacà e spedìo."
+  ],
+  "mosse": [
+    {
+      "nome": "Pugno de giada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada corassada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Pugno sonico",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Martèo smeraldo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Te schinso!",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 118,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

@@ -1,0 +1,42 @@
+{
+  "id": "nfc168",
+  "nome": "Dio Cantante",
+  "num": 111,
+  "col": "#e8b52a",
+  "key": "wave",
+  "h": 114,
+  "v": 9,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Do ore de messa, tute cantàe",
+  "frasi": [
+    "Canto tuta l'istà, e ti tasi tuto l'ano!",
+    "Sentà, che xe longa!"
+  ],
+  "mosse": [
+    {
+      "nome": "Sgrafon in sol",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada de baeo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Cane de organo",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Canto de la sigaea",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "El concerto xe finìo",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 111,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

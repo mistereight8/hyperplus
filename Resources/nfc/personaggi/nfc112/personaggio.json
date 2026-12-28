@@ -1,0 +1,42 @@
+{
+  "id": "nfc112",
+  "nome": "Orco Dindio",
+  "num": 150,
+  "col": "#ff5a3a",
+  "key": "wave",
+  "h": 112,
+  "v": 7,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Grasso chel dindio",
+  "frasi": [
+    "Grasso mi? Alenà!",
+    "Nadal te o passi in ospedal!"
+  ],
+  "mosse": [
+    {
+      "nome": "Pugno verde",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Sgrafo de zampa",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Glu glu glu",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Carica del dindio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Nadal xe lontan",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 150,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

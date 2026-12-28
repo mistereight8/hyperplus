@@ -1,0 +1,42 @@
+{
+  "id": "nfc122",
+  "nome": "Can da l'Oca",
+  "num": 164,
+  "col": "#ffb43c",
+  "key": "wave",
+  "h": 103,
+  "v": 9,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "A oca comanda, el can magna",
+  "frasi": [
+    "El can del porco? Queo el fa pecà!",
+    "Bravo! Desso moea l'osso!"
+  ],
+  "mosse": [
+    {
+      "nome": "Morso",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Sgrafo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Cadena longa",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Starnasso",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Moeo el can!",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 164,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

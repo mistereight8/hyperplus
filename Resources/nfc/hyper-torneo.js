@@ -11,7 +11,7 @@
 
   function crea(o) {
     var N = o.nfc, tono = window.HyperIntro ? window.HyperIntro.tono : function () {}, rumore = window.HyperIntro ? window.HyperIntro.rumore : function () {};
-    var T = { n: 0, io: null, livello: 2, elenco: [], continua: 0, perfetti: 0, passi: 0, pagina: "", nato: 0, scelta: false, dio: false, battuto: false };
+    var T = { n: 0, io: null, livello: 2, elenco: [], continua: 0, perfetti: 0, passi: 0, pagina: "", nato: 0, scelta: false, dio: false, battuto: false, aperto: "" };
     // sei avversari a caso, poi il capo. Due sono colleghi, prima quelli ancora da sbloccare: chi si batte si sblocca (lo segna Hyper+)
     var chiusi = o.chiusi || [], colleghi = o.colleghi || [];
     function mescola(l) { for (var i = l.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), q = l[i]; l[i] = l[j]; l[j] = q; } return l; }
@@ -19,6 +19,12 @@
     var due = mescola(colleghi.filter(daSbloccare)).concat(mescola(colleghi.filter(function (id) { return !daSbloccare(id); }))).slice(0, 2);
     var l = mescola(o.elenco.filter(function (id) { return id !== BOSS && id !== "nfc31" && colleghi.indexOf(id) < 0; }));
     T.elenco = mescola(due.concat(l).slice(0, 6)).concat([BOSS]);
+    if (o.dei) {                                                 // i due tornei nuovi. Dei: sei a caso e in fondo Dio Triplo Bosegàto. Bestiario Veneto: Basabanchi sulla porta, Porco Demonio a meta' e in fondo Chei Cani
+      var U = N.nuovi, di = function (n) { return U.ID.filter(function (id) { return N.dati[id].nome === n; })[0]; }, porta = di("Basabanchi"), guardia = di("Porco Demonio"), re = di("Dio Triplo Bosegàto"), q;
+      if (o.dei === "dei") T.elenco = mescola(U.dei.filter(function (id) { return id !== re; })).slice(0, 6).concat([re]);
+      else { q = mescola(U.ID.filter(function (id) { return U.dei.indexOf(id) < 0 && [porta, guardia, U.capo].indexOf(id) < 0 && !N.dati[id].costume; })); T.elenco = [porta, q[0], q[1], guardia, q[2], q[3], U.capo]; }
+    }
+    var BESTIE = o.dei === "bestie";
 
     var ritratti = {};
     function ritratto(id) {
@@ -47,6 +53,7 @@
       var n = N.casa && N.casa(k) && N.casa(k)[0];
       N.scene.forEach(function (s) { if (s.nome === n) a = s.id; });
       a = a || "01-restera";
+      if (N.sfondoPronto) N.sfondoPronto(a);      // intanto arriva quello in grande per l'incontro
       if (!fondi[a]) { var im = new Image(); im.src = "scene/" + a + "/arena.jpg"; fondi[a] = im; }
       return fondi[a];
     }
@@ -96,12 +103,12 @@
       var u = esce((t - 10) / 18), x = 1380 + (1 - u) * 900;
       c.globalAlpha = 0.6; c.fillStyle = "#08050f"; c.beginPath(); c.ellipse(x, 902, 290, 38, 0, 0, 7); c.fill(); c.globalAlpha = 1;
       figura(c, id, x, 900, capo ? 0.98 : 1.2, t);
-      testo(c, capo ? "FINALE" : "INCONTRO " + (T.n + 1) + " DI 7", 1380, 92, 46, ORO, "center");
+      testo(c, capo ? (BESTIE ? "FINALE DEL BESTIARIO" : o.dei ? "FINALE DEI DEI" : "FINALE") : "INCONTRO " + (T.n + 1) + " DI 7", 1380, 92, 46, ORO, "center");
       testo(c, N.dati[id].nome.toUpperCase(), 1380, 164, 84, "#fff8df", "center", 1000);
-      if (capo && t > 26) testo(c, "“Il fiume è mio.”", 1380, 246, 40, "#8ff5dc", "center");
+      if (capo && t > 26) testo(c, BESTIE ? "“Ve speto tuti a novenbre.”" : o.dei ? "“Semo in tre, e gavemo fame.”" : "“Il fiume è mio.”", 1380, 246, 40, "#8ff5dc", "center");
       var luogoN = -1; N.personaggi.forEach(function (p, i) { if (p.id === id) luogoN = i; });
       if (N.casa && N.casa(luogoN) && !capo) testo(c, N.casa(luogoN)[0], 1380, 236, 32, "#cfc6ea", "center", 900);
-      if (daSbloccare(id) && colleghi.indexOf(id) >= 0 && t > 26) testo(c, "NUTRIA DA SBLOCCARE: SE VINCI È TUA", 1380, 288, 34, "#6affef", "center", 1000);
+      if (t > 26 && (o.dei ? !mio(id) : daSbloccare(id) && colleghi.indexOf(id) >= 0)) testo(c, o.dei ? BESTIE ? "SE VINCI, LA BESTIA È TUA" : "SE VINCI, IL DIO È TUO" : "NUTRIA DA SBLOCCARE: SE VINCI È TUA", 1380, 288, 34, "#6affef", "center", 1000);
       if (t > 50 && Math.floor(t / 22) % 2) testo(c, o.tocco ? "TOCCA PER COMBATTERE" : "INVIO PER COMBATTERE", 1380, 1010, 40, ORO, "center");
     }
     function boss(c, t) {                                        // la Gran Nutria era solo la portinaia
@@ -117,6 +124,7 @@
       if (t > 130) testo(c, avuti() < 4 ? "SE LO BATTI: " + N.dati[DIO[avuti()]].nome.toUpperCase() + (avuti() === 3 ? ", IL VESTITO NUOVO" : " È TUO") : "Tre forme, una vita lunga tre volte la tua.", 110, 730, 38, "#6affef", "left", 860);
       if (t > 60 && Math.floor(t / 22) % 2) testo(c, o.tocco ? "TOCCA PER COMBATTERE" : "INVIO PER COMBATTERE", 110, 960, 44, ORO, "left");
     }
+    function mio(id) { return (o.miei ? o.miei() : []).indexOf(id) >= 0; }
     function avuti() { return DIO.filter(function (id) { return (o.miei ? o.miei() : []).indexOf(id) >= 0; }).length; }
     function continua(c, t) {
       var id = lui(), resta = Math.max(0, 9 - Math.floor(t / 60));
@@ -143,15 +151,16 @@
         c.restore();
       } else { c.fillStyle = "rgba(10,6,22,.6)"; c.fillRect(0, 0, W, H); figura(c, T.io, 560, 940, 1.2, t * 0.4); }
       var u = esce(t / 16), x = 1330 + (1 - u) * 1000;
-      testo(c, vinto ? T.battuto ? "PIÙ DE DIO NUTRIA" : "CAMPIONE DEL SILE" : "FINE DEL TORNEO", x, 190, 96, vinto ? ORO : "#ff8a5c", "center", 1080);
+      testo(c, vinto ? BESTIE ? "PARON DEA STÀEA" : o.dei ? "PARON DEL CIEO" : T.battuto ? "PIÙ DE DIO NUTRIA" : "CAMPIONE DEL SILE" : "FINE DEL TORNEO", x, 190, 96, vinto ? ORO : "#ff8a5c", "center", 1080);
       testo(c, N.dati[T.io].nome.toUpperCase(), x, 288, 62, "#fff8df", "center", 1000);
-      testo(c, vinto ? T.battuto ? "Tre forme, un’eclissi, e sei ancora in piedi." : T.dio ? "Il torneo è tuo. Lui, per stavolta, resta sul trono." : T.continua ? "Sette su sette! Vinci senza rivincite: c’è qualcuno più in alto." : "Sette su sette: il fiume ha un nuovo re." : "Arrivi all’incontro " + (T.n + 1) + " di 7.", x, 366, 34, "#cfc6ea", "center", 1000);
+      testo(c, vinto ? T.battuto ? "Tre forme, un’eclissi, e sei ancora in piedi." : BESTIE ? "Sette su sette: le bestie mangiano dalla tua mano." : o.dei ? "Sette su sette: in cielo comandi tu." : T.dio ? "Il torneo è tuo. Lui, per stavolta, resta sul trono." : T.continua ? "Sette su sette! Vinci senza rivincite: c’è qualcuno più in alto." : "Sette su sette: il fiume ha un nuovo re." : "Arrivi all’incontro " + (T.n + 1) + " di 7.", x, 366, 34, "#cfc6ea", "center", 1000);
       conti().forEach(function (r, i) {
         var q = esce((t - 24 - i * 9) / 12), yy = (T.premio ? 508 : 480) + i * 88, xx = 1330 + (1 - q) * 1100;
         lamina(c, xx - 400, yy - 36, 800, 72, 10, "rgba(18,12,38,.92)");
         testo(c, r[0], xx - 370, yy, 34, "#cfc6ea", "left", 420); testo(c, r[1], xx + 370, yy, 44, ORO, "right", 360);
       });
       if (T.premio && t > 60) testo(c, T.premio, 1330, 420, 36, "#6affef", "center", 1060);
+      if (T.aperto && t > 80) testo(c, T.aperto, 1330, 924, 38, "#6affef", "center", 1060);
       if (T.record && t > 70) testo(c, "NUOVO RECORD!", 1330, 868, 48, Math.floor(t / 10) % 2 ? "#fff" : "#7af5e0", "center");
       if (t > 90 && Math.floor(t / 24) % 2) testo(c, o.tocco ? "TOCCA PER UN NUOVO TORNEO" : "INVIO: NUOVO TORNEO     ESC: CHIUDI", 1330, 980, 36, ORO, "center");
     }
@@ -184,7 +193,7 @@
         }
         if (r.vincitore === 1) {
           if (r.danni && r.danni.p2 === 0) T.perfetti++;
-          if (++T.n >= 7) { T.n = 7; T.record = segna(); if (T.continua || !N.dio) return pagina("vinto"); T.dio = true; T.prima = avuti(); N.dio.prepara(null); return pagina("boss"); }
+          if (++T.n >= 7) { T.n = 7; T.aperto = (o.apre && o.apre()) || ""; T.record = segna(); if (T.continua || !N.dio || o.dei) return pagina("vinto"); T.dio = true; T.prima = avuti(); N.dio.prepara(null); return pagina("boss"); }
           return pagina("tabellone");
         }
         suonato = -1;
@@ -203,7 +212,7 @@
       }
     };
     function segna() {                                            // record personale di tempo per livello, solo su questo Mac
-      var k = "nfc-torneo-" + T.livello, v = 0;
+      var k = "nfc-torneo-" + (o.dei ? o.dei + "-" : "") + T.livello, v = 0;
       try { v = +localStorage.getItem(k) || 0; if (!v || T.passi < v) { localStorage.setItem(k, T.passi); return true; } } catch (e) { /* senza record */ }
       return false;
     }

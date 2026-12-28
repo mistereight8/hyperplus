@@ -1,0 +1,42 @@
+{
+  "id": "nfc164",
+  "nome": "Porco Due",
+  "num": 143,
+  "col": "#3a86ff",
+  "key": "wave",
+  "h": 128,
+  "v": 8,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Do porchi, un posto solo",
+  "frasi": [
+    "Mi de soto, lu de sora: e ti par tera!",
+    "Semo in do, ma paghemo par uno!"
+  ],
+  "mosse": [
+    {
+      "nome": "Pugno del Blu",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Pugno basso del Rosso",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Rosso a mitraja",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Blu dal cieo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Doppia porcada",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 143,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

@@ -15,7 +15,7 @@
     if (!atlante) { atlante = new Image(); atlante.src = IMG; }
     var g = N.crea({ seme: o.seme, modo: "partita", cpu: null, scena: o.scena, p1: { personaggio: o.p1, nome: o.nome }, p2: { personaggio: "nfc31", nome: "" } });
     var t = 0, fase = 0, resta = TEMPO, vita = DURO, prima = 0, botte = [], pezzi = [], macchie = [], scossa = 0, vista = 0, finito = false, esito = null, boom = 0, contati = 0, suoni = [];
-    var s0 = g.stato(); s0.fase = "lotta"; s0.attesa = 0; s0.sfondato = 1; s0.tempo = 98 * 60; s0.giocatori[0].x = 430; fissa(s0); g.carica(s0);
+    var s0 = g.stato(); s0.fase = "lotta"; s0.attesa = 0; s0.sfondato = 1; s0.sagoma = 1; s0.tempo = 98 * 60; s0.giocatori[0].x = 430; fissa(s0); g.carica(s0);
     function fissa(s) {
       var a = s.giocatori[0], b = s.giocatori[1];
       a.x = Math.min(a.x, 716); a.tenta = a.vuole = 0; a.vita = 1000;
@@ -34,7 +34,7 @@
       if (fase === 0 && t >= BANDA) { fase = 1; suoni.push("gong"); }
       g.passo(fase === 1 ? a : 0, 0);
       suoni = suoni.concat(g.suoni());
-      var s = g.stato(), fatto = s.danni.p1 - prima;
+      var s = g.stato(), fatto = 2 * (s.danni.p1 - prima);
       prima = s.danni.p1;
       if (fase === 1) {
         resta--;

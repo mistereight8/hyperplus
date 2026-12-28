@@ -1,0 +1,42 @@
+{
+  "id": "nfc170",
+  "nome": "Zio Caro",
+  "num": 154,
+  "col": "#2a9a80",
+  "key": "wave",
+  "h": 107,
+  "v": 10,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Caro mio, qua se paga tuto",
+  "frasi": [
+    "Caro ti, e caro el conto!",
+    "Gnanca un scheo de sconto!"
+  ],
+  "mosse": [
+    {
+      "nome": "Cazoto streto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada a usura",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Borseta in testa",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Resto in moneda",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Conto saeà",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 154,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

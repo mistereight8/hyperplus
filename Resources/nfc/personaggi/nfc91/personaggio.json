@@ -1,0 +1,42 @@
+{
+  "id": "nfc91",
+  "nome": "Dio Folpo",
+  "num": 90,
+  "col": "#d8409a",
+  "key": "wave",
+  "h": 114,
+  "v": 9,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "El dose dea laguna",
+  "frasi": [
+    "Oto brassi, e gnanca uno par ti!",
+    "Mi no me ga mai boìo nissun!"
+  ],
+  "mosse": [
+    {
+      "nome": "Folpada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Pinada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Oto brassi",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Ventosa longa",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Tuti e oto",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 90,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

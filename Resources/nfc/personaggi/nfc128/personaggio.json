@@ -1,0 +1,42 @@
+{
+  "id": "nfc128",
+  "nome": "Testa da Succa",
+  "num": 174,
+  "col": "#ff8a1a",
+  "key": "wave",
+  "h": 105,
+  "v": 8,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Voda, ma pesa",
+  "frasi": [
+    "Voda sì, ma dura!",
+    "Risoto par tuti!"
+  ],
+  "mosse": [
+    {
+      "nome": "Testada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Scarpòn da campo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Rafega de semi",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Testada devastante",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Succa che rodoea",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 174,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

@@ -1,0 +1,42 @@
+{
+  "id": "nfc147",
+  "nome": "Bepi El Bèco",
+  "num": 204,
+  "col": "#ff4a3a",
+  "key": "wave",
+  "h": 107,
+  "v": 10,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "In sima no ghe xe nissun",
+  "frasi": [
+    "Beh? In sima no ghe rivava altri!",
+    "I corni xe miei, e me i tegno!"
+  ],
+  "mosse": [
+    {
+      "nome": "Cornada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Scarpòn da montagna",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Carica in saìta",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Sasso de croda",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Cornada finae",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 204,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

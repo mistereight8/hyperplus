@@ -1,0 +1,42 @@
+{
+  "id": "nfc89",
+  "nome": "Dio Granchio",
+  "num": 88,
+  "col": "#2a9cf0",
+  "key": "wave",
+  "h": 114,
+  "v": 8,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "El va par storto, ma el riva",
+  "frasi": [
+    "Mi vao par storto, ma rivo senpre!",
+    "Mi corassa, ti moeca!"
+  ],
+  "mosse": [
+    {
+      "nome": "Cèa reàl",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Zatada bagnada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Ciapa e tira",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "S-ciopi de aqua",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Aqua granda",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 88,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

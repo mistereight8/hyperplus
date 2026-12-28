@@ -1,0 +1,42 @@
+{
+  "id": "nfc99",
+  "nome": "Dio Porco Can",
+  "num": 98,
+  "col": "#ffc23a",
+  "key": "wave",
+  "h": 110,
+  "v": 10,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Muso de porco, peo de can",
+  "frasi": [
+    "Mesi porco, mesi can: tuto intiero!",
+    "Mio fradeo mena anca pèso!"
+  ],
+  "mosse": [
+    {
+      "nome": "Pugno in cadena",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada peosa",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Fulmine in cadena",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Rompi cadena",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Tenpesta de cadene",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 98,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

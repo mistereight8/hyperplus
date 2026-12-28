@@ -1,0 +1,42 @@
+{
+  "id": "nfc192",
+  "nome": "Dio Straporco",
+  "num": 117,
+  "col": "#e0304a",
+  "key": "wave",
+  "h": 121,
+  "v": 7,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Quatro brassi, na testa dura",
+  "frasi": [
+    "Do mane pica, e do mane saeuda!",
+    "Conta i pugni, se te si bon."
+  ],
+  "mosse": [
+    {
+      "nome": "Cazoto divin",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Zocoeada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Quatro brassi",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Teremoto porsel",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Straporcada",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 117,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

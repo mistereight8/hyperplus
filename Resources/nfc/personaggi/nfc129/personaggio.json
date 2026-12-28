@@ -1,0 +1,42 @@
+{
+  "id": "nfc129",
+  "nome": "Testa da Càsso",
+  "num": 175,
+  "col": "#b05aff",
+  "key": "wave",
+  "h": 110,
+  "v": 10,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Prima el naso, dopo lu",
+  "frasi": [
+    "Te go nasà da lontan!",
+    "Naso longo, strada curta!"
+  ],
+  "mosse": [
+    {
+      "nome": "Nasada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada nuda",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Naso longo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "A tuta canna",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "A testa bassa",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 175,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

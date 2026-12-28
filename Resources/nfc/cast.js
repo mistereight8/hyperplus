@@ -938,7 +938,7 @@ Pié|Tiro da tre|Palegio|S-ciaciada|ball|pf|ff8a2a|11|70`.split("\n"),
   // WebKit copia un canvas ogni volta che lo si usa come sorgente: i ritagli, che non cambiano piu', diventano immagini.
   const fissi = new WeakMap();
   function fissa(im, tipo) {
-    if (!im.getContext || N.senzaFissi) return im;
+    if (!im.getContext || im.vuota || N.senzaFissi) return im;      // vuota: il ritratto non e' ancora arrivato
     let q = fissi.get(im);
     if (q === undefined) {
       fissi.set(im, (q = null));
@@ -958,7 +958,7 @@ Pié|Tiro da tre|Palegio|S-ciaciada|ball|pf|ff8a2a|11|70`.split("\n"),
   const tagli0 = new WeakMap();
   // Pezzi e porzioni pesano parecchi MB a personaggio: si tengono per gli ultimi che servono, gli altri si rifanno quando tornano.
   let ultimi = [];                                     // [chi, immagini di partenza], il piu' recente in fondo
-  const VIVI = 8;                                      // alla scelta: i due sul palco, i vicini del cursore e chi si e' appena lasciato
+  const VIVI = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 5 : 8;                                      // alla scelta: i due sul palco, i vicini del cursore e chi si e' appena lasciato
   // WebKit tiene la memoria di un canvas finche' non passa a pulire: a misura zero la rende subito
   const vuota = (a) => a && a.getContext && (a.width = a.height = 0);
   function scordaTagli(im) {
@@ -1737,8 +1737,12 @@ Pié|Tiro da tre|Palegio|S-ciaciada|ball|pf|ff8a2a|11|70`.split("\n"),
   "save restore translate scale rotate transform setTransform beginPath closePath moveTo lineTo arc arcTo ellipse rect quadraticCurveTo bezierCurveTo clip fill stroke fillRect strokeRect clearRect fillText strokeText drawImage setLineDash".split(" ").forEach((k) => (muta[k] = niente));
   const punti = {};
   N.puntiPresa = (s, g, n) => {
-    punti.mano = punti.petto = punti.spalla = punti.pancia = null;
+    punti.mano = punti.petto = punti.spalla = punti.pancia = punti.sotto = null;
     N.figura(muta, s, g, n);
+    if (!punti.petto) {                              // chi ha una figura tutta sua non li segna: si ricavano dalla statura
+      const a = 2.1 * (N.dati[g.id].h || 105), v = g.verso;
+      return { mano: [v * 0.4 * a, 0.62 * a], petto: [v * 0.1 * a, 0.64 * a], spalla: [v * -0.03 * a, 0.76 * a], pancia: [v * 0.12 * a, 0.48 * a], sotto: [v * -0.04 * a, 0.36 * a] };
+    }
     return { mano: punti.mano, petto: punti.petto, spalla: punti.spalla, pancia: punti.pancia, sotto: punti.sotto };
   };
   // Misure in pixel del corpo intero e tipo di braccio (1 = si muove libero, 0 = legato a un oggetto).
@@ -1940,7 +1944,7 @@ Pié|Tiro da tre|Palegio|S-ciaciada|ball|pf|ff8a2a|11|70`.split("\n"),
     // Gio: quando mena passa alla seconda posa, col prosciutto in mano
     const due = (i === 55 ? (k === 0 || k === 4) && t < m.fine - 2 : i === 58 ? k === 4 && t < 17 : i === 62 ? (k === 2 || k === 4) && t < m.fine - 2 : i === 65 ? (k === 0 || k === 4) && t < m.fine - 2 : i === 66 ? k >= 3 && t < m.fine - 2 : i >= 63 && (k === 0 || k === 3 || k === 4) && t < m.fine - 2) && t > 0 && !P && N.immagini[g.id].extra.colpo.pronta, chi = due ? g.id + "b" : g.id;
     if (due) im = N.immagini[g.id].extra.colpo;
-    if (g.id === s.giocatori[1 - n].id && n === 1) im = N.specchio(chi, im);
+    if (N.doppione(s, n)) im = N.specchio(chi, im);
     usa(g.id, im);
     if (due && i === 66) c.translate(37, 0);                 // col pallone in mano il disegno e' piu' indietro: le scarpe restano dov'erano
     const avam = avambracci[chi];

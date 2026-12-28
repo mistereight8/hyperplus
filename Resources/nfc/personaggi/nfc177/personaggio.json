@@ -1,0 +1,42 @@
+{
+  "id": "nfc177",
+  "nome": "Fiol de na Vacca",
+  "num": 170,
+  "col": "#3a78c8",
+  "key": "wave",
+  "h": 110,
+  "v": 12,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "To mare me conosse ben",
+  "frasi": [
+    "Mama, varda: go vinto mi!",
+    "Va a mónzar, che xe tardi!"
+  ],
+  "mosse": [
+    {
+      "nome": "Direto de stàea",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada de zòcoeo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Testada de vedèo",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Sona 'a campana",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Carga a testa bassa",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 170,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

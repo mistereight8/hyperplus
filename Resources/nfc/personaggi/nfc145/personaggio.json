@@ -1,0 +1,42 @@
+{
+  "id": "nfc145",
+  "nome": "Testa de Musso",
+  "num": 202,
+  "col": "#e0482e",
+  "key": "wave",
+  "h": 108,
+  "v": 8,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "No capisso, ma insisto",
+  "frasi": [
+    "Go dito de no, e xe no!",
+    "Testa dura, vitoria sicura!"
+  ],
+  "mosse": [
+    {
+      "nome": "Testada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Scalsada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "A testa bassa",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Ragio a gola verta",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Drio ala canpana",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 202,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

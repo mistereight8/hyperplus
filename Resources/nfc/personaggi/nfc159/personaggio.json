@@ -1,0 +1,42 @@
+{
+  "id": "nfc159",
+  "nome": "Dio Santo",
+  "num": 106,
+  "col": "#6ab8ff",
+  "key": "wave",
+  "h": 121,
+  "v": 10,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Bianco come a colpa",
+  "frasi": [
+    "Ve in pace. Ma va in presia!",
+    "Te perdono. Doman, forse!"
+  ],
+  "mosse": [
+    {
+      "nome": "Pugno beneto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada de l'altar",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Fogo turchin",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Pene bianche",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Giudissio dal cieo",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 106,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

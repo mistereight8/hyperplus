@@ -1,0 +1,42 @@
+{
+  "id": "nfc166",
+  "nome": "Porco Diaz",
+  "num": 144,
+  "col": "#8a9a5a",
+  "key": "wave",
+  "h": 107,
+  "v": 7,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "El general del Piave",
+  "frasi": [
+    "De qua no se passa!",
+    "A guera xe finìa. Par ti!"
+  ],
+  "mosse": [
+    {
+      "nome": "Zocoeada da general",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Stivaeada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Canonada",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "A l'assalto!",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Vitorio Veneto",
+      "tipo": "proiettile"
+    }
+  ],
+  "idx": 144,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

@@ -102,19 +102,34 @@ window.NFC.illustrate = [
   const old = N.fondale,
     imgs = {},
     keys = N.illustrate;
-  N.pronto = Promise.all(
-    [N.pronto].concat(
-      keys.map(
-        (id) =>
-          new Promise((ok, no) => {
-            let im = (imgs[id] = new Image());
-            im.onload = ok;
-            im.onerror = no;
-            im.src = "scene/" + id + "/arena.jpg";
-          })
-      )
-    )
-  );
+  // gli sfondi in grande (8 MB l'uno, aperti) si caricano solo quando servono, e restano in memoria gli ultimi cinque usati
+  // (sul telefono ultimi tre: la scelta ne chiede al massimo due insieme)
+  const TANTE = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 3 : 5;
+  let usate = [];
+  const lascia = (id) => { if (imgs[id]) { imgs[id].removeAttribute("src"); delete imgs[id]; } usate = usate.filter((k) => k !== id); };
+  N.arenaGrande = (id) => {
+    if (keys.indexOf(id) < 0) return null;
+    let im = imgs[id];
+    if (!im) {
+      im = imgs[id] = new Image();
+      let n = 0;
+      im.onerror = () => {
+        if (++n < 60 && imgs[id] === im) setTimeout(() => { if (imgs[id] === im) im.src = "scene/" + id + "/arena.jpg"; }, Math.min(5000, 700 * n));
+      };
+      im.src = "scene/" + id + "/arena.jpg";
+    }
+    if (usate[usate.length - 1] !== id) {
+      usate = usate.filter((k) => k !== id).concat(id);
+      while (usate.length > TANTE) lascia(usate[0]);
+    }
+    return im;
+  };
+  // chiede lo sfondo (se manca parte il caricamento) e dice se si puo' gia' disegnare
+  N.sfondoPronto = (id) => {
+    if (pronte.some((p) => p.id === id)) return true;  // gia' preparato: l'originale non si riapre
+    const im = N.arenaGrande(id);
+    return !im || im.naturalWidth > 0;
+  };
   const water = ["c0", "c10", "c14", "c31", "c32", "c34", "c45", "c48", "c53", "c56", "c57", "01-restera", "02-notte", "03-tempesta"];
   const vento = [
     "c6",
@@ -179,7 +194,7 @@ window.NFC.illustrate = [
   // Arene pronte: quella in corso e la prossima, se si sfonda. Le altre lasciano la memoria.
   let pronte = [];
   function pronta(id, im) {
-    let q = pronte.find((p) => p.im === im);
+    let q = pronte.find((p) => p.id === id);
     if (!q) {
       const cv = document.createElement("canvas");
       cv.width = 2050;
@@ -191,23 +206,34 @@ window.NFC.illustrate = [
         k.fillStyle = "rgba(14,8,34,.13)";
         k.fillRect(0, 0, 2050, 1104);
       }
-      pronte.push((q = { id, im, cv }));
-      if (pronte.length > 2) pronte.shift().cv.width = 0;
+      pronte.push((q = { id, cv }));
+      if (pronte.length > 2) scorda(pronte.shift());
+      lascia(id);                                      // lo sfondo e' nella tela: l'originale aperto (7 MB) non serve piu'
     } else if (pronte[pronte.length - 1] !== q) {
       pronte.splice(pronte.indexOf(q), 1);
       pronte.push(q);
     }
+    // appena la copia in immagine e' arrivata la tela (9 MB) si svuota: si disegna sempre dalla stessa copia
+    if (q.cv.getContext && N.fissa) {
+      const f = N.fissa(q.cv, "image/jpeg");
+      if (f !== q.cv && f.naturalWidth) { q.cv.width = q.cv.height = 0; q.cv = f; }
+    }
     return q.cv;
   }
+  function scorda(p) { if (p.cv.getContext) p.cv.width = p.cv.height = 0; else p.cv.removeAttribute("src"); }
   // inizio incontro: resta solo l'arena scelta
   N.liberaArene = (id) => {
-    pronte = pronte.filter((p) => p.id === id || (p.cv.width = 0));
+    pronte = pronte.filter((p) => p.id === id || void scorda(p));
+    usate.filter((k) => k !== id).forEach(lascia);
   };
   let velo = null;
   N.fondale = function (c, s, p) {
-    const id = s.scena,
-      im = imgs[id];
-    if (!im || !im.naturalWidth) return old(c, s, p);
+    const id = s.scena, gia = pronte.some((p) => p.id === id), im = gia ? null : N.arenaGrande(id);
+    if (im && !im.naturalWidth) {
+      c.fillStyle = "#0c0a18"; // sta arrivando: un attimo di buio
+      return void c.fillRect(-200, -200, 2320, 1480);
+    }
+    if (!im && !gia) return old(c, s, p);
     const cached = pronta(id, im);
     const t = s.tick,
       x = Math.max(-1, Math.min(1, (s.giocatori[0].x + s.giocatori[1].x - 1920) / 1340));

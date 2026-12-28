@@ -1,0 +1,42 @@
+{
+  "id": "nfc130",
+  "nome": "Faccia da Cul",
+  "num": 176,
+  "col": "#a04ae0",
+  "key": "wave",
+  "h": 98,
+  "v": 8,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "El campion no se senta",
+  "frasi": [
+    "No xe un'espression, xe a me facia!",
+    "Che facia che te ga fato!"
+  ],
+  "mosse": [
+    {
+      "nome": "Man in presa",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Stivaeto",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Aria viziada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Abraccio",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Sentada finae",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 176,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

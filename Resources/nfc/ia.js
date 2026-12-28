@@ -41,7 +41,7 @@
       Math.abs(a.x - b.x) < 422 + (N.dio ? N.dio.scarto(s) : 0) &&
       estrai(s, 100) < 32
     ) {
-      ai.tieni = b.pose === 1 ? 136 : 128;
+      ai.tieni = b.pose === 1 || (N.colpoBasso && N.colpoBasso(b, b.azione)) ? 136 : 128;
       ai.attesa = 8;
     }
     if (ai.attesa > 0) {
@@ -61,17 +61,19 @@
         return p.da !== i && Math.abs(p.x - a.x) < 450;
       });
     if (a.azione === 0 && a.preso && l > 1) return 32;
-    if (pericolo && scelta < l * 22) return (ai.tieni = b.pose === 1 && l > 1 ? 136 : 128);
+    const contra = N.contrattacca ? N.contrattacca(a) : 0, uno = contra === 64 ? 72 : 64, due = contra === 72 ? 64 : 72;      // chi ha la contromossa la tiene per quando arriva un colpo
+    if (contra && pericolo && a.super === 100 && l > 1 && scelta < l * 20 && a.azione < 0 && !a.stordito) return contra;
+    if (pericolo && scelta < l * 22) return (ai.tieni = (b.pose === 1 || (N.colpoBasso && N.colpoBasso(b, b.azione))) && l > 1 ? 136 : 128);
     if (scelta < 26 - l * 7) return 0;
-    if (a.super === 100 && distanza < 405 && scelta > 23) return scelta > 64 ? 80 : scelta > 43 ? 72 : 64;
+    if (a.super === 100 && distanza < 405 && scelta > 23) return scelta > 64 ? 80 : scelta > 43 ? due : uno;
     if (l > 1 && b.difesa && distanza < 320 && scelta > 62) return 40;
     if (distanza > 365) {
-      if (a.super === 100 && scelta > 76) return N.tempi[a.id][2].lancio ? 64 : 72;
+      if (a.super === 100 && scelta > 76) return N.tempi[a.id][2].lancio ? uno : due;
       ai.tieni = avanti;
       return avanti | (scelta < 24 ? 4 : 0);
     }
     if (distanza > 285 && scelta < 55) return (ai.tieni = avanti);
-    if (a.super === 100 && scelta > 78) return N.tempi[a.id][2].lancio ? 72 : 64;
+    if (a.super === 100 && scelta > 78) return N.tempi[a.id][2].lancio ? due : uno;
     return scelta > 43 ? 32 : 16;
   };
 })((window.NFC = window.NFC || {}));

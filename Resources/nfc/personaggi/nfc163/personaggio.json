@@ -1,0 +1,42 @@
+{
+  "id": "nfc163",
+  "nome": "Dio Bon",
+  "num": 107,
+  "col": "#ffc84a",
+  "key": "wave",
+  "h": 123,
+  "v": 5,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Bon come el pan, pesante come el forno",
+  "frasi": [
+    "So bon. Ma no massa!",
+    "Tò, un goto de graspa che te passa!"
+  ],
+  "mosse": [
+    {
+      "nome": "Satada bona",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada de vaeanga",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Botesea de graspa",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Vaeanga",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Montagna de pèo",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 107,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}
