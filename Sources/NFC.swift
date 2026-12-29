@@ -562,7 +562,7 @@ final class NFCCenter: NSObject {
 /// - Personaggi dei colleghi: ognuno ha il proprio da subito; quello di un collega si sblocca battendolo in una sfida
 ///   giocata fino in fondo. Il collegamento personaggio → collega è automatico dal nome in Hyper+ quando non ci sono
 ///   dubbi; altrimenti lo assegna a mano l'amministratore dal menu del pallino in pianta.
-/// - Bonus: Plotterone (si batte nel livello bonus del plotter), Magnificator S e Amplificator (rifacendo quella sfida quando si ha gia' Plotterone; il secondo solo con uno della band), Ciccio Nèga (10 vittorie contro il computer al livello
+/// - Bonus: Plotterone (si batte nel livello bonus del plotter), Magnificator S e Amplificator (rifacendo quella sfida quando si ha gia' Plotterone; il secondo solo con uno della band), Ciccio Negà (10 vittorie contro il computer al livello
 ///   difficile), Il Fantasma del Sile (una vittoria senza subire danni), Babbo Nutria (10 gettoni regalati, esclusi
 ///   quelli pagati perdendo le sfide), La Gran Nutria del Sile (5 colleghi diversi battuti).
 /// I progressi sono di questo Mac; l'elenco degli sbloccati è pubblicato per tutti (collezione).

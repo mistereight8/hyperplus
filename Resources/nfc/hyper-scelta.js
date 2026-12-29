@@ -841,7 +841,7 @@
       var d = LIV[S.liv - 1], b = lim(h / 6);
       metti(c, scritta(d[1], 54, d[0]), W / 2, 744, "center", 1 + 0.3 * Math.pow(1 - b, 2), b);
       var premio = o.cpu && !o.fisso2 && indice("nfc32") >= 0 && !ammessi[0][indice("nfc32")] && o.come && o.come.nfc32;
-      if (premio) righe("Ciccio Nèga: " + premio, 52, 2).forEach(function (r, j) { testo(c, r, W / 2, 816 + j * 38, 33, ORO, "center", 960, lim((t - 14) / 10)); });
+      if (premio) righe("Ciccio Negà: " + premio, 52, 2).forEach(function (r, j) { testo(c, r, W / 2, 816 + j * 38, 33, ORO, "center", 960, lim((t - 14) / 10)); });
     }
 
     // ------------------------------------------------------------------ arena, VS e passaggio all'incontro (RUOTA passi in tutto, decisi dalla logica)

@@ -34,8 +34,8 @@
   const NOMI = {
     nfc68: ["Dio Nutria", "El paron de l'aqua", ["Pugno de risorgiva", "Peada de marea", "Vortice del Sile", "Lama de marea", "Drago dea piena"], "#8fe8d8", 9],
     nfc69: ["Dio Nutria Dorato", "Tuto oro coeà", ["Pugno d'oro", "Peada d'oro", "Triplo vortice", "Onda divina", "Diluvio universae"], "#ffd23c", 10],
-    nfc70: ["Titano Devastatore", "El Sile co ghe gira mae", ["Pugno de lava", "Teremoto", "Demone del Sile", "Falce rossa", "Maglio rosso"], "#ff3a2a", 7],
-    nfc71: ["Titano Bianco", "Lavà co a varechina", ["Pugno de smeraldo", "Teremoto", "Demone del Sile", "Falce rossa", "Maglio rosso"], "#58ff8a", 7]
+    nfc70: ["Dio Titano", "El Sile co ghe gira mae", ["Pugno de lava", "Teremoto", "Demone del Sile", "Falce rossa", "Maglio rosso"], "#ff3a2a", 7],
+    nfc71: ["Dio Titano Bianco", "Lavà co a varechina", ["Pugno de smeraldo", "Teremoto", "Demone del Sile", "Falce rossa", "Maglio rosso"], "#58ff8a", 7]
   };
   // detti trevigiani e veneti (raccolti in rete e rimessi in bocca a lui)
   const VITTORIA = {

@@ -29,7 +29,7 @@ Tina Sbarbatea|Squadra volante|Sezione|Prospettiva a fuga|tri|wl|66f7ff|10|98
 Don Piero|Rintocco|Campanata|Campane a festa|bell|wh|ffda6b|8|100
 El Parón|Fatture|Valigetta|Fatturato record|card|ph|67ffa7|9|103
 Plotterone|Rullo|Carta continua|Stampa infinita|paper|lt|8aeafd|8|110
-Ciccio Nèga|Ciambella|Tuffo|Alta marea|ring|sd|4ecfff|9|99
+Ciccio Negà|Ciambella|Tuffo|Alta marea|ring|sd|4ecfff|9|99
 Il Fantasma del Sile|Nebbia|Remata|Risucchio del Sile|mist|sl|78ffef|11|104
 Babbo Nutria|Pacco sorpresa|Sacco pieno|Slavina di regali|gift|sh|ff4646|8|105
 La Gran Nutria del Sile|Onda di risorgiva|Argine rotto|Piena millenaria|wave|wg|67ffd5|8|119
