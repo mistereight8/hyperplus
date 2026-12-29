@@ -65,7 +65,7 @@ static NSString *testo(id o) {
     NSString *nome = [NSFullUserName() componentsSeparatedByString:@" "].firstObject;
     if (!nome.length) nome = @"Tu";
     NSString *dati = [NSString stringWithFormat:@"window.NFC_SOLO = { salvato: %@, nome: %@, prova: %@, lento: %@ };\n", testo(@[salvato]), testo(@[nome]), self.prova ? @"true" : @"false",
-        [NSProcessInfo processInfo].processorCount <= 2 ? @"true" : @"false"]      // due soli nuclei (iMac 2009, Core 2 Duo): si parte gia' alleggeriti;
+        [NSProcessInfo processInfo].processorCount <= 2 ? @"true" : @"false"];      // due soli nuclei (iMac 2009, Core 2 Duo): si parte gia' alleggeriti
     NSString *js = [@[dati, leggi(@"solo-elenco.js"), leggi(@"solo.js")] componentsJoinedByString:@"\n"];
     [conf.userContentController addUserScript:[[WKUserScript alloc] initWithSource:js injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:YES]];
     [conf.userContentController addScriptMessageHandler:self name:@"solo"];
