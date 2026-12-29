@@ -1,0 +1,35 @@
+name: Nutria Fight Club da solo
+
+# Il gioco senza Hyper+ per i Mac vecchi (da macOS 10.12). Nessuna release: solo un file di prova da scaricare.
+on:
+  push:
+    branches: [connect-spike]
+    paths: ['tools/nfc/solo/**', '.github/workflows/nfc-solo.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  solo:
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode 16 (il piu' vecchio che c'e')
+        run: |
+          X=$(ls -d /Applications/Xcode_16*.app | grep -vi beta | sort -V | head -1); echo "$X"; sudo xcode-select -s "$X/Contents/Developer"
+      - name: Compila
+        run: bash tools/nfc/solo/solo.sh
+      - name: Si apre dal disco e gioca
+        run: |
+          hdiutil attach build/solo/Nutria-Fight-Club.dmg -nobrowse -mountpoint /tmp/disco
+          "/tmp/disco/Nutria Fight Club.app/Contents/MacOS/NutriaFightClub" --prova
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Nutria-Fight-Club
+          path: |
+            build/solo/Nutria-Fight-Club.dmg
+            /tmp/solo.jpg
+          retention-days: 14
