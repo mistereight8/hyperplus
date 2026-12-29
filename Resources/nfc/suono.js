@@ -1688,6 +1688,27 @@
   }
   const tensione = (v) => { mu.tens = lim(+v || 0, 0, 1); };
   function abbassa(quanto, ms) { const t = ora(); quanto = lim(+quanto || 0, 0, 1); if (t < mu.duckFino && mu.duckA > quanto) return; mu.duckA = quanto; mu.duckFino = t + (ms || 600); }
+  // il nome del personaggio detto a voce (voci.js): uno alla volta, chi arriva dopo sfuma quello di prima. Chi non ha la voce resta muto
+  const detti = {}; let parla = null;
+  function nome(id, dopo) {
+    try {
+      const s = W.NFC_VOCI && W.NFC_VOCI[id], mio = (parla = { q: parla && parla.q, g: parla && parla.g });
+      const zitto = () => { if (mio.q) { try { mio.g.gain.setTargetAtTime(0, AC.currentTime, 0.02); mio.q.stop(AC.currentTime + 0.12); } catch (e) { /* aveva gia' finito */ } mio.q = null; } };
+      if (!AC || !N_) return;
+      zitto();
+      if (!s || muto_) return;
+      const vai = (b) => {
+        detti[id] = b;
+        if (parla !== mio || muto_) return;
+        mio.q = AC.createBufferSource(); mio.g = AC.createGain(); mio.g.gain.value = 1.5; mio.q.buffer = b; mio.q.connect(mio.g); mio.g.connect(N_.master); mio.q.start(AC.currentTime + (dopo || 0));
+        abbassa(0.55, b.duration * 1000 + 250); misure.nomi = (misure.nomi | 0) + 1;
+      };
+      if (detti[id]) return vai(detti[id]);
+      const t = W.atob(s), u = new Uint8Array(t.length);
+      for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i);
+      AC.decodeAudioData(u.buffer, vai, () => { misure.errori++; });
+    } catch (e) { guaio(e); }
+  }
   function ferma(ms) {
     try { if (mu.su && !mu.nastro) { mu.nastro = { t: ora(), d: ms || 700 }; mu.ferma = true; suona("nastro"); } } catch (e) { guaio(e); }
   }
@@ -1799,11 +1820,11 @@
     const l = Object.keys(banco);
     let byte = 0;
     l.forEach((c) => { byte += 4 * (banco[c].d ? banco[c].d.length : banco[c].b.length); });
-    return { audio: AC ? AC.state : morto ? "assente" : "spento", hz: AC ? AC.sampleRate : 0, campioni: l.length, inCoda: attese.length, megabyte: Math.round(byte / 10485.76) / 100, voci: voci.length, vociMassime: misure.voci || 0, suonati: misure.suonati || 0,
+    return { audio: AC ? AC.state : morto ? "assente" : "spento", hz: AC ? AC.sampleRate : 0, campioni: l.length, inCoda: attese.length, megabyte: Math.round(byte / 10485.76) / 100, voci: voci.length, vociMassime: misure.voci || 0, suonati: misure.suonati || 0, nomi: misure.nomi || 0,
       fettaMassima: Math.round(misure.fetta * 10) / 10, lavoro: Math.round(misure.lavoro), fette: misure.fette, fettaDi: misure.lenta, errori: misure.errori, ultimoErrore: misure.ultimo, muto: muto_, volume: vol,
       musica: mu.nome, insieme: mu.insieme, fuori: mu.fuori, brano: mu.brano && mu.brano.f, secondi: mu.su ? mu.su.q.a.currentTime : 0, passo: mu.su ? mu.su.q.a.playbackRate : 0, volumeMusica: mu.su ? mu.su.q.v : 0, cambi: mu.cambi, scarto: mu.scarto, volumeBloccato: mu.bloccato, viaWebAudio: mu.web, tensione: mu.tensV, folla: bruV };
   }
-  W.NFCSuono = { avvia, insieme, detta, segueAltro, suona, muto, volume, folla, musica, arena, tensione, abbassa, ferma, segui, prepara, pronto, stato, rendi,
+  W.NFCSuono = { avvia, insieme, detta, segueAltro, suona, nome, muto, volume, folla, musica, arena, tensione, abbassa, ferma, segui, prepara, pronto, stato, rendi,
     elenco: () => ({ suoni: Object.keys(R).map((n) => [n, R[n][1], R[n][2]]), scene: Object.keys(C), materiali: Object.keys(M), chi: CHI, eventi: Object.keys(EVENTI) }), _brani: BRANI, _lotta: LOTTA };
   if (typeof module !== "undefined" && module.exports) module.exports = W.NFCSuono;
 })(typeof window !== "undefined" ? window : typeof globalThis !== "undefined" ? globalThis : this);

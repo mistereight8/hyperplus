@@ -330,7 +330,7 @@
           V.giro[i] = (S.prec[o.cpu ? 0 : i] & 64) && S.fase === 0 ? S.tick : -999;
           if (V.giro[i] > 0) { V.da[i] += RULLO; dice("rullo", i); } else dice("muovi", i);
         }
-        if (S.ok[i] && !V.ok[i]) { V.okDa[i] = S.tick; if (V.da[i] > S.tick) V.da[i] = S.tick; V.giro[i] = -999; dice("conferma", i); }
+        if (S.ok[i] && !V.ok[i]) { V.okDa[i] = S.tick; if (V.da[i] > S.tick) V.da[i] = S.tick; V.giro[i] = -999; dice("conferma", i); if (window.NFCSuono && NFCSuono.nome) NFCSuono.nome(vestito(i), 0.12); }
         if (!S.ok[i] && V.ok[i]) { V.via[i] = S.tick; dice("annulla", i); }
         V.ok[i] = S.ok[i];
         if (S.no[i] > V.n[i]) { V.no[i] = S.tick; dice("negato", i); }

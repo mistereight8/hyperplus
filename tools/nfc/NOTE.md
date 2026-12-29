@@ -145,3 +145,7 @@ Etichetta 3.0.<compilazione>: gli aggiornamenti confrontano solo il numero di co
 - Dopo `nuovi-dati.py` va SEMPRE rilanciato `braccia.py`: riscrive in coda le tabelle di braccia e gambe. `SOLO=nfc221 python3 aggiungi.py ...` rifa' i disegni di uno solo.
 - Filmato di apertura: Nane entrava nella nicchia attraverso la roccia. Nuovo percorso in `sigla/giu/pozzo.c` (passa davanti alla terrazza ed entra dall'apertura) e in `materiali.mjs` resta nascosto nel quadro finche' non atterra. Rifatti i fotogrammi 184-216.
 - Guinzaglio (29 dicembre, mattina): `guinzaglio()` in `nuovi.js` fa correre avanti la bestia quando si avanza (catena tesa), la richiama quando si arretra, da ferma la fa andare e venire. E' solo disegno: la posizione sta in `gioco`, fuori dallo stato, e la portata dei colpi non cambia.
+
+## Voci dei nomi
+
+`Resources/nfc/voci.js` ha il nome di ogni personaggio detto a voce; lo suona `NFCSuono.nome(id)` quando si conferma la scelta. Lo scrive `tools/nfc/voci.py elenco.json presa.mp3`: una registrazione con piu' nomi separati da pause. Si puo' rifare anche un nome solo: gli altri restano. Un personaggio senza voce resta muto. Nella versione da solo per bambini `solo/bimbi.py` toglie le voci di chi ha cambiato nome.

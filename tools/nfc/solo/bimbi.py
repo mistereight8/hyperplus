@@ -3,10 +3,10 @@
 import json, os, re, sys
 R, Q = sys.argv[1], os.path.dirname(os.path.abspath(__file__))
 if os.path.realpath(R) == os.path.realpath(Q + '/../../../Resources/nfc'): sys.exit('questa e\' la cartella di Hyper+, non una copia')
-nomi = {}
+nomi = {}; chi = {}
 for d in os.listdir(R + '/personaggi'):
     f = R + '/personaggi/' + d + '/personaggio.json'
-    if os.path.exists(f): nomi[d] = json.load(open(f, encoding='utf-8'))['nome']
+    if os.path.exists(f): o = json.load(open(f, encoding='utf-8')); nomi[d] = o['nome']; chi[o['id']] = d
 via = {}
 for l in open(Q + '/bimbi.txt', encoding='utf-8'):
     l = l.rstrip('\n')
@@ -27,6 +27,11 @@ file = [os.path.join(p, f) for p, _, l in os.walk(R) for f in l if f.endswith(('
 for f in file:
     s = open(f, encoding='utf-8').read(); t = rx.sub(cambia, s)
     if t != s: open(f, 'w', encoding='utf-8').write(t)
+# le voci dicono i nomi di Hyper+: qui restano solo quelle di chi non ha cambiato nome
+if os.path.exists(R + '/voci.js'):
+    s = open(R + '/voci.js', encoding='utf-8').read(); m = re.search(r'= (\{.*\});', s, re.S)
+    v = {i: b for i, b in json.loads(m.group(1)).items() if dopo[chi[i]] == nomi[chi[i]]}
+    open(R + '/voci.js', 'w', encoding='utf-8').write(s[:m.start(1)] + json.dumps(v, separators=(',\n', ':')) + s[m.end(1):])
 inutili = [k for k in via if k not in usati]
 if inutili: sys.exit('voci che non trovano niente:\n  ' + '\n  '.join(inutili))
 # controllo finale sulle frasi (le stringhe con uno spazio o una maiuscola; i commenti non contano)
