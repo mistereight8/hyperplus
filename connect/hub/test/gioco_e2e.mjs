@@ -23,6 +23,7 @@ try {
   p.on("pageerror", (e) => err.push(e.message)); p.on("console", (m) => { if (m.type() === "error") err.push(m.text().slice(0, 200)); });
   p.on("response", (r) => { if (r.url().includes("/nfc/") && r.status() >= 400) rete.push(r.status() + " " + r.url().slice(-60)); });
   const scatta = async (n) => { if (foto) await p.screenshot({ path: join(foto, n + ".png") }); };
+  await p.addInitScript(() => { try { Object.defineProperty(navigator, "standalone", { get: () => true }); } catch (e) { /* già così */ } });      // come aperta dall'icona
   // app con un telefono già collegato (finto: basta vedere l'elenco)
   await p.goto(base + "/");
   await p.evaluate(async () => { await HP.deviceKey(); await HP.set("dev", { id: "prova", owner: "mac-prova" }); await HP.set("notifSkip", 1); await HP.set("cache", { me: "mac-prova", persons: { "mac-prova": "Prova" }, convs: [] }); });
@@ -50,5 +51,5 @@ try {
   const casse = await p.evaluate(async () => { let n = 0; for (const k of await caches.keys()) for (const q of await (await caches.open(k)).keys()) if (q.url.includes("/nfc/")) n++; return n; }); check(casse === 0, "il gioco non finisce nella copia dell'app");
   await p.tap("#via"); await p.waitForSelector("#list:not([hidden])", { timeout: 8000 }); check(new URL(p.url()).pathname === "/", "si torna a Hyper+");
   check(!rete.length, "nessun file mancante " + rete.slice(0, 5).join(" | ")); check(!err.length, "nessun errore nella pagina " + err.slice(0, 5).join(" | "));
-} catch (e) { check(false, String(e).slice(0, 400)); } finally { if (b) await b.close(); hub.kill(); }
+} catch (e) { check(false, String(e).slice(0, 400)); try { const p = b.contexts()[0].pages()[0]; console.log("     " + p.url(), (await p.evaluate(() => document.body.innerText)).replace(/\s+/g, " ").slice(0, 300), await p.evaluate(() => window.NFCHost ? JSON.stringify({ ...NFCHost.info(), stato: 0 }) : "")); } catch (x) { /* pagina chiusa */ } } finally { if (b) await b.close(); hub.kill(); }
 process.exit(fails ? 1 : 0);
