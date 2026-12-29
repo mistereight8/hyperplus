@@ -149,3 +149,5 @@ Etichetta 3.0.<compilazione>: gli aggiornamenti confrontano solo il numero di co
 ## Voci dei nomi
 
 `Resources/nfc/voci.js` ha il nome di ogni personaggio detto a voce; lo suona `NFCSuono.nome(id)` quando si conferma la scelta. Lo scrive `tools/nfc/voci.py elenco.json presa.mp3`: una registrazione con piu' nomi separati da pause. Si puo' rifare anche un nome solo: gli altri restano. Un personaggio senza voce resta muto. Nella versione da solo per bambini `solo/bimbi.py` toglie le voci di chi ha cambiato nome.
+
+Il titolo «Nutria Fight Club» e' detto dentro all'audio di `demo/Sile.mp4` (24,0 s NUTRIA, 25,5 s FIGHT CLUB, musica abbassata sotto la voce): se si rifa' la sigla va rimesso.
