@@ -1,0 +1,35 @@
+name: Pubblica Nutria Fight Club da solo
+
+# Mette in una release di prova a parte il file gia' compilato e provato da nfc-solo.yml (PROVA = numero di quella corsa).
+# Parte solo quando si cambia questo file. Mai "latest": quella resta a Hyper+.
+on:
+  push:
+    branches: [connect-spike]
+    paths: ['.github/workflows/nfc-solo-pubblica.yml']
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  pubblica:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PROVA: "52507659882"
+      COMMIT: dc0ba8dd6afc3211e2656e64bd1bbc2cccbb0a15
+      TAG: nutria-fight-club-1.0
+    steps:
+      - name: Prende il file provato
+        run: |
+          test "$(gh run view "$PROVA" --json conclusion,headSha -q '.conclusion + " " + .headSha')" = "success $COMMIT"
+          gh run download "$PROVA" -n Nutria-Fight-Club -D giu
+          find giu -type f -exec ls -la {} +
+          mv "$(find giu -name Nutria-Fight-Club.dmg)" . && sha256sum Nutria-Fight-Club.dmg
+      - name: Release di prova
+        run: |
+          printf '%s\n' "Il gioco da solo, senza Hyper+, per Mac con macOS 10.12 o successivo (Safari 12 o successivo). Versione per bambini." "" \
+            "1. Scarica Nutria-Fight-Club.dmg, aprilo e trascina il gioco in Applicazioni." "2. La prima volta: tasto destro sul gioco, Apri." > note.md
+          gh release create "$TAG" Nutria-Fight-Club.dmg --target "$COMMIT" --title "Nutria Fight Club (da solo, per bambini)" --notes-file note.md --prerelease --latest=false
