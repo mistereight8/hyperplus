@@ -38,7 +38,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("chiave dei dati: %v", err)
 	}
-	cfg := hub.Config{DataDir: env("HUB_DATA", "/data"), DataKey: key, AppDir: env("HUB_APP_DIR", ""),
+	cfg := hub.Config{DataDir: env("HUB_DATA", "/data"), DataKey: key, AppDir: env("HUB_APP_DIR", ""), GameDir: env("HUB_GAME_DIR", ""),
 		ShowSender: env("HUB_SHOW_SENDER", "1") == "1", ShowText: env("HUB_PUSH_TEXT", "1") == "1"}
 	if vf := env("HUB_VAPID_FILE", "/secrets/vapid-private.txt"); vf != "off" {
 		v, err := hub.LoadOrCreateVAPID(vf, env("HUB_VAPID_SUBJECT", "mailto:info@signorottoandpartners.com"))

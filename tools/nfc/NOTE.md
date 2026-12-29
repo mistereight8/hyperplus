@@ -155,3 +155,7 @@ Il titolo «Nutria Fight Club» e' detto dentro all'audio di `demo/Sile.mp4` (NU
 ## Arene segrete
 
 `N.areneSegrete` in `luoghi.js` (arena -> personaggio): compaiono in fondo alla griglia solo quando uno dei due che combattono e' il loro personaggio; col dado e con la ruota escono una volta su tre. Stanno anche in `N.arenePremio` e in `NFCUnlocks.prizeScenes`, cosi' tornei, inviti e sfondamenti le saltano. Prima: c94 Santa Cristina, di Bistecca (nfc36).
+
+## Sul telefono, dentro Hyper+ Connect
+
+`python3 tools/nfc/telefono/prepara.py` scrive `connect/hub/nfc` (fuori da git): il gioco com'e' in `Resources/nfc`, piu' la pagina coi comandi a schermo (`telefono/`) e la preparazione della partita di `solo/solo.js`. Il Hub la serve su `/nfc/`. Si gioca solo contro il computer; gli sblocchi stanno nel telefono. Se cambia il gioco: rifare la cartella e l'immagine del Hub.

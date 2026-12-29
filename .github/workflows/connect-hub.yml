@@ -3,7 +3,7 @@ name: Connect Hub
 on:
   push:
     branches: [connect-spike]
-    paths: ["connect/hub/**", ".github/workflows/connect-hub.yml"]
+    paths: ["connect/hub/**", "tools/nfc/telefono/**", ".github/workflows/connect-hub.yml"]
   workflow_dispatch:
 
 permissions:
@@ -35,6 +35,12 @@ jobs:
           node test/tools_smoke.mjs
           CGO_ENABLED=0 go build -o /tmp/hubd ./cmd/hubd
           node test/pwa_e2e.mjs /tmp/hubd
+      - name: Gioco sul telefono contro il Hub reale (Chrome e motore di Safari)
+        run: |
+          python3 ../../tools/nfc/telefono/prepara.py
+          for f in nfc/*.js; do node --check "$f"; done
+          npm i -g playwright@1.49.1 && playwright install --with-deps chromium webkit
+          for m in chromium webkit; do echo "== $m"; MOTORE=$m node test/gioco_e2e.mjs /tmp/hubd; done
       - name: Immagine container (solo compilazione)
         run: docker build -t hyperplus-connect:ci .
       - name: Prova di avvio dell'immagine
@@ -42,11 +48,12 @@ jobs:
           mkdir -p /tmp/hub/data /tmp/hub/secrets
           sudo chown -R 65532:65532 /tmp/hub
           docker run -d --name hub -p 18443:8443 --read-only --cap-drop ALL \
-            -e HUB_INSECURE_HTTP=1 -e HUB_APP_DIR=/app -e HUB_LISTEN=:8443 -e HUB_DATA=/data -e HUB_KEY_FILE=/secrets/data.key \
+            -e HUB_INSECURE_HTTP=1 -e HUB_APP_DIR=/app -e HUB_GAME_DIR=/nfc -e HUB_LISTEN=:8443 -e HUB_DATA=/data -e HUB_KEY_FILE=/secrets/data.key \
             -v /tmp/hub/data:/data -v /tmp/hub/secrets:/secrets hyperplus-connect:ci
           sleep 2
           curl -sf http://127.0.0.1:18443/v1/caps | tee /dev/stderr | grep -q '"proto":1' || { docker logs hub; exit 1; }
           curl -sf http://127.0.0.1:18443/ | grep -q 'Hyper' || { echo "app non servita"; exit 1; }
+          curl -sfL http://127.0.0.1:18443/nfc/ | grep -q 'Nutria Fight Club' || { echo "gioco non servito"; exit 1; }
           docker exec hub /hubd enroll-mac | grep -q '"code"' || { docker logs hub; exit 1; }
           docker logs hub
           sudo test -s /tmp/hub/secrets/data.key && echo "Chiave dei dati creata"

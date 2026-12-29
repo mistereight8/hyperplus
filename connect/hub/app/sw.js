@@ -1,7 +1,7 @@
 // Service worker di Hyper+ Connect: notifiche, numero sull'icona, copia dei testi arrivati, app disponibile senza rete.
 importScripts("hp.js");
 
-const SHELL = "hp-shell-8";
+const SHELL = "hp-shell-9";
 const FILES = ["./", "index.html", "app.js", "hp.js", "hp-icons.js", "style.css", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png",
   "tools/ht-core.js", "tools/ht-cat-a.js", "tools/ht-cat-b.js", "tools/ht-cat-c.js", "tools/ht-cat-d.js", "tools/ht-cat-e.js",
   "tools/ht-files.js", "tools/ht-icons.js", "tools/ht-render.js", "tools/ht-ui.js"];
@@ -14,10 +14,10 @@ self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== SHELL).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
-// L'app si apre anche fuori dallo studio: file dell'app dalla cache, le API sempre dalla rete.
+// L'app si apre anche fuori dallo studio: file dell'app dalla cache, le API sempre dalla rete. Il gioco (/nfc/) è grande e resta fuori da qui.
 self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
-  if (u.origin !== location.origin || u.pathname.startsWith("/v1/") || e.request.method !== "GET") return;
+  if (u.origin !== location.origin || u.pathname.startsWith("/v1/") || u.pathname.startsWith("/nfc/") || e.request.method !== "GET") return;
   e.respondWith(
     fetch(e.request).then((r) => {
       if (r.ok) caches.open(SHELL).then((c) => c.put(e.request, r.clone()));

@@ -1,4 +1,4 @@
-/* Nutria Fight Club da solo (senza Hyper+): prepara la partita e tiene gli sblocchi. Stesse regole di NFCUnlocks in Sources/NFC.swift,
+/* Nutria Fight Club da solo (senza Hyper+, e sul telefono dentro Hyper+ Connect): prepara la partita e tiene gli sblocchi. Stesse regole di NFCUnlocks in Sources/NFC.swift,
  * meno quello che si fa coi colleghi: Babbo Nutria (gettoni regalati) e la Gran Nutria (colleghi battuti) qui ci sono da subito. */
 (function () {
   "use strict";
@@ -10,7 +10,7 @@
   var COLLEGHI = serie(36, 49), DOPPI = serie(50, 53), DEI = serie(68, 71), NUOVI = serie(72, 260).filter(function (i) { return SEGRETI[i]; });
   var NASCOSTI = ["nfc67"].concat(DEI, NUOVI), CODICE = serie(54, 63).concat(NASCOSTI), CYBORG = ["nfc64", "nfc65"];
   try { p = JSON.parse(S.salvato[0]) || {}; } catch (e) { p = {}; }
-  function salva() { try { window.webkit.messageHandlers.solo.postMessage({ t: "salva", v: JSON.stringify(p) }); } catch (e) { /* prova nel browser */ } }
+  function salva() { if (S.salva) return S.salva(JSON.stringify(p)); try { window.webkit.messageHandlers.solo.postMessage({ t: "salva", v: JSON.stringify(p) }); } catch (e) { /* prova nel browser */ } }
 
   function aperti() {
     var s = {}, piu = function (l) { (l || []).forEach(function (i) { if (NOMI[i]) s[i] = 1; }); }, via = function (l, tranne) { l.forEach(function (i) { if (!dentro(tranne, i)) delete s[i]; }); };
@@ -36,7 +36,7 @@
   // quello che in Hyper+ arriva al Mac: qui si ferma in pagina. Il gioco ci passa quando non trova il "postino" di Hyper+
   var gioco = "";
   window.NFC_TEST_SEND = function (o) {
-    if (o.t === "chiudi") { try { window.webkit.messageHandlers.solo.postMessage({ t: "chiudi" }); } catch (e) { /* prova nel browser */ } }
+    if (o.t === "chiudi") { if (S.chiudi) return S.chiudi(); try { window.webkit.messageHandlers.solo.postMessage({ t: "chiudi" }); } catch (e) { /* prova nel browser */ } }
     else if (o.t === "modo") gioco = o.m;
     else if (o.t === "inizio") { p.ultimo = o.p1; if (o.livello) p.livello = o.livello; salva(); }
     else if (o.t === "tasti") { p.tasti = o.v || ""; salva(); }

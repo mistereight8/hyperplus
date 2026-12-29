@@ -27,6 +27,7 @@ type Config struct {
 	ShowText   bool   // testo nella notifica, cifrato per il solo telefono (lettura fuori dallo studio)
 	MaxFile    int64  // byte
 	AppDir     string // file della PWA serviti su "/", facoltativo
+	GameDir    string // gioco per il telefono servito su "/nfc/", facoltativo
 	Now        func() time.Time
 	PushClient *http.Client  // sostituibile nei test
 	PollWait   time.Duration // attesa massima del long-poll dei Mac
@@ -197,6 +198,9 @@ func (h *Hub) Handler() http.Handler {
 	m.HandleFunc("/v1/convs", h.authed("", h.convs))
 	m.HandleFunc("/v1/messages", h.authed("", h.messages))
 	m.HandleFunc("/v1/file", h.authed("", h.file))
+	if h.cfg.GameDir != "" {
+		m.Handle("/nfc/", h.game())
+	}
 	if h.cfg.AppDir != "" {
 		m.Handle("/", noCacheSW(http.FileServer(http.Dir(h.cfg.AppDir))))
 	}
@@ -211,6 +215,10 @@ func secureHeaders(next http.Handler) http.Handler {
 		w.Header().Set("X-Frame-Options", "DENY")
 		if strings.HasPrefix(r.URL.Path, "/v1/") {
 			w.Header().Set("Cache-Control", "no-store")
+		} else if strings.HasPrefix(r.URL.Path, "/nfc/") {
+			// Solo il gioco può scrivere stili in linea e usare immagini e suoni creati in pagina; i programmi restano file del Hub.
+			w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "+
+				"script-src 'self'; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 		} else {
 			w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; "+
 				"script-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")

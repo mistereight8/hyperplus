@@ -218,7 +218,17 @@
     await refresh();
     clearInterval(S.timer);
     S.timer = setInterval(() => document.visibilityState === "visible" && refresh(), 15000);
+    await gameHere();
   }
+  // Il gioco sta sul NAS: il pulsante c'è solo quando il NAS risponde e lo ha.
+  async function gameHere() {
+    let ok = false;
+    try { const r = await fetch("/nfc/versione", { cache: "no-store" }); ok = r.ok && /^[0-9a-f]{12}$/.test((await r.text()).trim()); } catch (e) { /* fuori studio */ }
+    $("b-game").hidden = !ok;
+    return ok;
+  }
+  // replace: senza una pagina precedente lo scorrimento dal bordo dell'iPhone non butta fuori dall'incontro
+  async function game() { if (await gameHere()) location.replace("/nfc/"); }
 
   // ---------- Conversazione ----------
   function openByTag(tag) {
@@ -669,6 +679,7 @@
   $("back").onclick = back;
   $("b-tools").onclick = tools;
   $("b-perme").onclick = perMe;
+  $("b-game").onclick = game;
   document.querySelectorAll(".b-tools-free").forEach((b) => { b.onclick = tools; });
   $("composer").onsubmit = send;
   $("b-attach").onclick = () => $("pick").click();

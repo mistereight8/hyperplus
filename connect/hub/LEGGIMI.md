@@ -23,6 +23,11 @@ rete resta diretta. Protocollo versione `1` (`proto.go`, l'unico punto in cui si
   telefono tocca un allegato, il Hub lo chiede al Mac del mittente (evento `fileRequest`), il Mac carica quel solo file e
   il NAS lo cancella dopo 24 ore. Un caricamento non richiesto viene rifiutato.
 
+- **Gioco**: `HUB_GAME_DIR` è la cartella di Nutria Fight Club servita su `/nfc/` (`game.go`). La scrive
+  `python3 tools/nfc/telefono/prepara.py` in `connect/hub/nfc` (163 MB, fuori da git) prima di costruire l'immagine; se è
+  vuota il pulsante sul telefono non compare. L'indirizzo contiene la versione, ricavata dal contenuto: il telefono tiene i
+  file finché non cambiano. Si gioca da soli, solo in LAN; gli sblocchi stanno nel telefono, separati da quelli del Mac.
+
 ## API v1
 
 | Chi | Metodo e percorso | Scopo |
@@ -40,7 +45,7 @@ Fuori perimetro v1 (dichiarato in `/v1/caps`): modifiche, eliminazioni, reazioni
 ## Avvio
 
 Variabili: `HUB_LISTEN`, `HUB_DATA`, `HUB_KEY_FILE`, `HUB_VAPID_FILE`, `HUB_VAPID_SUBJECT`, `HUB_SHOW_SENDER`,
-`HUB_APP_DIR`, `HUB_TLS_CERTS` (coppie `cert:key` separate da virgole, RSA per prima). L'amministrazione ascolta solo su
+`HUB_APP_DIR`, `HUB_GAME_DIR`, `HUB_TLS_CERTS` (coppie `cert:key` separate da virgole, RSA per prima). L'amministrazione ascolta solo su
 loopback dentro il container:
 
     docker exec hyperplus-connect /hubd enroll-mac
@@ -48,3 +53,5 @@ loopback dentro il container:
     docker exec hyperplus-connect /hubd revoke <id>
 
 Test: `go test -race ./...` (anche in CI, workflow `connect-hub.yml`).
+
+Prova del gioco: `node test/gioco_e2e.mjs <hubd> [cartella schermate]` (playwright; `MOTORE=webkit` per il motore di Safari).

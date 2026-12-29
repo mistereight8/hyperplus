@@ -13,6 +13,9 @@ FROM scratch
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=build /hubd /hubd
 COPY --from=build --chown=65532:65532 /out/ /
+# Nutria Fight Club per il telefono, servito su "/nfc/" (cartella scritta da tools/nfc/telefono/prepara.py; può essere vuota).
+# Sta prima dell'app: se cambia solo l'app questo strato non si rifà.
+COPY nfc/ /nfc/
 # App per il telefono (PWA), servita dal Hub su "/".
 COPY app/ /app/
 USER 65532:65532

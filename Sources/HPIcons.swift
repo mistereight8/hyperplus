@@ -5,7 +5,7 @@ import Cocoa
 // seguono tema, epoche e cianografia. Generate da tools/hp-icons.py insieme a quelle dell'app del telefono (hp-icons.js).
 
 enum HPIcon: String, CaseIterable {
-    case chat, perme, send, pratiche, todo, radar, windows, phone, star, handoff, coin, crown, bell, mic, megaphone, scales, person, group, knock, five, update, folder, compose, plusi, tools, plan, transfer, game
+    case chat, perme, send, pratiche, todo, radar, windows, phone, star, handoff, game, coin, crown, bell, mic, megaphone, scales, person, group, knock, five, update, folder, compose, plusi, tools, plan, transfer
 
     /// Disegna l'icona nel riquadro dato (anche in viste capovolte).
     func draw(in r: NSRect, flipped: Bool, ink: NSColor, accent: NSColor = Style.accent) {

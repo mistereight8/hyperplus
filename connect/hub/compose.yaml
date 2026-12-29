@@ -4,7 +4,7 @@
 services:
   hub:
     build: .
-    image: hyperplus-connect:5
+    image: hyperplus-connect:6
     container_name: hyperplus-connect
     restart: unless-stopped
     read_only: true
@@ -22,6 +22,7 @@ services:
       HUB_SHOW_SENDER: "1"
       HUB_PUSH_TEXT: "1"
       HUB_APP_DIR: /app
+      HUB_GAME_DIR: /nfc
     volumes:
       - hub-data:/data
       - hub-secrets:/secrets
