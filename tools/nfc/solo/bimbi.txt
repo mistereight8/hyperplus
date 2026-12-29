@@ -437,3 +437,6 @@ N'altro giro de ombre => N'altro giro de gelati
 me can Spriss! => me can Birilo!
 Tuti i can del Porco Can => Tuti i can del Porselo
 Gancio da osteria => Gancio da trattoria
+
+# il gioco riconosce la pagina giusta dal nome
+/^Dio /.test => /^Imperat/.test

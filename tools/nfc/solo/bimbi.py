@@ -15,6 +15,12 @@ for l in open(Q + '/bimbi.txt', encoding='utf-8'):
     else: i, b = l.split(' = '); a = nomi[i]
     if via.get(a, b) != b: sys.exit('doppio: ' + a)
     via[a] = b
+# chi aveva un nome suo deve tenerlo (due nomi uguali = stesso personaggio con un altro costume), e solo i Dei diventano Imperatori
+dopo = {i: via.get(n, n) for i, n in nomi.items()}
+for i in nomi:
+    if nomi[i].startswith('Dio ') != dopo[i].startswith('Imperat'): sys.exit('pagina sbagliata: ' + dopo[i])
+    for k in nomi:
+        if (nomi[i] == nomi[k]) != (dopo[i] == dopo[k]): sys.exit('nome ripetuto: ' + dopo[i])
 rx = re.compile('|'.join(re.escape(k) for k in sorted(via, key=len, reverse=True))); usati = set()
 def cambia(m): usati.add(m.group(0)); return via[m.group(0)]
 file = [os.path.join(p, f) for p, _, l in os.walk(R) for f in l if f.endswith(('.js', '.json', '.html'))]
