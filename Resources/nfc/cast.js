@@ -60,7 +60,7 @@ Checco Peà|Twang secco|Controtempo|Super Peà|wave|wh|ffd21e|10|114
 Fede Babbamia|Slap sismico|Contrattempo|Terremoto in Mi|wave|ll|4f8dff|9|118
 Ale Battipentoe|Rullata|Piatto volante|Batteria de pentoe|wave|fw|ffb84a|11|108
 Combo|Delay|Riverbero infinito|Muro di suono|wave|ww|9b8cff|8|112
-Andrea Tastón|Arpeggiatore|Glissando|El Tastón|wave|pd|ffd52b|11|106
+Andrea Tastierón|Arpeggiatore|Glissando|El Tastón|wave|pd|ffd52b|11|106
 Magnificator S|Dopio spreso|Colpo de vapor|Ristreto mortae|cup|wh|ff3a22|8|122
 Amplificator|Larsen|Jack in presa|Volume a ondese|wave|wh|ff9a1e|9|118
 Gino Peafighe|Sguardo Magnetico|Liscio Letale|El Limón Fatal|heart|sh|ff3b5c|9|116
