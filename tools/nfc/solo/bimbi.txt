@@ -60,6 +60,7 @@ nfc121 = Can del Porselo
 nfc123 = Mama Muca
 nfc124 = Sorea Muca
 nfc125 = Mama Bigodini
+nfc128 = Testa da Zuca
 nfc129 = Naso Longo
 nfc130 = Facia da Persego
 nfc131 = Muso da Cozza
@@ -442,3 +443,5 @@ Gancio da osteria => Gancio da trattoria
 
 # il gioco riconosce la pagina giusta dal nome
 /^Dio /.test => /^Imperat/.test
+SUCA! => ZUCA!
+Suca che rodoea => Zuca che rodoea

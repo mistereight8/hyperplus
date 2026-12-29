@@ -1,6 +1,6 @@
 {
   "id": "nfc128",
-  "nome": "Testa da Succa",
+  "nome": "Testa da Suca",
   "num": 180,
   "col": "#ff8a1a",
   "key": "wave",
@@ -31,7 +31,7 @@
       "tipo": "contatto"
     },
     {
-      "nome": "Succa che rodoea",
+      "nome": "Suca che rodoea",
       "tipo": "contatto"
     }
   ],

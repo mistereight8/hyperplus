@@ -35,7 +35,7 @@ if os.path.exists(R + '/voci.js'):
 inutili = [k for k in via if k not in usati]
 if inutili: sys.exit('voci che non trovano niente:\n  ' + '\n  '.join(inutili))
 # controllo finale sulle frasi (le stringhe con uno spazio o una maiuscola; i commenti non contano)
-VIETATE = re.compile(r"\b(dio|dìo|dèi|merd\w*|mona|mone|casso|càsso|cazz\w*|cul[oi]?|cueo|leca\s?c\w*l|cojon\w*|cagà?\w{0,3}|cagae|piss[aà]r?|sboro|sborr\w*|troia|putt?an\w*|porc[oa]|porco\w*|porcada|boia|boja|ostia|bastard\w*|maroni|rincojon\w*|vac+a|to mare|to sorea|to morti|bestem\w*|madon\w*|cancaro|beco mi|tette|sfiga|imbria\w*|grap+a|graspa|spriss|vin|vino|ostaria|mal(e|a)?di[cs]\w*|copo|coparte|copar|osteria|prosecco|bira|testamento|orassion)\b", re.I)
+VIETATE = re.compile(r"\b(dio|dìo|dèi|merd\w*|mona|mone|casso|càsso|cazz\w*|cul[oi]?|cueo|leca\s?c\w*l|cojon\w*|cagà?\w{0,3}|cagae|piss[aà]r?|sboro|sborr\w*|troia|putt?an\w*|porc[oa]|porco\w*|porcada|boia|boja|ostia|bastard\w*|maroni|rincojon\w*|vac+a|to mare|to sorea|to morti|bestem\w*|madon\w*|cancaro|beco mi|tette|sfiga|imbria\w*|suca|grap+a|graspa|spriss|vin|vino|ostaria|mal(e|a)?di[cs]\w*|copo|coparte|copar|osteria|prosecco|bira|testamento|orassion)\b", re.I)
 SALVE = re.compile(r"tuto el dì|Vin(ce|ci|se)")
 male = []
 for f in file:
