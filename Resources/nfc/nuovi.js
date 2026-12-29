@@ -767,7 +767,7 @@
     else if (ko && !q.branco) { const l = steso(q, px); x -= v * 40 * u; giro3 = l.giro * u; y -= l.sotto(giro3) * z; }
     let bocca = null; const colto = m ? (pulse > 0.02 ? pulse : -0.35 * prima) : 0, lungi = tipo === "L" || tipo === "SC" ? 1.7 : 1;
     const volo = tipo && VOLI[tipo], vuota = volo && !ko && g.t > 5 && g.t < m.fine - 12 ? svuota(q, t, volo) : null;      // i passeggeri in volo non sono piu' in carriola
-    const corpo = (dx, a, luce) => { a *= soffio; c.save(); if (a !== 1) c.globalAlpha *= a; c.translate(x + dx, y); c.scale(v, 1); c.rotate(giro3); c.scale(z * sx, z * sy); c.translate(-px, -H); if (luce) c.globalCompositeOperation = "lighter"; if (q.branco) { const k3 = H / 327; c.translate(px, H); c.scale(k3, k3); const e = branco(c, sp, P, colto * lungi, passo, T, u, k > 1 && N.tempi[g.id][k].lancio); if (e) { const F2 = (a) => [px + a[0] * k3, H + a[1] * k3]; t.mano = t.punta = F2(e.mano); bocca = k > 1 && N.tempi[g.id][k].lancio ? null : F2(e.bocca); } } else { c.drawImage(vuota && P === "I" ? vuota : t.cv, t.x, t.y, t.w, t.h); if (F.x) rotola(c, q, F, ((x + dx) * v) / (F.x.r * z)); } if (F.c) bocca = cane(c, q, F, t.mano, px, P, colto * lungi, passo, giu, T, ko, g); c.restore(); };
+    const corpo = (dx, a, luce) => { a *= soffio; c.save(); if (a !== 1) c.globalAlpha *= a; c.translate(x + dx, y); c.scale(v, 1); c.rotate(giro3); c.scale(z * sx, z * sy); c.translate(-px, -H); if (luce) c.globalCompositeOperation = "lighter"; if (q.branco) { const k3 = H / 327; c.translate(px, H); c.scale(k3, k3); const e = branco(c, sp, P, colto * lungi, passo, T, u, k > 1 && N.tempi[g.id][k].lancio); if (e) { const F2 = (a) => [px + a[0] * k3, H + a[1] * k3]; t.mano = t.punta = F2(e.mano); bocca = k > 1 && N.tempi[g.id][k].lancio ? null : F2(e.bocca); } } else { c.drawImage(vuota && P === "I" ? vuota : t.cv, t.x, t.y, t.w, t.h); if (F.x) rotola(c, q, F, ((x + dx) * v) / (F.x.r * z)); } if (F.c) bocca = cane(c, q, F, t.mano, px, P, colto * lungi, passo, giu, T, ko, g, n); c.restore(); };
     if ((q.j < NDEI || q.j === IL) && !ko && !g.senzaScia) { c.save(); c.globalCompositeOperation = "lighter"; alone(c, x, y - q.alto * 0.5, q.alto * 0.72, q.col, 0.16 + 0.05 * Math.sin(T * 0.06) + 0.25 * Math.max(pulse, prima) * (k > 1 ? 1 : 0)); c.restore(); }
     if (P === "D" && pulse > 0.3 && !g.senzaScia) { corpo(-v * 70, 0.16); corpo(-v * 38, 0.26); }
     if (tipo === "SA" && !ko) antenati(c, s, q, g, m, v, T);
@@ -845,22 +845,36 @@
     c.translate(x, y); stella(c, 150 * p, 12, 0.6); riempi(c, q3[1], 6); stella(c, 92 * p, 12, 0.6); riempi(c, "#ffffff", 0); c.restore();
   }
   // il cane al guinzaglio: pezzo a se', davanti al padrone. Salta, morde basso, si alza a parare; il guinzaglio va dalla mano al collare e si tende
-  function cane(c, q, F, mano, px, P, u, passo, giu, T, ko, g) {
+  // quanto gioca al guinzaglio: avanti corre davanti e tende la catena, indietro viene tirato, da fermo va e viene per conto suo.
+  // Solo disegno: insegue piano la meta e se la tiene qui, fuori dallo stato della partita (in rete non conta)
+  const gioco = {};
+  function guinzaglio(q, n, g, K, T) {
+    const o = gioco[q.id + "/" + n] || (gioco[q.id + "/" + n] = { T: -99, v: 0, d: 0 }), av = 128, die = Math.min(70, 14 + K.d * 0.22), w = g ? cl((g.andatura || 0) / 6) : 0;
+    if (T === o.T) return o;
+    const giro = Math.sin(T * 0.021) + 0.55 * Math.sin(T * 0.047 + 1.3), fermo = giro > 0 ? 62 * giro : 34 * giro, su = g && (g.corsa || g.scatto) ? 1.06 : 1;
+    const meta = fermo * (1 - w) + (g && g.passoDir < 0 ? -die : av * su) * w, dt = T - o.T;
+    if (dt < 0 || dt > 20) { o.v = meta; o.d = 0; } else for (let i = 0; i < dt; i++) { o.d += (cl((meta - o.v) * 0.11, -11, 11) - o.d) * 0.3; o.v += o.d; }
+    o.T = T; return o;
+  }
+  function cane(c, q, F, mano, px, P, u, passo, giu, T, ko, g, lato) {
     const K = F.c, im = disegno(q.file + "-c"), H = F.h, s = Math.sin(T * 0.13);
     if (!im || (g && g.azione === 4 && q.tipi[2] === "N4" && g.t > 9 && g.t < 76)) return;      // Can sensa paron: il cane e' via, a fare la super
     let x = px - 45 + K.d, y = H, a = 0, sy = 1 + 0.012 * s;
-    if (P === "W") { x += 9 * Math.sin(passo * 0.785); y -= 9 * Math.abs(Math.sin(passo * 0.785)); a = 0.025 * Math.sin(passo * 1.57); }
-    else if (P === "J") { a = -0.16; x -= 20; }
-    else if (P === "G") { a = -0.03 * passo; x -= 16 * passo; y -= 3 * passo; }
+    const o = guinzaglio(q, lato, g, K, T), libero = (1 - cl(Math.abs(u))) * (1 - ko), corre = cl(Math.abs(o.d) / 2.2);
+    if (/^[KDHA]$/.test(P) && u > 0) x += Math.max(0, o.v * (1 - ko) - (P === "K" || P === "A" ? 135 : 90) * u); else x += o.v * libero;      // nel colpo non torna mai indietro: parte da dov'e'
+    y -= 13 * corre * libero * Math.abs(Math.sin(o.v * 0.085)); a -= libero * (0.05 * cl((o.v - 70) / 40) + 0.05 * cl(-o.d / 4) - 0.03 * corre * Math.sin(o.v * 0.17));      // i saltelli vanno a distanza, non a tempo: non scivola
+    if (P === "W") { y -= 7 * Math.abs(Math.sin(passo * 0.785)); a += 0.025 * Math.sin(passo * 1.57); }
+    else if (P === "J") { a -= 0.16; x -= 20; }
+    else if (P === "G") { a -= 0.03 * passo; x -= 16 * passo; y -= 3 * passo; }
     else if (P === "K") { x += 135 * u; a = 0.05 * u; sy -= 0.05 * Math.max(0, u); }
     else if (P === "D") { x += 90 * u; y -= 40 * Math.max(0, u); a = -0.1 * u; }
     else if (P === "H") { x += 90 * u; y -= 150 * Math.max(0, u); a = 0.16 * u; }
     else if (P === "A") { x += 135 * u; y -= (u > 1 ? 105 : 120) * Math.max(0, u); a = -0.2 * Math.min(1, u); }
-    if (u < 0) { y = H; sy *= 1 + 0.16 * u; a = 0; }
+    if (u < 0) { y = H; sy *= 1 + 0.16 * u; a *= libero; }
     sy *= 1 - 0.05 * giu; if (ko) { y -= 60 * ko; a -= 0.5 * ko; }
     const C = Math.cos(a), S = Math.sin(a), rx = K.x - K.w * 0.3, ry = (K.y - K.h) * sy, ax = x - K.w * 0.2 + rx * C - ry * S, ay = y + rx * S + ry * C;      // l'anello, girando sulle zampe di dietro
     c.save(); c.translate(x - K.w * 0.2, y); c.rotate(a); c.scale(1, sy); c.drawImage(im.cv, -K.w * 0.3, -K.h, K.w, K.h); c.restore();
-    const d = Math.hypot(ax - mano[0], ay - mano[1]), molle = 10 + 0.34 * Math.max(0, 330 - d), n = Math.max(4, Math.round((d + molle) / 25)), bx = (ax + mano[0]) / 2, by = (ay + mano[1]) / 2 + 2 * molle;
+    const d = Math.hypot(ax - mano[0], ay - mano[1]), molle = 10 + 0.34 * Math.max(0, 330 - d) * (1 - 0.75 * libero * cl(-o.d / 3)) * (1 - 0.85 * cl((o.v - 25) / 70)), n = Math.max(4, Math.round((d + molle) / 25)), bx = (ax + mano[0]) / 2, by = (ay + mano[1]) / 2 + 2 * molle;
     const pt = (v) => [(1 - v) * (1 - v) * mano[0] + 2 * v * (1 - v) * bx + v * v * ax, (1 - v) * (1 - v) * mano[1] + 2 * v * (1 - v) * by + v * v * ay];
     c.save(); c.lineCap = "round";
     if (K.t === "corda") [[17, INK], [10, "#6b3a20"], [3, "#a8683c"]].forEach((l) => { c.beginPath(); c.moveTo(mano[0], mano[1]); c.quadraticCurveTo(bx, by, ax, ay); c.lineWidth = l[0]; c.strokeStyle = l[1]; c.stroke(); });
