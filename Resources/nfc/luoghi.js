@@ -107,6 +107,10 @@ Sala Valvole|neon|Volume a ondese`
   for (let i = 0; i < 93; i++) N.scene["c" + i] = rows[riga(i)][0];
   // case dei due cyborg: non stanno nella griglia; ci si va nel livello bonus, o col dado quando si ha il personaggio (hyper-scelta.js)
   N.arenePremio = { c91: "nfc64", c92: "nfc65" };
+  // arene segrete: compaiono nella scelta solo quando combatte il loro personaggio (hyper-scelta.js). Stanno anche tra le premio, cosi' tutti gli altri le saltano
+  N.areneSegrete = { c94: "nfc36" };
+  N.scene.c94 = "Santa Cristina";
+  Object.keys(N.areneSegrete).forEach((a) => { N.arenePremio[a] = N.areneSegrete[a]; });
   const prev = N.fondale;
   let last, cache;
   function make(i) {

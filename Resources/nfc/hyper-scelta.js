@@ -21,6 +21,7 @@
  */
 (function () {
   "use strict";
+  var QUANTE = 0;      // arene nella griglia di adesso
   var PRONTI = 40, RUOTA = 185;
   var COLORI = ["#6affef", "#ff9167"], LIVELLI = ["FACILE", "NORMALE", "DIFFICILE"];
   // geometria toccabile, nel quadro 1920x1080
@@ -89,7 +90,22 @@
     var COL = PAG[0].COL, righeG = PAG[0].righe, BASE = 0, QP = PAG[0].n, pagina = 0;
     // le arene premio non si vedono nella griglia: le puo' pescare solo il dado (o la ruota), e solo se uno dei due ha gia' il loro personaggio
     var premi = N.arenePremio || {}, hanno = (o.elenco1 || []).concat(o.elenco2 || []),
-      aperte = N.scene.filter(function (a) { return !premi[a.id]; }), arene = aperte.concat(N.scene.filter(function (a) { return premi[a.id] && hanno.indexOf(premi[a.id]) >= 0; }));
+      segrete = N.areneSegrete || {}, SOLITE = N.scene.filter(function (a) { return !premi[a.id]; }),
+      vinte = N.scene.filter(function (a) { return premi[a.id] && !segrete[a.id] && hanno.indexOf(premi[a.id]) >= 0; }), aperte = SOLITE, arene = SOLITE.concat(vinte);
+    QUANTE = SOLITE.length;
+    // le arene segrete entrano nella griglia, in fondo, solo se uno dei due che combattono e' il loro personaggio: si rifa' l'elenco quando la scelta e' chiusa
+    function elenca() {
+      var l = [vestito(0), vestito(1)];
+      aperte = SOLITE.concat(N.scene.filter(function (a) { return segrete[a.id] && l.indexOf(segrete[a.id]) >= 0; })); arene = aperte.concat(vinte);
+      if (S.ar > aperte.length) S.ar = 0;
+      QUANTE = aperte.length; tavola = null;
+    }
+    function pesca() {                                         // a caso: se c'e' la segreta, una volta su tre esce lei
+      var n = aperte.length - SOLITE.length, k;
+      if (n && estrai(3) === 0) return SOLITE.length + estrai(n);
+      k = estrai(arene.length - n);
+      return k < SOLITE.length ? k : k + n;
+    }
 
     // ================================================================== logica (deterministica, solo interi)
     // un costume non ha la sua casella: si mette confermando col CALCIO la nutria a cui appartiene, se si e' sbloccato
@@ -148,7 +164,7 @@
       if (nuovi & 48) { if (ammessi[i][S.c[i]]) S.ok[i] = nuovi & 32 && costume(i) ? 2 : 1; else S.no[i] = 24; }
     }
     // fasi: 0 personaggi, 3 livello (solo contro il computer), 4 arena (idem), 1 ruota delle arene, 2 finito
-    function avanti() { S.att = 0; if (o.scena) S.fase = 2; else if (o.cpu) { S.fase = 4; S.ak = 0; S.rip[0] = 0; } else { S.fase = 1; S.arena = estrai(arene.length); } }
+    function avanti() { S.att = 0; elenca(); if (o.scena) S.fase = 2; else if (o.cpu) { S.fase = 4; S.ak = 0; S.rip[0] = 0; } else { S.fase = 1; S.arena = pesca(); } }
     function sfoglia(d) {                                    // caselle in fila, a capo in fondo alla riga come se fossero una sola striscia
       var n = aperte.length + 1, K = TAVOLA.col, r = Math.ceil(n / K), v = S.ar;
       if (d === 1) v = (v + n - 1) % n; else if (d === 2) v = (v + 1) % n;
@@ -166,7 +182,7 @@
       if (nuovi & 64) { S.ar = 0; S.ak = 1; } else if (nuovi & 48) S.ak = 1;
     }
     function decidi() {                                         // il dado fa girare la ruota intera, un'arena scelta solo gli ultimi scatti
-      S.fase = 1; S.att = S.ar ? 46 : 0; S.arena = S.ar ? S.ar - 1 : estrai(arene.length);
+      S.fase = 1; S.att = S.ar ? 46 : 0; S.arena = S.ar ? S.ar - 1 : pesca();
     }
     function passo(a, b) {
       S.tick++;
@@ -228,7 +244,8 @@
     var ritratti = [], viste = {}, grandi = {}, caricati = 0;
     function immagine(src, fatto) { var im = new Image(); im.onload = function () { fatto(im); }; im.src = src; }
     tutti.forEach(function (p, i) { immagine(N.ritratto ? N.ritratto(numero[i]) || "personaggi/" + p.id + "/ritratto.png" : "personaggi/" + p.id + "/ritratto.png", function (im) { ritratti[i] = im; caricati++; }); });
-    arene.forEach(function (a) { immagine("scene/" + a.id + "/anteprima.jpg", function (im) { viste[a.id] = im; caricati++; }); });
+    var attese = quanti + arene.length + Object.keys(segrete).length;
+    arene.concat(N.scene.filter(function (a) { return segrete[a.id]; })).forEach(function (a) { immagine("scene/" + a.id + "/anteprima.jpg", function (im) { viste[a.id] = im; caricati++; }); });
     function luogo(i) {                                         // arena di casa del personaggio
       var n = N.casa && N.casa(numero[i]) && N.casa(numero[i])[0];
       for (var j = 0; j < N.scene.length; j++) if (premi[N.scene[j].id] === tutti[i].id || (N.scene[j].nome === n && !(N.dati[tutti[i].id] || {}).bonus)) return N.scene[j];
@@ -644,7 +661,7 @@
     }
     function preparaGriglia() {
       var g = chiGuarda(), casella = g + "/" + pagina, f = foglio[casella];
-      if (f && (f.fatta === caricati || (caricati < quanti + arene.length && T % 20))) return f;
+      if (f && (f.fatta === caricati || (caricati < attese && T % 20))) return f;
       if (!f) f = foglio[casella] = { c: tela((COL * G.px + 40) * z, (righeG * G.py + 40) * z) };
       f.fatta = caricati;
       var c = f.c.getContext("2d");
@@ -1112,7 +1129,7 @@
     return {
       passo: passo, disegna: disegna, finita: finita,
       stato: function () { return JSON.parse(JSON.stringify(S)); },
-      carica: function (x) { S = JSON.parse(JSON.stringify(x)); },
+      carica: function (x) { S = JSON.parse(JSON.stringify(x)); if (S.fase === 1 || S.fase === 2 || S.fase === 4) elenca(); },
       suoni: function () { return []; },
       libera: function () { vive.forEach(function (x) { x.width = x.height = 1; }); vive = []; ritratti = []; viste = {}; grandi = {}; }      // dopo non si usa piu'
     };
@@ -1131,7 +1148,7 @@
       return x < LIVRIGA.x || x > LIVRIGA.x1 || l < 1 || l > 3 ? 0 : l;
     },
     // quante arene si vedono nella griglia
-    quante: function (N) { var p = N.arenePremio || {}; return N.scene.filter(function (a) { return !p[a.id]; }).length; },
+    quante: function (N) { if (QUANTE) return QUANTE; var p = N.arenePremio || {}; return N.scene.filter(function (a) { return !p[a.id]; }).length; },
     arena: function (x, y, quante) {                    // casella + 1 (1 = dado), -1 e -2 le frecce, -3 la vetrina, 0 niente
       var n = quante + 1, k = Math.floor((x - TAVOLA.x) / TAVOLA.px), r = Math.floor((y - TAVOLA.y) / passoY(n)), v = r * TAVOLA.col + k;
       if (k >= 0 && k < TAVOLA.col && r >= 0 && v < n) return v + 1;

@@ -149,7 +149,7 @@
     };
     if (
       !/^tv[0-5]$/.test(s.scena) &&
-      !/^c([0-9]|[1-8][0-9]|9[0-3])$/.test(s.scena) &&
+      !/^c([0-9]|[1-8][0-9]|9[0-4])$/.test(s.scena) &&
       s.scena !== "02-notte" &&
       s.scena !== "03-tempesta" &&
       s.scena !== "01-restera" &&

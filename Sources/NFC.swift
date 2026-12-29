@@ -592,7 +592,7 @@ enum NFCUnlocks {
     static let plotterone = "nfc31", ciccio = "nfc32", fantasma = "nfc33", babbo = "nfc34", granNutria = "nfc35", magnificator = "nfc64", amplificator = "nfc65"
     static let cyborgs = [magnificator, amplificator]
     /// Arene che non si scelgono: solo nel livello bonus, o col dado.
-    static let prizeScenes = ["c91", "c92", "c93"]
+    static let prizeScenes = ["c91", "c92", "c93", "c94"]
     /// Due lucchetti: escono tutti insieme quando si hanno tutti gli altri (premio finale), o uno alla volta battendo in 1 contro 1 chi li usa.
     static let doubleLocked = ["nfc50", "nfc51", "nfc52", "nfc53"]
     /// Solo con un codice: niente torneo, niente diploma, e non contano per il premio finale.
