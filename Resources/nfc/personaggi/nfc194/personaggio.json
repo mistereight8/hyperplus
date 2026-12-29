@@ -1,7 +1,7 @@
 {
   "id": "nfc194",
   "nome": "Boja Schèo",
-  "num": 161,
+  "num": 167,
   "col": "#e8a81e",
   "key": "wave",
   "h": 105,
@@ -35,7 +35,7 @@
       "tipo": "proiettile"
     }
   ],
-  "idx": 161,
+  "idx": 167,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

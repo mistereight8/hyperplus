@@ -1,7 +1,7 @@
 {
   "id": "nfc140",
   "nome": "Caval Donà",
-  "num": 194,
+  "num": 200,
   "col": "#ff3a3a",
   "key": "wave",
   "h": 114,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 194,
+  "idx": 200,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

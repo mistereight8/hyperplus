@@ -1,7 +1,7 @@
 {
   "id": "nfc118",
   "nome": "Can d'un Can",
-  "num": 159,
+  "num": 165,
   "col": "#d8883a",
   "key": "wave",
   "h": 105,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 159,
+  "idx": 165,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

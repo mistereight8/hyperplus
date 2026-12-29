@@ -1,7 +1,7 @@
 {
   "id": "nfc164",
   "nome": "Porco Due",
-  "num": 143,
+  "num": 149,
   "col": "#3a86ff",
   "key": "wave",
   "h": 128,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 143,
+  "idx": 149,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

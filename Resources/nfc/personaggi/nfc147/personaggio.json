@@ -1,7 +1,7 @@
 {
   "id": "nfc147",
   "nome": "Bepi El Bèco",
-  "num": 204,
+  "num": 210,
   "col": "#ff4a3a",
   "key": "wave",
   "h": 107,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 204,
+  "idx": 210,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

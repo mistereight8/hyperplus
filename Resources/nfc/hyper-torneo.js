@@ -22,7 +22,7 @@
     if (o.dei) {                                                 // i due tornei nuovi. Dei: sei a caso e in fondo Dio Triplo Bosegàto. Bestiario Veneto: Basabanchi sulla porta, Porco Demonio a meta' e in fondo Chei Cani
       var U = N.nuovi, di = function (n) { return U.ID.filter(function (id) { return N.dati[id].nome === n; })[0]; }, porta = di("Basabanchi"), guardia = di("Porco Demonio"), re = di("Dio Triplo Bosegàto"), q;
       if (o.dei === "dei") T.elenco = mescola(U.dei.filter(function (id) { return id !== re; })).slice(0, 6).concat([re]);
-      else { q = mescola(U.ID.filter(function (id) { return U.dei.indexOf(id) < 0 && [porta, guardia, U.capo].indexOf(id) < 0 && !N.dati[id].costume; })); T.elenco = [porta, q[0], q[1], guardia, q[2], q[3], U.capo]; }
+      else { q = mescola(U.ID.filter(function (id) { return U.dei.indexOf(id) < 0 && N.dati[id].nuovo && [porta, guardia, U.capo].indexOf(id) < 0 && !N.dati[id].costume; })); T.elenco = [porta, q[0], q[1], guardia, q[2], q[3], U.capo]; }
     }
     var BESTIE = o.dei === "bestie";
 

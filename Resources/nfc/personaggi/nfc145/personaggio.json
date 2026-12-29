@@ -1,7 +1,7 @@
 {
   "id": "nfc145",
   "nome": "Testa de Musso",
-  "num": 202,
+  "num": 208,
   "col": "#e0482e",
   "key": "wave",
   "h": 108,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 202,
+  "idx": 208,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

@@ -1,7 +1,7 @@
 {
   "id": "nfc174",
   "nome": "Ascaro",
-  "num": 188,
+  "num": 194,
   "col": "#8a9a2a",
   "key": "wave",
   "h": 100,
@@ -35,7 +35,7 @@
       "tipo": "proiettile"
     }
   ],
-  "idx": 188,
+  "idx": 194,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

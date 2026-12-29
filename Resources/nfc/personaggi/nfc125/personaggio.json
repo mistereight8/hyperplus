@@ -1,7 +1,7 @@
 {
   "id": "nfc125",
   "nome": "To Mare Omo",
-  "num": 171,
+  "num": 177,
   "col": "#ff4a5a",
   "key": "wave",
   "h": 112,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 171,
+  "idx": 177,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

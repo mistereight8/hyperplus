@@ -1,7 +1,7 @@
 {
   "id": "nfc127",
   "nome": "Testa da Àmoli",
-  "num": 173,
+  "num": 179,
   "col": "#a04ac8",
   "key": "wave",
   "h": 105,
@@ -35,7 +35,7 @@
       "tipo": "proiettile"
     }
   ],
-  "idx": 173,
+  "idx": 179,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

@@ -1,0 +1,42 @@
+{
+  "id": "nfc218",
+  "nome": "El Bocia",
+  "num": 216,
+  "col": "#ffc81e",
+  "key": "wave",
+  "h": 103,
+  "v": 12,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Porto mi, paron!",
+  "frasi": [
+    "Paron, go finìo! ...Cossa gero drìo far?",
+    "Chi xe el bocia desso?"
+  ],
+  "mosse": [
+    {
+      "nome": "Pugno de cantier",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Scarponada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Malta in facia",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Quarel volante",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Casca el ponteggio",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 216,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

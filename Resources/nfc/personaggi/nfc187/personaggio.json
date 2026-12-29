@@ -1,7 +1,7 @@
 {
   "id": "nfc187",
   "nome": "Rincojonìo",
-  "num": 184,
+  "num": 190,
   "col": "#b8682a",
   "key": "wave",
   "h": 112,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 184,
+  "idx": 190,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

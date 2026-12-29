@@ -1,7 +1,7 @@
 {
   "id": "nfc121",
   "nome": "Can del Porco",
-  "num": 163,
+  "num": 169,
   "col": "#e09a4a",
   "key": "wave",
   "h": 100,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 163,
+  "idx": 169,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

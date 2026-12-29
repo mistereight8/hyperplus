@@ -1,7 +1,7 @@
 {
   "id": "nfc188",
   "nome": "Ghe Sboro",
-  "num": 198,
+  "num": 204,
   "col": "#8a4aa0",
   "key": "wave",
   "h": 110,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 198,
+  "idx": 204,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

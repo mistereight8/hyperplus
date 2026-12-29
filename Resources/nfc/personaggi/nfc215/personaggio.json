@@ -1,0 +1,42 @@
+{
+  "id": "nfc215",
+  "nome": "Dio Bel",
+  "num": 139,
+  "col": "#ffb81e",
+  "key": "wave",
+  "h": 114,
+  "v": 12,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Vardeme, vardeme!",
+  "frasi": [
+    "Specio, specio: mi. Sempre mi.",
+    "Te go rispedìo tuto indrìo, co interessi."
+  ],
+  "mosse": [
+    {
+      "nome": "Specià in fronte",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Speronada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Sbrilucichìo",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Specio de parada",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Spetacoeo de luce",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 139,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

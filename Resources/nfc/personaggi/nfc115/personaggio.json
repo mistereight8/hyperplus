@@ -1,7 +1,7 @@
 {
   "id": "nfc115",
   "nome": "Orco Mondo",
-  "num": 156,
+  "num": 162,
   "col": "#ff7a1a",
   "key": "wave",
   "h": 107,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 156,
+  "idx": 162,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

@@ -1,7 +1,7 @@
 {
   "id": "nfc173",
   "nome": "Gata Morta",
-  "num": 195,
+  "num": 201,
   "col": "#c08aff",
   "key": "wave",
   "h": 110,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 195,
+  "idx": 201,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

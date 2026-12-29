@@ -1,7 +1,7 @@
 {
   "id": "nfc104",
   "nome": "Porca Troia",
-  "num": 138,
+  "num": 144,
   "col": "#ff3a9a",
   "key": "wave",
   "h": 105,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 138,
+  "idx": 144,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

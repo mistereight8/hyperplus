@@ -1,7 +1,7 @@
 {
   "id": "nfc111",
   "nome": "Orco Boia",
-  "num": 149,
+  "num": 155,
   "col": "#d04a2a",
   "key": "wave",
   "h": 114,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 149,
+  "idx": 155,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

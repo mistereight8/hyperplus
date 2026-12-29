@@ -1,7 +1,7 @@
 {
   "id": "nfc132",
   "nome": "Cervèl de Galina",
-  "num": 179,
+  "num": 185,
   "col": "#ff5a9a",
   "key": "wave",
   "h": 100,
@@ -35,7 +35,7 @@
       "tipo": "proiettile"
     }
   ],
-  "idx": 179,
+  "idx": 185,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

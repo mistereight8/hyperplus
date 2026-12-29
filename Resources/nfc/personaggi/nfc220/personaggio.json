@@ -1,0 +1,42 @@
+{
+  "id": "nfc220",
+  "nome": "Dio Impantanà",
+  "num": 140,
+  "col": "#8a4a22",
+  "key": "wave",
+  "h": 119,
+  "v": 7,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Qua soto se sta ben",
+  "frasi": [
+    "No so sporco: so condìo.",
+    "Vien, vien, che qua soto xe moeo."
+  ],
+  "mosse": [
+    {
+      "nome": "Pugno de creta",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Socoeada onta",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Bala de paltàn",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Carga nel paltàn",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Paltàn sensa fondo",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 140,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

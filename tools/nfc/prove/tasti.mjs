@@ -31,7 +31,7 @@ async function apri(m) {
   dico("ritorno al menu: si chiede l'elenco aggiornato", await p.evaluate(() => window.__o.some(o => o.t === 'elenco')));
   await p.evaluate(l => NFCHost.recv({ t: 'sbloccati', miei: l, come: {} }), liberi.concat('nfc31', 'nfc33', 'nfc40'));
   await p.keyboard.press('KeyA', { delay: 300 }); await attendi(700);
-  const c = await p.evaluate(() => { NFCHost._altera(x => { x.c.c[0] = 31; }); return NFCHost.info().stato.c.c[0]; }); await attendi(60); await p.keyboard.press('Enter', { delay: 60 }); await attendi(200);
+  const c = await p.evaluate(() => { NFCHost._altera(x => { x.c.c[0] = 36; }); return NFCHost.info().stato.c.c[0]; }); await attendi(60); await p.keyboard.press('Enter', { delay: 60 }); await attendi(200);
   dico('Plotterone appena sbloccato si sceglie senza riaprire', await p.evaluate(() => NFCHost.info().stato.c.ok[0]) === 1, c); await p.screenshot({ path: '/tmp/k5.png' });
   dico('nessun errore', !p.err.length, p.err); await p.context().close(); }
 for (const [nome, salvato, tasti] of [['base', '', { Space: 'parata', KeyJ: 0, KeyK: 1, KeyL: 'presa', KeyU: 2, KeyI: 3, KeyD: 'avanti', ArrowLeft: 'parata', KeyO: 4 }],

@@ -1,0 +1,42 @@
+{
+  "id": "nfc214",
+  "nome": "Dio Can del Porco",
+  "num": 136,
+  "col": "#c81e2a",
+  "key": "wave",
+  "h": 107,
+  "v": 8,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "Uno comanda, staltro magna",
+  "frasi": [
+    "El can magna, mi comando.",
+    "Bravo cuciolo. Lassa calcossa anca ai altri."
+  ],
+  "mosse": [
+    {
+      "nome": "Morso inperiàl",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Sgrafo dorà",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Mòea el can, sà!",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Tira ea cadena",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Can sensa paron",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 136,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

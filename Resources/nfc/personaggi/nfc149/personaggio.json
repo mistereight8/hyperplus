@@ -1,7 +1,7 @@
 {
   "id": "nfc149",
   "nome": "Gianni Fagianni",
-  "num": 206,
+  "num": 212,
   "col": "#3ac08a",
   "key": "wave",
   "h": 110,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 206,
+  "idx": 212,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

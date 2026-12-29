@@ -1,7 +1,7 @@
 {
   "id": "nfc143",
   "nome": "Ostia",
-  "num": 199,
+  "num": 205,
   "col": "#ffd24a",
   "key": "wave",
   "h": 107,
@@ -35,7 +35,7 @@
       "tipo": "proiettile"
     }
   ],
-  "idx": 199,
+  "idx": 205,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

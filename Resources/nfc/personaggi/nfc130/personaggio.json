@@ -1,7 +1,7 @@
 {
   "id": "nfc130",
   "nome": "Faccia da Cul",
-  "num": 176,
+  "num": 182,
   "col": "#a04ae0",
   "key": "wave",
   "h": 98,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 176,
+  "idx": 182,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

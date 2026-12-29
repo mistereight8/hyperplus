@@ -1,7 +1,7 @@
 {
   "id": "nfc137",
   "nome": "Rompibae",
-  "num": 185,
+  "num": 191,
   "col": "#ff3a2a",
   "key": "wave",
   "h": 105,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 185,
+  "idx": 191,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

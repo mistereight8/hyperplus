@@ -1,7 +1,7 @@
 {
   "id": "nfc120",
   "nome": "Can da la Malora",
-  "num": 162,
+  "num": 168,
   "col": "#b0c040",
   "key": "wave",
   "h": 98,
@@ -35,7 +35,7 @@
       "tipo": "proiettile"
     }
   ],
-  "idx": 162,
+  "idx": 168,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

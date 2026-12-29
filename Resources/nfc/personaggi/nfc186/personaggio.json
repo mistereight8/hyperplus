@@ -1,7 +1,7 @@
 {
   "id": "nfc186",
   "nome": "Tuti i Santi in Cariola",
-  "num": 200,
+  "num": 206,
   "col": "#8a5a2a",
   "key": "wave",
   "h": 96,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 200,
+  "idx": 206,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

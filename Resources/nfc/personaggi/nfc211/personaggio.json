@@ -1,0 +1,42 @@
+{
+  "id": "nfc211",
+  "nome": "Tomy Immusonà",
+  "num": 214,
+  "col": "#2a86a8",
+  "key": "wave",
+  "h": 103,
+  "v": 9,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "No go gnente. Lassame star.",
+  "frasi": [
+    "Go vinto. No so miga contento.",
+    "No go gnente. Go dito gnente!"
+  ],
+  "mosse": [
+    {
+      "nome": "Pugno de muso",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada parché sì",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Nuvoea nera",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Muso duro",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Muso longo",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 214,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

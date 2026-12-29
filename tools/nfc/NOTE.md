@@ -123,7 +123,7 @@ Etichetta 3.0.<compilazione>: gli aggiornamenti confrontano solo il numero di co
 - Pie' e' alto come Gil (72 in `duello.js`, stessa altezza sullo schermo) e prima del via palleggia e scaglia via la palla da basket (`canestrata` in `cast.js`).
 
 ## Dei e Bestiario (27-28 dicembre 2026)
-- 63 Dei e un Bestiario, su due pagine nuove della scelta. Tutto sta in `nuovi.js` (motore delle marionette, mosse, super, oggetti) e `nuovi-dati.js` (generato). Disegni di Giulio: gli originali restano fuori dal repo.
+- Dei e Bestiario, su due pagine nuove della scelta. Tutto sta in `nuovi.js` (motore delle marionette, mosse, super, oggetti) e `nuovi-dati.js` (generato). Disegni di Giulio: gli originali restano fuori dal repo.
 - Catena: `arte/aggiungi.py` (ritaglio, snodi, pezzi di braccio e gamba) -> `arte/dati.json`; `arte/elenco.txt` (una riga per personaggio: nome, colori, mosse, frasi) -> `arte/nuovi-dati.py`; `arte/braccia.py` ridisegna braccia e gambe dei colpi. L'equilibrio e' la stringa `TARA`, un numero per riga dell'elenco (108 = normale).
 - Immagini: colori in .jpg, trasparenza in .png. `-l` di profilo, `-f` di fronte, `-b` braccio, `-k` gamba, `-m` da steso, `-c` ritaglio in piu' (il mastino della Caccia Eterna).
 - Le super grandi si disegnano in `N.davanti`, chiamata da `regia.js` dopo i due lottatori: prima stavano sul loro foglio, prendevano il lampo di chi e' colpito e venivano tagliate ai lati.
@@ -137,3 +137,10 @@ Etichetta 3.0.<compilazione>: gli aggiornamenti confrontano solo il numero di co
 - Memoria: del boss restano aperti due fogli su sei (`apriFoglio`, `richiudi`, `lascia` in `dio.js`); una copia sola dell'arena (`fondali.js`); il foglio della macchina sta in `macchina-nfc64.js` e `macchina-nfc65.js`, chiesti solo dal bonus. Se si rigenera `hyper-macchina.js` con `arte/nuovi/trasforma.py`, poi va rilanciato `arte/macchina-a-parte.py Resources/nfc`.
 - Peso: `arte/leggeri.py Resources/nfc --scrivi` ricomprime senza perdita, dopo ogni aggiunta. Non tocca i JPG di boss e arene: il formato progressivo chiede piu' memoria mentre si apre.
 
+## 72 per pagina (29 dicembre 2026, notte)
+- Tre griglie da 72 caselle (12 x 6). Nutrie: cinque arrivate con la catena di `aggiungi.py` ma di tutti da subito (`LIBERI` in `nuovi.js`, tolte da `fresh` in `Sources/NFC.swift`): Tomy Immusonà 211, Gino Scartosso 212, El Bocia 218, Toni Cicchetto 219, Ciccio Merda 221. Dei: Pestifero 213, Can del Porco 214, Bel 215, Porco del Can 216, Can del Porco Can 217, Impantanà 220.
+- Dio Nutria e le sue evoluzioni (68-71) stanno nella pagina dei Dei, ma solo quando quella pagina c'e' (`ciSono` in `hyper-scelta.js`): chi batte il boss senza avere i Dei le trova ancora fra le nutrie.
+- Chi tiene una bestia al guinzaglio: `cane=dict(k, anello, d, t)` in `aggiungi.py` stacca il terzo disegno del foglio in `-c`, e `cane()` lo muove da solo. Tutti i colpi li da' la bestia. `via` toglie la catena disegnata, che nel gioco si ridisegna.
+- Super nuove: `N1`-`N5`, `N7`-`N9`, `NA` in `MOSSE`, disegnate in `N.davanti` (muso, fritura, peste, sbrana, speci, ponteggio, ombre, paltan, poso). Dio Bel: speciale 2 `X` con lo specchio, rimanda indietro i tiri.
+- Dopo `nuovi-dati.py` va SEMPRE rilanciato `braccia.py`: riscrive in coda le tabelle di braccia e gambe. `SOLO=nfc221 python3 aggiungi.py ...` rifa' i disegni di uno solo.
+- Filmato di apertura: Nane entrava nella nicchia attraverso la roccia. Nuovo percorso in `sigla/giu/pozzo.c` (passa davanti alla terrazza ed entra dall'apertura) e in `materiali.mjs` resta nascosto nel quadro finche' non atterra. Rifatti i fotogrammi 184-216.

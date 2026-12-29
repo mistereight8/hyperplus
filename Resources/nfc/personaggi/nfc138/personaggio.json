@@ -1,7 +1,7 @@
 {
   "id": "nfc138",
   "nome": "Lecacùl",
-  "num": 186,
+  "num": 192,
   "col": "#8fe02a",
   "key": "wave",
   "h": 107,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 186,
+  "idx": 192,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

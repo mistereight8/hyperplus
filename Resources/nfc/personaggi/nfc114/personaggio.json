@@ -1,7 +1,7 @@
 {
   "id": "nfc114",
   "nome": "Orco Zio",
-  "num": 152,
+  "num": 158,
   "col": "#8ab03a",
   "key": "wave",
   "h": 91,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 152,
+  "idx": 158,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

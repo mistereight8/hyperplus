@@ -1,7 +1,7 @@
 {
   "id": "nfc182",
   "nome": "Magna merda",
-  "num": 193,
+  "num": 199,
   "col": "#4aa02a",
   "key": "wave",
   "h": 107,
@@ -35,7 +35,7 @@
       "tipo": "proiettile"
     }
   ],
-  "idx": 193,
+  "idx": 199,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

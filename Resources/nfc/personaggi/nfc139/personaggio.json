@@ -1,7 +1,7 @@
 {
   "id": "nfc139",
   "nome": "Basabanchi",
-  "num": 187,
+  "num": 193,
   "col": "#c8603a",
   "key": "wave",
   "h": 98,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 187,
+  "idx": 193,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

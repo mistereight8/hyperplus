@@ -1,7 +1,7 @@
 {
   "id": "nfc128",
   "nome": "Testa da Succa",
-  "num": 174,
+  "num": 180,
   "col": "#ff8a1a",
   "key": "wave",
   "h": 105,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 174,
+  "idx": 180,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

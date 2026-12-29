@@ -1,7 +1,7 @@
 {
   "id": "nfc180",
   "nome": "Caga-soto",
-  "num": 191,
+  "num": 197,
   "col": "#3a9a7a",
   "key": "wave",
   "h": 110,
@@ -35,7 +35,7 @@
       "tipo": "proiettile"
     }
   ],
-  "idx": 191,
+  "idx": 197,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

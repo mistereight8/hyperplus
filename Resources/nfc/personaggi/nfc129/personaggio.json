@@ -1,7 +1,7 @@
 {
   "id": "nfc129",
   "nome": "Testa da Càsso",
-  "num": 175,
+  "num": 181,
   "col": "#b05aff",
   "key": "wave",
   "h": 110,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 175,
+  "idx": 181,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

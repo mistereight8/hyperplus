@@ -50,14 +50,14 @@ static float roccia(V p,int fine){float ro=sqrtf(p.x*p.x+p.z*p.z),y=p.y;float yc
   if(ci<1e8f){float k=.10f,h=cl(.5f-.5f*(-ci-(-d))/k,0,1);(void)h;d=fmaxf(d,-ci);}
   return d*.62f;}
 static float radice(V p){float d=1e9f;if(p.y<3.5f)return 4.f-p.y;for(int i=0;i<16;i++){float a=h1(i,3,3)*6.283f,r=1.4f+9.f*h1(i,4,3),L=1.6f+4.2f*h1(i,5,3);float s=cl((10.2f-p.y)/L,0,1);float x=r*sinf(a)+.45f*sinf(p.y*1.3f+i)*s+.18f*sinf(p.y*3.1f+i*2),z=r*cosf(a)*.9f+1.5f+.45f*cosf(p.y*1.1f+i*3)*s;float q=sqrtf((p.x-x)*(p.x-x)+(p.z-z)*(p.z-z))-(.02f+.15f*(.4f+h1(i,6,3))*(1-s));if(p.y<10.2f-L)q=sqrtf(q*q+(10.2f-L-p.y)*(10.2f-L-p.y));d=fminf(d,q);}return d*.7f;}
-typedef struct{V p,d,s,a;float f,py;float t;V nane;float gira,forza;}K;
+typedef struct{V p,d,s,a;float f,py;float t;V nane;float gira,forza,nh,nu;}K;
 static V bez(const float*T,const V*P,int n,float t){int i=0;while(i<n-2&&t>T[i+1])i++;V a=P[i?i-1:0],b=P[i],c=P[i+1],d=P[i+2<n?i+2:n-1];float Ta=T[i?i-1:0],Tb=T[i],Tc=T[i+1],Td=T[i+2<n?i+2:n-1],h=Tc-Tb,u=cl((t-Tb)/h,0,1);V m0=i?mu(su(c,a),h/(Tc-Ta)):mu(su(c,b),1.f),m1=i+2<n?mu(su(d,b),h/(Td-Tb)):v(0,0,0);float u2=u*u,u3=u2*u;return ad(ad(mu(b,2*u3-3*u2+1),mu(m0,u3-2*u2+u)),ad(mu(c,-2*u3+3*u2),mu(m1,u3-u2)));}
 static float D0,YC;
 static const float TA[4]={10.8652f,14.0469f,17.6833f,21.3195f},TB[4]={12.6833f,16.3196f,19.9559f,23.5922f},AN[5]={0,78,173,268,360},YS[5]={1.62f,-2.10f,-9.54f,-16.98f,-28.14f};
 // quanto lo schermo e' pieno (1 = si vede la lotta tale e quale)
 static float pieno(float t){if(t<TA[0])return ss(9.3f,9.78f,t);for(int i=0;i<4;i++){if(t<TB[i])return fmaxf(1-ss(TA[i],TA[i]+.42f,t),ss(TB[i]-.42f,TB[i]-.02f,t));if(i<3&&t<TA[i+1])return 1;}return 1;}
 
-static void giro(K*k,float t){int i=0;while(i<3&&t>=TA[i+1])i++;float u=cl((t-TA[i])/(TB[i]-TA[i]),0,1);k->t=t;k->nane=v(0,90,0);k->gira=0;k->forza=t;
+static void giro(K*k,float t){int i=0;while(i<3&&t>=TA[i+1])i++;float u=cl((t-TA[i])/(TB[i]-TA[i]),0,1);k->t=t;k->nane=v(0,90,0);k->gira=0;k->forza=t;k->nh=2.75f;k->nu=0;
   float w=u<.5f?.5f*powf(2*u,1.28f):1-.5f*powf(2-2*u,1.28f);          // parte e arriva deciso
   float b=ss(0,.40f,w)*(1-ss(.56f,1,w)),P=i==3?8.6f:i?8.2f:7.2f,e1=ss(.20f,.86f,w),e2=ss(.10f,.74f,w),ey=ss(.16f,.90f,w),G=3.14159265f/180;
   float a=mx(AN[i],AN[i+1],e1)*G,al=mx(AN[i],AN[i+1],e2)*G,r=RM-D0-P*b,y=mx(YS[i],YS[i+1],ey),pi=-(i==3?1.02f:i?.62f:.50f)*ss(.04f,.44f,w)*(1-ss(.52f,.94f,w)),ro=(i==3?.55f:.40f)*sinf(3.14159f*cl((w-.05f)/.9f,0,1))*(1-.0f);
@@ -67,7 +67,9 @@ static void camera(K*k,float t){if(t>10.6f){giro(k,t);return;}k->t=t; // Nane: d
   static const V M[]={{.2f,4.6f,2.5f},{.2f,3.6f,7.f},{0,2.3f,11.f},{0,1.75f,15.f},{0,1.9f,15.f},{0,1.9f,15.f}};V m[6];memcpy(m,M,sizeof M);m[4].y=m[5].y=YC;k->p=bez(T,P,6,t);V mi=bez(T,m,6,t);
   k->a=nm(su(mi,k->p));float ro=.42f*(1-ss(7.6f,8.7f,t))*1.f+.05f*sinf(t*2.5f)*(1-ss(8.9f,9.5f,t));V de=nm(cr(v(0,1,0),k->a)),su_=cr(k->a,de);float c=cosf(ro),s=sinf(ro);k->d=ad(mu(de,c),mu(su_,s));k->s=ad(mu(su_,c),mu(de,-s));k->f=mx(560,700,ss(8.3f,9.6f,t));k->py=325;
   float q=t<9.02f?0:expf(-(t-9.02f)*9)*.09f;k->p.y+=q*sinf(t*70);
-  float u=cl((t-7.70f)/(9.0417f-.42f-7.70f),0,1.4f);k->nane=ad(mv(v(.35f,8.0f,.6f),v(-1.16f,3.9f,RM+.05f),u*u*.45f+u*.55f),v(0,1.6f*u*(1-u)-0.f*u,0));k->gira=5.6f*(1-cl(u,0,1));k->forza=t;}
+  // Nane cade davanti alla parete, plana oltre l'orlo della terrazza e s'infila dall'apertura: a 9,0417 e' dove il quadro lo fa atterrare
+  static const float TN[]={7.70f,8.10f,8.42f,8.70f,8.90f,9.0417f};V fi=v(-.40f,1.57f,RM);V PN[]={v(.35f,8.0f,.6f),v(.25f,6.6f,4.6f),v(-.15f,5.0f,8.6f),v(-.52f,3.25f,11.5f),v(-.50f,1.85f,12.9f),ad(k->p,mu(su(fi,k->p),.956f))};
+  k->nane=bez(TN,PN,6,t);k->gira=5.6f*(1-ss(7.70f,8.84f,t));k->nu=ss(8.75f,9.03f,t);k->nh=mx(2.75f,2.84f,k->nu);k->forza=t;}
 static V luce(V p,V n,V alb,const K*k,float ao){V o=v(0,0,0);
   int T_=TI(p.y),t0_=T_>0?T_-1:0,t1_=T_<9?T_+1:9;for(int i=ti0[t0_];i<ti1[t1_];i++){V l=su(ad(ni[i].c,mu(ni[i].dz,-1.0f)),p);float L2=dt(l,l);if(L2>90)continue;float L=sqrtf(L2);l=mu(l,1/L);float w=.25f+.75f*cl(dt(n,l),0,1);o=ad(o,mu(mm(alb,ni[i].lu),w*w*2.1f*ni[i].w/(.8f+L2)));}
   for(int q_=0;q_<nvL;q_+=3){int i=vL[q_];V l=su(la[i].p,p);float L2=dt(l,l);if(L2>14)continue;l=mu(l,1/sqrtf(L2));o=ad(o,mu(mm(alb,la[i].c),(.3f+.7f*cl(dt(n,l),0,1))*.42f/(.12f+L2)));}
@@ -82,11 +84,11 @@ static V raggio(V ro,V rd,const K*k,int px,int py,int sj){float T=50,t=.05f;int 
   // pubblico e Nane
   int vp=-1;V cp=v(0,0,0);
   for(int q_=0;q_<nvP;q_++){int i=vP[q_];PE*q=pe+i;float jy=q->am*fabsf(sinf((k->t-.41f)*6.912f+q->fase));float dn=dt(rd,q->n);if(fabsf(dn)<.02f)continue;V b=v(q->b.x,q->b.y+jy,q->b.z);float x=dt(su(b,ro),q->n)/dn;if(x<.05f||x>tb)continue;V p=su(ad(ro,mu(rd,x)),b);float w=q->h*SW/SH,X=dt(p,q->dx)/w+.5f,Y=1-p.y/q->h;if(X<0||X>=1||Y<0||Y>=1)continue;if(q->inv)X=.9999f-X;unsigned char*a=spr+(size_t)q->s*SW*SH*4+(((int)(Y*SH))*SW+(int)(X*SW))*4;if(a[3]<128)continue;tb=x;vp=i;cp=v(powf(a[0]/255.f,2.2f),powf(a[1]/255.f,2.2f),powf(a[2]/255.f,2.2f));}
-  int nv=0;{V n=k->a;float dn=dt(rd,n),x=dt(su(k->nane,ro),n)/dn;if(k->t<9.0417f-.36f&&x>.05f&&x<tb){V p=su(ad(ro,mu(rd,x)),k->nane);float X=dt(p,k->d),Y=dt(p,k->s),c=cosf(k->gira),s=sinf(k->gira),h=2.75f;float a=(X*c-Y*s)/h+.5f,b=.5f-(X*s+Y*c)/h;if(a>=0&&a<1&&b>=0&&b<1){unsigned char*q=cade+((int)(b*700)*700+(int)(a*700))*4;if(q[3]>127){tb=x;nv=1;vp=-1;cp=v(powf(q[0]/255.f,2.2f),powf(q[1]/255.f,2.2f),powf(q[2]/255.f,2.2f));}}}}
+  int nv=0;{V n=k->a;float dn=dt(rd,n),x=dt(su(k->nane,ro),n)/dn;if(k->t<9.040f&&x>.05f&&x<tb){V p=su(ad(ro,mu(rd,x)),k->nane);float X=dt(p,k->d),Y=dt(p,k->s),c=cosf(k->gira),s=sinf(k->gira),h=k->nh;float a=(X*c-Y*s)/h+.5f,b=.5f-(X*s+Y*c)/h;if(a>=0&&a<1&&b>=0&&b<1){unsigned char*q=cade+((int)(b*700)*700+(int)(a*700))*4;if(q[3]>127){tb=x;nv=1;vp=-1;cp=v(powf(q[0]/255.f,2.2f),powf(q[1]/255.f,2.2f),powf(q[2]/255.f,2.2f));}}}}
   // terra che cade col suo corpo
   float t0=k->t-7.66f;if(t0<2.7f)for(int i=0;i<110;i++){float a=h1(i,1,9)*6.283f,r=.9f*sqrtf(h1(i,2,9)),v0=1.5f+5.5f*h1(i,3,9),s0=h1(i,4,9)*.5f,u=t0-s0;if(u<0)continue;float vx=cosf(a)*(1.6f+3.2f*h1(i,5,9)),vz=sinf(a)*(1.f+2.6f*h1(i,5,9))+2.6f;V c=v(.4f+r*cosf(a)+vx*u,9.f-v0*u-5.5f*u*u,-1.6f+r*sinf(a)+vz*u);float R=.025f+.13f*powf(h1(i,6,9),4);V oc=su(ro,c);float b=dt(oc,rd),q=dt(oc,oc)-R*R,D=b*b-q;if(D<0)continue;float x=-b-sqrtf(D);if(x<.1f||x>tb)continue;V p=ad(ro,mu(rd,x)),nn=nm(su(p,c));if(no(ad(mu(nn,2.2f),v(i,u*5,0)))<.42f*sqrtf(1-D/(R*R)))continue;tb=x;nv=2;vp=-1;cp=mu(v(.20f,.11f,.065f),.5f+no(mu(p,20)));nn=nm(ad(nn,mu(v(no(mu(p,17))-.5f,no(mu(p,19))-.5f,no(mu(p,23))-.5f),1.4f)));col=luce(p,nn,cp,k,1);}
   V p=ad(ro,mu(rd,tb));
-  if(nv==1){col=mm(cp,v(1.15f,.95f,.85f));col=ad(col,mu(cp,.0f));}
+  if(nv==1){col=mm(cp,mv(v(1.15f,.95f,.85f),v(1.076f,1.132f,1.318f),k->nu));col=ad(col,mu(cp,.0f));}
   else if(nv==2){}
   else if(vp>=0){PE*q=pe+vp;col=mm(cp,q->lu);}
   else if(vin>=0){int gr=ni[vin].tex<NG,f=gr?(int)floorf(k->t*24)-ni[vin].f0:((int)(ft*.5f)+vin*7)%52;if(!gr&&f>25)f=51-f;V c=tex(ni[vin].tex,U,W_,f);float bo=ss(0,.10f,U)*ss(1,.90f,U)*ss(0,.12f,W_+.06f);col=mu(c,!gr?1.30f*(.35f+.65f*bo):1.f+.30f*(1-pieno(k->t)));}

@@ -1,7 +1,7 @@
 {
   "id": "nfc185",
   "nome": "To Nona in Carioea",
-  "num": 168,
+  "num": 174,
   "col": "#e0301a",
   "key": "wave",
   "h": 91,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 168,
+  "idx": 174,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

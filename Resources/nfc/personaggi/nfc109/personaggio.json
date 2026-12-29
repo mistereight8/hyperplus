@@ -1,7 +1,7 @@
 {
   "id": "nfc109",
   "nome": "Porco Demonio",
-  "num": 147,
+  "num": 153,
   "col": "#ff5a1a",
   "key": "wave",
   "h": 114,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 147,
+  "idx": 153,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

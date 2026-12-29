@@ -1,7 +1,7 @@
 {
   "id": "nfc150",
   "nome": "Chei Cani dei To Morti",
-  "num": 207,
+  "num": 213,
   "col": "#3fe8d0",
   "key": "wave",
   "h": 114,
@@ -35,7 +35,7 @@
       "tipo": "proiettile"
     }
   ],
-  "idx": 207,
+  "idx": 213,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

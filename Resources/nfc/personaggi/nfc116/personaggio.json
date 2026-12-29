@@ -1,7 +1,7 @@
 {
   "id": "nfc116",
   "nome": "Orco Giuda",
-  "num": 157,
+  "num": 163,
   "col": "#e0a040",
   "key": "wave",
   "h": 107,
@@ -35,7 +35,7 @@
       "tipo": "proiettile"
     }
   ],
-  "idx": 157,
+  "idx": 163,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

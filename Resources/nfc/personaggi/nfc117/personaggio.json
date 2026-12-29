@@ -1,7 +1,7 @@
 {
   "id": "nfc117",
   "nome": "Fiol d'un Can",
-  "num": 158,
+  "num": 164,
   "col": "#ff8a2a",
   "key": "wave",
   "h": 105,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 158,
+  "idx": 164,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

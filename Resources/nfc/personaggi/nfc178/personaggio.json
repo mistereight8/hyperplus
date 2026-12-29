@@ -1,7 +1,7 @@
 {
   "id": "nfc178",
   "nome": "Razza de Porco",
-  "num": 146,
+  "num": 152,
   "col": "#b8182e",
   "key": "wave",
   "h": 114,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 146,
+  "idx": 152,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"

@@ -40,7 +40,7 @@
     nfc33: [56, 21, 66], nfc34: [60, 21, 64], nfc35: [51, 22, 64], nfc36: [51, 17, 56], nfc37: [51, 17, 62], nfc38: [62, 17, 56], nfc39: [46, 18, 58], nfc40: [42, 18, 58],
     nfc41: [62, 18, 58], nfc42: [49, 17, 62], nfc43: [56, 18, 58], nfc44: [49, 19, 60], nfc45: [52, 19, 60], nfc46: [46, 16, 62], nfc47: [52, 17, 62], nfc48: [51, 16, 54], nfc49: [41, 17, 58], nfc50: [44, 15, 60], nfc51: [52, 12, 54], nfc52: [48, 13, 60], nfc53: [46, 17, 56], nfc54: [51, 13, 54], nfc55: [56, 11, 52], nfc56: [48, 21, 78], nfc57: [50, 15, 58], nfc58: [54, 14, 56], nfc59: [48, 15, 60], nfc60: [45, 14, 60], nfc61: [51, 11, 58], nfc62: [41, 14, 60], nfc63: [51, 13, 62], nfc64: [59, 25, 50], nfc65: [49, 21, 54], nfc66: [47, 17, 60], nfc67: [50, 19, 62]
   };
-  Object.assign(TESTE, { nfc68: [49, 24, 60], nfc69: [50, 18, 60], nfc70: [49, 25, 64] });
+  Object.assign(TESTE, { nfc68: [49, 24, 60], nfc69: [50, 18, 60], nfc70: [49, 25, 64], nfc211: [50, 50, 90], nfc212: [50, 50, 90], nfc218: [50, 50, 90], nfc219: [50, 50, 90], nfc221: [50, 50, 90] });
   var CALCI = ["nfc5", "nfc8", "nfc22", "nfc27", "nfc32", "nfc38", "nfc44", "nfc45", "nfc47"];                 // chi conferma con un calcio
   var OGGETTI = { nfc47: "bao", nfc48: "taleggio", nfc44: "sfera", nfc20: "fumo", nfc33: "fumo", nfc39: "fumo", nfc42: "fumo", nfc40: "squadra", nfc49: "baguette", nfc50: "secia", nfc51: "oseo", nfc52: "tastiera", nfc53: "cuore", nfc54: "canoeo", nfc55: "limone", nfc56: "ciucio", nfc57: "balon", nfc58: "fongo", nfc64: "tassina", nfc65: "nota", nfc66: "fiore", nfc67: "basket" }, LARGHI = {};
   // pose che l'incontro usera' subito: [azione, punto dell'animazione, altezza]
@@ -72,7 +72,8 @@
     var chiHa = (o.elenco1 || []).concat(o.elenco2 || [], o.fisso2 || []);
     var N = o.nfc, visti = N.personaggi.filter(function (p) { return !p.costume && (!p.nascosto || chiHa.indexOf(p.id) >= 0); }),
       tutti = visti.filter(function (p) { return !p.segreto; }).concat(visti.filter(function (p) { return p.segreto; })),      // prima quelle di tutti, poi quelle da sbloccare
-      nuovo = function (p) { return (N.dati[p.id] || {}).nuovo | 0; };      // 0 nutria, 1 dio, 2 bestiario veneto
+      ciSono = visti.some(function (p) { return (N.dati[p.id] || {}).nuovo === 1; }),
+      nuovo = function (p) { return ciSono && /^nfc(68|69|70|71)$/.test(p.id) ? 1 : (N.dati[p.id] || {}).nuovo | 0; };      // 0 nutria, 1 dio, 2 bestiario veneto. Dio Nutria e le sue evoluzioni stanno fra i Dei, appena quella pagina c'e'
     tutti = [0, 1, 2].reduce(function (l, k) { return l.concat(tutti.filter(function (p) { return nuovo(p) === k; })); }, []);
     // tre pagine: le nutrie, e (per chi ha il codice) gli Dei e il Bestiario Veneto. Si gira con le frecce, o passando il bordo della griglia
     var numero = tutti.map(function (p) { return N.personaggi.indexOf(p); }), quanti = tutti.length;
@@ -752,7 +753,7 @@
     })();
     function carta(c, i, su) {
       if (attivo(i) && !S.ok[i]) window.HyperScelta.cambio = !!costume(i);      // sul telefono il tasto CALCIO serve solo qui
-      var att = attivo(i), n = S.c[i], chiuso = att && bloccato(i), q = tinta(i), x = i ? 972 : SX, w = i ? DX - 972 : 948 - SX, chiave = rulloDi(i) >= 0 ? "rullo" : att ? n + "|" + chiuso : "-", k = carte[i], t = T - V.da[i], e = S.ok[i] ? T - V.okDa[i] : 99, j;
+      var att = attivo(i), n = S.c[i], chiuso = att && bloccato(i), q = tinta(i), x = i ? 972 : SX, w = i ? DX - 972 : 948 - SX, chiave = rulloDi(i) >= 0 ? "rullo" : att ? n + "|" + chiuso + (S.ok[i] === 2 ? "|2" : "") : "-", k = carte[i], t = T - V.da[i], e = S.ok[i] ? T - V.okDa[i] : 99, j;
       if (rulloDi(i) >= 0) { t = -1; }
       if (!k || k.chiave !== chiave) {
         if (!k) k = carte[i] = { c: tela((w + 24) * z, AC * z) };
@@ -768,7 +769,7 @@
           testo(g, "COME SI SBLOCCA", i ? w - 26 : 22, 84, 28, "#ff8f82", i ? "right" : "left", w - 60);
           come.forEach(function (r, h) { testo(g, r, i ? w - 26 : 22, 116 + h * 32, 33, CREMA, i ? "right" : "left", w - 50); });
         } else {
-          var d = N.dati[tutti[n].id], lm = Math.min(500, w * 0.55), xm = i ? w - lm - 14 : 18, xd = i ? 18 : lm + 34;
+          var d = N.dati[(S.ok[i] === 2 && costume(i)) || tutti[n].id], lm = Math.min(500, w * 0.55), xm = i ? w - lm - 14 : 18, xd = i ? 18 : lm + 34;
           for (j = 0; j < 3; j++) {
             var y = 83 + j * 31, lt = Math.max(46, larga(VOCI[j]) + 20), so = j === 2;
             lamina(g, xm, y - 14, lt, 28, 3); g.fillStyle = so ? ORO : CREMA; g.fill();
@@ -783,10 +784,10 @@
       c.save(); c.globalAlpha = ca; posaTela(c, k.c, x - 12, yy);
       if (att && t >= 0) {
         // il nome sbatte sulla scheda e la fa tremare; alla conferma sbatte di nuovo
-        var u = lim(t / 6), s = 1 + 1.1 * Math.pow(1 - u, 2) + (e < 14 ? 0.55 * Math.exp(-e / 3) : 0), nome = scritta(tutti[n].nome.toUpperCase(), 68, e < 20 && (T >> 1) & 1 ? ORO : "#ffffff", w - (w > 800 ? 330 : 70));
+        var u = lim(t / 6), s = 1 + 1.1 * Math.pow(1 - u, 2) + (e < 14 ? 0.55 * Math.exp(-e / 3) : 0), nome = scritta((S.ok[i] === 2 && costume(i) ? N.dati[costume(i)].nome : tutti[n].nome).toUpperCase(), 68, e < 20 && (T >> 1) & 1 ? ORO : "#ffffff", w - (w > 800 ? 330 : 70));
         var tr = (t > 4 && t < 12 ? 5 * (1 - (t - 4) / 8) * Math.sin(t * 2.6) : 0);
         metti(c, nome, i ? x + w - 24 : x + 20, yy + 33 + tr, i ? "right" : "left", s, u * 1.5);
-        if (!chiuso && costume(i)) testo(c, nuovo(tutti[n]) ? (S.ok[i] === 2 ? "CAVEI LONGHI" : S.ok[i] ? "CAVEI CURTI" : "PUGNO: CAVEI CURTI   CALCIO: LONGHI") : S.ok[i] === 2 ? "VESTITO BIANCO" : S.ok[i] ? "VESTITO NERO" : "PUGNO: NERO   CALCIO: BIANCO", i ? x + w - 24 : x + 20, yy - 24, 34, S.ok[i] ? "#ffffff" : ORO, i ? "right" : "left", w - 60);
+        if (!chiuso && costume(i)) testo(c, (N.dati[tutti[n].id] || {}).nuovo ? (S.ok[i] === 2 ? "CAVEI LONGHI" : S.ok[i] ? "CAVEI CURTI" : "PUGNO: CAVEI CURTI   CALCIO: LONGHI") : S.ok[i] === 2 ? "VESTITO BIANCO" : S.ok[i] ? "VESTITO NERO" : "PUGNO: NERO   CALCIO: BIANCO", i ? x + w - 24 : x + 20, yy - 24, 34, S.ok[i] ? "#ffffff" : ORO, i ? "right" : "left", w - 60);
         if (w > 800) testo(c, chiuso ? "???" : N.casa && N.casa(numero[n]) ? N.casa(numero[n])[0] : "", i ? x + 24 : x + w - 30, yy + 34, 30, q.col2, i ? "left" : "right", 270, lim((t - 5) / 6));
         if (!chiuso) {
           var lm2 = Math.min(500, w * 0.55), xb = (i ? 18 : lm2 + 34) + x + 102, lb = w - lm2 - 34 - 102 - 30, pz = lb / 10;

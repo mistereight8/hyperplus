@@ -1,7 +1,7 @@
 {
   "id": "nfc122",
   "nome": "Can da l'Oca",
-  "num": 164,
+  "num": 170,
   "col": "#ffb43c",
   "key": "wave",
   "h": 103,
@@ -35,7 +35,7 @@
       "tipo": "contatto"
     }
   ],
-  "idx": 164,
+  "idx": 170,
   "build": 1.3,
   "angle": 0,
   "ritratto": "ritratto.png"
