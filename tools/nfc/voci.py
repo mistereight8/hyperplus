@@ -2,7 +2,7 @@
 """Voci dei nomi: taglia una registrazione con piu' nomi separati da pause e aggiorna Resources/nfc/voci.js.
    voci.py elenco.json presa1.mp3 [presa2.mp3 ...]
 elenco.json = [["Nome nel gioco", "come lo dice la voce"], ...] nell'ordine in cui sono letti. Con piu' prese dello stesso testo
-si puo' scegliere quale usare nome per nome con un terzo valore (0 = la prima). Chi non e' nell'elenco resta com'e'."""
+si puo' scegliere quale usare nome per nome con un terzo valore (0 = la prima). Un nome null salta quella lettura. Chi non e' nell'elenco resta com'e'."""
 import base64, json, os, re, subprocess, sys
 import numpy as np
 Q = os.path.dirname(os.path.abspath(__file__)); NFC = os.path.join(Q, '../../Resources/nfc'); OUT = os.path.join(NFC, 'voci.js')
@@ -41,6 +41,7 @@ if __name__ == '__main__':
     v = {}
     if os.path.exists(OUT): v = json.loads(re.search(r'= (\{.*\});', open(OUT).read(), re.S).group(1))
     for k, e in enumerate(el):
+        if not e[0]: continue                               # null = lettura scartata
         x, r = prese[e[2] if len(e) > 2 else 0]; s = base64.b64encode(fai(x, *r[k])).decode()
         for i in chi[e[0]]: v[i] = s                        # i costumi con lo stesso nome dicono la stessa cosa
     with open(OUT, 'w') as f:
