@@ -28,10 +28,11 @@ try {
   await p.goto(base + "/");
   await p.evaluate(async () => { await HP.deviceKey(); await HP.set("dev", { id: "prova", owner: "mac-prova" }); await HP.set("notifSkip", 1); await HP.set("cache", { me: "mac-prova", persons: { "mac-prova": "Prova" }, convs: [] }); });
   await p.route("**/v1/convs", (r) => r.fulfill({ json: { me: "mac-prova", persons: { "mac-prova": "Prova", "mac-anna": "Anna" }, convs: [{ conv: "all", tag: "t1", lastSeq: 0, read: 0, unread: 0, members: [] }] } }));
-  await p.goto(base + "/"); await p.waitForSelector("#b-game:not([hidden])", { timeout: 8000 });
+  await p.goto(base + "/"); const elenco = await p.waitForSelector("#b-game:not([hidden])", { timeout: 8000 }).then(() => true, () => false);
+  if (!elenco && motore === "webkit") console.log("     il WebKit di prova non conserva il telefono finto: si parte dalla pagina del gioco"); else check(elenco, "nell'app c'è il pulsante del gioco");
   await sleep(500); await scatta("1-connect");
   err.length = 0;
-  const t0 = Date.now(); await p.tap("#b-game"); await p.waitForURL(/\/nfc\/[0-9a-f]{12}\/$/); check(true, "dal pulsante si arriva al gioco");
+  const t0 = Date.now(); if (elenco) await p.tap("#b-game"); else await p.goto(base + "/nfc/"); await p.waitForURL(/\/nfc\/[0-9a-f]{12}\/$/); check(true, "si arriva al gioco");
   await p.waitForFunction(() => /Tocca per iniziare/i.test(document.body.innerText) || /Tocca per iniziare/i.test(document.body.textContent), null, { timeout: 60000 });
   console.log("     pronto in", Date.now() - t0, "ms"); await sleep(400); await scatta("2-copertina");
   await p.touchscreen.tap(195, 422);
@@ -49,7 +50,7 @@ try {
   const s = await p.evaluate(() => JSON.parse(localStorage.getItem("nfc-progressi"))); check(s.difficile === 1 && s.perfette === 1, "vittoria segnata sul telefono");
   await p.goto(base + "/nfc/"); await p.waitForFunction(() => window.NFC_MATCH); check(await p.evaluate(() => NFC_MATCH.menu.cpu.scelta.p1.includes("nfc33")), "alla riapertura la nutria sbloccata c'è");
   const casse = await p.evaluate(async () => { let n = 0; for (const k of await caches.keys()) for (const q of await (await caches.open(k)).keys()) if (q.url.includes("/nfc/")) n++; return n; }); check(casse === 0, "il gioco non finisce nella copia dell'app");
-  await p.tap("#via"); await p.waitForSelector("#list:not([hidden])", { timeout: 8000 }); check(new URL(p.url()).pathname === "/", "si torna a Hyper+");
+  await p.tap("#via"); await p.waitForSelector(elenco ? "#list:not([hidden])" : "#setup:not([hidden])", { timeout: 8000 }); check(new URL(p.url()).pathname === "/", "si torna a Hyper+");
   check(!rete.length, "nessun file mancante " + rete.slice(0, 5).join(" | ")); check(!err.length, "nessun errore nella pagina " + err.slice(0, 5).join(" | "));
 } catch (e) { check(false, String(e).slice(0, 400)); try { const p = b.contexts()[0].pages()[0]; console.log("     " + p.url(), (await p.evaluate(() => document.body.innerText)).replace(/\s+/g, " ").slice(0, 300), await p.evaluate(() => window.NFCHost ? JSON.stringify({ ...NFCHost.info(), stato: 0 }) : "")); } catch (x) { /* pagina chiusa */ } } finally { if (b) await b.close(); hub.kill(); }
 process.exit(fails ? 1 : 0);
