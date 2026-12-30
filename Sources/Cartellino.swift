@@ -327,7 +327,8 @@ struct RigaAccessi {
         if collab { return m }
         return max(0, min(m, smart ? (orario?.previste() ?? 0) : (previste ?? 0) - aPermesso))
     }
-    var mancano: Int { return saldo == nil ? 0 : max(0, (previste ?? 0) - (contate ?? 0)) }
+    /// Quello che manca e non è già contato come permesso (di solito i minuti dentro la tolleranza).
+    var mancano: Int { return saldo == nil ? 0 : max(0, (previste ?? 0) - (contate ?? 0) - aPermesso) }
     /// Lavoro in un giorno in cui non era tenuto a esserci: si segna tutto, in un conto separato da quello delle ore dovute.
     var fuori: Int { return !collab && !smart && previste == 0 ? (minutes ?? 0) : 0 }
     /// Festività, patrono o domenica. Il resto è sabato, giorno libero, ferie o chiusura.
@@ -666,7 +667,7 @@ enum Foglio {
         g.ore = r.contate ?? 0
         g.festivo = r.festivo
         g.altri = r.fuori - r.festivo
-        g.meno = max(0, r.mancano - r.aPermesso)
+        g.meno = r.mancano
         var v = r.voci.map { $0.1 > 0 ? $0.0 + " " + cento($0.1) : $0.0 }
         if Feste.nome(r.day) != nil, !v.contains("F") { v.append("F") }
         if r.smart { v.insert("SW", at: 0) }

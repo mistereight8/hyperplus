@@ -365,8 +365,8 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
             let s = regole.scheda(p.id, max(g, pre + "-01"))
             sotto.stringValue = s.descrizione + ", " + Cartellino.oreTonde(s.minutiSettimana) + " ore a settimana" + (regole.propria(p.id, max(g, pre + "-01")) == nil ? " (orario di tutti)" : "")
                 + (t.buoni > 0 ? ". Buoni pasto: \(t.buoni)" + (t.buoniSmart > 0 ? ", \(t.buoniSmart) in smart working" : "") : "")
-            var c = [Cifra(valore: Cartellino.ore(t.fatte), sotto: "ore fatte\nsu " + Cartellino.ore(t.previste)),
-                     Cifra(valore: Cartellino.ore(t.mancano), sotto: "ore che\nmancano", viva: t.mancano > 0)]
+            var c = [Cifra(valore: Cartellino.ore(t.fatte), sotto: "ore fatte\nsu " + Cartellino.ore(t.previste))]
+            if t.mancano > 0 { c.append(Cifra(valore: Cartellino.ore(t.mancano), sotto: "ore che\nmancano", viva: true)) }
             if t.fuori > 0 { c.append(Cifra(valore: Cartellino.ore(t.fuori), sotto: t.fuori == t.festivo ? "lavoro\nfestivo" : "in festivi o\ngiorni liberi")) }
             if t.ritardi + t.anticipate > 0 { c.append(Cifra(valore: String(t.ritardi + t.anticipate), sotto: "minuti a\npermesso", viva: true)) }
             if t.daChiarire > 0 { c.append(Cifra(valore: String(t.daChiarire), sotto: t.daChiarire == 1 ? "giorno da\nchiarire" : "giorni da\nchiarire", viva: true)) }
