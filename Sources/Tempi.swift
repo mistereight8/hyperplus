@@ -147,9 +147,11 @@ final class TempiCell: NSTextFieldCell {
 
 /// Intestazione della colonna dei tempi: i mesi e la bandierina di oggi.
 final class TempiTesta: TestaCell {
-    override func draw(withFrame f: NSRect, in v: NSView) {
-        Style.paper.setFill(); NSBezierPath.fill(f)
-        line(f)
+    override func draw(withFrame whole: NSRect, in v: NSView) {
+        Style.paper.setFill(); NSBezierPath.fill(whole)
+        line(whole)
+        let gap = ((v as? NSTableHeaderView)?.tableView?.intercellSpacing.width ?? 12) / 2
+        let f = whole.insetBy(dx: gap, dy: 0)   // come le celle sotto, che lasciano mezzo spazio per parte
         guard f.width > 40 else { return }
         let c = Calendario(), xo = c.x(Date(), f).rounded()
         let flag = Style.label("oggi", size: 11, color: .white, spacing: 0, medium: true)

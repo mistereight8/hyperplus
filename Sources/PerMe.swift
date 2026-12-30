@@ -108,6 +108,7 @@ final class PerMeWindow: NSObject, NSWindowDelegate {
             df.dateFormat = Calendar.current.isDateInToday(d) ? "HH:mm" : "d MMM"
             return Calendar.current.isDateInYesterday(d) ? "ieri" : df.string(from: d)
         }
+        func giornoOra(_ d: Date) -> String { df.dateFormat = "EEEE d MMMM 'alle' H:mm"; return df.string(from: d) }
         var incarichi: [Voce] = [], messaggi: [Voce] = []
         for (gruppo, list) in PerMe.entries() {
             for e in list {
@@ -136,7 +137,7 @@ final class PerMeWindow: NSObject, NSWindowDelegate {
         let vicine = Consegne.upcoming(days: 7)
         let consegne = vicine.filter { v in !mine.contains { $0.1.id == v.id } }.map { v -> Voce in
             let col = v.col, id = v.id
-            return Voce(icon: .handoff, titolo: "Consegna: " + v.name, sotto: v.progress.map { "\($0.0) elaborati pronti su \($0.1)" } ?? "", quando: Fascia.tra(v.due),
+            return Voce(icon: .handoff, titolo: "Consegna: " + v.name, sotto: giornoOra(v.due) + (v.progress.map { ", \($0.0) elaborati pronti su \($0.1)" } ?? ""), quando: Fascia.tra(v.due),
                         viva: v.due.timeIntervalSinceNow < 3 * 86400) {
                 (col == "pratiche" ? RecordWindowController.pratiche : RecordWindowController.todo).show(select: id)
             }

@@ -114,7 +114,7 @@ final class Decisioni {
         save()
         send(d)
         if let c = ConvRef(key: convKey) {
-            core.systemLine("⚖︎  Hai registrato una decisione · " + voce + (prev != nil ? " (sostituisce la precedente)" : ""), in: c)
+            core.systemLine("Hai registrato una decisione: " + voce + (prev != nil ? " (sostituisce la precedente)" : ""), in: c)
         }
         return d
     }
@@ -128,7 +128,7 @@ final class Decisioni {
         all[id] = d
         save()
         send(d)
-        if let c = ConvRef(key: d.convKey) { core.systemLine("⚖︎  Hai annullato la decisione · " + d.voce, in: c) }
+        if let c = ConvRef(key: d.convKey) { core.systemLine("Hai annullato la decisione: " + d.voce, in: c) }
     }
 
     private func send(_ d: Decision) {
@@ -152,9 +152,9 @@ final class Decisioni {
         all[d.id] = d
         save()
         if isNew {
-            core.systemLine("⚖︎  " + h.fromName + " ha registrato una decisione · " + d.voce, in: c)
+            core.systemLine(h.fromName + " ha registrato una decisione: " + d.voce, in: c)
         } else if d.revoked == true {
-            core.systemLine("⚖︎  " + h.fromName + " ha annullato la decisione · " + d.voce, in: c)
+            core.systemLine(h.fromName + " ha annullato la decisione: " + d.voce, in: c)
         }
     }
 

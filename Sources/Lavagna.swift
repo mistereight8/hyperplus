@@ -208,7 +208,7 @@ final class LavagnaWindowController: NSObject, NSWindowDelegate {
     private var page = 1
     private var pageCount = 1
     private(set) var loaded = false
-    private let toolSeg = NSSegmentedControl()
+    private let toolSeg = Schede([], frame: .zero)
     private let info = NSTextField(labelWithString: "")
     private var profiles: [(String, NSColorSpace)] = []
     private var lastPick: (NSColor, CGPoint)?
@@ -267,17 +267,15 @@ final class LavagnaWindowController: NSObject, NSWindowDelegate {
 
         // strumenti
         let tools = ["Penna", "Evidenziatore", "Freccia", "Rettangolo", "Cerchio", "Testo", "Contagocce"]
-        toolSeg.segmentCount = tools.count
-        for (i, t) in tools.enumerated() { toolSeg.setLabel(t, forSegment: i); toolSeg.setWidth(0, forSegment: i) }
-        toolSeg.trackingMode = .selectOne
+        toolSeg.labels = tools
         toolSeg.selectedSegment = 0
         toolSeg.target = self
         toolSeg.action = #selector(toolChanged)
-        toolSeg.frame = NSRect(x: 16, y: H - 40, width: 600, height: 26)
+        toolSeg.frame = NSRect(x: 22, y: H - 40, width: toolSeg.fit, height: 28)
         toolSeg.autoresizingMask = [.minYMargin]
         c.addSubview(toolSeg)
 
-        let colors = NSPopUpButton(frame: NSRect(x: 630, y: H - 41, width: 110, height: 26), pullsDown: false)
+        let colors = NSPopUpButton(frame: NSRect(x: 22 + toolSeg.fit + 30, y: H - 41, width: 110, height: 26), pullsDown: false)
         for (n, col) in LavagnaWindowController.palette {
             colors.addItem(withTitle: n)
             colors.lastItem?.image = LavagnaWindowController.swatch(col)
@@ -288,7 +286,7 @@ final class LavagnaWindowController: NSObject, NSWindowDelegate {
         colors.autoresizingMask = [.minYMargin]
         c.addSubview(colors)
 
-        let widths = NSPopUpButton(frame: NSRect(x: 750, y: H - 41, width: 100, height: 26), pullsDown: false)
+        let widths = NSPopUpButton(frame: NSRect(x: 22 + toolSeg.fit + 150, y: H - 41, width: 100, height: 26), pullsDown: false)
         widths.addItems(withTitles: ["Sottile", "Medio", "Spesso"])
         widths.selectItem(at: 1)
         Style.flat(widths)
@@ -370,7 +368,7 @@ final class LavagnaWindowController: NSObject, NSWindowDelegate {
     // MARK: Comandi
 
     func selectTool(_ i: Int) {
-        toolSeg.selectedSegment = i < 0 ? toolSeg.segmentCount - 1 : i
+        toolSeg.selectedSegment = i < 0 ? toolSeg.labels.count - 1 : i
         toolChanged()
     }
 

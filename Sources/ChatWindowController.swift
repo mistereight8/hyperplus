@@ -246,6 +246,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         ss.hasVerticalScroller = true
         ss.autohidesScrollers = true
         ss.borderType = .noBorder
+        ss.onDark()
         sideDoc.frame = NSRect(x: 0, y: 0, width: sideW, height: 10)
         ss.documentView = sideDoc
         c.addSubview(ss)
@@ -278,11 +279,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         // cerca: solo un filo sotto, come un campo da compilare
         search.frame = NSRect(x: W - 28 - 176, y: 56, width: 176, height: 24)
         search.placeholderString = "Cerca"
-        (search.cell as? NSSearchFieldCell)?.isBezeled = false
-        (search.cell as? NSSearchFieldCell)?.isBordered = false
-        search.drawsBackground = false
-        search.focusRingType = .none
-        search.font = Style.font(13)
+        search.plain()
         search.sendsSearchStringImmediately = true
         search.delegate = self
         search.target = self

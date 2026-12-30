@@ -134,7 +134,7 @@ final class Handoff {
         h.conv = c
         h.handoff = n
         core.queueExtra(h, to: to, conv: c)
-        core.systemLine("📋  Hai lasciato le consegne a " + core.displayName(to)
+        core.systemLine("Hai lasciato le consegne a " + core.displayName(to)
                         + " (\(list.count) attività" + (urls.isEmpty ? "" : ", \(urls.count) file: lo stato di consegna è sotto ciascun file") + ")", in: c)
     }
 
@@ -149,14 +149,14 @@ final class Handoff {
             if ack.count > 500 { ack.removeFirst(ack.count - 500) }
             data.acked = ack
             save()
-            core.systemLine("📋  " + h.fromName + " ha preso in carico le tue consegne"
+            core.systemLine(h.fromName + " ha preso in carico le tue consegne"
                             + (n.done.map { $0.isEmpty ? "" : " (\($0.count)/\(n.tasks.count) attività già fatte)" } ?? ""), in: core.convOf(h))
             return
         }
         guard n.to == core.myId, !data.received.contains(where: { $0.id == n.id }) else { return }
         data.received.append(n)
         save()
-        core.systemLine("📋  " + h.fromName + " ti ha lasciato le consegne: le trovi riassunte domattina (o nel menu del +)", in: core.convOf(h))
+        core.systemLine(h.fromName + " ti ha lasciato le consegne: le trovi riassunte domattina (o nel menu del +)", in: core.convOf(h))
     }
 
     func toggle(_ id: String, task: Int) {

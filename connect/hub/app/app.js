@@ -179,7 +179,7 @@
       const li = document.createElement("li");
       const t = convTitle(c);
       li.innerHTML = '<div class="av"></div><div class="cv"><b></b><span></span></div>';
-      li.querySelector(".av").textContent = c.conv.startsWith("m:") ? "⌘" : initials(t);
+      li.querySelector(".av").textContent = c.conv.startsWith("m:") ? "Mac" : t === "Tutti" ? "+" : initials(t);
       if (c.conv.startsWith("m:")) li.className = "mine";
       li.querySelector("b").textContent = t;
       const p = c._preview;
@@ -320,6 +320,13 @@
   const REACT = ["👍", "✅", "👀", "❤️", "😂", "🙏", "🔥", "🎉"];
   const emojiShow = (e) => (e === "nutria" ? "🦫" : e);
 
+  // Un nuovo giorno: numero grande nella colonna degli orari, giorno e mese accanto al filo.
+  function dayHead(li, ms) {
+    const d = new Date(ms), t = new Date(), y = new Date(Date.now() - 864e5), is = (a) => a.toDateString() === d.toDateString();
+    const n = document.createElement("b"), s = document.createElement("span");
+    n.textContent = d.getDate(); s.textContent = d.toLocaleDateString("it-IT", { month: "long" });
+    li.append(n, (is(t) ? "oggi, " : is(y) ? "ieri, " : "") + d.toLocaleDateString("it-IT", { weekday: "long" }), s);
+  }
   function renderMsgs(msgs, pushed, scroll, queued) {
     const ol = $("msgs");
     const atBottom = ol.lastElementChild ? (innerHeight + scrollY >= document.body.scrollHeight - 80) : true;
@@ -327,7 +334,7 @@
     let day = "";
     const add = (m, cls) => {
       const d = m.date ? fmtDay(m.date) : "";
-      if (d && d !== day) { day = d; const s = document.createElement("li"); s.className = "day"; s.textContent = d; ol.appendChild(s); }
+      if (d && d !== day) { day = d; const s = document.createElement("li"); s.className = "day"; dayHead(s, m.date); ol.appendChild(s); }
       const li = document.createElement("li");
       li.className = cls;
       ol.appendChild(li);
@@ -337,6 +344,7 @@
     S.view_msgs = new Map(list.map((m) => [m.id, m]));
     const conv = S.convs.find((x) => x.conv === S.open) || {};
     const others = (conv.members || []).filter((x) => x !== S.me);
+    const first = (S.persons[S.me] || "").split(/\s+/)[0].toLowerCase();
     list.forEach((m) => {
       if (m.file && /^Sopralluogo~/.test(m.file.name)) return;      // pezzi di un sopralluogo: si vedono nella loro sezione
       const mine = m.from === S.me;
@@ -346,7 +354,8 @@
         sys.append(" " + (mine ? (m.kind === "ring" ? "Hai chiamato" : "Hai bussato") : (m.fromName || "") + (m.kind === "ring" ? " ha chiamato" : " ha bussato")) + " · " + fmtTime(m.date));
         return;
       }
-      const li = add(m, (mine ? "me" : "") + (m.deleted ? " del" : ""));
+      const forMe = !mine && !m.deleted && ((m.askAck && !m.ackBy.includes(S.me)) || (first && (m.text || "").toLowerCase().includes("@" + first)));
+      const li = add(m, (mine ? "me" : "") + (m.deleted ? " del" : "") + (forMe ? " hot" : ""));
       li.dataset.id = m.id;
       const who = document.createElement("span"); who.className = "who"; who.textContent = (m.fromName || S.persons[m.from] || "") + (m.pinned ? " · fissato" : "");
       li.appendChild(who);
@@ -399,12 +408,12 @@
       const li = add({ date: p.at }, "push");
       const who = document.createElement("span"); who.className = "who"; who.textContent = p.f; li.appendChild(who);
       li.appendChild(document.createTextNode(HP.notifBody(p)));
-      const tm = document.createElement("span"); tm.className = "tm"; tm.textContent = "dalla notifica · " + fmtTime(p.at); li.appendChild(tm);
+      const tm = document.createElement("span"); tm.className = "tm long"; tm.textContent = "dalla notifica · " + fmtTime(p.at); li.appendChild(tm);
     });
     (queued || []).forEach((q) => {
       const li = add({ date: q.at }, "me pending");
       li.appendChild(document.createTextNode(q.label.replace(/^Stampa~/, "Stampa: ")));
-      const tm = document.createElement("span"); tm.className = "tm";
+      const tm = document.createElement("span"); tm.className = "tm long";
       tm.textContent = q.err ? "non accettato: " + q.err : (S.online ? "in partenza · " : "in coda · ") + fmtTime(q.at);
       li.appendChild(tm);
       li.onclick = () => queuedSheet(q);

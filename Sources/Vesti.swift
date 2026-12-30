@@ -442,7 +442,7 @@ final class VoceView: NSView {
         let par = NSMutableParagraphStyle(); par.lineBreakMode = .byTruncatingTail
         let w = max(10, bounds.width - m - 40 - m - qw - 16)
         NSAttributedString(string: titolo, attributes: [.font: Style.font(14, medium: true), .foregroundColor: Style.ink, .paragraphStyle: par])
-            .draw(in: NSRect(x: m + 40, y: bounds.midY - 19, width: w, height: 19))
+            .draw(in: NSRect(x: m + 40, y: bounds.midY - (sotto.isEmpty ? 9 : 19), width: w, height: 19))
         Style.label(sotto, size: 12.5, color: Style.muted, spacing: 0, paragraph: par).draw(in: NSRect(x: m + 40, y: bounds.midY + 1, width: w, height: 17))
     }
 }
@@ -464,5 +464,87 @@ enum Saluto {
         let p = NSMutableParagraphStyle(); p.maximumLineHeight = 36; p.minimumLineHeight = 36; p.lineBreakMode = .byTruncatingTail
         s.addAttribute(.paragraphStyle, value: p, range: NSRange(location: 0, length: s.length))
         t.attributedStringValue = s
+    }
+}
+
+/// Scelta fra poche voci: testo e barretta in vermiglio sotto quella scelta, al posto del selettore di sistema.
+final class Schede: NSControl {
+    var labels: [String] = [] { didSet { needsDisplay = true } }
+    var selectedSegment = 0 { didSet { needsDisplay = true; setAccessibilityValue(labels.indices.contains(selectedSegment) ? labels[selectedSegment] : "") } }
+    private var over = -1 { didSet { if over != oldValue { needsDisplay = true } } }
+    private var tracking: NSTrackingArea?
+    static let gap: CGFloat = 20
+    // Un NSControl senza cella su Mojave non conserva bersaglio e azione: li tiene questa classe.
+    private weak var aChi: AnyObject?
+    private var cosa: Selector?
+    override var target: AnyObject? { get { return aChi } set { aChi = newValue } }
+    override var action: Selector? { get { return cosa } set { cosa = newValue } }
+
+    init(_ labels: [String], frame: NSRect) {
+        self.labels = labels
+        super.init(frame: frame)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.radioGroup)
+        setAccessibilityValue(labels.first ?? "")
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) non usato") }
+
+    private func text(_ i: Int) -> NSAttributedString {
+        return Style.label(labels[i], size: 12.5, color: i == selectedSegment ? Style.ink : (i == over ? Style.accent : Style.muted), spacing: 0, medium: i == selectedSegment)
+    }
+    /// Larghezze con il peso medio, così la fila non si muove quando si cambia scelta.
+    private func spans() -> [(CGFloat, CGFloat)] {
+        var x: CGFloat = 0
+        return labels.map { l in
+            let w = ceil(Style.label(l, size: 12.5, spacing: 0, medium: true).size().width)
+            defer { x += w + Schede.gap }
+            return (x, w)
+        }
+    }
+    var fit: CGFloat { return spans().last.map { $0.0 + $0.1 } ?? 0 }
+
+    override func draw(_ dirtyRect: NSRect) {
+        for (i, s) in spans().enumerated() {
+            let t = text(i)
+            t.draw(at: NSPoint(x: s.0, y: bounds.midY - t.size().height / 2 + 1))
+            if i == selectedSegment { Style.accent.setFill(); NSBezierPath.fill(NSRect(x: s.0, y: isFlipped ? bounds.maxY - 3 : 0, width: s.1, height: 3)) }
+        }
+    }
+    private func hit(_ e: NSEvent) -> Int? {
+        let x = convert(e.locationInWindow, from: nil).x
+        return spans().firstIndex { x >= $0.0 - Schede.gap / 2 && x < $0.0 + $0.1 + Schede.gap / 2 }
+    }
+    override func mouseDown(with event: NSEvent) {
+        guard let i = hit(event), i != selectedSegment else { return }
+        selectedSegment = i
+        if let a = cosa { NSApp.sendAction(a, to: aChi, from: self) }
+    }
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let t = tracking { removeTrackingArea(t) }
+        let t = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .mouseMoved, .activeInActiveApp, .inVisibleRect], owner: self, userInfo: nil)
+        addTrackingArea(t)
+        tracking = t
+    }
+    override func mouseMoved(with event: NSEvent) { over = hit(event) ?? -1 }
+    override func mouseExited(with event: NSEvent) { over = -1 }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+}
+
+extension NSSearchField {
+    /// Cerca: senza cornice, con un filo d'inchiostro sotto (lo mette chi lo dispone).
+    func plain() {
+        (cell as? NSSearchFieldCell)?.isBezeled = false
+        (cell as? NSSearchFieldCell)?.isBordered = false
+        drawsBackground = false
+        focusRingType = .none
+        font = Style.font(13)
+    }
+}
+extension NSScrollView {
+    /// Dentro una colonna nera la barra di scorrimento sta sopra il contenuto, chiara: quella fissa lascerebbe una striscia bianca.
+    func onDark() {
+        scrollerStyle = .overlay
+        scrollerKnobStyle = .light
     }
 }

@@ -68,11 +68,20 @@
     } catch (e) { if (!stale(t)) note.textContent = HC.askWhy(e) + (old ? " Copia del " + new Date(old.at).toLocaleString("it-IT", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) + "." : ""); }
   }
 
+  // I numeri grandi in alto, come sul Mac.
+  function figures(list) {
+    const f = el("div", "cifre");
+    list.filter(Boolean).forEach(([n, t, hot]) => { const d = el("div", hot ? "hot" : ""), s = el("span", "", t); d.append(el("b", "", String(n)), s); f.appendChild(d); });
+    return f;
+  }
+
   // ---------- Da fare ----------
   function works(t) { return live(t, "lavori", fetchWorks, (box, d) => drawWorks(box, d)); }
   async function drawWorks(box, raw) {
     const d = await withQueue(JSON.parse(JSON.stringify(raw)));
     box.innerHTML = "";
+    const mine = d.todo.filter((x) => !x.fatto && x.chiId === d.me), late = d.todo.filter((x) => !x.fatto && (!ui.mine || x.chiId === d.me) && days(x.entro) < 0).length, all = d.todo.filter((x) => !x.fatto).length;
+    box.appendChild(figures([[ui.mine ? mine.length : all, ui.mine ? (mine.length === 1 ? "assegnato\na te" : "assegnati\na te") : "lavori\nda fare"], late ? [late, "oltre\nla data", 1] : null]));
     const seg = el("div", "seg");
     [["Miei", true], ["Tutti", false]].forEach(([x, v]) => seg.appendChild(btn(x, ui.mine === v ? "on" : "", () => { ui.mine = v; drawWorks(box, raw); })));
     box.appendChild(seg);
@@ -138,6 +147,8 @@
     if (!d.sp) { box.appendChild(el("p", "empty", "Il registro pratiche è di Signorotto + Partners.")); return; }
     const q = el("input", "field"); q.type = "search"; q.placeholder = "Cerca nome, progetto, stato"; q.value = ui.q || ""; box.appendChild(q);
     const seg = el("div", "seg"), ul = el("ul", "rows"), no = el("p", "empty", "Nessuna pratica.");
+    const open = d.pratiche.filter((p) => !p.chiusa), wait = open.filter((p) => p.attende).length, cons = open.map((p) => days(p.consegna)).filter((x) => x !== null && x >= 0).sort((a, b) => a - b)[0];
+    box.prepend(figures([[open.length, open.length === 1 ? "pratica\naperta" : "pratiche\naperte"], wait ? [wait, wait === 1 ? "integrazione\nrichiesta" : "integrazioni\nrichieste", 1] : null, cons !== undefined && cons <= 14 ? [cons, "giorni alla\nconsegna", cons <= 7] : null]));
     const fill = () => {
       ui.q = q.value; seg.innerHTML = ""; ul.innerHTML = "";
       [["Aperte", false], ["Tutte", true]].forEach(([x, v]) => seg.appendChild(btn(x, ui.closed === v ? "on" : "", () => { ui.closed = v; fill(); })));
@@ -149,7 +160,12 @@
         cv.append(el("b", "", [p.nome, p.progetto].filter(Boolean).join(" · ") || "Senza nome"), el("span", "", [p.tipo, p.stato].filter(Boolean).join(" · ") || "stato non indicato"));
         if (n) cv.appendChild(el("span", n.d <= 7 ? "hot" : "", n.t + " " + itDate(n.v) + " · " + inDays(n.d)));
         if (p.attende && !p.integraEntro) cv.appendChild(el("span", "hot", "Manca il termine delle integrazioni"));
-        li.appendChild(cv); li.onclick = () => one(p); ul.appendChild(li);
+        const from = days(n && n.t === "Fine lavori" ? p.inizio || p.deposito : n && n.t === "Inizio lavori entro" ? p.approvazione : p.deposito);
+        if (n && from !== null && from < 0) {   // la barra del Mac: pieno il tempo passato, chiaro quello che resta
+          const bar = el("i", "bar" + (n.d <= 7 || n.t === "Integrazioni entro" ? " hot" : "")), in_ = el("i");
+          in_.style.width = Math.max(2, Math.min(100, 100 * -from / Math.max(1, n.d - from))) + "%"; bar.appendChild(in_); cv.appendChild(bar);
+        }
+        li.append(el("i", "ret " + ({ "Depositata": "dep", "Integrazione richiesta": "int", "Sospesa": "int", "Rilasciata": "ril", "Lavori in corso": "lav", "Fine lavori": "fin", "Archiviata": "fin" }[p.stato] || "")), cv); li.onclick = () => one(p); ul.appendChild(li);
       });
       no.hidden = l.length > 0;
     };

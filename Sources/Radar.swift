@@ -11,6 +11,8 @@ struct RadarEvent {
     var commessa: String
     var icon: HPIcon
     var viva = false          // è cambiata una scadenza: barretta in vermiglio
+    var titolo: String? = nil    // se c'è, si legge questo per primo (la pratica, il lavoro, la decisione)
+    var sotto = ""
     var open: () -> Void
 }
 
@@ -150,7 +152,8 @@ final class RadarWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTa
             if d.date > since {
                 ev.append(RadarEvent(date: d.date, who: d.byName, text: name(d.byName) + (d.byName == me ? " hai" : " ha")
                                         + " registrato una decisione · " + d.voce + ": " + d.testo,
-                                     commessa: d.pratica ?? t, icon: .scales, open: { DecisioniWindowController.shared.show(convKey: key) }))
+                                     commessa: d.pratica ?? t, icon: .scales, titolo: "Deciso: \(d.voce), \(d.testo.replacingOccurrences(of: "\n", with: " "))", sotto: "\(name(d.byName)), \(d.pratica ?? t)",
+                                     open: { DecisioniWindowController.shared.show(convKey: key) }))
             }
             if d.revoked == true, let at = d.revokedAt, at > since {
                 let who = d.revokedBy ?? "?"
@@ -190,8 +193,10 @@ final class RadarWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTa
                     let fields = Array(Set(e.1)).sorted().joined(separator: ", ")
                     let verb = e.2 ? " modificato una scadenza" : " aggiornato"
                     let what = (col == "pratiche" ? " la pratica " : " il lavoro ") + label + (fields.isEmpty ? "" : " (" + fields + ")")
+                    let cosa = fields.isEmpty ? (col == "pratiche" ? "la pratica" : "il lavoro") : fields
                     ev.append(RadarEvent(date: e.0, who: who, text: name(who) + (who == me ? " hai" : " ha") + verb + (e.2 ? " ·" : "") + what,
                                          commessa: job.isEmpty ? label : job, icon: col == "pratiche" ? .pratiche : .todo, viva: e.2,
+                                         titolo: label, sotto: "\(name(who)) \(who == me ? "hai" : "ha") aggiornato \(cosa)",
                                          open: { col == "pratiche" ? RecordWindowController.pratiche.show() : RecordWindowController.todo.show() }))
                 }
             }
@@ -313,6 +318,7 @@ private final class RadarRow: NSView {
 
     /// Il testo in due pesi: prima del punto chi e che cosa, il resto sotto.
     private var parti: (String, String) {
+        if let t = e.titolo, !t.isEmpty { return (t, e.sotto) }
         guard let k = e.text.range(of: " · ") else { return (e.text, e.commessa) }
         let sotto = String(e.text[k.upperBound...])
         return (String(e.text[..<k.lowerBound]), sotto)

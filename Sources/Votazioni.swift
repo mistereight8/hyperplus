@@ -820,16 +820,16 @@ final class BarsView: NSView {
         let maxV = max(rows.map { $0.value }.max() ?? 1, 0.0001)
         for r in rows {
             let p = NSMutableParagraphStyle(); p.lineBreakMode = .byTruncatingTail
-            NSAttributedString(string: r.label, attributes: [.font: Style.font(11.5, medium: r.best), .foregroundColor: Style.ink, .paragraphStyle: p])
+            NSAttributedString(string: r.label, attributes: [.font: Style.font(12.5, medium: r.best), .foregroundColor: Style.ink, .paragraphStyle: p])
                 .draw(in: NSRect(x: 0, y: y, width: bounds.width - 60, height: 15))
-            NSAttributedString(string: r.text, attributes: [.font: Style.font(11.5, medium: r.best), .foregroundColor: r.best ? Style.accent : Style.muted])
+            NSAttributedString(string: r.text, attributes: [.font: Style.font(12.5, medium: r.best), .foregroundColor: r.best ? Style.accent : Style.muted])
                 .draw(at: NSPoint(x: bounds.width - 56, y: y))
             let w = (bounds.width) * CGFloat(r.value / maxV) * progress
             Style.ink.withAlphaComponent(0.08).setFill()
-            NSBezierPath.fill(NSRect(x: 0, y: y + 18, width: bounds.width, height: 7))
+            NSBezierPath.fill(NSRect(x: 0, y: y + 19, width: bounds.width, height: 10))
             (r.best ? Style.accent : Style.ink).setFill()
-            NSBezierPath.fill(NSRect(x: 0, y: y + 18, width: w, height: 7))
-            y += 34
+            NSBezierPath.fill(NSRect(x: 0, y: y + 19, width: w, height: 10))
+            y += 42
         }
     }
 }
@@ -876,7 +876,7 @@ final class PollWindowController: NSObject, NSWindowDelegate {
                           styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
         super.init()
         window.minSize = NSSize(width: 820, height: 560)
-        Style.dress(window, ownTitle: false)
+        Style.dress(window)
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.contentView = content
@@ -948,6 +948,13 @@ final class PollWindowController: NSObject, NSWindowDelegate {
         return b
     }
 
+    private func voteButton(_ s: String, _ frame: NSRect, primary: Bool = false, _ f: @escaping () -> Void) {
+        let b = PaperButton(s, primary: primary)
+        b.frame = frame
+        b.onPress = f
+        content.addSubview(b)
+    }
+
     func rebuild(animate: Bool) {
         guard let p = Votazioni.shared.poll(id) else { window.close(); return }
         let vz = Votazioni.shared
@@ -962,26 +969,27 @@ final class PollWindowController: NSObject, NSWindowDelegate {
         window.title = (p.kind == "match" ? "Moodboard · " : "Confronto · ") + p.title
 
         let sideW: CGFloat = 280
-        label(p.title, 19, medium: true, frame: NSRect(x: 24, y: H - 46, width: W - sideW - 60, height: 26))
+        label("", 19, frame: NSRect(x: 26, y: H - 62, width: W - sideW - 80, height: 42)).attributedStringValue = Style.title(p.title, size: 32)
         let who = p.by == core.myId ? "tu" : p.byName
-        label("Proposto da " + who + "  ·  " + vz.statusText(p) + (p.blind ? "  ·  voto al buio: risultati alla chiusura o quando hanno votato tutti" : ""), 11.5, color: Style.muted,
-              frame: NSRect(x: 24, y: H - 66, width: W - sideW - 60, height: 16))
+        label("Proposto da " + who + ", " + vz.statusText(p) + (p.blind ? ". Voto al buio: risultati alla chiusura o quando hanno votato tutti" : ""), 12.5, color: Style.muted,
+              frame: NSRect(x: 26, y: H - 84, width: W - sideW - 80, height: 17))
 
-        let main = NSRect(x: 24, y: 64, width: W - sideW - 60, height: H - 64 - 104)
+        let main = NSRect(x: 28, y: 64, width: W - sideW - 84, height: H - 64 - 134)
         if p.kind == "match" { buildMatch(p, main, rev) } else { buildConfronto(p, main) }
 
         // colonna destra: risultati e commenti
-        let sx = W - sideW - 20
-        let line = RuleView(frame: NSRect(x: sx - 16, y: 20, width: 1, height: H - 40))
+        let sx = W - sideW - 28
+        let line = RuleView(frame: NSRect(x: sx - 14, y: 20, width: 1, height: H - 40))
         content.addSubview(line)
-        label("RISULTATI", 10.5, medium: true, color: Style.muted, frame: NSRect(x: sx, y: H - 46, width: sideW, height: 16))
-        var y = H - 60
+        label("Risultati", 14, medium: true, frame: NSRect(x: sx, y: H - 52, width: sideW, height: 20))
+        content.addSubview(InkRule(frame: NSRect(x: sx + 2, y: H - 60, width: sideW, height: 1.5)))
+        var y = H - 72
         if rev {
             let bars = BarsView(frame: .zero)
             if p.kind == "match" {
                 let voters = vz.completedVoters(p)
                 bars.rows = vz.matchRows(p).prefix(10).map { r in
-                    (label: vz.label(p, r.index) + (r.consensus >= 1 && voters > 1 ? "  ♥ match" : ""),
+                    (label: vz.label(p, r.index) + (r.consensus >= 1 && voters > 1 ? ", d’accordo tutti" : ""),
                      value: r.consensus, text: "\(Int((r.consensus * 100).rounded()))%", best: r.consensus >= 1 && voters > 1)
                 }
             } else if let asp = p.aspects, !asp.isEmpty {
@@ -996,7 +1004,7 @@ final class PollWindowController: NSObject, NSWindowDelegate {
                     (label: vz.label(p, i), value: Double(n), text: "\(n) · \(Int((Double(n) / Double(tot) * 100).rounded()))%", best: n == best && n > 0)
                 }
             }
-            let h = CGFloat(bars.rows.count) * 34 + 6
+            let h = CGFloat(bars.rows.count) * 42 + 6
             bars.frame = NSRect(x: sx, y: y - h, width: sideW, height: h)
             content.addSubview(bars)
             if animate { bars.animate(); if core.soundsOn { NSSound(named: "Glass")?.play() } }
@@ -1013,13 +1021,13 @@ final class PollWindowController: NSObject, NSWindowDelegate {
         } else {
             let t = p.blind ? "Al buio: i risultati compaiono quando votano tutti o quando " + (p.by == core.myId ? "chiudi la votazione." : p.byName + " la chiude.")
                             : "I risultati compaiono dopo il tuo voto."
-            let l = label(t, 11.5, color: Style.muted, frame: NSRect(x: sx, y: y - 48, width: sideW, height: 46))
+            let l = label(t, 12.5, color: Style.muted, frame: NSRect(x: sx, y: y - 48, width: sideW, height: 46))
             l.maximumNumberOfLines = 3
             l.lineBreakMode = .byWordWrapping
             y -= 62
         }
         if p.by == core.myId && p.closed != true {
-            _ = textButton("Chiudi la votazione e mostra i risultati", NSRect(x: sx, y: y - 20, width: sideW, height: 18)) { [weak self] in
+            voteButton("Chiudi e mostra i risultati", NSRect(x: sx + 2, y: y - 24, width: 200, height: 28)) { [weak self] in
                 guard let self = self else { return }
                 let a = NSAlert()
                 a.messageText = "Chiudere la votazione?"
@@ -1028,13 +1036,14 @@ final class PollWindowController: NSObject, NSWindowDelegate {
                 a.addButton(withTitle: "Annulla")
                 if a.runModal() == .alertFirstButtonReturn { Votazioni.shared.close(self.id) }
             }
-            y -= 34
+            y -= 48
         }
 
         // commenti sui particolari
-        label("COMMENTI SUI PARTICOLARI", 10.5, medium: true, color: Style.muted, frame: NSRect(x: sx, y: y - 18, width: sideW, height: 16))
+        label("Commenti sui particolari", 14, medium: true, frame: NSRect(x: sx, y: y - 22, width: sideW, height: 20))
+        content.addSubview(InkRule(frame: NSRect(x: sx + 2, y: y - 30, width: sideW, height: 1.5)))
         let notes = vz.notes(id)
-        let sv = NSScrollView(frame: NSRect(x: sx, y: 20, width: sideW, height: max(60, y - 26 - 20)))
+        let sv = NSScrollView(frame: NSRect(x: sx, y: 20, width: sideW, height: max(60, y - 38 - 20)))
         sv.hasVerticalScroller = true
         sv.autohidesScrollers = true
         sv.drawsBackground = false
@@ -1046,20 +1055,20 @@ final class PollWindowController: NSObject, NSWindowDelegate {
         tv.textContainer?.widthTracksTextView = true
         let s = NSMutableAttributedString()
         if notes.isEmpty {
-            s.append(Style.label("Clic destro su un punto di un'immagine: \u{201C}Commenta questo punto\u{201D}.", size: 11, color: Style.faint, spacing: 0))
+            s.append(Style.label("Clic destro su un punto di un'immagine: \u{201C}Commenta questo punto\u{201D}.", size: 12.5, color: Style.muted, spacing: 0))
         }
         for (n, note) in notes.enumerated() {
             let head = "\(n + 1)  " + (Votazioni.letters[safe: note.image].map { p.kind == "match" ? (p.names[safe: note.image] ?? $0) : $0 } ?? "") + "  ·  "
                 + (note.by == core.myId ? "tu" : note.byName) + "\n"
             s.append(NSAttributedString(string: head, attributes: [.font: Style.font(11, medium: true), .foregroundColor: Style.accent]))
-            s.append(NSAttributedString(string: note.text + "\n\n", attributes: [.font: Style.font(12), .foregroundColor: Style.ink]))
+            s.append(NSAttributedString(string: note.text + "\n\n", attributes: [.font: Style.font(13), .foregroundColor: Style.ink]))
         }
         tv.textStorage?.setAttributedString(s)
         sv.documentView = tv
         content.addSubview(sv)
 
-        label("Rotella o pinch: ingrandisci tutte insieme  ·  trascina: sposta  ·  doppio clic: intera  ·  clic destro: commenta un punto",
-              10.5, color: Style.faint, frame: NSRect(x: 24, y: 20, width: W - sideW - 60, height: 14))
+        label("Rotella o pinch ingrandisce tutte insieme, trascinando si sposta, doppio clic per vederla intera, clic destro per commentare un punto",
+              11.5, color: Style.faint, frame: NSRect(x: 26, y: 20, width: W - sideW - 60, height: 14))
     }
 
     private func pins(_ p: Poll, _ i: Int) -> [(n: Int, x: Double, y: Double, text: String)] {
@@ -1086,19 +1095,21 @@ final class PollWindowController: NSObject, NSWindowDelegate {
     private func buildConfronto(_ p: Poll, _ r: NSRect) {
         let vz = Votazioni.shared
         let n = p.files.count
-        let seg = NSSegmentedControl(labels: ["Tutte", "Due a confronto"], trackingMode: .selectOne, target: self, action: #selector(modeChanged(_:)))
+        let seg = Schede(["Tutte", "Due a confronto"], frame: .zero)
+        seg.target = self
+        seg.action = #selector(modeChanged(_:))
         seg.selectedSegment = mode
-        seg.frame = NSRect(x: r.minX, y: r.maxY + 6, width: 220, height: 24)
+        seg.frame = NSRect(x: r.minX, y: r.maxY + 10, width: seg.fit, height: 26)
         content.addSubview(seg)
         let mine = vz.myVote(id)?.choice
         let canVote = p.closed != true
 
         if mode == 1 {
             let letters = (0..<n).map { Votazioni.letters[safe: $0] ?? "\($0 + 1)" }
-            let l = NSPopUpButton(frame: NSRect(x: r.minX + 240, y: r.maxY + 5, width: 70, height: 26), pullsDown: false)
+            let l = NSPopUpButton(frame: NSRect(x: r.minX + 240, y: r.maxY + 10, width: 70, height: 26), pullsDown: false)
             Style.flat(l); l.addItems(withTitles: letters); l.selectItem(at: leftIdx); l.target = self; l.action = #selector(leftChanged(_:))
             content.addSubview(l)
-            let rr = NSPopUpButton(frame: NSRect(x: r.minX + 320, y: r.maxY + 5, width: 70, height: 26), pullsDown: false)
+            let rr = NSPopUpButton(frame: NSRect(x: r.minX + 320, y: r.maxY + 10, width: 70, height: 26), pullsDown: false)
             Style.flat(rr); rr.addItems(withTitles: letters); rr.selectItem(at: rightIdx); rr.target = self; rr.action = #selector(rightChanged(_:))
             content.addSubview(rr)
             let sp = SplitPane(frame: NSRect(x: r.minX, y: r.minY + 34, width: r.width, height: r.height - 34), zoom: zoom)
@@ -1107,8 +1118,8 @@ final class PollWindowController: NSObject, NSWindowDelegate {
             content.addSubview(sp)
             if canVote {
                 for (k, idx) in [leftIdx, rightIdx].enumerated() {
-                    let t = (mine == idx ? "✓ Hai votato " : "Vota ") + (letters[safe: idx] ?? "")
-                    _ = textButton(t, NSRect(x: k == 0 ? r.minX : r.maxX - 120, y: r.minY + 6, width: 120, height: 18)) {
+                    let t = (mine == idx ? "Hai votato " : "Vota ") + (letters[safe: idx] ?? "")
+                    voteButton(t, NSRect(x: k == 0 ? r.minX : r.maxX - 120, y: r.minY, width: 120, height: 28), primary: mine == idx) {
                         Votazioni.shared.vote(self.id, choice: idx)
                     }
                 }
@@ -1120,7 +1131,7 @@ final class PollWindowController: NSObject, NSWindowDelegate {
         let asp = p.aspects ?? []
         var r = r
         if !asp.isEmpty {
-            let popup = NSPopUpButton(frame: NSRect(x: r.minX + 240, y: r.maxY + 5, width: 220, height: 26), pullsDown: false)
+            let popup = NSPopUpButton(frame: NSRect(x: r.minX + 240, y: r.maxY + 10, width: 220, height: 26), pullsDown: false)
             Style.flat(popup)
             popup.addItems(withTitles: asp.enumerated().map { k, a in
                 let pk = vz.myVote(id)?.picks?[safe: k] ?? -1
@@ -1131,7 +1142,7 @@ final class PollWindowController: NSObject, NSWindowDelegate {
             popup.action = #selector(aspectChanged(_:))
             content.addSubview(popup)
             label(canVote ? "Scegli la voce, poi trascina sull'immagine la parte che preferisci (clic = tutta l'immagine; ⌥ trascina = sposta)"
-                          : "Votazione chiusa.", 10.5, color: Style.muted, frame: NSRect(x: r.minX + 470, y: r.maxY + 10, width: r.width - 470, height: 14))
+                          : "Votazione chiusa.", 10.5, color: Style.muted, frame: NSRect(x: r.minX + 470, y: r.maxY + 15, width: r.width - 470, height: 14))
         }
         // griglia: 2 → affiancate, 3 → in fila, 4 → 2×2, 5–6 → 3×2
         let cols = n <= 3 ? n : (n == 4 ? 2 : 3)
@@ -1143,7 +1154,7 @@ final class PollWindowController: NSObject, NSWindowDelegate {
             let c = i % cols, row = i / cols
             let f = NSRect(x: r.minX + CGFloat(c) * (cellW + gap), y: r.maxY - CGFloat(row + 1) * cellH - CGFloat(row) * gap,
                            width: cellW, height: cellH)
-            let pane = ImagePane(frame: NSRect(x: f.minX, y: f.minY + 24, width: f.width, height: f.height - 24), zoom: zoom)
+            let pane = ImagePane(frame: NSRect(x: f.minX, y: f.minY + 36, width: f.width, height: f.height - 36), zoom: zoom)
             pane.image = vz.image(p, i)
             pane.letter = Votazioni.letters[safe: i] ?? "\(i + 1)"
             pane.caption = p.names[safe: i] ?? ""
@@ -1167,8 +1178,8 @@ final class PollWindowController: NSObject, NSWindowDelegate {
             }
             content.addSubview(pane)
             if canVote && asp.isEmpty {
-                let t = (mine == i ? "✓ Il tuo voto: " : "Vota ") + pane.letter
-                _ = textButton(t, NSRect(x: f.minX, y: f.minY + 2, width: 150, height: 18)) { [weak self] in
+                let t = (mine == i ? "Hai votato " : "Vota ") + pane.letter
+                voteButton(t, NSRect(x: f.minX, y: f.minY, width: min(150, f.width), height: 28), primary: mine == i) { [weak self] in
                     guard let self = self else { return }
                     Votazioni.shared.vote(self.id, choice: i)
                 }
@@ -1178,7 +1189,7 @@ final class PollWindowController: NSObject, NSWindowDelegate {
 
     @objc private func aspectChanged(_ s: NSPopUpButton) { aspectIdx = s.indexOfSelectedItem; rebuild(animate: false) }
 
-    @objc private func modeChanged(_ s: NSSegmentedControl) { mode = s.selectedSegment; rebuild(animate: false) }
+    @objc private func modeChanged(_ s: Schede) { mode = s.selectedSegment; rebuild(animate: false) }
     @objc private func leftChanged(_ s: NSPopUpButton) { leftIdx = s.indexOfSelectedItem; rebuild(animate: false) }
     @objc private func rightChanged(_ s: NSPopUpButton) { rightIdx = s.indexOfSelectedItem; rebuild(animate: false) }
 

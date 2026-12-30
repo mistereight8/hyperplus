@@ -650,7 +650,7 @@ final class AnnouncePanel: NSObject, NSWindowDelegate {
     }
 
     private func build() {
-        let r = NSRect(x: 0, y: 0, width: 380, height: 268)
+        let r = NSRect(x: 0, y: 0, width: 420, height: 312)
         let p = NSPanel(contentRect: r, styleMask: [.titled, .closable], backing: .buffered, defer: false)
         p.title = "Annuncio"
         Style.dress(p)
@@ -660,22 +660,19 @@ final class AnnouncePanel: NSObject, NSWindowDelegate {
         p.delegate = self
         let v = FlatPaperView(frame: r)
 
-        let megaphone = NSImageView(frame: NSRect(x: 20, y: 229, width: 20, height: 20))
-        megaphone.image = HPIcon.megaphone.image(size: 20)
-        v.addSubview(megaphone)
-        let title = NSTextField(labelWithString: "Annuncio a tutto lo studio")
-        title.font = Style.font(15, medium: true)
-        title.frame = NSRect(x: 46, y: 228, width: 314, height: 22)
+        let title = NSTextField(labelWithString: "")
+        title.attributedStringValue = Style.title("Annuncio", size: 32)
+        title.frame = NSRect(x: 24, y: 262, width: 370, height: 42)
         v.addSubview(title)
 
         let m = NSTextField(wrappingLabelWithString: "")
-        m.font = Style.font(11)
+        m.font = Style.font(12.5)
         m.textColor = Style.muted
-        m.frame = NSRect(x: 20, y: 190, width: 340, height: 32)
+        m.frame = NSRect(x: 26, y: 218, width: 366, height: 34)
         v.addSubview(m)
         mic = m
 
-        let hold = HoldTextButton("Tieni premuto e parla", active: "Ti sentono…", size: 15, frame: NSRect(x: 20, y: 150, width: 340, height: 30))
+        let hold = HoldTextButton("Tieni premuto e parla", active: "Ti sentono…", size: 16, frame: NSRect(x: 28, y: 168, width: 364, height: 34))
         hold.icon = .mic
         hold.onDown = { [weak hold] in
             Interfono.shared.onLevel = { l in hold?.level = l }
@@ -685,24 +682,29 @@ final class AnnouncePanel: NSObject, NSWindowDelegate {
         v.addSubview(hold)
 
         let brioche = PaperButton("Ci sono le brioche!", target: self, action: #selector(preset(_:)))
-        brioche.frame = NSRect(x: 20, y: 109, width: 150, height: 28)
+        brioche.frame = NSRect(x: 28, y: 122, width: 150, height: 28)
         v.addSubview(brioche)
 
         text.placeholderString = "Scrivi e lo legge la voce del Mac"
-        text.frame = NSRect(x: 20, y: 72, width: 250, height: 24)
+        text.isBordered = false
+        text.drawsBackground = false
+        text.focusRingType = .none
+        text.font = Style.font(13.5)
+        text.frame = NSRect(x: 26, y: 76, width: 270, height: 22)
+        v.addSubview(InkRule(frame: NSRect(x: 28, y: 72, width: 266, height: 1)))
         text.target = self
         text.action = #selector(speak)
         v.addSubview(text)
         let go = PaperButton("Annuncia", target: self, action: #selector(speak), primary: true)
-        go.frame = NSRect(x: 278, y: 70, width: 82, height: 28)
+        go.frame = NSRect(x: 306, y: 72, width: 86, height: 28)
         v.addSubview(go)
 
         let lbl = NSTextField(labelWithString: "Annunci che ricevo:")
-        lbl.font = Style.font(11)
+        lbl.font = Style.font(12)
         lbl.textColor = Style.muted
-        lbl.frame = NSRect(x: 20, y: 26, width: 130, height: 18)
+        lbl.frame = NSRect(x: 26, y: 26, width: 130, height: 18)
         v.addSubview(lbl)
-        let pref = NSPopUpButton(frame: NSRect(x: 150, y: 20, width: 210, height: 28), pullsDown: false)
+        let pref = NSPopUpButton(frame: NSRect(x: 156, y: 21, width: 236, height: 28), pullsDown: false)
         pref.addItems(withTitles: ["Con la voce", "Solo il din-don", "Solo un avviso a schermo"])
         pref.selectItem(at: ["si", "dindon", "no"].firstIndex(of: Interfono.announcePref) ?? 0)
         Style.flat(pref)

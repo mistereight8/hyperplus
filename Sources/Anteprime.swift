@@ -6,8 +6,8 @@ import QuickLook
 /// i formati che il Mac sa mostrare (Word, Excel, Pages, video, e DWG se c'è un plugin installato).
 /// Generate in background e tenute in memoria; nessun file scritto su disco.
 enum Anteprime {
-    static let maxW: CGFloat = 240
-    static let maxH: CGFloat = 180
+    static let maxW: CGFloat = 380
+    static let maxH: CGFloat = 260
     private static let queue = DispatchQueue(label: "hyperplus.anteprime", qos: .utility)
     private static var cache: [String: NSImage] = [:]     // chiave: percorso|data modifica; immagine vuota = nessuna anteprima
     private static var pending = Set<String>()
@@ -68,7 +68,7 @@ enum Anteprime {
                 cache[key] = img ?? NSImage()
                 touch(key)
                 // tetto alla memoria: si tolgono le meno usate, non tutte insieme (prima la chat ridisegnava tutto da capo)
-                while cache.count > 300, !order.isEmpty { cache.removeValue(forKey: order.removeFirst()) }
+                while cache.count > 140, !order.isEmpty { cache.removeValue(forKey: order.removeFirst()) }
                 if img != nil { ready() }
             }
         }

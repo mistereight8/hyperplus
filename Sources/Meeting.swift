@@ -187,7 +187,7 @@ final class PresentationWindow: NSObject {
             text(t, body.insetBy(dx: 0, dy: 20), size, medium: t.count < 120)
         }
         if let d = Decisioni.shared.forMessage(it.id) {
-            text("⚖︎  Decisione · " + d.voce + " · " + Decisioni.shared.statoText(d), NSRect(x: content.minX, y: content.maxY + 8, width: content.width, height: 24), 15, medium: true,
+            text("Decisione: " + d.voce + " · " + Decisioni.shared.statoText(d), NSRect(x: content.minX, y: content.maxY + 8, width: content.width, height: 24), 15, medium: true,
                  color: Style.accent)
         }
         // piede: numero, comandi, voci del verbale già registrate

@@ -157,6 +157,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
     private let compactPicker = NSPopUpButton(frame: .zero, pullsDown: false)
     private let titleLabel = NSTextField(labelWithString: "")
     private let titleIcon = NSImageView()
+    private let searchRule = InkRule(frame: .zero)
     private let summaryLabel = NSTextField(wrappingLabelWithString: "")
     private let star = HTIconButton(.star, label: "Preferito")
     private let resetButton = PaperButton("Azzera")
@@ -277,11 +278,14 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         listScroll.drawsBackground = false
         listScroll.hasVerticalScroller = true
         Style.plain(list, in: listScroll)
+        listScroll.onDark()
         sidebar.addSubview(listScroll)
 
         brand.isSelectable = false
         c.addSubview(brand)
         search.placeholderString = "Cerca: gradini, falda, dpi…"
+        search.plain()
+        c.addSubview(searchRule)
         search.delegate = self
         search.target = self
         search.action = #selector(searchChanged)
@@ -424,6 +428,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         let searchX: CGFloat = compact ? 200 : sideW + 28
         if compact { compactPicker.frame = NSRect(x: 196, y: H - 64, width: 170, height: 26) }
         search.frame = NSRect(x: compact ? 376 : searchX, y: compact ? H - 62 : H - 46, width: min(280, max(120, W - (compact ? 376 : searchX) - 150)), height: 24)
+        searchRule.frame = NSRect(x: search.frame.minX, y: search.frame.minY - 2, width: search.frame.width, height: 1)
         onTop.frame = NSRect(x: W - 128, y: compact ? H - 60 : H - 44, width: 114, height: 20)
         headerRule.frame = NSRect(x: sideW, y: H - headerH, width: W - sideW, height: 1)
         footerRule.frame = NSRect(x: sideW, y: footerH, width: W - sideW, height: 1)
@@ -437,7 +442,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         summaryLabel.frame = NSRect(x: mx, y: H - headerH - 92, width: mw, height: 36)
 
         let topY = H - headerH - 104
-        let formW: CGFloat = compact ? min(mw, 360) : min(380, max(330, mw * 0.42))
+        let formW: CGFloat = compact ? min(mw, 360) : min(420, max(330, mw * 0.49))
         let narrow = mw - formW < 280
         if narrow {
             // finestra stretta: campi sopra, schema e risultati sotto

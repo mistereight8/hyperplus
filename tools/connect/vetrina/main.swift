@@ -81,9 +81,9 @@ if !dark {
     core.store.settings.myName = "Giulia Rossi"
     Votazioni.shared.create(kind: "confronto", title: "Quale facciata", urls: Array(imgs.prefix(2)), blind: false, in: .all); spin(8)
     app.windows.filter { $0.isVisible && $0.styleMask.contains(.closable) }.forEach { $0.close() }; spin(0.5)
-    if let p = Votazioni.shared.tutte.first { shot("votazione") { PollWindowController.open(p.id) } }
+    if let p = Votazioni.shared.tutte.first { Votazioni.shared.vote(p.id, choice: 1); shot("votazione") { PollWindowController.open(p.id) } }
     let d0 = Decision(id: "d1", convKey: "all:all", voce: "Pavimento atrio", testo: "Seminato veneziano, fondo chiaro", by: "a", byName: "Anna Bianchi", date: now.addingTimeInterval(-86400), pratica: "Condominio Alba")
-    var dh = WireHeader(type: "decision", fromId: "a", fromName: "Anna Bianchi"); dh.decision = d0; dh.conv = .all; dh.date = now; core.net.onHeader?(dh); spin(0.5)
+    var dh = WireHeader(type: "decision", fromId: "a", fromName: "Anna Bianchi"); dh.decision = d0; dh.conv = .all; dh.date = now; Decisioni.shared.receive(dh); spin(0.5)
     shot("decisioni") { DecisioniWindowController.shared.show(convKey: "all:all") }
     shot("pinboard") { PinboardWindow.show() }
     shot("pianta") { PiantaWindow.shared.show() }
@@ -91,7 +91,7 @@ if !dark {
     shot("annuncio") { AnnouncePanel.shared.show() }
     shot("chat-persona", NSSize(width: 1080, height: 640)) { ChatWindowController.shared.show(convKey: "direct:a") }
     var hh = WireHeader(type: "handoff", fromId: "a", fromName: "Anna Bianchi"); hh.conv = ConvRef(kind: .direct, id: "a"); hh.date = now
-    hh.handoff = HandoffNote(id: "h1", from: "a", fromName: "Anna Bianchi", to: core.myId, text: "La relazione è quasi finita: manca il paragrafo sui materiali.", tasks: ["Rileggere il capitolo 3", "Chiamare il geologo"], files: ["Relazione.pdf"], date: now.addingTimeInterval(-50000)); core.net.onHeader?(hh); spin(1)
+    hh.handoff = HandoffNote(id: "h1", from: "a", fromName: "Anna Bianchi", to: core.myId, text: "La relazione è quasi finita: manca il paragrafo sui materiali.", tasks: ["Rileggere il capitolo 3", "Chiamare il geologo"], files: ["Relazione.pdf"], date: now.addingTimeInterval(-50000)); Handoff.shared.receive(hh); spin(1)
     shot("consegne") { HandoffWindow.show() }
 }
 exit(0)

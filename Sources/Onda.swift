@@ -1617,7 +1617,7 @@ final class PiantaWindow: NSObject, NSWindowDelegate {
         Style.dress(p, ownTitle: false)
         let v = FlatPaperView(frame: r)
         let note = NSTextField(wrappingLabelWithString: "Trascina i computer nella loro posizione (per un Mac collegato a una TV, dove sta la TV): la pianta è la stessa su tutti i Mac. Tasto destro su un computer per la sua zona. Riporta un nome nella striscia in basso per toglierlo.")
-        note.font = Style.font(11)
+        note.font = Style.font(12.5)
         note.textColor = Style.muted
         note.frame = NSRect(x: 18, y: r.height - 46, width: r.width - 36, height: 34)
         note.autoresizingMask = [.width, .minYMargin]
@@ -1904,7 +1904,7 @@ private final class PlanView: NSView {
             // mentre lo trascini sulla pianta prende già la misura della postazione
             let onPlan = d.pos != nil || (dragging == i && planRect.contains(dragPoint))
             let r: CGFloat = onPlan ? radius(Dot(id: d.id, name: d.name, pos: .zero)) : 13
-            let circle = NSBezierPath(ovalIn: NSRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
+            let circle = NSBezierPath(rect: NSRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))   // quadrati come le iniziali in chat
             (mine ? Style.accent : Style.paper).setFill(); circle.fill()
             (mine ? Style.accent : Style.ink).setStroke(); circle.lineWidth = r < 8 ? 1 : 1.2; circle.stroke()
             if r >= 9 {
