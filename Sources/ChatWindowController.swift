@@ -78,6 +78,8 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     private var internoButton: IconTextButton?
     private var talkButton: HoldTextButton?
     private var addButton: IconTextButton?
+    private var decButton: IconTextButton?
+    private var atEnd = true
     private let search = NSSearchField()
     private var query = ""
     private let titleLabel = NSTextField(labelWithString: "")
@@ -278,13 +280,13 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         search.autoresizingMask = [.minXMargin, .maxYMargin]
         c.addSubview(search)
 
-        let folder = IconTextButton(.folder, "Cartella ricevuti", size: 11, frame: NSRect(x: W - 150, y: 62, width: 130, height: 18))
+        let folder = IconTextButton(.folder, "Cartella ricevuti", size: 11, frame: NSRect(x: W - 127, y: 62, width: 107, height: 18))
         folder.autoresizingMask = [.minXMargin, .maxYMargin]
         folder.onClick = { [weak self] in self?.openReceived() }
         c.addSubview(folder)
 
         // interno telefonico della persona (dalla pianta dello studio): clic per copiarlo
-        let intB = IconTextButton(.phone, "", size: 11, frame: NSRect(x: W - 560, y: 62, width: 100, height: 18))
+        let intB = IconTextButton(.phone, "", size: 11, frame: NSRect(x: W - 537, y: 62, width: 100, height: 18))
         intB.autoresizingMask = [.minXMargin, .maxYMargin]
         intB.isHidden = true
         intB.toolTip = "Interno telefonico: clic per copiarlo"
@@ -300,7 +302,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         c.addSubview(intB)
         internoButton = intB
 
-        let call = IconTextButton(.bell, "Chiama", size: 11, frame: NSRect(x: W - 252, y: 62, width: 84, height: 18))
+        let call = IconTextButton(.bell, "Chiama", size: 11, frame: NSRect(x: W - 229, y: 62, width: 84, height: 18))
         call.autoresizingMask = [.minXMargin, .maxYMargin]
         call.onClick = { [weak self] in
             guard let self = self else { return }
@@ -324,7 +326,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         c.addSubview(talk)
         talkButton = talk
 
-        let dec = IconTextButton(.scales, "Decisioni", size: 11, frame: NSRect(x: W - 452, y: 62, width: 97, height: 18))
+        let dec = IconTextButton(.scales, "Decisioni", size: 11, frame: NSRect(x: W - 429, y: 62, width: 97, height: 18))
         dec.autoresizingMask = [.minXMargin, .maxYMargin]
         dec.toolTip = "Registro delle decisioni di questa conversazione"
         dec.onClick = { [weak self] in
@@ -332,8 +334,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             DecisioniWindowController.shared.show(convKey: self.current.key)
         }
         c.addSubview(dec)
+        decButton = dec
 
-        let addP = IconTextButton(.person, "Persona", size: 11, frame: NSRect(x: W - 347, y: 62, width: 87, height: 18))
+        let addP = IconTextButton(.person, "Persona", size: 11, frame: NSRect(x: W - 324, y: 62, width: 87, height: 18))
         addP.autoresizingMask = [.minXMargin, .maxYMargin]
         addP.onClick = { [weak self] in self?.addPeople() }
         c.addSubview(addP)
@@ -755,6 +758,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         callButton?.isHidden = current.kind == .all
         talkButton?.isHidden = current.kind == .all
         addButton?.isHidden = current.kind == .all
+        if let d = decButton, let w = d.superview?.bounds.width { d.frame.origin.x = w - (current.kind == .all ? 229 : 429) }   // senza Persona e Chiama non resta il vuoto
         let interno = current.kind == .direct && current.id != core.myId ? Pianta.interno(current.id) : ""
         internoButton?.isHidden = interno.isEmpty
         if !interno.isEmpty { internoButton?.text = "int. " + interno }
@@ -2759,7 +2763,14 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         core.visibleConvKey = nil
     }
 
+    /// Chi sta leggendo l'ultimo messaggio lo tiene sott'occhio anche mentre cambia le misure della finestra.
+    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
+        if let ts = transcriptScroll, let doc = ts.documentView { atEnd = doc.frame.height - ts.contentView.bounds.maxY <= 40 }
+        return frameSize
+    }
+
     func windowDidResize(_ notification: Notification) {
         buildSidebar()
+        if atEnd { transcript.scrollToEndOfDocument(nil) }
     }
 }

@@ -187,6 +187,7 @@ final class PinboardWindow: NSObject, NSWindowDelegate {
         board = BoardView(frame: NSRect(x: 0, y: 0, width: 4000, height: 3000), folder: Pinboard.shared.folder)
         super.init()
         window.title = "Pinboard dello studio"
+        Style.dress(window, ownTitle: false)
         window.minSize = NSSize(width: 700, height: 480)
         window.isReleasedWhenClosed = false
         window.delegate = self

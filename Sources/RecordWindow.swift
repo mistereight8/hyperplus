@@ -179,7 +179,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         c.addSubview(metaLabel)
 
         // Pulsanti su una riga loro, da sinistra: restringendo la finestra non si sovrappongono al testo
-        var x: CGFloat = 20
+        var x: CGFloat = 26
         func place(_ text: String, _ width: CGFloat, _ action: @escaping () -> Void) -> TextButton {
             let b = TextButton(text, size: 12, frame: NSRect(x: x, y: 92, width: width, height: 22))
             b.autoresizingMask = [.maxXMargin, .maxYMargin]
@@ -204,7 +204,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         line.autoresizingMask = [.width, .maxYMargin]
         c.addSubview(line)
 
-        let sv = NSScrollView(frame: NSRect(x: 0, y: 125, width: W, height: H - 125))
+        let sv = NSScrollView(frame: NSRect(x: 18, y: 125, width: W - 18, height: H - 125))
         sv.autoresizingMask = [.width, .height]
         sv.hasVerticalScroller = true
         sv.hasHorizontalScroller = true
@@ -226,13 +226,13 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
                 tc.dataCell = cell
                 tc.isEditable = true
             case .days, .person, .team, .choice, .computed:
-                let cell = NSTextFieldCell()
+                let cell = MiddleCell()
                 cell.font = Style.font(12.5)
                 cell.lineBreakMode = .byTruncatingTail
                 tc.dataCell = cell
                 tc.isEditable = false
             default:
-                let cell = NSTextFieldCell()
+                let cell = MiddleCell()
                 cell.font = Style.font(12.5)
                 cell.isEditable = true
                 cell.lineBreakMode = .byTruncatingTail
@@ -241,7 +241,8 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
             }
             table.addTableColumn(tc)
         }
-        table.rowHeight = 24
+        table.rowHeight = 28
+        Style.plain(table, in: sv)
         table.intercellSpacing = NSSize(width: 12, height: 2)
         table.gridStyleMask = [.solidHorizontalGridLineMask]
         table.gridColor = Style.rule
@@ -258,12 +259,16 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         table.menu = m
         sv.documentView = table
         c.addSubview(sv)
+        empty.cover(sv)
         w.restoreFrame("Hyperplus-" + col)   // dopo i contenuti: così si ridimensionano con la finestra
     }
 
     // MARK: - Apertura e aggiornamento
 
     private var minuteTimer: Timer?
+    private lazy var empty: EmptyNote = doneKey != nil
+        ? EmptyNote(.todo, "Niente da fare", "«+ Nuovo lavoro», oppure da un messaggio della chat: chi lo prende in carico lo vede subito.")
+        : EmptyNote(.pratiche, "Nessuna pratica", "«+ Nuova pratica» per cominciare: scadenze, consegne e integrazioni si ricordano da sole.")
 
     /// Apre la finestra e seleziona un record (dal menu delle consegne, punto 48).
     func show(select id: String) {
@@ -330,6 +335,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
             return SharedDB.val(a, "_creato") < SharedDB.val(b, "_creato")
         }
         rows = list
+        empty.isHidden = !rows.isEmpty || showDeleted
         table.reloadData()
         metaLabel.attributedStringValue = Style.label(metaText(), size: 11)
         trashButton.text = showDeleted ? "Torna all'elenco" : "Eliminate"

@@ -48,7 +48,7 @@ func shot(_ name: String, _ size: NSSize? = nil, _ open: () -> Void) {
     let before = Set(app.windows.filter { $0.isVisible }.map { $0.windowNumber })
     open(); spin(1.2)
     guard let w = app.windows.filter({ $0.isVisible && !before.contains($0.windowNumber) && $0.frame.width > 150 }).max(by: { $0.frame.width < $1.frame.width }) else { print("nessuna finestra: \(name)"); return }
-    if let s = size { w.setContentSize(s); spin(0.6) }
+    if let s = size { _ = w.delegate?.windowWillResize?(w, to: s); w.setContentSize(s); spin(0.6) }
     guard let v = w.contentView?.superview ?? w.contentView, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
     v.cacheDisplay(in: v.bounds, to: r)
     let bg = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: r.pixelsWide, pixelsHigh: r.pixelsHigh, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
@@ -67,11 +67,16 @@ shot("perme") { PerMeWindow.shared.show() }
 shot("tools") { HyperToolsWindow.show(fromConv: nil) }
 if !dark {
     core.store.settings.myName = "Giulia Rossi"
-    Votazioni.shared.create(kind: "confronto", title: "Quale facciata", urls: Array(imgs.prefix(2)), blind: false, in: .all); spin(4)
+    Votazioni.shared.create(kind: "confronto", title: "Quale facciata", urls: Array(imgs.prefix(2)), blind: false, in: .all); spin(8)
     if let p = Votazioni.shared.tutte.first { shot("votazione") { PollWindowController.open(p.id) } }
+    let d0 = Decision(id: "d1", convKey: "all:all", voce: "Pavimento atrio", testo: "Seminato veneziano, fondo chiaro", by: "a", byName: "Anna Bianchi", date: now.addingTimeInterval(-86400), pratica: "Condominio Alba")
+    var dh = WireHeader(type: "decision", fromId: "a", fromName: "Anna Bianchi"); dh.decision = d0; dh.conv = .all; dh.date = now; core.net.onHeader?(dh); spin(0.5)
     shot("decisioni") { DecisioniWindowController.shared.show(convKey: "all:all") }
     shot("pinboard") { PinboardWindow.show() }
     shot("pianta") { PiantaWindow.shared.show() }
+    if let f = imgs.first { shot("lavagna") { LavagnaWindowController.open(path: f.path, convKey: "all:all", msgId: nil, author: "a") } }
+    shot("annuncio") { AnnouncePanel.shared.show() }
+    shot("chat-persona", NSSize(width: 1080, height: 640)) { ChatWindowController.shared.show(convKey: "direct:a") }
     shot("consegne") { HandoffWindow.show() }
 }
 exit(0)

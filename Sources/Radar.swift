@@ -9,7 +9,7 @@ struct RadarEvent {
     var who: String
     var text: String
     var commessa: String
-    var icon: String
+    var icon: HPIcon
     var open: () -> Void
 }
 
@@ -22,6 +22,7 @@ final class RadarWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTa
     private var all: [RadarEvent] = []
     private var rows: [RadarEvent] = []
     private var timer: Timer?
+    private let empty = EmptyNote(.radar, "Niente di nuovo negli ultimi 14 giorni", "File, pratiche, decisioni e votazioni compaiono qui da soli, dal più recente.")
     private var core: AppCore { return AppCore.shared }
 
     static func show() {
@@ -38,6 +39,7 @@ final class RadarWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTa
                           backing: .buffered, defer: false)
         super.init()
         window.title = "Radar dello studio"
+        Style.dress(window)
         window.minSize = NSSize(width: 560, height: 360)
         window.isReleasedWhenClosed = false
         window.delegate = self
@@ -45,27 +47,32 @@ final class RadarWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTa
         let c = FlatPaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
         c.autoresizingMask = [.width, .height]
         window.contentView = c
-        let title = NSTextField(labelWithString: "📡  Cosa succede nello studio")
-        title.font = Style.font(18, medium: true); title.textColor = Style.ink
-        title.frame = NSRect(x: 20, y: H - 44, width: 400, height: 24)
+        let title = NSTextField(labelWithString: "Cosa succede nello studio")
+        title.font = Style.font(21, medium: true); title.textColor = Style.ink
+        title.frame = NSRect(x: 24, y: H - 36, width: 300, height: 28)
         title.autoresizingMask = [.minYMargin]
         c.addSubview(title)
-        people.frame = NSRect(x: W - 440, y: H - 46, width: 200, height: 26)
-        jobs.frame = NSRect(x: W - 230, y: H - 46, width: 210, height: 26)
+        people.frame = NSRect(x: W - 366, y: H - 36, width: 170, height: 26)
+        jobs.frame = NSRect(x: W - 192, y: H - 36, width: 170, height: 26)
+        let line = RuleView(frame: NSRect(x: 0, y: H - 52, width: W, height: 1))
+        line.autoresizingMask = [.width, .minYMargin]
+        c.addSubview(line)
         for p in [people, jobs] {
             p.autoresizingMask = [.minXMargin, .minYMargin]
+            Style.flat(p)
             p.target = self
             p.action = #selector(filterChanged)
             c.addSubview(p)
         }
-        let sv = NSScrollView(frame: NSRect(x: 20, y: 20, width: W - 40, height: H - 76))
+        let sv = NSScrollView(frame: NSRect(x: 26, y: 0, width: W - 26, height: H - 53))
         sv.autoresizingMask = [.width, .height]
         sv.hasVerticalScroller = true
         sv.drawsBackground = false
         table.headerView = nil
         table.backgroundColor = .clear
-        table.rowHeight = 40
-        table.intercellSpacing = NSSize(width: 0, height: 2)
+        table.rowHeight = 50
+        table.intercellSpacing = NSSize(width: 0, height: 0)
+        Style.plain(table, in: sv)
         let col = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("e"))
         col.resizingMask = .autoresizingMask
         table.addTableColumn(col)
@@ -76,6 +83,8 @@ final class RadarWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTa
         table.doubleAction = #selector(openRow)
         sv.documentView = table
         c.addSubview(sv)
+        empty.cover(sv)
+        table.sizeLastColumnToFit()
         for n in [Notification.Name.dbChanged, .decisioniChanged, .votazioniChanged, .reviewChanged] {
             NotificationCenter.default.addObserver(self, selector: #selector(refresh), name: n, object: nil)
         }
@@ -114,7 +123,7 @@ final class RadarWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTa
                 let what = g.n == 1 ? (g.images ? "un'immagine" : "un file") : "\(g.n) " + (g.images ? "nuove immagini" : "nuovi file")
                 let id = g.id
                 ev.append(RadarEvent(date: g.date, who: g.who, text: name(g.who) + (g.who == me ? " hai" : " ha") + " pubblicato " + what + " in " + title,
-                                     commessa: title, icon: g.images ? "🖼" : "📎",
+                                     commessa: title, icon: g.images ? .camera : .folder,
                                      open: { ChatWindowController.shared.showMessage(convKey: key, id: id) }))
                 group = nil
             }
@@ -128,7 +137,7 @@ final class RadarWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTa
                 } else { flush() }
                 if let pid = it.pollId, let p = Votazioni.shared.poll(pid) {
                     ev.append(RadarEvent(date: it.date, who: who, text: name(who) + (who == me ? " hai" : " ha") + " aperto una votazione: " + p.title,
-                                         commessa: title, icon: "▦", open: { PollWindowController.open(pid) }))
+                                         commessa: title, icon: .star, open: { PollWindowController.open(pid) }))
                 }
             }
             flush()
@@ -141,13 +150,13 @@ final class RadarWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTa
             if d.date > since {
                 ev.append(RadarEvent(date: d.date, who: d.byName, text: name(d.byName) + (d.byName == me ? " hai" : " ha")
                                         + " registrato una decisione · " + d.voce + ": " + d.testo,
-                                     commessa: d.pratica ?? t, icon: "⚖︎", open: { DecisioniWindowController.shared.show(convKey: key) }))
+                                     commessa: d.pratica ?? t, icon: .scales, open: { DecisioniWindowController.shared.show(convKey: key) }))
             }
             if d.revoked == true, let at = d.revokedAt, at > since {
                 let who = d.revokedBy ?? "?"
                 ev.append(RadarEvent(date: at, who: who, text: name(who) + (who == me ? " hai" : " ha")
                                         + " annullato la decisione · " + d.voce + ": " + d.testo,
-                                     commessa: d.pratica ?? t, icon: "⚖︎", open: { DecisioniWindowController.shared.show(convKey: key) }))
+                                     commessa: d.pratica ?? t, icon: .scales, open: { DecisioniWindowController.shared.show(convKey: key) }))
             }
         }
         // revisioni
@@ -157,7 +166,7 @@ final class RadarWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTa
             let msg = r.msgId
             ev.append(RadarEvent(date: r.date, who: r.author, text: name(r.author) + (r.author == me ? " hai" : " ha") + " aggiunto \(r.count) "
                                     + (r.count == 1 ? "osservazione" : "osservazioni") + " a una revisione in " + t,
-                                 commessa: t, icon: "✎", open: { ChatWindowController.shared.showMessage(convKey: key, id: msg) }))
+                                 commessa: t, icon: .compose, open: { ChatWindowController.shared.showMessage(convKey: key, id: msg) }))
         }
         // pratiche e Da fare: chi ha cambiato cosa (le date sono scadenze)
         let dateKeys: Set<String> = ["deposito", "approvazione", "inizio", "fine", "entro", "consegna", "oraConsegna", "integraEntro"]
@@ -182,7 +191,7 @@ final class RadarWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTa
                     let verb = e.2 ? " modificato una scadenza" : " aggiornato"
                     let what = (col == "pratiche" ? " la pratica " : " il lavoro ") + label + (fields.isEmpty ? "" : " (" + fields + ")")
                     ev.append(RadarEvent(date: e.0, who: who, text: name(who) + (who == me ? " hai" : " ha") + verb + (e.2 ? " ·" : "") + what,
-                                         commessa: job.isEmpty ? label : job, icon: e.2 ? "⏱" : (col == "pratiche" ? "🏛" : "☐"),
+                                         commessa: job.isEmpty ? label : job, icon: col == "pratiche" ? .pratiche : .todo,
                                          open: { col == "pratiche" ? RecordWindowController.pratiche.show() : RecordWindowController.todo.show() }))
                 }
             }
@@ -210,34 +219,47 @@ final class RadarWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTa
         rows = all.filter { e in
             (p == nil || (e.who == core.myName ? "Tu" : e.who) == p!) && (j == nil || e.commessa == j!)
         }
+        empty.isHidden = !rows.isEmpty
         table.reloadData()
     }
 
-    func numberOfRows(in tableView: NSTableView) -> Int { return max(rows.count, 1) }
+    func numberOfRows(in tableView: NSTableView) -> Int { return rows.count }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        let v = NSTextField(wrappingLabelWithString: "")
-        guard row < rows.count else {
-            v.stringValue = "Niente di nuovo negli ultimi 14 giorni."
-            v.textColor = Style.muted
-            return v
-        }
+        guard row < rows.count else { return nil }
         let e = rows[row]
         let f = DateFormatter(); f.locale = Locale(identifier: "it_IT")
         f.dateFormat = Calendar.current.isDateInToday(e.date) ? "'oggi' HH:mm" : (Calendar.current.isDateInYesterday(e.date) ? "'ieri' HH:mm" : "EEE d MMM HH:mm")
-        let s = NSMutableAttributedString(string: e.icon + "  ", attributes: [.font: Style.font(13)])
-        s.append(NSAttributedString(string: e.text, attributes: [.font: Style.font(12.5), .foregroundColor: Style.ink]))
-        s.append(NSAttributedString(string: "\n" + f.string(from: e.date) + (e.commessa.isEmpty ? "" : "  ·  " + e.commessa),
-                                    attributes: [.font: Style.font(10.5), .foregroundColor: Style.muted]))
-        v.attributedStringValue = s
-        v.lineBreakMode = .byTruncatingTail
-        v.maximumNumberOfLines = 2
-        return v
+        return RadarRow(e, when: f.string(from: e.date))
     }
 
     @objc private func openRow() {
         let r = table.clickedRow
         guard r >= 0, r < rows.count else { return }
         rows[r].open()
+    }
+}
+
+/// Riga del Radar: icona, che cosa è successo, quando e per quale lavoro.
+private final class RadarRow: NSView {
+    private let e: RadarEvent, when: String
+    init(_ e: RadarEvent, when: String) {
+        self.e = e; self.when = when
+        super.init(frame: .zero)
+        toolTip = e.text
+        setAccessibilityElement(true)
+        setAccessibilityRole(.staticText)
+        setAccessibilityLabel(e.text + ", " + when)
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) non usato") }
+    override var isFlipped: Bool { return true }
+    override func draw(_ dirtyRect: NSRect) {
+        e.icon.draw(in: NSRect(x: 0, y: 15, width: 20, height: 20), flipped: true, ink: Style.ink)
+        let par = NSMutableParagraphStyle(); par.lineBreakMode = .byTruncatingTail
+        let w = max(10, bounds.width - 34 - 16)
+        NSAttributedString(string: e.text, attributes: [.font: Style.font(13), .foregroundColor: Style.ink, .paragraphStyle: par]).draw(in: NSRect(x: 34, y: 8, width: w, height: 18))
+        Style.label(when + (e.commessa.isEmpty ? "" : "  ·  " + e.commessa), size: 11, color: Style.muted, spacing: 0.3, paragraph: par).draw(in: NSRect(x: 34, y: 27, width: w, height: 16))
+        Style.rule.setFill()
+        NSBezierPath.fill(NSRect(x: 34, y: bounds.height - 1, width: bounds.width - 34, height: 1))
     }
 }

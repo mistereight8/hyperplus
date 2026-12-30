@@ -469,8 +469,7 @@ final class PlotWindowController: NSObject, NSWindowDelegate {
         sv.magnification = 0.9
         var x: CGFloat = 1100 - 16
         for (t, sel) in [("Stampa con Print+", #selector(printPlus)), ("Esporta PDF…", #selector(exportPDF))] {
-            let b = NSButton(title: t, target: self, action: sel)
-            b.bezelStyle = .rounded
+            let b = PaperButton(t, target: self, action: sel)
             b.sizeToFit()
             x -= b.frame.width + 8
             b.frame.origin = NSPoint(x: x, y: 12)

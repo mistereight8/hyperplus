@@ -228,6 +228,7 @@ final class LavagnaWindowController: NSObject, NSWindowDelegate {
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 760), styleMask: [.titled, .closable, .resizable, .miniaturizable],
                           backing: .buffered, defer: false)
         super.init()
+        Style.dress(window, ownTitle: false)
         window.title = "Lavagna · " + source.lastPathComponent
         window.minSize = NSSize(width: 860, height: 520)
         window.isReleasedWhenClosed = false
@@ -281,6 +282,7 @@ final class LavagnaWindowController: NSObject, NSWindowDelegate {
             colors.addItem(withTitle: n)
             colors.lastItem?.image = LavagnaWindowController.swatch(col)
         }
+        Style.flat(colors)
         colors.target = self
         colors.action = #selector(colorChanged(_:))
         colors.autoresizingMask = [.minYMargin]
@@ -289,6 +291,7 @@ final class LavagnaWindowController: NSObject, NSWindowDelegate {
         let widths = NSPopUpButton(frame: NSRect(x: 750, y: H - 41, width: 100, height: 26), pullsDown: false)
         widths.addItems(withTitles: ["Sottile", "Medio", "Spesso"])
         widths.selectItem(at: 1)
+        Style.flat(widths)
         widths.target = self
         widths.action = #selector(widthChanged(_:))
         widths.autoresizingMask = [.minYMargin]
@@ -297,6 +300,7 @@ final class LavagnaWindowController: NSObject, NSWindowDelegate {
         if pageCount > 1 {
             let pg = NSPopUpButton(frame: NSRect(x: 860, y: H - 41, width: 110, height: 26), pullsDown: false)
             pg.addItems(withTitles: (1...pageCount).map { "Pagina \($0)" })
+            Style.flat(pg)
             pg.target = self
             pg.action = #selector(pageChanged(_:))
             pg.autoresizingMask = [.minYMargin]
@@ -311,6 +315,7 @@ final class LavagnaWindowController: NSObject, NSWindowDelegate {
             panelScroll.frame = NSRect(x: W - panelW, y: 56, width: panelW - 12, height: H - 108)
             panelScroll.autoresizingMask = [.minXMargin, .height]
             panelScroll.hasVerticalScroller = true
+            panelScroll.autohidesScrollers = true
             panelScroll.drawsBackground = false
             panelScroll.documentView = panelDoc
             c.addSubview(panelScroll)
@@ -332,9 +337,8 @@ final class LavagnaWindowController: NSObject, NSWindowDelegate {
 
         var x = W - 530
         func button(_ t: String, _ wd: CGFloat, _ sel: Selector, key: String = "") {
-            let b = NSButton(title: t, target: self, action: sel)
-            b.bezelStyle = .rounded
-            b.frame = NSRect(x: x, y: 14, width: wd, height: 30)
+            let b = PaperButton(t, target: self, action: sel)
+            b.frame = NSRect(x: x, y: 15, width: wd, height: 28)
             b.autoresizingMask = [.minXMargin, .maxYMargin]
             if !key.isEmpty { b.keyEquivalent = key; b.keyEquivalentModifierMask = [.command] }
             c.addSubview(b)
@@ -343,10 +347,9 @@ final class LavagnaWindowController: NSObject, NSWindowDelegate {
         button("Annulla", 80, #selector(undo), key: "z")
         button("Cancella tutto", 110, #selector(clearAll))
         button("Salva come…", 100, #selector(saveAs))
-        let send = NSButton(title: "Rimanda in chat", target: self, action: #selector(sendBack))
-        send.bezelStyle = .rounded
+        let send = PaperButton("Rimanda in chat", target: self, action: #selector(sendBack), primary: true)
         send.keyEquivalent = "\r"
-        send.frame = NSRect(x: x, y: 14, width: 210 - 6 - 50 + 50, height: 30)
+        send.frame = NSRect(x: x, y: 15, width: 204, height: 28)
         send.autoresizingMask = [.minXMargin, .maxYMargin]
         c.addSubview(send)
         window.restoreFrame("HyperplusLavagna")

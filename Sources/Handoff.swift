@@ -187,6 +187,7 @@ final class HandoffWindow: NSObject, NSWindowDelegate {
     private let window: NSWindow
     private let doc = FlippedView(frame: .zero)
     private let scroll = NSScrollView(frame: .zero)
+    private let empty = EmptyNote(.handoff, "Nessuna consegna in sospeso", "Quello che i colleghi ti lasciano a fine giornata lo trovi qui la mattina dopo.")
 
     static func show() {
         if let w = current { w.rebuild(); w.window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); return }
@@ -201,18 +202,21 @@ final class HandoffWindow: NSObject, NSWindowDelegate {
                           backing: .buffered, defer: false)
         super.init()
         window.title = "Consegne per oggi"
+        Style.dress(window)
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.center()
         let c = FlatPaperView(frame: NSRect(x: 0, y: 0, width: 560, height: 520))
         c.autoresizingMask = [.width, .height]
         window.contentView = c
-        scroll.frame = c.bounds.insetBy(dx: 20, dy: 20)
+        scroll.frame = NSRect(x: 24, y: 0, width: 536, height: 512)
+        scroll.autohidesScrollers = true
         scroll.autoresizingMask = [.width, .height]
         scroll.hasVerticalScroller = true
         scroll.drawsBackground = false
         scroll.documentView = doc
         c.addSubview(scroll)
+        empty.cover(scroll)
         rebuild()
     }
 
@@ -233,7 +237,7 @@ final class HandoffWindow: NSObject, NSWindowDelegate {
         let list = Handoff.shared.pending
         let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "EEEE d MMMM, HH:mm"
         label("Buongiorno " + AppCore.shared.firstName(AppCore.shared.myName) + ".", 20, medium: true)
-        if list.isEmpty { label("Nessuna consegna in sospeso.", 13, color: Style.muted) }
+        empty.isHidden = !list.isEmpty
         for n in list {
             y += 10
             label("Da " + n.fromName + "  ·  " + f.string(from: n.date), 11.5, medium: true, color: Style.accent)
@@ -246,11 +250,11 @@ final class HandoffWindow: NSObject, NSWindowDelegate {
                 doc.addSubview(b)
                 y += 26
             }
-            if !n.files.isEmpty { label("📎  In chat: " + n.files.joined(separator: ", "), 12, color: Style.muted) }
+            if !n.files.isEmpty { label("In chat: " + n.files.joined(separator: ", "), 12, color: Style.muted) }
             let open = TextButton("Apri la chat con " + AppCore.shared.firstName(n.fromName), size: 11.5, frame: NSRect(x: 0, y: y, width: 220, height: 18))
             open.onClick = { ChatWindowController.shared.show(convKey: ConvRef(kind: .direct, id: n.from).key) }
             doc.addSubview(open)
-            let take = TextButton("✓ Preso in carico", size: 11.5, frame: NSRect(x: 240, y: y, width: 160, height: 18))
+            let take = TextButton("Preso in carico", size: 11.5, frame: NSRect(x: 240, y: y, width: 160, height: 18))
             take.onClick = { [weak self] in Handoff.shared.take(n.id); self?.rebuild() }
             doc.addSubview(take)
             y += 30

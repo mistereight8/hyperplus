@@ -58,9 +58,8 @@ final class GestureCard: NSObject {
         box.addSubview(subField)
         titleField.frame.origin.y = button == nil ? 44 : 58
         if let b = button {
-            let btn = NSButton(title: b, target: self, action: #selector(buttonPressed))
-            btn.bezelStyle = .rounded
-            btn.frame = NSRect(x: x - 6, y: 8, width: 150, height: 28)
+            let btn = PaperButton(b, target: self, action: #selector(buttonPressed))
+            btn.frame = NSRect(x: x, y: 8, width: 140, height: 28)
             box.addSubview(btn)
             self.button = btn
         }

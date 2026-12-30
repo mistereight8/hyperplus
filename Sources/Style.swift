@@ -550,14 +550,33 @@ final class TextButton: NSView {
         self.text = text
         self.size = size
         super.init(frame: frame)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
     }
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) non usato")
     }
 
+    override func accessibilityLabel() -> String? { return text }
+    override func accessibilityPerformPress() -> Bool { onClick?(); return true }
+
+    private var hover = false { didSet { needsDisplay = true } }
+    private var tracking: NSTrackingArea?
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let t = tracking { removeTrackingArea(t) }
+        let t = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self, userInfo: nil)
+        addTrackingArea(t)
+        tracking = t
+    }
+    override func mouseEntered(with event: NSEvent) { hover = true }
+    override func mouseExited(with event: NSEvent) { hover = false }
+
+    /// Il "+" davanti al testo è in vermiglio come nel logo; sotto il mouse tutta la scritta.
     override func draw(_ dirtyRect: NSRect) {
-        let s = Style.label(text, size: size, color: Style.ink, spacing: 0.3)
+        let s = NSMutableAttributedString(attributedString: Style.label(text, size: size, color: hover ? Style.accent : Style.ink, spacing: 0.3))
+        if text.hasPrefix("+") { s.addAttribute(.foregroundColor, value: Style.accent, range: NSRange(location: 0, length: 1)) }
         let sz = s.size()
         s.draw(at: NSPoint(x: 0, y: (bounds.height - sz.height) / 2))
     }

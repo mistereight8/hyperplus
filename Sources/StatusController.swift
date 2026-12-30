@@ -683,6 +683,8 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         if !StartGuard.skipped.isEmpty {
             menu.addItem(action("Riprova i passaggi saltati all'avvio (" + StartGuard.skipped.joined(separator: ", ") + ")…", #selector(retrySkipped), key: ""))
         }
+        let closures = Guardia.count
+        if closures > 0 { menu.addItem(action("Chiusure inattese (\(closures))…", #selector(showClosures), key: "")) }
         menu.addItem(action(core.hasMyPhoto ? "Cambia la mia foto…" : "La mia foto…", #selector(choosePhoto), key: ""))
         let bd = core.birthdayText
         menu.addItem(action(bd.isEmpty ? "Il mio compleanno…" : "Il mio compleanno: " + bd + "…", #selector(editBirthday), key: ""))
@@ -784,6 +786,9 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
     }
 
     @objc private func leaveHandoff() { Handoff.shared.ask() }
+
+    /// I rapporti delle volte in cui Hyper+ si è chiuso da solo o si è bloccato: da mandare a chi lo sviluppa, poi si possono buttare.
+    @objc private func showClosures() { NSWorkspace.shared.activateFileViewerSelecting([Guardia.reports]) }
 
     @objc private func retrySkipped() {
         let a = NSAlert()

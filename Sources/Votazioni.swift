@@ -876,6 +876,7 @@ final class PollWindowController: NSObject, NSWindowDelegate {
                           styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
         super.init()
         window.minSize = NSSize(width: 820, height: 560)
+        Style.dress(window, ownTitle: false)
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.contentView = content
@@ -1035,6 +1036,7 @@ final class PollWindowController: NSObject, NSWindowDelegate {
         let notes = vz.notes(id)
         let sv = NSScrollView(frame: NSRect(x: sx, y: 20, width: sideW, height: max(60, y - 26 - 20)))
         sv.hasVerticalScroller = true
+        sv.autohidesScrollers = true
         sv.drawsBackground = false
         sv.borderType = .noBorder
         let tv = NSTextView(frame: NSRect(x: 0, y: 0, width: sideW, height: 10))
@@ -1094,10 +1096,10 @@ final class PollWindowController: NSObject, NSWindowDelegate {
         if mode == 1 {
             let letters = (0..<n).map { Votazioni.letters[safe: $0] ?? "\($0 + 1)" }
             let l = NSPopUpButton(frame: NSRect(x: r.minX + 240, y: r.maxY + 5, width: 70, height: 26), pullsDown: false)
-            l.addItems(withTitles: letters); l.selectItem(at: leftIdx); l.target = self; l.action = #selector(leftChanged(_:))
+            Style.flat(l); l.addItems(withTitles: letters); l.selectItem(at: leftIdx); l.target = self; l.action = #selector(leftChanged(_:))
             content.addSubview(l)
             let rr = NSPopUpButton(frame: NSRect(x: r.minX + 320, y: r.maxY + 5, width: 70, height: 26), pullsDown: false)
-            rr.addItems(withTitles: letters); rr.selectItem(at: rightIdx); rr.target = self; rr.action = #selector(rightChanged(_:))
+            Style.flat(rr); rr.addItems(withTitles: letters); rr.selectItem(at: rightIdx); rr.target = self; rr.action = #selector(rightChanged(_:))
             content.addSubview(rr)
             let sp = SplitPane(frame: NSRect(x: r.minX, y: r.minY + 34, width: r.width, height: r.height - 34), zoom: zoom)
             sp.left = vz.image(p, leftIdx); sp.right = vz.image(p, rightIdx)
@@ -1119,6 +1121,7 @@ final class PollWindowController: NSObject, NSWindowDelegate {
         var r = r
         if !asp.isEmpty {
             let popup = NSPopUpButton(frame: NSRect(x: r.minX + 240, y: r.maxY + 5, width: 220, height: 26), pullsDown: false)
+            Style.flat(popup)
             popup.addItems(withTitles: asp.enumerated().map { k, a in
                 let pk = vz.myVote(id)?.picks?[safe: k] ?? -1
                 return a + (pk >= 0 ? "  ✓ " + (Votazioni.letters[safe: pk] ?? "") : "")
@@ -1211,8 +1214,7 @@ final class PollWindowController: NSObject, NSWindowDelegate {
             let opts: [(String, Int)] = [("←  Scarta", -1), ("↓  Da approfondire", 3), ("↑  Preferita", 2), ("→  Mi piace", 1)]
             let bw = r.width / 4
             for (k, o) in opts.enumerated() {
-                let b = NSButton(title: o.0, target: self, action: #selector(markButton(_:)))
-                b.bezelStyle = .rounded
+                let b = PaperButton(o.0, target: self, action: #selector(markButton(_:)), primary: o.1 == 1)
                 b.tag = o.1
                 b.frame = NSRect(x: r.minX + CGFloat(k) * bw + 4, y: r.minY + 4, width: bw - 8, height: 30)
                 content.addSubview(b)

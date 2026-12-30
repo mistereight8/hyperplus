@@ -636,13 +636,14 @@ final class AnnouncePanel: NSObject, NSWindowDelegate {
 
     private func build() {
         let r = NSRect(x: 0, y: 0, width: 380, height: 268)
-        let p = NSPanel(contentRect: r, styleMask: [.titled, .closable, .utilityWindow], backing: .buffered, defer: false)
+        let p = NSPanel(contentRect: r, styleMask: [.titled, .closable], backing: .buffered, defer: false)
         p.title = "Annuncio"
+        Style.dress(p)
         p.isReleasedWhenClosed = false
         p.hidesOnDeactivate = false
         p.level = .floating
         p.delegate = self
-        let v = NSView(frame: r)
+        let v = FlatPaperView(frame: r)
 
         let megaphone = NSImageView(frame: NSRect(x: 20, y: 229, width: 20, height: 20))
         megaphone.image = HPIcon.megaphone.image(size: 20)
@@ -668,9 +669,8 @@ final class AnnouncePanel: NSObject, NSWindowDelegate {
         hold.onUp = { Interfono.shared.end() }
         v.addSubview(hold)
 
-        let brioche = NSButton(title: "Ci sono le brioche!", target: self, action: #selector(preset(_:)))
-        brioche.bezelStyle = .rounded
-        brioche.frame = NSRect(x: 14, y: 108, width: 200, height: 30)
+        let brioche = PaperButton("Ci sono le brioche!", target: self, action: #selector(preset(_:)))
+        brioche.frame = NSRect(x: 20, y: 109, width: 150, height: 28)
         v.addSubview(brioche)
 
         text.placeholderString = "Scrivi e lo legge la voce del Mac"
@@ -678,9 +678,8 @@ final class AnnouncePanel: NSObject, NSWindowDelegate {
         text.target = self
         text.action = #selector(speak)
         v.addSubview(text)
-        let go = NSButton(title: "Annuncia", target: self, action: #selector(speak))
-        go.bezelStyle = .rounded
-        go.frame = NSRect(x: 274, y: 68, width: 92, height: 30)
+        let go = PaperButton("Annuncia", target: self, action: #selector(speak), primary: true)
+        go.frame = NSRect(x: 278, y: 70, width: 82, height: 28)
         v.addSubview(go)
 
         let lbl = NSTextField(labelWithString: "Annunci che ricevo:")
@@ -691,6 +690,7 @@ final class AnnouncePanel: NSObject, NSWindowDelegate {
         let pref = NSPopUpButton(frame: NSRect(x: 150, y: 20, width: 210, height: 28), pullsDown: false)
         pref.addItems(withTitles: ["Con la voce", "Solo il din-don", "Solo un avviso a schermo"])
         pref.selectItem(at: ["si", "dindon", "no"].firstIndex(of: Interfono.announcePref) ?? 0)
+        Style.flat(pref)
         pref.target = self
         pref.action = #selector(prefChanged(_:))
         v.addSubview(pref)

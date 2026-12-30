@@ -45,6 +45,7 @@ final class PerMeWindow: NSObject, NSTextViewDelegate, NSWindowDelegate {
     static let shared = PerMeWindow()
     private var panel: NSPanel?
     private let text = NSTextView()
+    private let empty = EmptyNote(.perme, "Niente che aspetti te", "Menzioni, incarichi e domande senza risposta si raccolgono qui.")
 
     func show() {
         if panel == nil { build() }
@@ -55,12 +56,23 @@ final class PerMeWindow: NSObject, NSTextViewDelegate, NSWindowDelegate {
 
     private func build() {
         let r = NSRect(x: 0, y: 0, width: 460, height: 520)
-        let p = NSPanel(contentRect: r, styleMask: [.titled, .closable, .resizable, .utilityWindow], backing: .buffered, defer: false)
+        let p = NSPanel(contentRect: r, styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         p.title = "Per me"
+        Style.dress(p)
         p.isReleasedWhenClosed = false
         p.hidesOnDeactivate = false
         p.delegate = self
-        let sv = NSScrollView(frame: r)
+        let c = FlatPaperView(frame: r)
+        let title = NSTextField(labelWithString: "Per me")
+        title.font = Style.font(21, medium: true); title.textColor = Style.ink
+        title.frame = NSRect(x: 24, y: r.height - 36, width: 300, height: 28)
+        title.autoresizingMask = [.minYMargin]
+        c.addSubview(title)
+        let line = RuleView(frame: NSRect(x: 0, y: r.height - 52, width: r.width, height: 1))
+        line.autoresizingMask = [.width, .minYMargin]
+        c.addSubview(line)
+        let sv = NSScrollView(frame: NSRect(x: 0, y: 0, width: r.width, height: r.height - 53))
+        sv.autohidesScrollers = true
         sv.autoresizingMask = [.width, .height]
         sv.hasVerticalScroller = true
         sv.drawsBackground = false
@@ -68,11 +80,13 @@ final class PerMeWindow: NSObject, NSTextViewDelegate, NSWindowDelegate {
         text.autoresizingMask = [.width]
         text.isEditable = false
         text.drawsBackground = false
-        text.textContainerInset = NSSize(width: 18, height: 16)
+        text.textContainerInset = NSSize(width: 21, height: 16)
         text.delegate = self
         text.linkTextAttributes = [.cursor: NSCursor.pointingHand]
         sv.documentView = text
-        p.contentView = sv
+        c.addSubview(sv)
+        empty.cover(sv)
+        p.contentView = c
         p.center()
         panel = p
     }
@@ -83,9 +97,7 @@ final class PerMeWindow: NSObject, NSTextViewDelegate, NSWindowDelegate {
         let df = DateFormatter()
         df.locale = Locale(identifier: "it_IT")
         df.dateFormat = "d MMM HH:mm"
-        if groups.isEmpty {
-            out.append(Style.label("Niente che aspetti te. 👌", size: 14, color: Style.muted, spacing: 0))
-        }
+        empty.isHidden = !groups.isEmpty
         for (title, list) in groups {
             out.append(Style.label(title.uppercased() + "  ·  \(list.count)\n", size: 10.5, color: Style.muted, spacing: 0.9, medium: true))
             for e in list {

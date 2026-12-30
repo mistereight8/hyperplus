@@ -1614,7 +1614,8 @@ final class PiantaWindow: NSObject, NSWindowDelegate {
         p.hidesOnDeactivate = false
         p.minSize = NSSize(width: 1000, height: 480)
         p.delegate = self
-        let v = NSView(frame: r)
+        Style.dress(p, ownTitle: false)
+        let v = FlatPaperView(frame: r)
         let note = NSTextField(wrappingLabelWithString: "Trascina i computer nella loro posizione (per un Mac collegato a una TV, dove sta la TV): la pianta è la stessa su tutti i Mac. Tasto destro su un computer per la sua zona. Riporta un nome nella striscia in basso per toglierlo.")
         note.font = Style.font(11)
         note.textColor = Style.muted
@@ -1634,69 +1635,67 @@ final class PiantaWindow: NSObject, NSWindowDelegate {
             let b = NSButton(checkboxWithTitle: z.title, target: self, action: #selector(zonesChanged))
             b.state = wz.contains(z) ? .on : .off
             b.identifier = NSUserInterfaceItemIdentifier("onda." + z.rawValue)
-            b.frame = NSRect(x: x, y: 90, width: 128, height: 22); b.autoresizingMask = [.maxYMargin]
-            x += 130
+            b.font = Style.font(12); b.sizeToFit()
+            b.frame = NSRect(x: x, y: 90, width: b.frame.width + 2, height: 22); b.autoresizingMask = [.maxYMargin]
+            x += b.frame.width + 12
             v.addSubview(b)
             return b
         }
         let toggle = NSButton(checkboxWithTitle: "Su questo Mac", target: self, action: #selector(toggleWave(_:)))
         toggle.state = Onda.enabled ? .on : .off
         toggle.toolTip = "Spegne l'onda solo su questo computer, qualunque sia la sua zona"
-        toggle.frame = NSRect(x: x + 20, y: 90, width: 140, height: 22); toggle.autoresizingMask = [.maxYMargin]
+        toggle.font = Style.font(12)
+        toggle.frame = NSRect(x: x + 14, y: 90, width: 124, height: 22); toggle.autoresizingMask = [.maxYMargin]
         v.addSubview(toggle)
-        let test = NSButton(title: "Prova l'onda", target: self, action: #selector(testWave))
-        test.bezelStyle = .rounded
-        test.frame = NSRect(x: r.width - 150, y: 86, width: 132, height: 30)
+        let test = PaperButton("Prova l'onda", target: self, action: #selector(testWave))
+        test.frame = NSRect(x: r.width - 126, y: 87, width: 108, height: 28)
         test.autoresizingMask = [.minXMargin, .maxYMargin]
         v.addSubview(test)
 
         // riga 2: inaugurazione — effetto, zone, anteprima, avvio e stop su tutti
         v.addSubview(label("Inaugurazione:", 18, 54, 110))
-        let modes = NSPopUpButton(frame: NSRect(x: 124, y: 49, width: 180, height: 28), pullsDown: false)
+        let modes = NSPopUpButton(frame: NSRect(x: 108, y: 49, width: 170, height: 28), pullsDown: false)
+        Style.flat(modes)
         for m in LoopMode.allCases { modes.addItem(withTitle: m.title); modes.lastItem?.representedObject = m.rawValue }
         modes.autoresizingMask = [.maxYMargin]
         v.addSubview(modes)
         modePopup = modes
-        v.addSubview(label("in:", 312, 54, 24))
-        x = 336
+        v.addSubview(label("in:", 284, 54, 24))
+        x = 308
         let iz = Pianta.inaugZones
         inaugBoxes = Pianta.Zona.allCases.map { z in
             let b = NSButton(checkboxWithTitle: z.title, target: self, action: #selector(zonesChanged))
             b.state = iz.contains(z) ? .on : .off
             b.identifier = NSUserInterfaceItemIdentifier("inaug." + z.rawValue)
-            b.frame = NSRect(x: x, y: 52, width: 128, height: 22); b.autoresizingMask = [.maxYMargin]
-            x += 130
+            b.font = Style.font(12); b.sizeToFit()
+            b.frame = NSRect(x: x, y: 52, width: b.frame.width + 2, height: 22); b.autoresizingMask = [.maxYMargin]
+            x += b.frame.width + 12
             v.addSubview(b)
             return b
         }
-        let prev = NSButton(title: "Anteprima", target: self, action: #selector(previewLoop))
-        prev.bezelStyle = .rounded
-        prev.frame = NSRect(x: r.width - 390, y: 48, width: 110, height: 30)
+        let prev = PaperButton("Anteprima", target: self, action: #selector(previewLoop))
+        prev.frame = NSRect(x: r.width - 288, y: 49, width: 84, height: 28)
         prev.autoresizingMask = [.minXMargin, .maxYMargin]
         prev.toolTip = "Solo su questo Mac, a schermo intero. Esc o un clic per uscire."
         v.addSubview(prev)
-        let go = NSButton(title: "Avvia su tutti", target: self, action: #selector(startLoopAll))
-        go.bezelStyle = .rounded
-        go.frame = NSRect(x: r.width - 276, y: 48, width: 140, height: 30)
+        let go = PaperButton("Avvia su tutti", target: self, action: #selector(startLoopAll), primary: true)
+        go.frame = NSRect(x: r.width - 196, y: 49, width: 104, height: 28)
         go.autoresizingMask = [.minXMargin, .maxYMargin]
         go.toolTip = "Parte a schermo intero su tutti i Mac delle zone scelte. Esc chiude su un Mac, «Ferma» su tutti."
         v.addSubview(go)
-        let stop = NSButton(title: "Ferma", target: self, action: #selector(stopLoopAll))
-        stop.bezelStyle = .rounded
-        stop.frame = NSRect(x: r.width - 132, y: 48, width: 114, height: 30)
+        let stop = PaperButton("Ferma", target: self, action: #selector(stopLoopAll))
+        stop.frame = NSRect(x: r.width - 84, y: 49, width: 66, height: 28)
         stop.autoresizingMask = [.minXMargin, .maxYMargin]
         v.addSubview(stop)
 
         // riga 3: la pianta
-        let pick = NSButton(title: "Scegli la pianta…", target: self, action: #selector(pickPlan))
-        pick.bezelStyle = .rounded
-        pick.frame = NSRect(x: 18, y: 10, width: 160, height: 30)
+        let pick = PaperButton("Scegli la pianta…", target: self, action: #selector(pickPlan))
+        pick.frame = NSRect(x: 18, y: 11, width: 130, height: 28)
         pick.autoresizingMask = [.maxYMargin]
         pick.toolTip = "File .hppianta, PDF o immagine della pianta dell'ufficio: diventa lo sfondo su cui mettere i computer, su tutti i Mac"
         v.addSubview(pick)
-        let clear = NSButton(title: "Togli la pianta", target: self, action: #selector(clearPlan))
-        clear.bezelStyle = .rounded
-        clear.frame = NSRect(x: 182, y: 10, width: 150, height: 30)
+        let clear = PaperButton("Togli la pianta", target: self, action: #selector(clearPlan))
+        clear.frame = NSRect(x: 156, y: 11, width: 118, height: 28)
         clear.autoresizingMask = [.maxYMargin]
         v.addSubview(clear)
         p.contentView = v

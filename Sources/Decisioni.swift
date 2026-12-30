@@ -241,6 +241,7 @@ final class DecisioniWindowController: NSObject, NSTableViewDataSource, NSTableV
     private let history = NSButton(checkboxWithTitle: "Mostra lo storico", target: nil, action: nil)
     private let scope = NSPopUpButton(frame: .zero, pullsDown: false)
     private let header = NSTextField(labelWithString: "")
+    private let empty = EmptyNote(.scales, "Nessuna decisione registrata", "Tasto destro su un messaggio della chat, oppure «+ Nuova decisione»: resta scritto che cosa si è deciso, quando e da chi.")
     private var core: AppCore { return AppCore.shared }
 
     override init() {
@@ -249,6 +250,7 @@ final class DecisioniWindowController: NSObject, NSTableViewDataSource, NSTableV
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H), styleMask: [.titled, .closable, .resizable, .miniaturizable],
                          backing: .buffered, defer: false)
         w.title = "Registro decisioni"
+        Style.dress(w)
         w.minSize = NSSize(width: 700, height: 320)
         w.isReleasedWhenClosed = false
         w.delegate = self
@@ -258,16 +260,16 @@ final class DecisioniWindowController: NSObject, NSTableViewDataSource, NSTableV
         c.autoresizingMask = [.width, .height]
         w.contentView = c
 
-        header.frame = NSRect(x: 20, y: H - 44, width: W - 40, height: 24)
-        header.font = Style.font(17, medium: true)
+        header.frame = NSRect(x: 24, y: H - 36, width: W - 24 - 372, height: 28)
+        header.font = Style.font(21, medium: true)
         header.textColor = Style.ink
         header.lineBreakMode = .byTruncatingTail
         header.autoresizingMask = [.width, .minYMargin]
         c.addSubview(header)
 
-        var x: CGFloat = 20
+        var x: CGFloat = 26
         func button(_ t: String, _ wd: CGFloat, _ f: @escaping () -> Void) {
-            let b = TextButton(t, size: 11.5, frame: NSRect(x: x, y: H - 74, width: wd, height: 18))
+            let b = TextButton(t, size: 11.5, frame: NSRect(x: x, y: H - 66, width: wd, height: 18))
             b.autoresizingMask = [.minYMargin]
             b.onClick = f
             c.addSubview(b)
@@ -281,24 +283,30 @@ final class DecisioniWindowController: NSObject, NSTableViewDataSource, NSTableV
         button("Vai al messaggio", 120) { [weak self] in self?.openSelected() }
         button("Esporta CSV…", 100) { [weak self] in self?.export() }
 
-        history.frame = NSRect(x: W - 380, y: H - 76, width: 150, height: 22)
+        history.frame = NSRect(x: W - 356, y: H - 34, width: 150, height: 22)
         history.autoresizingMask = [.minXMargin, .minYMargin]
+        history.font = Style.font(12)
         history.target = self
         history.action = #selector(reload)
         c.addSubview(history)
-        scope.frame = NSRect(x: W - 220, y: H - 78, width: 200, height: 26)
+        scope.frame = NSRect(x: W - 196, y: H - 36, width: 180, height: 26)
         scope.autoresizingMask = [.minXMargin, .minYMargin]
+        Style.flat(scope)
         scope.addItems(withTitles: ["Questa conversazione", "Tutte le conversazioni"])
         scope.target = self
         scope.action = #selector(reload)
         c.addSubview(scope)
 
-        let scroll = NSScrollView(frame: NSRect(x: 20, y: 20, width: W - 40, height: H - 110))
+        let scroll = NSScrollView(frame: NSRect(x: 18, y: 0, width: W - 18, height: H - 84))
         scroll.autoresizingMask = [.width, .height]
         scroll.hasVerticalScroller = true
         scroll.drawsBackground = false
         table.backgroundColor = .clear
-        table.rowHeight = 24
+        table.rowHeight = 28
+        table.gridStyleMask = [.solidHorizontalGridLineMask]
+        table.gridColor = Style.rule
+        table.intercellSpacing = NSSize(width: 12, height: 1)
+        Style.plain(table, in: scroll)
         table.usesAlternatingRowBackgroundColors = false
         table.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
         table.dataSource = self
@@ -316,6 +324,7 @@ final class DecisioniWindowController: NSObject, NSTableViewDataSource, NSTableV
         }
         scroll.documentView = table
         c.addSubview(scroll)
+        empty.cover(scroll)
         NotificationCenter.default.addObserver(self, selector: #selector(reload), name: .decisioniChanged, object: nil)
         w.restoreFrame("HyperplusDecisioni")
     }
@@ -345,6 +354,7 @@ final class DecisioniWindowController: NSObject, NSTableViewDataSource, NSTableV
             return $0.date > $1.date
         }
         table.tableColumns.first { $0.identifier.rawValue == "conv" }?.isHidden = !allScope
+        empty.isHidden = !rows.isEmpty
         table.reloadData()
     }
 

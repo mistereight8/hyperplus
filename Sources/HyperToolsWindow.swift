@@ -160,7 +160,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
     private let titleIcon = NSImageView()
     private let summaryLabel = NSTextField(wrappingLabelWithString: "")
     private let star = HTIconButton(.star, label: "Preferito")
-    private let resetButton = NSButton(title: "Azzera", target: nil, action: nil)
+    private let resetButton = PaperButton("Azzera")
     private let formScroll = NSScrollView()
     private let formDoc = HTFlippedView()
     private let drawing = HTDrawingView()
@@ -170,11 +170,11 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
     private let headerRule = RuleView(frame: .zero)
     private let decimals = NSPopUpButton(frame: .zero, pullsDown: false)
     private let options = NSPopUpButton(frame: .zero, pullsDown: true)
-    private let copyButton = NSButton(title: "Copia", target: nil, action: nil)
-    private let insertButton = NSButton(title: "Inserisci in chat", target: nil, action: nil)
-    private let exportButton = NSButton(title: "Esporta PDF…", target: nil, action: nil)
-    private let dxfButton = NSButton(title: "DXF…", target: nil, action: nil)
-    private let actionButton = NSButton(title: "Esegui…", target: nil, action: nil)
+    private let copyButton = PaperButton("Copia")
+    private let insertButton = PaperButton("Inserisci in chat", primary: true)
+    private let exportButton = PaperButton("Esporta PDF…")
+    private let dxfButton = PaperButton("DXF…")
+    private let actionButton = PaperButton("Esegui…")
     private let status = NSTextField(labelWithString: "")
 
     private enum Entry { case header(String), module(HTModule) }
@@ -230,6 +230,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         content = HTContentView(frame: NSRect(x: 0, y: 0, width: W, height: H))
         super.init()
         panel.title = "Hyper+ Tools"
+        Style.dress(panel)
         panel.minSize = NSSize(width: 560, height: 460)
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
@@ -276,7 +277,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         listScroll.documentView = list
         listScroll.drawsBackground = false
         listScroll.hasVerticalScroller = true
-        listScroll.autohidesScrollers = true
+        Style.plain(list, in: listScroll)
         sidebar.addSubview(listScroll)
 
         brand.isSelectable = false
@@ -295,6 +296,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         c.addSubview(onTop)
         compactPicker.target = self
         compactPicker.action = #selector(compactPicked)
+        Style.flat(compactPicker, size: 12.5)
         compactPicker.isHidden = true
         compactPicker.setAccessibilityLabel("Strumento")
         c.addSubview(compactPicker)
@@ -310,7 +312,6 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         star.target = self
         star.action = #selector(toggleFavorite)
         c.addSubview(star)
-        resetButton.bezelStyle = .recessed
         resetButton.target = self
         resetButton.action = #selector(resetFields)
         resetButton.toolTip = "Riporta i campi ai valori iniziali"
@@ -344,19 +345,15 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         decimals.selectItem(at: HTFormat.precision)
         decimals.target = self
         decimals.action = #selector(decimalsChanged)
-        decimals.controlSize = .small
-        decimals.font = Style.font(11)
+        Style.flat(decimals, size: 11)
         decimals.setAccessibilityLabel("Precisione dei risultati")
         c.addSubview(decimals)
-        options.controlSize = .small
-        options.font = Style.font(11)
+        Style.flat(options, size: 11)
         options.target = self
         options.action = #selector(optionPicked)
         c.addSubview(options)
         for (b, sel, key) in [(copyButton, #selector(copyResult), "c"), (insertButton, #selector(insertResult), "\r"), (exportButton, #selector(exportPDF), ""),
                               (dxfButton, #selector(exportDXF), ""), (actionButton, #selector(runAction), "")] {
-            b.bezelStyle = .rounded
-            b.controlSize = .regular
             b.target = self
             b.action = sel
             if key == "c" { b.keyEquivalent = "c"; b.keyEquivalentModifierMask = [.command, .shift] }
@@ -566,7 +563,8 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
             let s = NSMutableAttributedString(attributedString: Style.label(m.title, size: 13, color: sel ? Style.accent : Style.ink, spacing: 0, medium: sel))
             if favorites.contains(m.id) { s.append(Style.label("  ★", size: 9, color: Style.accent, spacing: 0)) }
             t.attributedStringValue = s
-            t.frame = NSRect(x: 42, y: 5, width: 158, height: 18)
+            t.toolTip = m.title
+            t.frame = NSRect(x: 42, y: 5, width: max(60, (tableColumn?.width ?? 200) - 46), height: 18)
             v.setAccessibilityLabel(m.title)
         }
         v.addSubview(t)
@@ -750,6 +748,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
                 p.action = #selector(choiceChanged(_:))
                 p.identifier = NSUserInterfaceItemIdentifier(f.key)
                 p.setAccessibilityLabel(f.label)
+                Style.flat(p, size: 12.5)
                 r.choice = p
                 formDoc.addSubview(p)
             case .lines, .files:
@@ -812,8 +811,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
                 switch f.kind {
                 case .length, .slope:
                     let u = NSPopUpButton(frame: .zero, pullsDown: false)
-                    u.controlSize = .small
-                    u.font = Style.font(11)
+                    Style.flat(u, size: 11)
                     u.addItems(withTitles: f.kind == .slope ? ["%", "°"] : ["m", "cm", "mm"])
                     u.selectItem(withTitle: units[f.key] ?? f.unit)
                     u.target = self
