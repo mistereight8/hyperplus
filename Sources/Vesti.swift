@@ -390,8 +390,13 @@ final class RigaView: NSTableRowView {
 final class CellaView: NSTableCellView {
     init(_ s: NSAttributedString, tip: String? = nil) {
         super.init(frame: .zero)
-        let t = NSTextField(labelWithAttributedString: s)
+        // con il testo già composto il taglio va scritto nel paragrafo, altrimenti va a capo e si vede a metà
+        let una = NSMutableAttributedString(attributedString: s), par = NSMutableParagraphStyle()
+        par.lineBreakMode = .byTruncatingTail
+        una.addAttribute(.paragraphStyle, value: par, range: NSRange(location: 0, length: una.length))
+        let t = NSTextField(labelWithAttributedString: una)
         t.lineBreakMode = .byTruncatingTail
+        t.maximumNumberOfLines = 1
         t.toolTip = tip
         t.translatesAutoresizingMaskIntoConstraints = false
         t.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)

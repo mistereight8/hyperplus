@@ -214,7 +214,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
 
         // testata: la persona, il suo orario, i conti del mese
         let x0 = L + 26
-        titolo.frame = NSRect(x: x0, y: H - 76, width: 400, height: 42)
+        titolo.frame = NSRect(x: x0, y: H - 76, width: 312, height: 42)
         titolo.lineBreakMode = .byTruncatingTail
         titolo.autoresizingMask = [.minYMargin]
         c.addSubview(titolo)
@@ -225,7 +225,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         sotto.autoresizingMask = [.minYMargin]
         c.addSubview(sotto)
         cifre.size = 42
-        cifre.frame = NSRect(x: x0 + 400, y: H - 67, width: W - x0 - 400 - 28, height: 50)
+        cifre.frame = NSRect(x: x0 + 320, y: H - 67, width: W - x0 - 320 - 28, height: 50)
         cifre.autoresizingMask = [.width, .minYMargin]
         c.addSubview(cifre)
 
@@ -369,10 +369,12 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
             if t.mancano > 0 { c.append(Cifra(valore: Cartellino.ore(t.mancano), sotto: "ore che\nmancano", viva: true)) }
             if t.fuori > 0 { c.append(Cifra(valore: Cartellino.ore(t.fuori), sotto: t.fuori == t.festivo ? "lavoro\nfestivo" : "in festivi o\ngiorni liberi")) }
             if t.ritardi + t.anticipate > 0 { c.append(Cifra(valore: String(t.ritardi + t.anticipate), sotto: "minuti a\npermesso", viva: true)) }
-            if t.daChiarire > 0 { c.append(Cifra(valore: String(t.daChiarire), sotto: t.daChiarire == 1 ? "giorno da\nchiarire" : "giorni da\nchiarire", viva: true)) }
+            if t.daChiarire > 0, c.count < 4 { c.append(Cifra(valore: String(t.daChiarire), sotto: t.daChiarire == 1 ? "giorno da\nchiarire" : "giorni da\nchiarire", viva: true)) }
+            cifre.size = c.count > 3 ? 36 : 42
             cifre.cifre = c
         } else {
             sotto.stringValue = io == nil ? "" : "Collaboratore esterno: solo le ore, niente orario né ritardi"
+            cifre.size = 42
             cifre.cifre = io == nil ? [] : [Cifra(valore: String(rows.count), sotto: rows.count == 1 ? "giorno\nin studio" : "giorni\nin studio"),
                                             Cifra(valore: Cartellino.ore(t.fatte), sotto: "ore\nin studio")]
         }
@@ -500,7 +502,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         case "rit": text = (r.ritardo ?? 0) > 0 ? "\(r.ritardo ?? 0) min" : ""; color = Style.accent; medium = true
         case "ant": text = (r.anticipata ?? 0) > 0 ? "\(r.anticipata ?? 0) min" : ""; color = Style.accent; medium = true
         case "ass":
-            text = r.daChiarire && r.assenza.isEmpty ? "da chiarire" : ([r.festivo > 0 ? "Lavoro festivo" : (r.fuori > 0 ? "Giorno non previsto" : ""), r.assenza] + (r.aPermesso > 0 ? [(r.daExFestivita ? "Ex festività " : "ROL ") + "\(r.aPermesso) min"] : [])).filter { !$0.isEmpty }.joined(separator: ", ")
+            text = r.daChiarire && r.assenza.isEmpty ? "da chiarire" : ([r.festivo > 0 ? (r.assenza.isEmpty ? "Lavoro festivo" : "Festivo") : (r.fuori > 0 ? "Giorno non previsto" : ""), r.assenza] + (r.aPermesso > 0 ? [(r.daExFestivita ? "Ex festività " : "ROL ") + "\(r.aPermesso) min"] : [])).filter { !$0.isEmpty }.joined(separator: ", ")
             medium = r.daChiarire
             color = r.daChiarire ? Style.accent : (r.vuoto ? Style.faint : Style.muted)
             tip = text.isEmpty ? nil : text
