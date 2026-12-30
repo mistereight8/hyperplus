@@ -215,7 +215,9 @@ final class AppCore {
             return firstName(p.name)
         }
         if let f = fallback, !f.isEmpty { return firstName(f) }
-        return displayName(id)
+        // collega non più in elenco (dimenticato, Mac azzerato) o mai visto: un nome generico. Qui la funzione richiamava se stessa
+        // all'infinito e bloccava Hyper+ appena si apriva il menu del + con una vecchia chat a due.
+        return "Collega"
     }
 
     /// Nome, cognome e soprannome (myName diventa "Nome Cognome").
@@ -523,6 +525,7 @@ final class AppCore {
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
         p.arguments = ["-c", "sleep 2; /usr/bin/open \"$0\"", Bundle.main.bundlePath]
         try? p.run()
+        StartGuard.clear()
         exit(0)
     }
 
@@ -549,11 +552,13 @@ final class AppCore {
             if canRestore && r == .alertFirstButtonReturn {
                 if Archivio.restore(store.dir.appendingPathComponent("settings.json")) { AppCore.relaunch() }
                 alert("Ripristino non riuscito.")
+                StartGuard.clear()
                 exit(0)
             } else if r == (canRestore ? .alertSecondButtonReturn : .alertFirstButtonReturn) {
                 Archivio.allowOverwrite(store.dir.appendingPathComponent("settings.json"))
                 store.save()
             } else {
+                StartGuard.clear()
                 exit(0)
             }
         }

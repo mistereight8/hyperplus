@@ -28,6 +28,7 @@ db.set(ig, col: "pratiche", ["_del": "0", "nome": "Con integrazioni", "stato": "
 db.set(ig2, col: "pratiche", ["_del": "0", "nome": "Integrazioni consegnate", "stato": "Depositata", "integraEntro": iso(2)])
 db.set(cs, col: "todo", ["_del": "0", "_team": "signorotto", "lavoro": "Tavole esecutive", "fatto": "0", "consegna": iso(1), "oraConsegna": "12:00", "elaborati": "14/18", "assegnatoId": core.myId, "assegnato": "Prova Mac"])
 say(Pratica.conTermine(Rec(id: "x", col: "pratiche", f: [:]), iso(3)) == ["stato": "Integrazione richiesta"] && Pratica.conTermine(db.recs[ig]!, iso(3)).isEmpty ? "ok   il termine porta la pratica in attesa di integrazioni" : "FAIL stato dal termine")
+say(core.displayName("mai-visto") == "Collega" && core.title(ConvRef(kind: .direct, id: "mai-visto")) == "Collega" ? "ok   collega sconosciuto: un nome generico, niente blocco" : "FAIL nome di un collega sconosciuto")
 Decisioni.shared.register(convKey: "all:all", voce: "Rivestimento", testo: "Legno", msgId: nil, pratica: nil)
 Decisioni.shared.register(convKey: "all:all", voce: "rivestimento", testo: "Intonaco", msgId: nil, pratica: "Pratica di prova")
 var imgs: [URL] = []

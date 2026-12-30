@@ -45,6 +45,9 @@ enum StartGuard {
         try? FileManager.default.removeItem(at: stepURL)
     }
 
+    /// Uscita voluta durante un passaggio: non è un guasto, la volta dopo il passaggio non va saltato.
+    static func clear() { try? FileManager.default.removeItem(at: stepURL) }
+
     static var lastError: String? {
         return try? String(contentsOf: errorURL, encoding: .utf8)
     }
