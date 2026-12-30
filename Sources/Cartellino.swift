@@ -317,6 +317,15 @@ struct RigaAccessi {
     var societa = ""             // chi lo fa lavorare quel giorno, anche per gli esterni
     var voci: [(String, Int)] = [] // giustificativi con la sigla del cedolino e i minuti: ("FE", 480), ("RO", 21)
     var buono = false            // spetta il buono pasto
+
+    /// Le ore che si contano: mai oltre l'orario previsto. Entrata e uscita restano quelle vere. Agli esterni si contano tutte.
+    var contate: Int? {
+        guard let m = minutes else { return nil }
+        return collab ? m : min(m, smart ? (orario?.previste() ?? 0) : (previste ?? 0))
+    }
+    /// Il resto, solo per il foglio del consulente: non entra in nessun totale.
+    var oltre: Int { return max(0, (minutes ?? 0) - (contate ?? 0)) }
+    var mancano: Int { return max(0, -(saldo ?? 0)) }
 }
 
 enum Cartellino {
@@ -578,15 +587,17 @@ enum Cartellino {
     }
 
     /// Totali di un gruppo di righe (una persona, o tutti i dipendenti).
-    struct Totali { var fatte = 0, previste = 0, saldo = 0, piu = 0, mancano = 0, ritardi = 0, anticipate = 0, daChiarire = 0, smart = 0, buoni = 0, buoniSmart = 0 }
+    struct Totali { var fatte = 0, previste = 0, oltre = 0, mancano = 0, ritardi = 0, anticipate = 0, daChiarire = 0, smart = 0, buoni = 0, buoniSmart = 0 }
     static func totali(_ rows: [RigaAccessi]) -> Totali {
         var t = Totali()
         for r in rows where !r.vuoto {
-            t.fatte += r.minutes ?? 0
+            t.fatte += r.contate ?? 0
+            t.oltre += r.oltre
+            t.mancano += r.mancano
             t.ritardi += r.ritardo ?? 0
             t.anticipate += r.anticipata ?? 0
-            if let s = r.saldo { t.saldo += s; if s > 0 { t.piu += s } else { t.mancano -= s }; t.previste += r.previste ?? 0 }
-            if r.smart { t.previste += r.minutes ?? 0 }   // lo smart working è in pari: così fatte − previste torna col saldo
+            if r.saldo != nil { t.previste += r.previste ?? 0 }
+            if r.smart { t.previste += r.contate ?? 0 }   // lo smart working è in pari: così previste − fatte torna con quelle che mancano
             if r.daChiarire { t.daChiarire += 1 }
             if r.smart { t.smart += 1 }
             if r.buono { t.buoni += 1; if r.smart { t.buoniSmart += 1 } }
@@ -644,13 +655,9 @@ enum Foglio {
     static func giorno(_ r: RigaAccessi) -> Giorno {
         var g = Giorno()
         let dom = Regole.indice(r.day) == 6
-        let previsteIntere = r.orario?.previste() ?? 0
-        if let m = r.minutes {
-            let tetto = r.smart ? previsteIntere : (r.previste ?? 0)
-            g.ore = min(m, tetto)
-            g.piu = max(0, m - tetto)
-            if !r.smart, let s = r.saldo, s < 0 { g.meno = -s }
-        }
+        g.ore = r.contate ?? 0
+        g.piu = r.oltre
+        g.meno = r.mancano
         var v = r.voci.map { $0.1 > 0 ? $0.0 + " " + cento($0.1) : $0.0 }
         if Feste.nome(r.day) != nil, !v.contains("F") { v.append("F") }
         if r.smart { v.insert("SW", at: 0) }
@@ -687,7 +694,7 @@ enum Foglio {
             let vale = v != nil && v?.deleted != true && v?.impronta == Cartellino.impronta(intero)
             out.append(riga(nome, "Ore lavorate", celle { $0.ore }, somma { $0.ore }))
             out.append(riga(regole.codiceFiscale(id), "Giustificativi", g.map { $0.sigle }, tot.map { $0.0 + " " + cento($0.1) }.joined(separator: " ")))
-            out.append(riga("", "Ore in più", celle { $0.piu }, somma { $0.piu }))
+            out.append(riga("", "Oltre l'orario, non contate", celle { $0.piu }, somma { $0.piu }))
             out.append(riga("", "Ore che mancano", celle { $0.meno }, somma { $0.meno }))
             let b = g.filter { $0.buono }.count, bs = zip(g, intero).filter { $0.0.buono && $0.1.smart }.count
             if b > 0 { out.append(riga("", "Buoni pasto", g.map { $0.buono ? "1" : "" }, String(b) + (bs > 0 ? " (di cui \(bs) in smart working)" : ""))) }
@@ -695,7 +702,7 @@ enum Foglio {
             out.append("")
         }
         out.append(esc(legenda))
-        out.append(esc("Le ore in più sono indicate a parte: non compensano quelle che mancano. MA, SW, CH, PE e AS sono sigle di Hyper+, da confermare col consulente."))
+        out.append(esc("Le ore oltre l'orario non sono contate in nessun totale. MA, SW, CH, PE e AS sono sigle di Hyper+, da confermare col consulente."))
         return "\u{FEFF}" + out.joined(separator: "\r\n") + "\r\n"
     }
 }

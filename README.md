@@ -367,7 +367,7 @@ magenta dopo l'uscita, pallino se manca una timbratura dei giorni passati. Dal m
   persona (che vede la spunta e non ha più l'avviso; se è spento, appena torna in rete). Le timbrature originali non cambiano.
 - **Resoconto accessi**: solo sui Mac abilitati dal menu dell'icona Accessi > *Abilita resoconto su questo Mac…* (serve la password).
   Si guarda **una persona alla volta**: i nomi nella colonna nera (in vermiglio i giorni da chiarire, la spunta se il mese è convalidato), a destra
-  il mese intero con fascia dell'orario previsto e barretta di quello fatto, entrata, uscita, ore previste, fatte, saldo, ritardo, uscita
+  il mese intero con fascia dell'orario previsto e barretta di quello fatto, entrata, uscita, ore previste, fatte (mai oltre l'orario), mancanti, ritardo, uscita
   anticipata, giustificativo, note. *Excel per il consulente…* esporta il mese: un file CSV per ogni società (o una sola, o tutte insieme), dipendenti con totali e poi gli esterni.
 - **Orari di ciascuno…**: tabella persone per giorni. Nella cella si scrive `9-13 14-18`, `8:30-12:30`, o niente se quel giorno non lavora (Tab e
   Invio per spostarsi). Con la pausa scritta (`9-13 14-18`) si toglie quella parte; con `9-18` si tolgono i minuti della colonna Pausa oltre le 6 ore.
@@ -379,7 +379,7 @@ magenta dopo l'uscita, pallino se manca una timbratura dei giorni passati. Dal m
 - *Codice fiscale…* (tabella Orari, sulla riga scelta): compare solo nei file per il consulente. I valori si scrivono lì, mai nel codice del programma.
 - **ROL ed ex festività**: si scelgono segnando il permesso o approvando la richiesta. Tasto destro su un ritardo: *Copri … con ROL*, al minuto.
 - **Foglio per il consulente**: insieme al dettaglio esce *Foglio Accessi aaaa-mm Società.csv*, una colonna per giorno come nel calendario del cedolino: ore in
-  centesimi, sigle (R, Z, F, FE, RO, EO…), ore che mancano, ore in più (sempre a parte: non compensano), buoni pasto, stato della convalida.
+  centesimi, sigle (R, Z, F, FE, RO, EO…), ore che mancano, ore oltre l'orario (non contate in nessun totale), buoni pasto, stato della convalida.
 - **Giorni da chiarire**: giorno di lavoro passato senza timbrature né assenze, o con una sola timbratura. Si sistema con *+ Smart working, ferie,
   malattia…* (o doppio clic sul giorno) o con la timbratura dimenticata. Partono dal primo accesso conosciuto della persona.
 - **Smart working**: lo segna un Mac abilitato, per un giorno o un periodo. Contano le ore timbrate, senza ritardi e senza saldo; se non ci sono
