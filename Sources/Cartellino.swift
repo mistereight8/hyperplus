@@ -308,6 +308,7 @@ struct RigaAccessi {
     var daChiarire = false       // giorno passato senza spiegazione o con una timbratura sola
     var vuoto = false            // riga messa solo per completare il mese sullo schermo
     var assenze: [String] = []   // id delle assenze che coprono il giorno
+    var societa = ""             // chi lo fa lavorare quel giorno, anche per gli esterni
 }
 
 enum Cartellino {
@@ -447,6 +448,7 @@ enum Cartellino {
                                 entrata: inP.map { DateText.hhmm($0.ts) } ?? "", uscita: outP.map { DateText.hhmm($0.ts) } ?? "",
                                 minutes: mins, ritardo: rit, anticipata: ant,
                                 note: notes.joined(separator: "; "), collab: collab, ids: stamps.map { $0.id })
+            r.societa = AppCore.teamTitle(dayCtx.team)
             r.assenza = etichette(persona, day).joined(separator: ", ")
             r.permesso = permMin > 0 ? permMin : nil
             r.giorniTipi = smart ? ["Smart working"] : []
@@ -466,6 +468,7 @@ enum Cartellino {
             var r = RigaAccessi(team: who.collab ? "Collaboratore esterno" : AppCore.teamTitle(who.team), persona: persona, nome: who.nome, day: day,
                                 entrata: "", uscita: "", minutes: nil, ritardo: nil, anticipata: nil, note: "", collab: who.collab, ids: [])
             if cats.count > 1 { r.note = "più causali nello stesso giorno (" + cats.joined(separator: " + ") + "): da verificare" }
+            r.societa = AppCore.teamTitle(who.team)
             r.assenza = etichette(persona, day).joined(separator: ", ")
             r.permesso = permMin > 0 ? permMin : nil
             r.giorniTipi = cats

@@ -203,7 +203,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         col.addSubview(filo)
         var y: CGFloat = 116
         for (t, action) in [("Orari di ciascuno…", { OrariWindowController.shared.show() }), ("Ferie, permessi e malattie…", { RichiesteWindowController.shared.show() }),
-                            ("Chiusure collettive…", { ChiusureWindowController.shared.show() }), ("Tutti in Excel…", { [weak self] in self?.exportCSV() })] as [(String, () -> Void)] {
+                            ("Chiusure collettive…", { ChiusureWindowController.shared.show() }), ("Excel per il consulente…", { [weak self] in self?.exportCSV() })] as [(String, () -> Void)] {
             let b = TextButton(t, size: 12.5, frame: NSRect(x: 18, y: y, width: L - 30, height: 22))
             b.onDark = true
             b.autoresizingMask = [.maxYMargin]
@@ -330,7 +330,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         return f.string(from: d)
     }
 
-    private struct Persona { var id: String; var nome: String; var esterno: Bool; var daChiarire: Int; var convalidata: Bool }
+    private struct Persona { var id: String; var nome: String; var societa: String; var esterno: Bool; var daChiarire: Int; var convalidata: Bool }
 
     private func reload() {
         if let d = Calendar.current.date(from: month) {
@@ -339,15 +339,16 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         let dati = fonte(), pre = monthPrefix()
         regole = dati.orari
         tutte = Cartellino.rows(dati.accessi, monthPrefix: pre, absences: dati.assenze, closures: dati.chiusure, regole: regole)
-        // le persone del mese, i dipendenti prima
+        // le persone del mese: i dipendenti società per società, poi gli esterni
         let per = Dictionary(grouping: tutte, by: { $0.persona })
         let fatte = convalide()
         let persone = per.map { (id, r) -> Persona in
             let v = fatte[id + "|" + pre]
-            return Persona(id: id, nome: r.last?.nome ?? "?", esterno: r.allSatisfy { $0.collab }, daChiarire: r.filter { $0.daChiarire }.count,
+            return Persona(id: id, nome: r.last?.nome ?? "?", societa: r.max { $0.day < $1.day }?.societa ?? "", esterno: r.allSatisfy { $0.collab }, daChiarire: r.filter { $0.daChiarire }.count,
                            convalidata: v != nil && v?.deleted != true && v?.impronta == Cartellino.impronta(r))
         }.sorted {
             if $0.esterno != $1.esterno { return !$0.esterno }
+            if !$0.esterno, $0.societa != $1.societa { return $0.societa < $1.societa }
             if $0.nome != $1.nome { return $0.nome.localizedCaseInsensitiveCompare($1.nome) == .orderedAscending }
             return $0.id < $1.id
         }
@@ -388,13 +389,14 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         doc.subviews.forEach { $0.removeFromSuperview() }
         let L = ResocontoWindowController.lato
         var y: CGFloat = 0
-        var gruppo: Bool?
+        var gruppo: String?
         for p in persone {
-            if gruppo != p.esterno {
-                let s = SidebarRow(kind: .section(p.esterno ? "Esterni" : "Dipendenti"), frame: NSRect(x: 0, y: y, width: L, height: gruppo == nil ? 26 : 38))
+            let g = p.esterno ? "Esterni" : (p.societa.isEmpty ? "Dipendenti" : p.societa)
+            if gruppo != g {
+                let s = SidebarRow(kind: .section(g), frame: NSRect(x: 0, y: y, width: L, height: gruppo == nil ? 26 : 38))
                 doc.addSubview(s)
                 y += s.frame.height
-                gruppo = p.esterno
+                gruppo = g
             }
             let r = PersonaRow(p.nome, id: p.id, daChiarire: p.daChiarire, convalidata: p.convalidata, frame: NSRect(x: 0, y: y, width: L, height: 38))
             r.scelta = p.id == scelta
@@ -625,21 +627,60 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
 
     // MARK: - Excel
 
-    /// CSV per Excel con tutte le persone del mese: dipendenti (ore, ritardi, saldo e totali) e, a parte, gli esterni.
+    /// CSV per Excel: un file per ogni società, perché sono datori di lavoro diversi; oppure una sola, o tutte insieme.
     private func exportCSV() {
+        guard !tutte.isEmpty else { core.alert("In questo mese non c'è niente da esportare."); return }
+        let societa = Array(Set(tutte.map { $0.societa })).sorted()
         let p = NSSavePanel()
         p.allowedFileTypes = ["csv"]
         p.nameFieldStringValue = "Accessi " + monthPrefix() + ".csv"
+        let v = NSView(frame: NSRect(x: 0, y: 0, width: 380, height: 40))
+        let l = NSTextField(labelWithString: "Esporta")
+        l.font = Style.font(12); l.frame = NSRect(x: 12, y: 11, width: 60, height: 18); v.addSubview(l)
+        let quali = NSPopUpButton(frame: NSRect(x: 72, y: 7, width: 296, height: 26), pullsDown: false)
+        if societa.count > 1 { quali.addItem(withTitle: "Un file per società (\(societa.count) file)") }
+        quali.addItem(withTitle: societa.count > 1 ? "Tutte insieme in un file" : societa[0])
+        if societa.count > 1 { for x in societa { quali.addItem(withTitle: "Solo " + x) } }
+        v.addSubview(quali)
+        p.accessoryView = v
         p.beginSheetModal(for: window) { [weak self] resp in
             guard let self = self, resp == .OK, let u = p.url else { return }
-            let text = ResocontoWindowController.csv(self.tutte, mese: self.monthPrefix(), regole: self.regole, convalide: self.convalide())
-            do { try text.data(using: .utf8)?.write(to: u, options: .atomic) }
-            catch { self.core.alert("Non riesco a salvare il file.") }
+            let i = quali.indexOfSelectedItem
+            var file: [(URL, String?)] = [(u, nil)]
+            if societa.count > 1, i == 0 {
+                let base = u.deletingPathExtension()
+                file = societa.map { (base.deletingLastPathComponent().appendingPathComponent(base.lastPathComponent + " " + ResocontoWindowController.nomeFile($0) + ".csv"), $0) }
+            } else if societa.count > 1, i > 1 { file = [(u, societa[i - 2])] }
+            let gia = file.count > 1 ? file.filter { FileManager.default.fileExists(atPath: $0.0.path) } : []
+            DispatchQueue.main.async { self.salvaCSV(file, gia: gia.map { $0.0.lastPathComponent }) }
         }
     }
 
+    private func salvaCSV(_ file: [(URL, String?)], gia: [String]) {
+        if !gia.isEmpty {
+            let a = NSAlert()
+            a.messageText = gia.count == 1 ? "Sostituire il file che c'è già?" : "Sostituire i \(gia.count) file che ci sono già?"
+            a.informativeText = gia.joined(separator: "\n")
+            a.addButton(withTitle: "Sostituisci")
+            a.addButton(withTitle: "Annulla")
+            guard a.runModal() == .alertFirstButtonReturn else { return }
+        }
+        for (u, s) in file {
+            let righe = s == nil ? tutte : tutte.filter { $0.societa == s }
+            let text = ResocontoWindowController.csv(righe, mese: monthPrefix(), regole: regole, convalide: convalide(), societa: s, intero: tutte)
+            do { try text.data(using: .utf8)?.write(to: u, options: .atomic) }
+            catch { core.alert("Non riesco a salvare «" + u.lastPathComponent + "»."); return }
+        }
+    }
+
+    /// Nome di una società come pezzo di nome di file: solo lettere, cifre e spazi.
+    static func nomeFile(_ s: String) -> String {
+        let t = String(s.map { $0.isLetter || $0.isNumber ? $0 : " " })
+        return t.split(separator: " ").joined(separator: " ")
+    }
+
     /// Le colonne di prima restano al loro posto; quelle nuove (previste, saldo, orario) sono in fondo.
-    static func csv(_ rows: [Row], mese: String, regole: Regole, convalide: [String: Convalida]) -> String {
+    static func csv(_ rows: [Row], mese: String, regole: Regole, convalide: [String: Convalida], societa: String? = nil, intero: [Row]? = nil) -> String {
         func esc(_ s0: String) -> String {
             // testo che inizia con = + - @ non diventa una formula in Excel
             let s = s0.first.map { "=+-@".contains($0) } == true ? "'" + s0 : s0
@@ -648,7 +689,8 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         }
         func n(_ v: Int?) -> String { return (v ?? 0) > 0 ? String(v ?? 0) : "" }
         let g = regole.diTutti(mese + "-28"), passo = regole.passo(mese + "-28")
-        var out = [esc("Orario di tutti: " + g.descrizione + "; tolleranza \(g.tolleranza) min; "
+        var out = societa.map { [esc($0 + ", accessi " + mese)] } ?? []
+        out += [esc("Orario di tutti: " + g.descrizione + "; tolleranza \(g.tolleranza) min; "
                        + (passo > 1 ? "ritardi arrotondati a \(passo) min" : "ritardi in minuti effettivi") + "; chi ha un orario suo lo ha nella colonna Orario"), ""]
 
         func section(_ list0: [Row], ritardi: Bool) {
@@ -680,7 +722,9 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
                 let t = Cartellino.totali(list), nome = list.last?.nome ?? ""
                 let days = ["Ferie", "Malattia", "Smart working", "Festività", "Chiusura", "Assenza"].compactMap { k in gg[k].map { k + " \($0) gg" } }.joined(separator: ", ")
                 let v = convalide[id + "|" + mese]
-                let nota = v != nil && v?.deleted != true && v?.impronta == Cartellino.impronta(list) ? "convalidato da " + (v?.by ?? "")
+                // la convalida riguarda il mese intero della persona, anche se ha cambiato società a metà
+                let suo = intero?.filter { $0.persona == id } ?? list
+                let nota = v != nil && v?.deleted != true && v?.impronta == Cartellino.impronta(suo) ? "convalidato da " + (v?.by ?? "")
                     : "non convalidato" + (t.daChiarire > 0 ? ", \(t.daChiarire) da chiarire" : "")
                 if ritardi {
                     out.append(";" + esc("Totale " + nome) + ";;;;" + hm(t.fatte) + ";\(t.fatte);\(t.ritardi);\(t.anticipate);\(t.ritardi + t.anticipate);"

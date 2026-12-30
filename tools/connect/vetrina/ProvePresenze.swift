@@ -122,6 +122,12 @@ func provePresenze() {
     ok(csv.contains("Ferie 4 gg") && csv.contains("Totale p") && csv.contains("non convalidato") && csv.contains("DA CHIARIRE"), "Excel: totali, ferie, da chiarire")
     let righeCsv = csv.components(separatedBy: "\r\n"), testa = righeCsv.first { $0.hasPrefix("Società;") } ?? ""
     ok(righeCsv.filter { $0.contains(";p;") || $0.contains("Totale p") }.allSatisfy { $0.components(separatedBy: ";").count == testa.components(separatedBy: ";").count }, "Excel: ogni riga ha tutte le colonne")
+    var due = mese(t("p", "2026-11-02", "09:00", "18:00") + t("q", "2026-11-02", "09:00", "18:00").map { (x: Punch) -> Punch in var y = x; y.team = "altro"; return y }, [], "2026-11", [o("*", piena)])
+    eq(Set(due.map { $0.societa }).count, 2, "ogni riga sa di quale società è")
+    due = due.filter { $0.persona == "q" }
+    let sola = ResocontoWindowController.csv(due, mese: "2026-11", regole: Regole([o("*", piena)]), convalide: [:], societa: "Altro")
+    ok(sola.contains("Altro, accessi 2026-11") && sola.contains("Totale q") && !sola.contains("Totale p"), "Excel di una società: solo le sue persone")
+    eq(ResocontoWindowController.nomeFile("Eight o’clock + Co."), "Eight o clock Co", "nome di file pulito")
     eq(o("p", piena).verified, false, "un orario senza firma non è accettato")
     let falsa = OrarioPersona(id: "p", nome: "p", dal: "2026-01-01", giorni: piena, pausa: 60, tolleranza: 0, by: "io", at: "2026-01-01T00:00:00", sig: Data(repeating: 7, count: 70).base64EncodedString())
     eq(falsa.verified, false, "né uno con la firma inventata")

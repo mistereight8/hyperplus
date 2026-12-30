@@ -368,7 +368,7 @@ magenta dopo l'uscita, pallino se manca una timbratura dei giorni passati. Dal m
 - **Resoconto accessi**: solo sui Mac abilitati dal menu dell'icona Accessi > *Abilita resoconto su questo Mac…* (serve la password).
   Si guarda **una persona alla volta**: i nomi nella colonna nera (in vermiglio i giorni da chiarire, la spunta se il mese è convalidato), a destra
   il mese intero con fascia dell'orario previsto e barretta di quello fatto, entrata, uscita, ore previste, fatte, saldo, ritardo, uscita
-  anticipata, giustificativo, note. *Tutti in Excel…* esporta il mese di tutti (CSV: dipendenti con totali, poi gli esterni a parte).
+  anticipata, giustificativo, note. *Excel per il consulente…* esporta il mese: un file CSV per ogni società (o una sola, o tutte insieme), dipendenti con totali e poi gli esterni.
 - **Orari di ciascuno…**: tabella persone per giorni. Nella cella si scrive `9-13 14-18`, `8:30-12:30`, o niente se quel giorno non lavora (Tab e
   Invio per spostarsi). Con la pausa scritta (`9-13 14-18`) si toglie quella parte; con `9-18` si tolgono i minuti della colonna Pausa oltre le 6 ore.
   La prima riga vale per chi non ha un orario suo. Si salva scegliendo **da quando vale**: i giorni prima non cambiano. Firmata, cifrata, uguale su

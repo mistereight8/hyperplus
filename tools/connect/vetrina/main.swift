@@ -99,7 +99,7 @@ let mesePre = String(day(0).prefix(8)), oggiN = Int(day(0).suffix(2))!
 var timbri: [Punch] = []
 func timbro(_ i: String, _ n: String, _ g: Int, _ k: String, _ h: String, _ ruolo: String? = nil) {
     let d = mesePre + String(format: "%02d", g)
-    var p = Punch(id: "\(i)\(g)\(k)", persona: i, nome: n, team: "signorotto", kind: k, ts: d + "T" + h + ":00", giorno: d); p.ruolo = ruolo; timbri.append(p)
+    var p = Punch(id: "\(i)\(g)\(k)", persona: i, nome: n, team: "signorotto", kind: k, ts: d + "T" + h + ":00", giorno: d); p.ruolo = ruolo; if i == "m" { p.team = Style.bundledLogos.map { String($0.id.dropFirst(5)) }.first { $0 != "signorotto" } ?? "altro" }; timbri.append(p)
 }
 let lavorativi = (1...oggiN).filter { !Assenze.isWeekend(mesePre + String(format: "%02d", $0)) }
 for (k, g) in lavorativi.enumerated() {
