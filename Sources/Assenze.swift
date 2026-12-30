@@ -29,6 +29,7 @@ struct Absence: Codable {
     var nota: String? = nil
     var deleted: Bool? = nil
     var sig: String? = nil
+    var causale: String? = nil  // permesso a ore: "rol" o "exfest" (nil = non indicata). La sceglie l'ufficio; fuori dalla firma, così le versioni vecchie leggono lo stesso
 
     var signedText: Data {
         return [id, persona, tipo, dal, al, oraDa ?? "", oraA ?? "", stato, decisoDa ?? "", decisoIl ?? "",
@@ -54,13 +55,17 @@ struct Absence: Codable {
         }
     }
 
+    static func causaleTitle(_ c: String?) -> String { return c == "rol" ? "ROL" : (c == "exfest" ? "Ex festività" : "Permesso") }
+    /// "Ferie", "ROL", "Ex festività"…
+    var titolo: String { return tipo == "permesso" ? Absence.causaleTitle(causale) : Absence.tipoTitle(tipo) }
+
     var periodText: String {
         if tipo == "permesso" { return DateText.display(dal) + "  " + (oraDa ?? "") + "–" + (oraA ?? "") }
         return dal == al ? DateText.display(dal) : DateText.display(dal) + " – " + DateText.display(al)
     }
 
     var label: String {
-        if tipo == "permesso" { return "Permesso " + (oraDa ?? "") + "–" + (oraA ?? "") }
+        if tipo == "permesso" { return titolo + " " + (oraDa ?? "") + "–" + (oraA ?? "") }
         if tipo == "altro" { return "Assenza" + ((motivo ?? "").isEmpty ? "" : ": " + (motivo ?? "")) }
         return Absence.tipoTitle(tipo)
     }
@@ -175,7 +180,7 @@ final class Assenze {
             guard a.deleted != true else { return nil }
             mine[a.id] = a
             save()
-            return Absence.tipoTitle(a.tipo) + " " + a.periodText + ": segnato da " + (a.decisoDa ?? "ufficio")
+            return a.titolo + " " + a.periodText + ": segnato da " + (a.decisoDa ?? "ufficio")
         }
         if cur.decisoIl != nil && !Assenze.newer(a, than: cur) { return nil }
         cur.stato = a.stato
@@ -184,10 +189,11 @@ final class Assenze {
         cur.nota = a.nota
         cur.deleted = a.deleted
         cur.sig = a.sig
+        cur.causale = a.causale ?? cur.causale
         mine[a.id] = cur
         save()
-        if a.deleted == true { return Absence.tipoTitle(a.tipo) + " " + a.periodText + ": eliminata da " + (a.decisoDa ?? "ufficio") }
-        return Absence.tipoTitle(a.tipo) + " " + a.periodText + ": " + a.stato + " da " + (a.decisoDa ?? "ufficio")
+        if a.deleted == true { return a.titolo + " " + a.periodText + ": eliminata da " + (a.decisoDa ?? "ufficio") }
+        return a.titolo + " " + a.periodText + ": " + a.stato + " da " + (a.decisoDa ?? "ufficio")
             + ((a.nota ?? "").isEmpty ? "" : " — " + (a.nota ?? ""))
     }
 
@@ -205,6 +211,7 @@ final class Assenze {
                 if a.decisionVerified, let n = a.decisoIl, cur.decisoIl == nil || Assenze.newer(a, than: cur) {
                     cur.stato = a.stato; cur.decisoDa = a.decisoDa; cur.decisoIl = n
                     cur.nota = a.nota; cur.deleted = a.deleted; cur.sig = a.sig
+                    cur.causale = a.causale ?? cur.causale
                     all[a.id] = cur
                     changed = true
                 } else if a.stato == "annullata" && (cur.stato == "in attesa" || cur.stato == "comunicata") && cur.decisoIl == nil {
@@ -228,9 +235,10 @@ final class Assenze {
     }
 
     /// Decisione presa qui: firmata con la chiave dei Mac abilitati.
-    func decide(_ id: String, stato: String?, deleted: Bool, nota: String?, by: String) -> Absence? {
+    func decide(_ id: String, stato: String?, deleted: Bool, nota: String?, by: String, causale: String? = nil) -> Absence? {
         guard let k = PresenzeAdmin.shared.key, var a = all[id] else { return nil }
         if let s = stato { a.stato = s }
+        if let c = causale { a.causale = c }
         if deleted { a.deleted = true }
         a.decisoDa = by
         a.decisoIl = DateText.isoStamp.string(from: Date())
@@ -244,12 +252,13 @@ final class Assenze {
 
     /// Assenza o smart working segnati direttamente da un Mac abilitato: nascono già decisi e firmati.
     func registra(persona: String, nome: String, team: String, ruolo: String?, tipo: String, dal: String, al: String,
-                  oraDa: String?, oraA: String?, motivo: String?, by: String) -> Absence? {
+                  oraDa: String?, oraA: String?, motivo: String?, by: String, causale: String? = nil) -> Absence? {
         guard let k = PresenzeAdmin.shared.key else { return nil }
         let now = DateText.isoStamp.string(from: Date())
         var a = Absence(id: UUID().uuidString, persona: persona, nome: nome, team: team, ruolo: ruolo, tipo: tipo, dal: dal, al: al,
                         oraDa: oraDa, oraA: oraA, motivo: motivo, creata: now, stato: tipo == "malattia" ? "comunicata" : "approvata",
                         decisoDa: by, decisoIl: now)
+        a.causale = tipo == "permesso" ? causale : nil
         a.sig = PresenzeCrypto.sign(a.signedText, with: k)?.base64EncodedString()
         guard a.sig != nil else { return nil }
         all[a.id] = a
@@ -425,14 +434,14 @@ enum AssenzeDialogs {
 extension AssenzeDialogs {
     /// Un Mac abilitato segna smart working, ferie, malattia o un permesso per una persona.
     static func segna(persona: String, nome: String, team: String, ruolo: String?, dal d0: String, al d1: String, orario: GiornoOrario?) {
-        let tipi = [("smart", "Smart working"), ("ferie", "Ferie"), ("malattia", "Malattia"), ("permesso", "Permesso (ore)"), ("altro", "Altro")]
+        let tipi = [("smart", "Smart working"), ("ferie", "Ferie"), ("malattia", "Malattia"), ("rol", "ROL"), ("exfest", "Ex festività"), ("altro", "Altro")]
         let v = NSView(frame: NSRect(x: 0, y: 0, width: 360, height: 176))
-        let tipo = Schede(tipi.map { $0.1.replacingOccurrences(of: " (ore)", with: "") }, frame: .zero)
+        let tipo = Schede(tipi.map { $0.1 }, frame: .zero)
         tipo.frame = NSRect(x: 0, y: 146, width: tipo.fit, height: 26)
         v.setFrameSize(NSSize(width: max(360, tipo.fit), height: 176))
         v.addSubview(tipo)
         func riga(_ s: String, _ y: CGFloat) { let l = label(s); l.frame = NSRect(x: 0, y: y + 3, width: 104, height: 18); v.addSubview(l) }
-        riga("Dal", 108); riga("Al", 78); riga("Ore (permesso)", 48); riga("Nota", 8)
+        riga("Dal", 108); riga("Al", 78); riga("Ore (ROL, ex f.)", 48); riga("Nota", 8)
         let da = datePicker(DateText.iso.date(from: d0) ?? Date(), time: false); da.frame = NSRect(x: 108, y: 106, width: 130, height: 26); v.addSubview(da)
         let al = datePicker(DateText.iso.date(from: d1) ?? Date(), time: false); al.frame = NSRect(x: 108, y: 76, width: 130, height: 26); v.addSubview(al)
         func ora(_ m: Int) -> Date { return Calendar.current.date(bySettingHour: m / 60, minute: m % 60, second: 0, of: Date()) ?? Date() }
@@ -442,13 +451,14 @@ extension AssenzeDialogs {
 
         let a = NSAlert()
         a.messageText = "Segna per " + nome
-        a.informativeText = "Vale subito, firmato da questo Mac, e la persona lo vede tra le sue richieste. In smart working contano le ore timbrate, senza ritardi e senza saldo. Per la malattia non scrivere la diagnosi."
+        a.informativeText = "Vale subito, firmato da questo Mac, e la persona lo vede tra le sue richieste. In smart working contano le ore timbrate, senza ritardi e senza saldo. ROL ed ex festività valgono per un giorno solo, con le ore indicate. Per la malattia non scrivere la diagnosi."
         a.addButton(withTitle: "Segna")
         a.addButton(withTitle: "Annulla")
         a.accessoryView = v
         NSApp.activate(ignoringOtherApps: true)
         guard a.runModal() == .alertFirstButtonReturn else { return }
-        let k = tipi[max(0, min(tipi.count - 1, tipo.selectedSegment))].0
+        let scelto = tipi[max(0, min(tipi.count - 1, tipo.selectedSegment))].0
+        let causale = ["rol", "exfest"].contains(scelto) ? scelto : nil, k = causale == nil ? scelto : "permesso"
         let x = DateText.iso.string(from: da.dateValue), y = k == "permesso" ? x : DateText.iso.string(from: al.dateValue)
         let why = nota.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard y >= x else { AppCore.shared.alert("La data \"Al\" deve essere uguale o successiva a \"Dal\"."); return }
@@ -459,7 +469,7 @@ extension AssenzeDialogs {
             guard let f = o0, let t = o1, f < t else { AppCore.shared.alert("L'ora di fine del permesso deve essere dopo quella di inizio."); return }
         }
         if k == "altro" && why.isEmpty { AppCore.shared.alert("Per \"Altro\" indica il motivo nella nota."); return }
-        AppCore.shared.segnaAssenza(persona: persona, nome: nome, team: team, ruolo: ruolo, tipo: k, dal: x, al: y, oraDa: o0, oraA: o1, motivo: why.isEmpty ? nil : why)
+        AppCore.shared.segnaAssenza(persona: persona, nome: nome, team: team, ruolo: ruolo, tipo: k, dal: x, al: y, oraDa: o0, oraA: o1, motivo: why.isEmpty ? nil : why, causale: causale)
     }
 }
 
@@ -539,7 +549,7 @@ final class MieRichiesteWindowController: NSObject, NSTableViewDataSource, NSTab
         let id = tableColumn?.identifier.rawValue ?? ""
         let text: String
         switch id {
-        case "tipo": text = Absence.tipoTitle(a.tipo)
+        case "tipo": text = a.titolo
         case "per": text = a.periodText
         case "stato": text = a.stato
         default:
@@ -640,7 +650,22 @@ final class RichiesteWindowController: NSObject, NSTableViewDataSource, NSTableV
     @objc private func approveSel() {
         let sel = selected.filter { $0.tipo != "malattia" && $0.stato != "annullata" }
         guard !sel.isEmpty else { return }
-        for a in sel { AppCore.shared.decideAbsence(a.id, stato: "approvata", deleted: false, nota: nil) }
+        // un permesso a ore si scala da ROL o da ex festività: il consulente li tiene separati
+        var causale: String?
+        let n = sel.filter { $0.tipo == "permesso" }.count
+        if n > 0 {
+            let da = Schede(["ROL", "Ex festività", "Non indicato"], frame: .zero)
+            da.frame = NSRect(x: 0, y: 0, width: da.fit, height: 26)
+            let q = NSAlert()
+            q.messageText = n == 1 ? "Da dove si scala il permesso?" : "Da dove si scalano i \(n) permessi?"
+            q.informativeText = "Finisce nel foglio per il consulente con la sua sigla: RO per i ROL, EO per le ex festività."
+            q.accessoryView = da
+            q.addButton(withTitle: "Approva")
+            q.addButton(withTitle: "Annulla")
+            guard q.runModal() == .alertFirstButtonReturn else { return }
+            causale = ["rol", "exfest", nil][max(0, min(2, da.selectedSegment))]
+        }
+        for a in sel { AppCore.shared.decideAbsence(a.id, stato: "approvata", deleted: false, nota: nil, causale: a.tipo == "permesso" ? causale : nil) }
     }
 
     @objc private func rejectSel() {
@@ -674,7 +699,7 @@ final class RichiesteWindowController: NSObject, NSTableViewDataSource, NSTableV
         let text: String
         switch id {
         case "nome": text = a.nome + (a.ruolo == "collaboratore" ? " (esterno)" : "")
-        case "tipo": text = Absence.tipoTitle(a.tipo)
+        case "tipo": text = a.titolo
         case "per": text = a.periodText
         case "motivo": text = a.motivo ?? ""
         case "stato": text = a.stato

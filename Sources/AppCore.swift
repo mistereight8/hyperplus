@@ -854,15 +854,15 @@ final class AppCore {
         for a in fresh where !fired.contains("abs|" + a.id) {
             fired.insert("abs|" + a.id)
             notifySimple(title: a.tipo == "malattia" ? "Malattia segnata" : "Nuova richiesta",
-                         body: a.nome + " — " + Absence.tipoTitle(a.tipo) + " " + a.periodText)
+                         body: a.nome + " — " + a.titolo + " " + a.periodText)
         }
         store.settings.alertsFired = Array(fired)
         changed()
     }
 
     /// Decisione presa su questo Mac abilitato: firmata, va alla persona e agli altri Mac abilitati.
-    func decideAbsence(_ id: String, stato: String?, deleted: Bool, nota: String?) {
-        guard let a = Assenze.shared.decide(id, stato: stato, deleted: deleted, nota: nota, by: myName) else { return }
+    func decideAbsence(_ id: String, stato: String?, deleted: Bool, nota: String?, causale: String? = nil) {
+        guard let a = Assenze.shared.decide(id, stato: stato, deleted: deleted, nota: nota, by: myName, causale: causale) else { return }
         if a.persona == myId {
             _ = Assenze.shared.receiveDecision(a, myId: myId)
         } else {
@@ -877,9 +877,9 @@ final class AppCore {
 
     /// Smart working, ferie, malattia o permesso segnati da questo Mac abilitato per una persona.
     func segnaAssenza(persona: String, nome: String, team: String, ruolo: String?, tipo: String, dal: String, al: String,
-                      oraDa: String?, oraA: String?, motivo: String?) {
+                      oraDa: String?, oraA: String?, motivo: String?, causale: String? = nil) {
         guard let a = Assenze.shared.registra(persona: persona, nome: nome, team: team, ruolo: ruolo, tipo: tipo, dal: dal, al: al,
-                                              oraDa: oraDa, oraA: oraA, motivo: motivo, by: myName) else { return }
+                                              oraDa: oraDa, oraA: oraA, motivo: motivo, by: myName, causale: causale) else { return }
         if persona == myId {
             _ = Assenze.shared.receiveDecision(a, myId: myId)
         } else {

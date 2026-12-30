@@ -116,18 +116,23 @@ func assenza(_ id: String, _ i: String, _ n: String, _ t: String, _ a: String, _
     return Absence(id: id, persona: i, nome: n, team: "signorotto", ruolo: nil, tipo: t, dal: a, al: b, oraDa: da, oraA: al, motivo: mot, creata: day(-3) + "T10:20:00", stato: st, decisoDa: chi, decisoIl: nil, nota: nota)
 }
 let gg = lavorativi.map { mesePre + String(format: "%02d", $0) }
+func rol(_ x: Absence, _ c: String) -> Absence { var y = x; y.causale = c; return y }
 let assenti = [assenza("f1", "a", "Anna Bianchi", "ferie", gg.count > 4 ? gg[3] : gg[0], gg.count > 4 ? gg[4] : gg[0], "approvata", nil, nil, nil, "Giulia"),
                assenza("f2", "m", "Marco Verdi", "permesso", day(6), day(6), "in attesa", "Visita dal dentista", "09:00", "11:00"),
                assenza("f3", "s", "Sara Neri", "ferie", day(12), day(16), "in attesa"),
                assenza("f4", "l", "Luca Gallo", "altro", day(20), day(20), "rifiutata", "Trasloco", nil, nil, "Giulia", "consegna in Comune"),
                assenza("f6", "a", "Anna Bianchi", "smart", gg.count > 9 ? gg[8] : gg[0], gg.count > 9 ? gg[9] : gg[0], "approvata", nil, nil, nil, "Giulia"),
+               rol(assenza("f7", "a", "Anna Bianchi", "permesso", gg.count > 1 ? gg[1] : gg[0], gg.count > 1 ? gg[1] : gg[0], "approvata", nil, "17:20", "18:00", "Giulia"), "rol"),
                assenza("f5", "a", "Anna Bianchi", "malattia", day(-14), day(-13), "comunicata")]
 let chiusure = [Closure(id: "c1", nome: "Epifania", dal: day(7), al: day(7), by: "Giulia Rossi", at: day(-9)), Closure(id: "c2", nome: "Ferie d'agosto", dal: day(225), al: day(239), by: "Giulia Rossi", at: day(-9))]
 provePresenze()
 func orario(_ i: String, _ n: String, _ g: [String], _ t: Int = 5) -> OrarioPersona { return OrarioPersona(id: i, nome: n, dal: day(-300), giorni: g, pausa: 60, tolleranza: t, passo: 1, by: "Giulia Rossi") }
 let pieno = "9-13 14-18"
-let orari = [orario("*", "", [pieno, pieno, pieno, pieno, pieno, "", ""]), orario("a", "Anna Bianchi", [pieno, pieno, pieno, pieno, "9-13", "", ""]),
-             orario("m", "Marco Verdi", ["9-13", "9-13", "", "9-13", "9-13", "", ""], 10), orario("l", "Luca Gallo", ["8:30-12:30 13:30-17:30", "8:30-12:30 13:30-17:30", "8:30-12:30 13:30-17:30", "8:30-12:30 13:30-17:30", "8:30-12:30", "", ""])]
+func con(_ x: OrarioPersona, _ soc: String?, _ buono: Int?, tutti: Bool = false) -> OrarioPersona { var y = x; y.societa = soc; y.buono = buono; if tutti { y.comeTutti = true }; return y }
+let mezzo = "8:30-12:30 13:30-17:30"
+let orari = [orario("*", "", [pieno, pieno, pieno, pieno, pieno, "", ""]), con(orario("a", "Anna Bianchi", [pieno, pieno, pieno, pieno, "9-13", "", ""]), "superconnective", 240),
+             con(orario("m", "Marco Verdi", ["9-13", "9-13", "", "9-13", "9-13", "", ""], 10), "signorotto", 240), con(orario("l", "Luca Gallo", [mezzo, mezzo, mezzo, mezzo, "8:30-12:30", "", ""]), "eightoclock", nil),
+             con(orario("s", "Sara Neri", [pieno, pieno, pieno, pieno, pieno, "", ""]), "superconnective", 240, tutti: true)]
 ResocontoWindowController.shared.fonte = { (timbri, assenti, [], Regole(orari)) }
 OrariWindowController.shared.fonte = { ([("a", "Anna Bianchi"), ("e", "Elena Conti"), ("l", "Luca Gallo"), ("m", "Marco Verdi"), ("s", "Sara Neri")].map { (id: $0.0, name: $0.1) }, orari) }
 shot("accessi") { PresenzeWindowController.shared.show() }

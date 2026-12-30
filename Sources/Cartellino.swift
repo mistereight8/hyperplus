@@ -81,7 +81,9 @@ struct OrarioPersona: Codable {
     var pausa: Int                  // minuti, solo per i giorni scritti senza pausa ("9-18")
     var tolleranza: Int
     var passo: Int? = nil           // arrotondamento dei ritardi: solo nella riga "*"
-    var comeTutti: Bool? = nil      // da questa data torna all'orario di tutti gli altri
+    var comeTutti: Bool? = nil      // segue l'orario di tutti gli altri (società e buoni restano suoi)
+    var societa: String? = nil      // chi lo assume da quella data, scelto dall'ufficio; nil = la società indicata sul suo Mac
+    var buono: Int? = nil           // buono pasto: minuti di lavoro da cui spetta (240 = 4 ore); nil = non spetta
     var by = ""
     var at = ""
     var deleted: Bool? = nil
@@ -90,7 +92,7 @@ struct OrarioPersona: Codable {
     static let tutti = "*"
     var chiave: String { return id + "|" + dal }
     var signedText: Data {
-        return (["orario", id, dal] + giorni + [String(pausa), String(tolleranza), String(passo ?? 0), comeTutti == true ? "1" : "0", by, at,
+        return (["orario", id, dal] + giorni + [String(pausa), String(tolleranza), String(passo ?? 0), comeTutti == true ? "1" : "0", societa ?? "", String(buono ?? 0), by, at,
                                                 deleted == true ? "1" : "0"]).joined(separator: "|").data(using: .utf8) ?? Data()
     }
     var verified: Bool {
@@ -140,6 +142,8 @@ struct Regole {
         guard let o = per[persona]?.first(where: { $0.dal <= giorno }), o.comeTutti != true else { return nil }
         return o
     }
+    /// Società e buoni pasto della persona quel giorno, anche se per l'orario segue tutti gli altri.
+    func dati(_ persona: String, _ giorno: String) -> OrarioPersona? { return per[persona]?.first { $0.dal <= giorno } }
     func scheda(_ persona: String, _ giorno: String) -> OrarioPersona { return propria(persona, giorno) ?? diTutti(giorno) }
     func orario(_ persona: String, _ giorno: String) -> GiornoOrario? {
         return Regole.indice(giorno).flatMap { scheda(persona, giorno).giorno($0) }
@@ -309,6 +313,8 @@ struct RigaAccessi {
     var vuoto = false            // riga messa solo per completare il mese sullo schermo
     var assenze: [String] = []   // id delle assenze che coprono il giorno
     var societa = ""             // chi lo fa lavorare quel giorno, anche per gli esterni
+    var voci: [(String, Int)] = [] // giustificativi con la sigla del cedolino e i minuti: ("FE", 480), ("RO", 21)
+    var buono = false            // spetta il buono pasto
 }
 
 enum Cartellino {
@@ -350,6 +356,25 @@ enum Cartellino {
                 guard let f = a.oraDa.flatMap({ Orario.parse($0) }), let t = a.oraA.flatMap({ Orario.parse($0) }), t > f else { return nil }
                 return (f, t)
             })
+        }
+        func societa(_ persona: String, _ day: String, _ team: String) -> String { return AppCore.teamTitle(regole.dati(persona, day)?.societa ?? team) }
+        /// Giustificativi del giorno con la sigla usata nei cedolini e i minuti che coprono dell'orario previsto.
+        func voci(_ persona: String, _ day: String, _ g: GiornoOrario?) -> [(String, Int)] {
+            guard let g = g, !esterno(persona) else { return [] }
+            if festa(persona, day) != nil { return [("F", 0)] }
+            for a in coprono(persona, day) where a.tipo != "permesso" && a.tipo != "smart" {
+                return [(["ferie": "FE", "malattia": "MA"][a.tipo] ?? "AS", g.previste())]
+            }
+            if chiusura(persona, day) != nil { return [("CH", g.previste())] }
+            var out: [(String, Int)] = [], tolti: [(Int, Int)] = []
+            if let p0 = g.pDa, let p1 = g.pA { tolti = [(p0, p1)] }
+            for a in abs.filter({ $0.persona == persona && $0.tipo == "permesso" && $0.dal == day }).sorted(by: { ($0.oraDa ?? "") < ($1.oraDa ?? "") }) {
+                guard let f = a.oraDa.flatMap({ Orario.parse($0) }), let t = a.oraA.flatMap({ Orario.parse($0) }), t > f else { continue }
+                let m = GiornoOrario.misura((g.da, g.a), senza: tolti) - GiornoOrario.misura((g.da, g.a), senza: tolti + [(f, t)])
+                tolti.append((f, t))
+                if m > 0 { out.append((a.causale == "rol" ? "RO" : (a.causale == "exfest" ? "EO" : "PE"), m)) }
+            }
+            return out
         }
         /// Causali strutturate della giornata intera.
         func causali(_ persona: String, _ day: String) -> [String] {
@@ -443,12 +468,15 @@ enum Cartellino {
                     notes.append(p.kind + ": ricevuta " + ResocontoWindowController.when(arr))
                 }
             }
-            var r = RigaAccessi(team: collab ? "Collaboratore esterno" : AppCore.teamTitle(dayCtx.team),
+            var r = RigaAccessi(team: collab ? "Collaboratore esterno" : societa(persona, day, dayCtx.team),
                                 persona: persona, nome: nome, day: day,
                                 entrata: inP.map { DateText.hhmm($0.ts) } ?? "", uscita: outP.map { DateText.hhmm($0.ts) } ?? "",
                                 minutes: mins, ritardo: rit, anticipata: ant,
                                 note: notes.joined(separator: "; "), collab: collab, ids: stamps.map { $0.id })
-            r.societa = AppCore.teamTitle(dayCtx.team)
+            r.societa = societa(persona, day, dayCtx.team)
+            r.voci = voci(persona, day, g)
+            // il buono spetta nei giorni di lavoro dal lunedì al venerdì, se ha lavorato almeno le ore richieste (non in ferie, festa o chiusura)
+            if let soglia = regole.dati(persona, day)?.buono, soglia > 0, !collab, !libero, !Assenze.isWeekend(day), let m = mins, m >= soglia { r.buono = true }
             r.assenza = etichette(persona, day).joined(separator: ", ")
             r.permesso = permMin > 0 ? permMin : nil
             r.giorniTipi = smart ? ["Smart working"] : []
@@ -465,10 +493,11 @@ enum Cartellino {
             have.insert(persona + "|" + day)
             let perm = permessi(persona, day), cats = causali(persona, day), g = orario(persona, day)
             let permMin = perm.reduce(0) { $0 + ($1.1 - $1.0) }
-            var r = RigaAccessi(team: who.collab ? "Collaboratore esterno" : AppCore.teamTitle(who.team), persona: persona, nome: who.nome, day: day,
+            var r = RigaAccessi(team: who.collab ? "Collaboratore esterno" : societa(persona, day, who.team), persona: persona, nome: who.nome, day: day,
                                 entrata: "", uscita: "", minutes: nil, ritardo: nil, anticipata: nil, note: "", collab: who.collab, ids: [])
             if cats.count > 1 { r.note = "più causali nello stesso giorno (" + cats.joined(separator: " + ") + "): da verificare" }
-            r.societa = AppCore.teamTitle(who.team)
+            r.societa = societa(persona, day, who.team)
+            r.voci = voci(persona, day, g)
             r.assenza = etichette(persona, day).joined(separator: ", ")
             r.permesso = permMin > 0 ? permMin : nil
             r.giorniTipi = cats
@@ -547,7 +576,7 @@ enum Cartellino {
     }
 
     /// Totali di un gruppo di righe (una persona, o tutti i dipendenti).
-    struct Totali { var fatte = 0, previste = 0, saldo = 0, ritardi = 0, anticipate = 0, daChiarire = 0, smart = 0 }
+    struct Totali { var fatte = 0, previste = 0, saldo = 0, ritardi = 0, anticipate = 0, daChiarire = 0, smart = 0, buoni = 0, buoniSmart = 0 }
     static func totali(_ rows: [RigaAccessi]) -> Totali {
         var t = Totali()
         for r in rows where !r.vuoto {
@@ -558,6 +587,7 @@ enum Cartellino {
             if r.smart { t.previste += r.minutes ?? 0 }   // lo smart working è in pari: così fatte − previste torna col saldo
             if r.daChiarire { t.daChiarire += 1 }
             if r.smart { t.smart += 1 }
+            if r.buono { t.buoni += 1; if r.smart { t.buoniSmart += 1 } }
         }
         return t
     }
@@ -578,4 +608,73 @@ enum Cartellino {
     /// "36" oppure "37:30".
     static func oreTonde(_ m: Int) -> String { return m % 60 == 0 ? String(m / 60) : ore(m) }
     static func ore(_ m: Int) -> String { return "\(m / 60):" + String(format: "%02d", m % 60) }
+}
+
+// MARK: - Foglio per il consulente
+
+/// Il mese come nel calendario del cedolino: una colonna per giorno, ore in centesimi e sigle.
+enum Foglio {
+    static let legenda = "Sigle: R riposo, Z giorno senza ore, F festivo, FE ferie, RO ROL, EO ex festività, MA malattia, SW smart working, CH chiusura collettiva, PE permesso da attribuire, AS altra assenza, ?? da chiarire"
+
+    /// 21 minuti = "0,35", come nei cedolini.
+    static func cento(_ m: Int) -> String { return String(format: "%.2f", Double(m) / 60).replacingOccurrences(of: ".", with: ",") }
+
+    struct Giorno { var ore = 0, sigle = "", piu = 0, meno = 0, buono = false }
+    static func giorno(_ r: RigaAccessi) -> Giorno {
+        var g = Giorno()
+        let dom = Regole.indice(r.day) == 6
+        let previsteIntere = r.orario?.previste() ?? 0
+        if let m = r.minutes {
+            let tetto = r.smart ? previsteIntere : (r.previste ?? 0)
+            g.ore = min(m, tetto)
+            g.piu = max(0, m - tetto)
+            if !r.smart, let s = r.saldo, s < 0 { g.meno = -s }
+        }
+        var v = r.voci.map { $0.1 > 0 ? $0.0 + " " + cento($0.1) : $0.0 }
+        if Feste.nome(r.day) != nil, !v.contains("F") { v.append("F") }
+        if r.smart { v.insert("SW", at: 0) }
+        if r.orario == nil, r.ids.isEmpty { v.insert(dom ? "R" : "Z", at: 0) }
+        if r.daChiarire { v.append("??") }
+        g.sigle = v.joined(separator: " ")
+        g.buono = r.buono
+        return g
+    }
+
+    static func csv(_ tutte: [RigaAccessi], mese: String, regole: Regole, convalide: [String: Convalida], societa: String?) -> String {
+        let mie = tutte.filter { !$0.collab && (societa == nil || $0.societa == societa) }
+        var ordine: [String] = []
+        for r in mie.sorted(by: { $0.nome.localizedCaseInsensitiveCompare($1.nome) == .orderedAscending }) where !ordine.contains(r.persona) { ordine.append(r.persona) }
+        guard let d0 = DateText.iso.date(from: mese + "-01"), let n = Calendar.current.range(of: .day, in: .month, for: d0)?.count else { return "" }
+        let giorni = (1...n).map { mese + String(format: "-%02d", $0) }
+        let esc = ResocontoWindowController.esc
+        func riga(_ a: String, _ b: String, _ c: [String], _ t: String) -> String { return ([esc(a), b] + c + [esc(t)]).joined(separator: ";") }
+        var out = [esc("Foglio presenze " + mese + (societa.map { ", " + $0 } ?? "")), "",
+                   riga("Persona", "Voce", (1...n).map { String($0) }, "Totale"),
+                   riga("", "", giorni.map { Regole.indice($0).map { OrarioPersona.nomiGiorni[$0] } ?? "" }, "")]
+        for id in ordine {
+            let intero = Cartellino.mese(tutte.filter { !$0.collab }, persona: id, monthPrefix: mese, regole: regole)
+            // nei giorni in cui lavorava per un'altra società qui non si scrive niente
+            let g = intero.map { r -> Giorno in !r.vuoto && societa != nil && r.societa != societa ? Giorno() : Foglio.giorno(r) }
+            guard let nome = intero.first(where: { !$0.vuoto })?.nome, g.count == n else { continue }
+            func somma(_ f: (Giorno) -> Int) -> String { let t = g.reduce(0) { $0 + f($1) }; return t > 0 ? cento(t) : "" }
+            func celle(_ f: (Giorno) -> Int) -> [String] { return g.map { f($0) > 0 ? cento(f($0)) : "" } }
+            var tot: [(String, Int)] = []
+            for (i, r) in intero.enumerated() where !g[i].sigle.isEmpty {
+                for (k, m) in r.voci where m > 0 { if let j = tot.firstIndex(where: { $0.0 == k }) { tot[j].1 += m } else { tot.append((k, m)) } }
+            }
+            let v = convalide[id + "|" + mese]
+            let vale = v != nil && v?.deleted != true && v?.impronta == Cartellino.impronta(intero)
+            out.append(riga(nome, "Ore lavorate", celle { $0.ore }, somma { $0.ore }))
+            out.append(riga("", "Giustificativi", g.map { $0.sigle }, tot.map { $0.0 + " " + cento($0.1) }.joined(separator: " ")))
+            out.append(riga("", "Ore in più", celle { $0.piu }, somma { $0.piu }))
+            out.append(riga("", "Ore che mancano", celle { $0.meno }, somma { $0.meno }))
+            let b = g.filter { $0.buono }.count, bs = zip(g, intero).filter { $0.0.buono && $0.1.smart }.count
+            if b > 0 { out.append(riga("", "Buoni pasto", g.map { $0.buono ? "1" : "" }, String(b) + (bs > 0 ? " (di cui \(bs) in smart working)" : ""))) }
+            out.append(riga("", vale ? "Convalidato da " + (v?.by ?? "") : "Non convalidato", [], ""))
+            out.append("")
+        }
+        out.append(esc(legenda))
+        out.append(esc("Le ore in più non sono straordinari o supplementari finché non sono autorizzate. MA, SW, CH, PE e AS sono sigle di Hyper+, da confermare col consulente."))
+        return "\u{FEFF}" + out.joined(separator: "\r\n") + "\r\n"
+    }
 }

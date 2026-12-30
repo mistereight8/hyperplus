@@ -373,6 +373,12 @@ magenta dopo l'uscita, pallino se manca una timbratura dei giorni passati. Dal m
   Invio per spostarsi). Con la pausa scritta (`9-13 14-18`) si toglie quella parte; con `9-18` si tolgono i minuti della colonna Pausa oltre le 6 ore.
   La prima riga vale per chi non ha un orario suo. Si salva scegliendo **da quando vale**: i giorni prima non cambiano. Firmata, cifrata, uguale su
   tutti i Mac abilitati. Finché non si scrive la prima riga vale l'orario unico impostato in passato su quel Mac.
+- Nella stessa tabella: **Società** (chi assume la persona dalla data scelta; vale più dei *Dipartimenti* del suo Mac, che restano per le Pratiche) e
+  **Buono da** (ore di lavoro nel giorno da cui spetta il buono pasto; vuoto = non spetta). I buoni si contano dal lunedì al venerdì, non in ferie,
+  festività o chiusure; quelli in smart working sono indicati a parte. Le trasferte con pasto rimborsato si tolgono a mano.
+- **ROL ed ex festività**: si scelgono segnando il permesso o approvando la richiesta. Tasto destro su un ritardo: *Copri … con ROL*, al minuto.
+- **Foglio per il consulente**: insieme al dettaglio esce *Foglio Accessi aaaa-mm Società.csv*, una colonna per giorno come nel calendario del cedolino: ore in
+  centesimi, sigle (R, Z, F, FE, RO, EO…), ore in più e mancanti, buoni pasto, stato della convalida.
 - **Giorni da chiarire**: giorno di lavoro passato senza timbrature né assenze, o con una sola timbratura. Si sistema con *+ Smart working, ferie,
   malattia…* (o doppio clic sul giorno) o con la timbratura dimenticata. Partono dal primo accesso conosciuto della persona.
 - **Smart working**: lo segna un Mac abilitato, per un giorno o un periodo. Contano le ore timbrate, senza ritardi e senza saldo; se non ci sono

@@ -100,6 +100,30 @@ func provePresenze() {
     let misto = Cartellino.totali(mese(t("p", "2026-11-02", "09:00", "19:00") + t("p", "2026-11-03", "08:00", "17:00"), [a("p", "smart", "2026-11-03", "2026-11-03")], "2026-11", [o("*", piena)]))
     eq(misto.fatte - misto.previste, misto.saldo, "fatte meno previste fa il saldo, anche con lo smart working"); eq(misto.saldo, 60, "saldo del mese")
 
+    // società, buoni pasto, sigle del cedolino
+    var con = o("p", ["9-13 14-16", "9-13 14-16", "9-13 14-16", "9-13 14-16", "9-13 14-16", "", ""], dal: "2026-11-01"); con.societa = "superconnective"; con.buono = 240
+    var pre = con; pre.dal = "2026-10-01"; pre.societa = nil
+    func perm(_ d: String, _ c: String?, _ h0: String, _ h1: String) -> Absence { var x = a("p", "permesso", d, d, h0, h1); x.causale = c; return x }
+    let ott = t("p", "2026-10-30", "09:00", "16:00")
+    let cal = mese(ott + t("p", "2026-11-02", "09:00", "16:00") + t("p", "2026-11-03", "09:21", "16:00") + t("p", "2026-11-04", "09:00", "14:00") + t("p", "2026-11-05", "09:00", "12:30") + t("p", "2026-11-06", "09:00", "17:00") + t("p", "2026-11-07", "09:00", "14:00") + t("p", "2026-11-09", "09:00", "16:00"),
+                   [perm("2026-11-03", "rol", "09:00", "09:21"), perm("2026-11-04", "exfest", "14:00", "16:00"), a("p", "ferie", "2026-11-10", "2026-11-10"), a("p", "smart", "2026-11-09", "2026-11-09")], "2026-11", [o("*", piena), con, pre], oggi: "2026-11-11")
+    func g(_ d: Int) -> RigaAccessi? { return cal.first { $0.day == String(format: "2026-11-%02d", d) } }
+    eq(g(2)?.previste, 360, "part-time al 75%: 6 ore"); eq(g(2)?.buono, true, "buono con 6 ore"); eq(g(4)?.buono, true, "buono con 4 ore giuste"); eq(g(5)?.buono, false, "3 ore e mezza: niente buono")
+    eq(g(7)?.buono, false, "sabato niente buono"); eq(g(10)?.buono, false, "in ferie niente buono"); eq(g(9)?.buono, true, "smart working contato a parte")
+    let tb = Cartellino.totali(cal); eq(tb.buoni, 5, "buoni del mese"); eq(tb.buoniSmart, 1, "di cui in smart working")
+    eq(g(3)?.voci.first?.0 ?? "", "RO", "ritardo coperto da ROL"); eq(g(3)?.voci.first?.1, 21, "21 minuti"); eq(g(3)?.ritardo, 0, "e non è più ritardo"); eq(g(3)?.saldo, 0, "giorno in pari")
+    eq(Foglio.cento(21), "0,35", "21 minuti sono 0,35 ore"); eq(g(4)?.voci.first?.0 ?? "", "EO", "ex festività"); eq(g(10)?.voci.first?.1, 360, "un giorno di ferie sono 6 ore")
+    eq(g(2)?.societa ?? "", "Super Connective", "società scelta dall'ufficio")
+    eq(mese(ott, [], "2026-10", [o("*", piena), con, pre], oggi: "2026-10-31").first?.societa ?? "", "Signorotto + Partners", "prima della data vale quella di prima")
+    let f1 = Foglio.csv(cal, mese: "2026-11", regole: Regole([o("*", piena), con, pre]), convalide: [:], societa: "Super Connective"), rf = f1.components(separatedBy: "\r\n")
+    ok(rf.contains { $0.hasPrefix(";Giustificativi;R F;;RO 0,35;EO 2,00;") }, "foglio: sigle come nel cedolino")
+    ok(rf.contains { $0.hasPrefix("p;Ore lavorate;;6,00;5,65;4,00;3,50;6,00;;") }, "foglio: ore in centesimi"); ok(rf.contains { $0.hasPrefix(";Ore in più;;;;;;1,00;4,00;") }, "foglio: ore in più a parte")
+    ok(rf.contains { $0.hasPrefix(";Buoni pasto;") && $0.hasSuffix(";5 (di cui 1 in smart working)") }, "foglio: buoni pasto")
+    ok(rf.filter { $0.hasPrefix(";") || $0.hasPrefix("p;") }.filter { !$0.contains("onvalidato") }.allSatisfy { $0.components(separatedBy: ";").count == 33 }, "foglio: una colonna per giorno")
+    ok(!Foglio.csv(cal, mese: "2026-11", regole: Regole([o("*", piena), con, pre]), convalide: [:], societa: "Altro").contains("Ore lavorate"), "foglio di un'altra società: non c'è")
+    var segue = o("z", piena); segue.comeTutti = true; segue.societa = "eightoclock"
+    let rs = Regole([o("*", ["8-12", "", "", "", "", "", ""]), segue]); eq(rs.orario("z", "2026-11-02")?.a, 720, "segue l'orario di tutti"); eq(rs.dati("z", "2026-11-02")?.societa ?? "", "eightoclock", "ma la società è la sua")
+
     // vale dal
     let cambio = [o("*", piena), o("p", ["9-13", "9-13", "9-13", "9-13", "9-13", "", ""], dal: "2026-11-16")]
     let mezzi = mese(t("p", "2026-11-09", "09:00", "13:00") + t("p", "2026-11-16", "09:00", "13:00"), [], "2026-11", cambio)

@@ -29,7 +29,7 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
     }
 
     private func build() {
-        let W: CGFloat = 1300, H: CGFloat = 600
+        let W: CGFloat = min(1460, max(1000, (NSScreen.main?.visibleFrame.width ?? 1460) - 40)), H: CGFloat = 600
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H), styleMask: [.titled, .closable, .miniaturizable, .resizable],
                          backing: .buffered, defer: false)
         w.isReleasedWhenClosed = false
@@ -43,7 +43,7 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         c.autoresizingMask = [.width, .height]
         w.contentView = c
         _ = Style.intesta("Orari", in: c, width: 300)
-        let guida = NSTextField(labelWithString: "Scrivi nella cella 9-13 14-18, oppure lascia vuoto se quel giorno non lavora. Chi non ha un orario suo segue la prima riga.")
+        let guida = NSTextField(labelWithString: "Scrivi nella cella 9-13 14-18, oppure lascia vuoto se quel giorno non lavora. Chi non ha un orario suo segue la prima riga. «Buono da»: ore di lavoro da cui spetta il buono pasto.")
         guida.font = Style.font(12.5)
         guida.textColor = Style.muted
         guida.lineBreakMode = .byTruncatingTail
@@ -70,8 +70,8 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         c.addSubview(passo)
 
         let scroll = NSScrollView(frame: NSRect(x: 18, y: 56, width: W - 18, height: H - 56 - 130))
-        Style.tavola(table, in: scroll, [("nome", "Persona", 146), ("0", "Lunedì", 128), ("1", "Martedì", 128), ("2", "Mercoledì", 128), ("3", "Giovedì", 128), ("4", "Venerdì", 128),
-                                        ("5", "Sabato", 60), ("6", "Domenica", 60), ("pausa", "Pausa", 40), ("toll", "Tolleranza", 62), ("ore", "Ore", 40), ("dal", "Vale dal", 74)], riga: 38)
+        Style.tavola(table, in: scroll, [("nome", "Persona", 140), ("societa", "Società", 160), ("0", "Lunedì", 118), ("1", "Martedì", 118), ("2", "Mercoledì", 118), ("3", "Giovedì", 118), ("4", "Venerdì", 118),
+                                        ("5", "Sabato", 50), ("6", "Domenica", 56), ("pausa", "Pausa", 38), ("toll", "Tolleranza", 60), ("buono", "Buono da", 54), ("ore", "Ore", 38), ("dal", "Vale dal", 76)], riga: 38)
         table.dataSource = self
         table.delegate = self
         c.addSubview(scroll)
@@ -117,16 +117,17 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
 
     private func reload() {
         let d = fonte(), r = Regole(d.orari)
-        // l'orario in vigore oggi, o quello già scritto per i prossimi giorni
+        // l'ultima riga scritta, anche se vale da una data futura: è quella su cui si lavora
         func vigente(_ id: String) -> OrarioPersona? {
-            let mie = d.orari.filter { $0.id == id && $0.deleted != true }
-            return (mie.filter { $0.dal <= oggi }.max { $0.dal < $1.dal } ?? mie.min { $0.dal < $1.dal })
+            return d.orari.filter { $0.id == id && $0.deleted != true }.max { $0.dal < $1.dal }
         }
         let base = vigente(OrarioPersona.tutti) ?? r.diTutti(oggi)
         righe = [Riga(id: OrarioPersona.tutti, nome: "Tutti gli altri", orario: base, propria: true)]
         for p in d.persone {
-            if let o = vigente(p.id), o.comeTutti != true { righe.append(Riga(id: p.id, nome: p.name, orario: o, propria: true)) } else {
-                var o = base; o.id = p.id; o.nome = p.name; o.dal = ""
+            let suo = vigente(p.id)
+            if let o = suo, o.comeTutti != true { righe.append(Riga(id: p.id, nome: p.name, orario: o, propria: true)) } else {
+                var o = base; o.id = p.id; o.nome = p.name; o.dal = suo?.dal ?? ""; o.by = suo?.by ?? ""
+                o.comeTutti = true; o.societa = suo?.societa; o.buono = suo?.buono   // l'orario è di tutti, società e buoni sono suoi
                 righe.append(Riga(id: p.id, nome: p.name, orario: o, propria: false))
             }
         }
@@ -165,7 +166,7 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         var o = righe[i].orario
         let prima = o
         f(&o)
-        guard o.giorni != prima.giorni || o.pausa != prima.pausa || o.tolleranza != prima.tolleranza || o.passo != prima.passo || o.comeTutti != prima.comeTutti else { return }
+        guard o.giorni != prima.giorni || o.pausa != prima.pausa || o.tolleranza != prima.tolleranza || o.passo != prima.passo || o.comeTutti != prima.comeTutti || o.societa != prima.societa || o.buono != prima.buono else { return }
         bozze[righe[i].id] = o
         reload()
     }
@@ -190,6 +191,16 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
             if case .orario(let o) = l { testo = o.testo }
             // reload() rifà le celle: si fa a scrittura finita
             DispatchQueue.main.async { [weak self] in self?.modifica(i) { $0.giorni[g] = testo; $0.comeTutti = nil } }
+        } else if c.colonna == "buono" {
+            // "4" o "4:30": ore di lavoro da cui spetta il buono; vuoto = non spetta
+            let v = ["", "-", "—", "0", "no"].contains(t.lowercased()) ? 0 : Orario.parse(t)
+            guard let m = v, m <= 720 else {
+                NSSound.beep()
+                c.stringValue = c.prima
+                mostra("Scrivi le ore di lavoro da cui spetta il buono, per esempio 4, oppure lascia vuoto")
+                return
+            }
+            DispatchQueue.main.async { [weak self] in self?.modifica(i) { $0.buono = m == 0 ? nil : m } }
         } else {
             guard let v = Int(t.isEmpty ? "0" : t), (0...240).contains(v) else {
                 NSSound.beep()
@@ -203,7 +214,7 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
     }
 
     private func vai(da i: Int, colonna: String, mossa: Int) {
-        let ordine = ["0", "1", "2", "3", "4", "5", "6", "pausa", "toll"]
+        let ordine = ["0", "1", "2", "3", "4", "5", "6", "pausa", "toll", "buono"]
         guard var k = ordine.firstIndex(of: colonna) else { return }
         var r = i
         switch mossa {
@@ -230,10 +241,14 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         window.makeFirstResponder(nil)
         let i = table.selectedRow
         guard i > 0, righe.indices.contains(i) else { mostra("Scegli la riga di una persona"); return }
-        let id = righe[i].id
-        if !fonte().orari.contains(where: { $0.id == id && $0.deleted != true && $0.comeTutti != true }) { bozze[id] = nil; reload(); return }
         let base = righe[0].orario
         modifica(i) { o in o.giorni = base.giorni; o.pausa = base.pausa; o.tolleranza = base.tolleranza; o.comeTutti = true }
+    }
+
+    @objc private func societaScelta(_ p: SceltaSocieta) {
+        guard let i = righe.firstIndex(where: { $0.id == p.persona }) else { return }
+        let v = p.scelta
+        DispatchQueue.main.async { [weak self] in self?.modifica(i) { $0.societa = v } }
     }
 
     @objc private func passoScelto() {
@@ -264,7 +279,7 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         let list = bozze.values.map { b -> OrarioPersona in
             var o = b
             o.dal = dal; o.deleted = nil; o.sig = nil
-            if o.id != OrarioPersona.tutti { o.passo = nil }
+            if o.id != OrarioPersona.tutti { o.passo = nil } else { o.societa = nil; o.buono = nil; o.comeTutti = nil }
             return o
         }
         guard Orari.shared.scrivi(list, by: core.myName) else { core.alert("Non riesco a salvare gli orari su questo Mac."); return }
@@ -298,8 +313,20 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         case "nome": return Style.cella(r.nome, 14, medium: r.propria, color: bozza ? Style.accent : (r.propria ? Style.ink : Style.muted), tip: r.propria ? nil : "Segue l'orario della prima riga")
         case "ore": return Style.cella(Cartellino.oreTonde(r.orario.minutiSettimana), 13, medium: r.propria, color: colore, tip: "Ore a settimana, tolta la pausa")
         case "dal":
-            return Style.cella(bozza ? "da salvare" : (r.propria && !r.orario.dal.isEmpty ? DateText.display(r.orario.dal) : ""), 13, color: bozza ? Style.accent : Style.muted,
+            return Style.cella(bozza ? "da salvare" : (r.orario.dal.isEmpty ? "" : DateText.display(r.orario.dal)), 13, color: bozza || r.orario.dal > oggi ? Style.accent : Style.muted,
                                tip: r.orario.by.isEmpty ? nil : "Scritto da " + r.orario.by)
+        case "societa":
+            guard r.id != OrarioPersona.tutti else { return nil }
+            let p = SceltaSocieta(r.orario.societa, persona: r.id)
+            p.target = self
+            p.action = #selector(societaScelta(_:))
+            return p
+        case "buono":
+            guard r.id != OrarioPersona.tutti else { return nil }
+            let b = r.orario.buono ?? 0
+            let c = CampoOrario(b == 0 ? "" : (b % 60 == 0 ? String(b / 60) : Orario.hhmm(b)), riga: row, persona: r.id, colonna: id, colore: Style.ink, segnaposto: "—", delegate: self)
+            c.toolTip = "Ore di lavoro nel giorno da cui spetta il buono pasto. Vuoto: non spetta"
+            return c
         case "pausa", "toll":
             let v = id == "pausa" ? r.orario.pausa : r.orario.tolleranza
             return CampoOrario(String(v), riga: row, persona: r.id, colonna: id, colore: colore, segnaposto: "0", delegate: self)
@@ -312,10 +339,32 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { return RigaView() }
 }
 
+/// Società che assume la persona: quella scelta qui vale più di quella indicata sul suo Mac.
+final class SceltaSocieta: NSPopUpButton {
+    let persona: String
+    private static let voci: [(String?, String)] = [(nil, "Come sul suo Mac")] + AppCore.allTeams.filter { $0.id != "altro" }.map { (Optional($0.id), $0.title) }
+
+    init(_ id: String?, persona: String) {
+        self.persona = persona
+        super.init(frame: .zero, pullsDown: false)
+        for (k, v) in SceltaSocieta.voci.enumerated() { addItem(withTitle: v.1); if v.0 == id { selectItem(at: k) } }
+        Style.flat(self, size: 12.5)
+        colora(id == nil ? Style.faint : Style.ink)
+        setAccessibilityLabel("Società")
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) non usato") }
+    var scelta: String? { return SceltaSocieta.voci.indices.contains(indexOfSelectedItem) ? SceltaSocieta.voci[indexOfSelectedItem].0 : nil }
+
+    private func colora(_ c: NSColor) {
+        // il testo di un menu a comparsa senza cornice segue il titolo attribuito della voce scelta
+        selectedItem?.attributedTitle = NSAttributedString(string: titleOfSelectedItem ?? "", attributes: [.font: Style.font(12.5), .foregroundColor: c])
+    }
+}
+
 /// Un clic nella cella basta per scrivere, senza scegliere prima la riga.
 final class TabellaOrari: PaperTable {
     override func validateProposedFirstResponder(_ responder: NSResponder, for event: NSEvent?) -> Bool {
-        if responder is CampoOrario { return true }
+        if responder is CampoOrario || responder is SceltaSocieta { return true }
         return super.validateProposedFirstResponder(responder, for: event)
     }
 }

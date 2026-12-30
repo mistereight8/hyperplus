@@ -218,7 +218,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         titolo.lineBreakMode = .byTruncatingTail
         titolo.autoresizingMask = [.minYMargin]
         c.addSubview(titolo)
-        sotto.frame = NSRect(x: x0 + 2, y: H - 97, width: 520, height: 17)
+        sotto.frame = NSRect(x: x0 + 2, y: H - 97, width: 640, height: 17)
         sotto.font = Style.font(12.5)
         sotto.textColor = Style.muted
         sotto.lineBreakMode = .byTruncatingTail
@@ -247,7 +247,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         c.addSubview(next)
         var x = W - 28
         for (t, action) in [("+ Timbratura dimenticata…", { [weak self] in self?.addForgotten() }),
-                            ("+ Smart working, ferie, malattia…", { [weak self] in self?.segna() })] as [(String, () -> Void)] {
+                            ("+ Smart working, ferie, ROL…", { [weak self] in self?.segna() })] as [(String, () -> Void)] {
             let width = ceil(Style.label(t, size: 12, spacing: 0.2, medium: true).size().width) + 8
             x -= width
             let b = TextButton(t, size: 12, frame: NSRect(x: x, y: H - 132, width: width, height: 20))
@@ -364,6 +364,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
             let g = min(pre + "-28", DateText.iso.string(from: Date()))
             let s = regole.scheda(p.id, max(g, pre + "-01"))
             sotto.stringValue = s.descrizione + ", " + Cartellino.oreTonde(s.minutiSettimana) + " ore a settimana" + (regole.propria(p.id, max(g, pre + "-01")) == nil ? " (orario di tutti)" : "")
+                + (t.buoni > 0 ? ". Buoni pasto: \(t.buoni)" + (t.buoniSmart > 0 ? ", \(t.buoniSmart) in smart working" : "") : "")
             var c = [Cifra(valore: Cartellino.ore(t.fatte), sotto: "ore fatte\nsu " + Cartellino.ore(t.previste)),
                      Cifra(valore: Cartellino.segno(t.saldo), sotto: "saldo\ndel mese", viva: t.saldo < 0)]
             if t.ritardi + t.anticipate > 0 { c.append(Cifra(valore: String(t.ritardi + t.anticipate), sotto: "minuti da\ngiustificare", viva: true)) }
@@ -538,8 +539,9 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         func voce(_ t: String, _ sel: Selector) { let i = NSMenuItem(title: t, action: sel, keyEquivalent: ""); i.target = self; menu.addItem(i) }
         let sel = selezionate
         if !sel.isEmpty {
-            voce("Segna smart working, ferie, malattia…", #selector(segnaMenu))
+            voce("Segna smart working, ferie, ROL, malattia…", #selector(segnaMenu))
             if sel.count == 1 { voce("Aggiungi una timbratura dimenticata…", #selector(timbraMenu)) }
+            if sel.contains(where: { ($0.ritardo ?? 0) + ($0.anticipata ?? 0) > 0 }) { voce("Copri ritardo e uscita anticipata con ROL…", #selector(copriConRol)) }
             let n = Set(sel.flatMap { $0.assenze }).count
             if n > 0 { voce(n == 1 ? "Togli il giustificativo…" : "Togli \(n) giustificativi…", #selector(togliGiustificativi)) }
             let k = sel.filter { !$0.ids.isEmpty }.count
@@ -552,13 +554,40 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
     @objc private func segnaMenu() { segna() }
     @objc private func timbraMenu() { addForgotten() }
 
+    /// Il ritardo e l'uscita anticipata diventano ore di ROL, al minuto.
+    @objc private func copriConRol() {
+        var pezzi: [(RigaAccessi, Int, Int)] = []
+        for r in selezionate {
+            guard let o = r.orario else { continue }
+            if (r.ritardo ?? 0) > 0, let e = Orario.parse(r.entrata), e > o.da { pezzi.append((r, o.da, e)) }
+            if (r.anticipata ?? 0) > 0, let u = Orario.parse(r.uscita), u < o.a { pezzi.append((r, u, o.a)) }
+        }
+        guard let p = scelta, let una = rows.last, !pezzi.isEmpty else { return }
+        let tot = pezzi.reduce(0) { t, x in
+            var pausa: [(Int, Int)] = []
+            if let p0 = x.0.orario?.pDa, let p1 = x.0.orario?.pA { pausa = [(p0, p1)] }
+            return t + GiornoOrario.misura((x.1, x.2), senza: pausa)
+        }
+        let a = NSAlert()
+        a.messageText = "Coprire \(tot) minuti con ROL?"
+        a.informativeText = pezzi.map { DateText.display($0.0.day) + "  " + Orario.hhmm($0.1) + "–" + Orario.hhmm($0.2) }.joined(separator: "\n") + "\n\nSi scalano dai ROL di " + una.nome + ", che lo vede tra le sue richieste."
+        a.addButton(withTitle: "Copri con ROL")
+        a.addButton(withTitle: "Annulla")
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        let team = core.resocontoPeople().first { $0.id == p }?.team ?? ""
+        for x in pezzi {
+            core.segnaAssenza(persona: p, nome: una.nome, team: team, ruolo: nil, tipo: "permesso", dal: x.0.day, al: x.0.day,
+                              oraDa: Orario.hhmm(x.1), oraA: Orario.hhmm(x.2), motivo: nil, causale: "rol")
+        }
+    }
+
     @objc private func togliGiustificativi() {
         let ids = Array(Set(selezionate.flatMap { $0.assenze }))
         let list = fonte().assenze.filter { ids.contains($0.id) }
         guard !list.isEmpty else { return }
         let a = NSAlert()
-        a.messageText = list.count == 1 ? "Togliere «" + Absence.tipoTitle(list[0].tipo) + "»?" : "Togliere \(list.count) giustificativi?"
-        a.informativeText = list.map { Absence.tipoTitle($0.tipo) + " " + $0.periodText }.joined(separator: "\n") + "\n\nSi toglie per tutto il periodo indicato. La persona lo vede."
+        a.messageText = list.count == 1 ? "Togliere «" + list[0].titolo + "»?" : "Togliere \(list.count) giustificativi?"
+        a.informativeText = list.map { $0.titolo + " " + $0.periodText }.joined(separator: "\n") + "\n\nSi toglie per tutto il periodo indicato. La persona lo vede."
         a.addButton(withTitle: "Togli")
         a.addButton(withTitle: "Annulla")
         guard a.runModal() == .alertFirstButtonReturn else { return }
@@ -647,16 +676,20 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
             guard let self = self, resp == .OK, let u = p.url else { return }
             let i = quali.indexOfSelectedItem
             var file: [(URL, String?)] = [(u, nil)]
+            let base = u.deletingPathExtension(), dove = base.deletingLastPathComponent()
             if societa.count > 1, i == 0 {
-                let base = u.deletingPathExtension()
-                file = societa.map { (base.deletingLastPathComponent().appendingPathComponent(base.lastPathComponent + " " + ResocontoWindowController.nomeFile($0) + ".csv"), $0) }
+                file = societa.map { (dove.appendingPathComponent(base.lastPathComponent + " " + ResocontoWindowController.nomeFile($0) + ".csv"), $0) }
             } else if societa.count > 1, i > 1 { file = [(u, societa[i - 2])] }
-            let gia = file.count > 1 ? file.filter { FileManager.default.fileExists(atPath: $0.0.path) } : []
-            DispatchQueue.main.async { self.salvaCSV(file, gia: gia.map { $0.0.lastPathComponent }) }
+            // per ogni società due file: il foglio mensile come il cedolino e il dettaglio giorno per giorno
+            let tutti = file.map { f -> (foglio: URL, dettaglio: URL, societa: String?) in
+                (dove.appendingPathComponent("Foglio " + f.0.lastPathComponent), f.0, f.1)
+            }
+            let gia = tutti.flatMap { [$0.foglio, $0.dettaglio] }.filter { $0 != u && FileManager.default.fileExists(atPath: $0.path) }
+            DispatchQueue.main.async { self.salvaCSV(tutti, gia: gia.map { $0.lastPathComponent }) }
         }
     }
 
-    private func salvaCSV(_ file: [(URL, String?)], gia: [String]) {
+    private func salvaCSV(_ file: [(foglio: URL, dettaglio: URL, societa: String?)], gia: [String]) {
         if !gia.isEmpty {
             let a = NSAlert()
             a.messageText = gia.count == 1 ? "Sostituire il file che c'è già?" : "Sostituire i \(gia.count) file che ci sono già?"
@@ -665,11 +698,14 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
             a.addButton(withTitle: "Annulla")
             guard a.runModal() == .alertFirstButtonReturn else { return }
         }
-        for (u, s) in file {
-            let righe = s == nil ? tutte : tutte.filter { $0.societa == s }
-            let text = ResocontoWindowController.csv(righe, mese: monthPrefix(), regole: regole, convalide: convalide(), societa: s, intero: tutte)
-            do { try text.data(using: .utf8)?.write(to: u, options: .atomic) }
-            catch { core.alert("Non riesco a salvare «" + u.lastPathComponent + "»."); return }
+        for f in file {
+            let righe = f.societa == nil ? tutte : tutte.filter { $0.societa == f.societa }
+            let testi = [(f.foglio, Foglio.csv(tutte, mese: monthPrefix(), regole: regole, convalide: convalide(), societa: f.societa)),
+                         (f.dettaglio, ResocontoWindowController.csv(righe, mese: monthPrefix(), regole: regole, convalide: convalide(), societa: f.societa, intero: tutte))]
+            for (u, t) in testi {
+                do { try t.data(using: .utf8)?.write(to: u, options: .atomic) }
+                catch { core.alert("Non riesco a salvare «" + u.lastPathComponent + "»."); return }
+            }
         }
     }
 
@@ -679,14 +715,15 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         return t.split(separator: " ").joined(separator: " ")
     }
 
-    /// Le colonne di prima restano al loro posto; quelle nuove (previste, saldo, orario) sono in fondo.
+    static func esc(_ s0: String) -> String {
+        // testo che inizia con = + - @ non diventa una formula in Excel
+        let s = s0.first.map { "=+-@".contains($0) } == true ? "'" + s0 : s0
+        return s.contains(";") || s.contains("\"") || s.contains("\n") || s.contains("\r")
+            ? "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : s
+    }
+
+    /// Le colonne di prima restano al loro posto; quelquelle nuove (previste, saldo, orario, buono pasto) sono in fondo.
     static func csv(_ rows: [Row], mese: String, regole: Regole, convalide: [String: Convalida], societa: String? = nil, intero: [Row]? = nil) -> String {
-        func esc(_ s0: String) -> String {
-            // testo che inizia con = + - @ non diventa una formula in Excel
-            let s = s0.first.map { "=+-@".contains($0) } == true ? "'" + s0 : s0
-            return s.contains(";") || s.contains("\"") || s.contains("\n") || s.contains("\r")
-                ? "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : s
-        }
         func n(_ v: Int?) -> String { return (v ?? 0) > 0 ? String(v ?? 0) : "" }
         let g = regole.diTutti(mese + "-28"), passo = regole.passo(mese + "-28")
         var out = societa.map { [esc($0 + ", accessi " + mese)] } ?? []
@@ -699,7 +736,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
             var order: [String] = []
             var byId: [String: [Row]] = [:]
             for r in list0 { if byId[r.persona] == nil { order.append(r.persona) }; byId[r.persona, default: []].append(r) }
-            out.append(ritardi ? "Società;Persona;Giorno;Entrata;Uscita;Ore;Minuti;Ritardo (min);Uscita anticipata (min);Da giustificare (min);Assenza;Permesso (min);Note;Previste (min);Saldo (min);Orario"
+            out.append(ritardi ? "Società;Persona;Giorno;Entrata;Uscita;Ore;Minuti;Ritardo (min);Uscita anticipata (min);Da giustificare (min);Assenza;Permesso (min);Note;Previste (min);Saldo (min);Orario;Buono pasto"
                                : "Persona;Giorno;Entrata;Uscita;Ore;Minuti;Assenza;Note")
             for id in order {
                 let list = (byId[id] ?? []).sorted { $0.day < $1.day }
@@ -714,7 +751,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
                         let nota = r.daChiarire ? "DA CHIARIRE" + (r.note.isEmpty ? "" : ": " + r.note) : r.note
                         out.append([esc(r.team), esc(r.nome), DateText.display(r.day), r.entrata, r.uscita, h, m,
                                     n(r.ritardo), n(r.anticipata), g > 0 ? String(g) : "", esc(r.assenza), n(r.permesso), esc(nota),
-                                    r.previste.map { String($0) } ?? "", r.saldo.map { String($0) } ?? "", r.orario?.breve ?? ""].joined(separator: ";"))
+                                    r.previste.map { String($0) } ?? "", r.saldo.map { String($0) } ?? "", r.orario?.breve ?? "", r.buono ? "1" : ""].joined(separator: ";"))
                     } else {
                         out.append([esc(r.nome), DateText.display(r.day), r.entrata, r.uscita, h, m, esc(r.assenza), esc(r.note)].joined(separator: ";"))
                     }
@@ -728,7 +765,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
                     : "non convalidato" + (t.daChiarire > 0 ? ", \(t.daChiarire) da chiarire" : "")
                 if ritardi {
                     out.append(";" + esc("Totale " + nome) + ";;;;" + hm(t.fatte) + ";\(t.fatte);\(t.ritardi);\(t.anticipate);\(t.ritardi + t.anticipate);"
-                               + esc(days) + ";" + n(sumP) + ";" + esc(nota) + ";\(t.previste);\(t.saldo);")
+                               + esc(days) + ";" + n(sumP) + ";" + esc(nota) + ";\(t.previste);\(t.saldo);;" + (t.buoni > 0 ? String(t.buoni) : ""))
                 } else {
                     out.append(esc("Totale " + nome) + ";;;;" + hm(t.fatte) + ";\(t.fatte);" + esc(days) + ";")
                 }
