@@ -52,7 +52,7 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         c.addSubview(guida)
 
         var x: CGFloat = 26
-        for (t, f) in [("Copia il lunedì fino al venerdì", { [weak self] in self?.copiaLunedi() }), ("Come tutti gli altri", { [weak self] in self?.comeTutti() })] as [(String, () -> Void)] {
+        for (t, f) in [("Copia il lunedì fino al venerdì", { [weak self] in self?.copiaLunedi() }), ("Come tutti gli altri", { [weak self] in self?.comeTutti() }), ("Codice fiscale…", { [weak self] in self?.codiceFiscale() })] as [(String, () -> Void)] {
             let wd = ceil(Style.label(t, size: 12, spacing: 0.2, medium: true).size().width) + 8
             let b = TextButton(t, size: 12, frame: NSRect(x: x, y: H - 120, width: wd, height: 20))
             b.autoresizingMask = [.minYMargin]
@@ -127,7 +127,7 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
             let suo = vigente(p.id)
             if let o = suo, o.comeTutti != true { righe.append(Riga(id: p.id, nome: p.name, orario: o, propria: true)) } else {
                 var o = base; o.id = p.id; o.nome = p.name; o.dal = suo?.dal ?? ""; o.by = suo?.by ?? ""
-                o.comeTutti = true; o.societa = suo?.societa; o.buono = suo?.buono   // l'orario è di tutti, società e buoni sono suoi
+                o.comeTutti = true; o.societa = suo?.societa; o.buono = suo?.buono; o.cf = suo?.cf   // l'orario è di tutti, società e buoni sono suoi
                 righe.append(Riga(id: p.id, nome: p.name, orario: o, propria: false))
             }
         }
@@ -166,7 +166,7 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         var o = righe[i].orario
         let prima = o
         f(&o)
-        guard o.giorni != prima.giorni || o.pausa != prima.pausa || o.tolleranza != prima.tolleranza || o.passo != prima.passo || o.comeTutti != prima.comeTutti || o.societa != prima.societa || o.buono != prima.buono else { return }
+        guard o.giorni != prima.giorni || o.pausa != prima.pausa || o.tolleranza != prima.tolleranza || o.passo != prima.passo || o.comeTutti != prima.comeTutti || o.societa != prima.societa || o.buono != prima.buono || o.cf != prima.cf else { return }
         bozze[righe[i].id] = o
         reload()
     }
@@ -245,6 +245,26 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         modifica(i) { o in o.giorni = base.giorni; o.pausa = base.pausa; o.tolleranza = base.tolleranza; o.comeTutti = true }
     }
 
+    /// Serve solo nel foglio per il consulente, per non confondere le persone.
+    private func codiceFiscale() {
+        window.makeFirstResponder(nil)
+        let i = table.selectedRow
+        guard i > 0, righe.indices.contains(i) else { mostra("Scegli la riga di una persona"); return }
+        let f = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+        f.stringValue = righe[i].orario.cf ?? ""
+        let a = NSAlert()
+        a.messageText = "Codice fiscale di " + righe[i].nome
+        a.informativeText = "Compare solo nei file per il consulente. Resta sui Mac abilitati e viaggia cifrato."
+        a.addButton(withTitle: "Va bene")
+        a.addButton(withTitle: "Annulla")
+        a.accessoryView = f
+        a.window.initialFirstResponder = f
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        let c = CodiceFiscale.pulito(f.stringValue)
+        guard c.isEmpty || CodiceFiscale.valido(c) else { core.alert("Questo codice fiscale non torna: controlla lettere e cifre."); return }
+        modifica(i) { $0.cf = c.isEmpty ? nil : c }
+    }
+
     @objc private func societaScelta(_ p: SceltaSocieta) {
         guard let i = righe.firstIndex(where: { $0.id == p.persona }) else { return }
         let v = p.scelta
@@ -279,7 +299,7 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         let list = bozze.values.map { b -> OrarioPersona in
             var o = b
             o.dal = dal; o.deleted = nil; o.sig = nil
-            if o.id != OrarioPersona.tutti { o.passo = nil } else { o.societa = nil; o.buono = nil; o.comeTutti = nil }
+            if o.id != OrarioPersona.tutti { o.passo = nil } else { o.societa = nil; o.buono = nil; o.cf = nil; o.comeTutti = nil }
             return o
         }
         guard Orari.shared.scrivi(list, by: core.myName) else { core.alert("Non riesco a salvare gli orari su questo Mac."); return }
@@ -310,7 +330,7 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         let r = righe[row], id = tableColumn?.identifier.rawValue ?? ""
         let bozza = bozze[r.id] != nil, colore = r.propria ? Style.ink : Style.faint
         switch id {
-        case "nome": return Style.cella(r.nome, 14, medium: r.propria, color: bozza ? Style.accent : (r.propria ? Style.ink : Style.muted), tip: r.propria ? nil : "Segue l'orario della prima riga")
+        case "nome": return Style.cella(r.nome, 14, medium: r.propria, color: bozza ? Style.accent : (r.propria ? Style.ink : Style.muted), tip: [r.propria ? nil : "Segue l'orario della prima riga", r.orario.cf].compactMap { $0 }.joined(separator: "\n"))
         case "ore": return Style.cella(Cartellino.oreTonde(r.orario.minutiSettimana), 13, medium: r.propria, color: colore, tip: "Ore a settimana, tolta la pausa")
         case "dal":
             return Style.cella(bozza ? "da salvare" : (r.orario.dal.isEmpty ? "" : DateText.display(r.orario.dal)), 13, color: bozza || r.orario.dal > oggi ? Style.accent : Style.muted,

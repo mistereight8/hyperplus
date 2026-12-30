@@ -124,6 +124,12 @@ func provePresenze() {
     var segue = o("z", piena); segue.comeTutti = true; segue.societa = "eightoclock"
     let rs = Regole([o("*", ["8-12", "", "", "", "", "", ""]), segue]); eq(rs.orario("z", "2026-11-02")?.a, 720, "segue l'orario di tutti"); eq(rs.dati("z", "2026-11-02")?.societa ?? "", "eightoclock", "ma la società è la sua")
 
+    // codice fiscale (inventato: è quello d'esempio di Mario Rossi)
+    eq(CodiceFiscale.valido("RSSMRA80A01H501U"), true, "codice fiscale giusto"); eq(CodiceFiscale.valido("RSSMRA80A01H501X"), false, "lettera di controllo sbagliata")
+    eq(CodiceFiscale.valido(CodiceFiscale.pulito(" rssmra80a01 h501u ")), true, "minuscole e spazi"); eq(CodiceFiscale.valido("RSSMRA80A01"), false, "troppo corto"); eq(CodiceFiscale.valido("àààààà80A01H501U"), false, "lettere accentate")
+    var conCf = con; conCf.cf = "RSSMRA80A01H501U"
+    ok(Foglio.csv(cal, mese: "2026-11", regole: Regole([o("*", piena), conCf, pre]), convalide: [:], societa: "Super Connective").contains("RSSMRA80A01H501U;Giustificativi;"), "foglio: codice fiscale")
+
     // vale dal
     let cambio = [o("*", piena), o("p", ["9-13", "9-13", "9-13", "9-13", "9-13", "", ""], dal: "2026-11-16")]
     let mezzi = mese(t("p", "2026-11-09", "09:00", "13:00") + t("p", "2026-11-16", "09:00", "13:00"), [], "2026-11", cambio)

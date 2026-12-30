@@ -84,6 +84,7 @@ struct OrarioPersona: Codable {
     var comeTutti: Bool? = nil      // segue l'orario di tutti gli altri (società e buoni restano suoi)
     var societa: String? = nil      // chi lo assume da quella data, scelto dall'ufficio; nil = la società indicata sul suo Mac
     var buono: Int? = nil           // buono pasto: minuti di lavoro da cui spetta (240 = 4 ore); nil = non spetta
+    var cf: String? = nil           // codice fiscale, solo per il foglio del consulente
     var by = ""
     var at = ""
     var deleted: Bool? = nil
@@ -92,7 +93,7 @@ struct OrarioPersona: Codable {
     static let tutti = "*"
     var chiave: String { return id + "|" + dal }
     var signedText: Data {
-        return (["orario", id, dal] + giorni + [String(pausa), String(tolleranza), String(passo ?? 0), comeTutti == true ? "1" : "0", societa ?? "", String(buono ?? 0), by, at,
+        return (["orario", id, dal] + giorni + [String(pausa), String(tolleranza), String(passo ?? 0), comeTutti == true ? "1" : "0", societa ?? "", String(buono ?? 0), cf ?? "", by, at,
                                                 deleted == true ? "1" : "0"]).joined(separator: "|").data(using: .utf8) ?? Data()
     }
     var verified: Bool {
@@ -144,6 +145,7 @@ struct Regole {
     }
     /// Società e buoni pasto della persona quel giorno, anche se per l'orario segue tutti gli altri.
     func dati(_ persona: String, _ giorno: String) -> OrarioPersona? { return per[persona]?.first { $0.dal <= giorno } }
+    func codiceFiscale(_ persona: String) -> String { return per[persona]?.first { $0.cf != nil }?.cf ?? "" }
     func scheda(_ persona: String, _ giorno: String) -> OrarioPersona { return propria(persona, giorno) ?? diTutti(giorno) }
     func orario(_ persona: String, _ giorno: String) -> GiornoOrario? {
         return Regole.indice(giorno).flatMap { scheda(persona, giorno).giorno($0) }
@@ -610,6 +612,25 @@ enum Cartellino {
     static func ore(_ m: Int) -> String { return "\(m / 60):" + String(format: "%02d", m % 60) }
 }
 
+/// Codice fiscale: 16 caratteri con la lettera di controllo giusta, oppure quello provvisorio di 11 cifre.
+enum CodiceFiscale {
+    static func pulito(_ s: String) -> String { return s.uppercased().filter { !$0.isWhitespace } }
+    static func valido(_ s: String) -> Bool {
+        let c = Array(s.utf8)
+        func cifra(_ x: UInt8) -> Bool { return x >= 48 && x <= 57 }
+        func lettera(_ x: UInt8) -> Bool { return x >= 65 && x <= 90 }
+        if c.count == 11 { return c.allSatisfy(cifra) }
+        guard c.count == 16, c.allSatisfy({ cifra($0) || lettera($0) }), lettera(c[15]), c[0..<6].allSatisfy(lettera) else { return false }
+        let dispari = [1, 0, 5, 7, 9, 13, 15, 17, 19, 21, 2, 4, 18, 20, 11, 3, 6, 8, 12, 14, 16, 10, 22, 25, 24, 23]
+        var t = 0
+        for i in 0..<15 {
+            let v = Int(cifra(c[i]) ? c[i] - 48 : c[i] - 65)
+            t += i % 2 == 0 ? dispari[v] : v
+        }
+        return UInt8(t % 26) + 65 == c[15]
+    }
+}
+
 // MARK: - Foglio per il consulente
 
 /// Il mese come nel calendario del cedolino: una colonna per giorno, ore in centesimi e sigle.
@@ -665,7 +686,7 @@ enum Foglio {
             let v = convalide[id + "|" + mese]
             let vale = v != nil && v?.deleted != true && v?.impronta == Cartellino.impronta(intero)
             out.append(riga(nome, "Ore lavorate", celle { $0.ore }, somma { $0.ore }))
-            out.append(riga("", "Giustificativi", g.map { $0.sigle }, tot.map { $0.0 + " " + cento($0.1) }.joined(separator: " ")))
+            out.append(riga(regole.codiceFiscale(id), "Giustificativi", g.map { $0.sigle }, tot.map { $0.0 + " " + cento($0.1) }.joined(separator: " ")))
             out.append(riga("", "Ore in più", celle { $0.piu }, somma { $0.piu }))
             out.append(riga("", "Ore che mancano", celle { $0.meno }, somma { $0.meno }))
             let b = g.filter { $0.buono }.count, bs = zip(g, intero).filter { $0.0.buono && $0.1.smart }.count
