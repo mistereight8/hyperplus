@@ -104,7 +104,8 @@ func provePresenze() {
     r = giorno("09:20", "18:50")
     eq(r?.ritardo, 20, "ritardo di 20"); eq(r?.contate, 460, "chi si ferma mezz'ora non recupera il ritardo"); eq(r?.mancano, 20, "restano 20 minuti"); ok(r?.voci.first.map { $0.0 == "RO" && $0.1 == 20 } == true, "contati come permesso")
     r = giorno("09:00", "18:30"); eq(r?.contate, 480, "la mezz'ora in più non si conta"); eq(r?.mancano, 0, "in pari"); eq(r?.voci.isEmpty, true, "e non compare")
-    eq(giorno("09:00", "13:00", d: "2026-11-07")?.fuori, 240, "il sabato si vede"); eq(giorno("09:00", "13:00", d: "2026-11-07")?.contate, 0, "ma non si conta")
+    eq(giorno("09:00", "13:00", d: "2026-11-07")?.fuori, 240, "il sabato si segna"); eq(giorno("09:00", "13:00", d: "2026-11-07")?.festivo, 0, "ma non è festivo"); eq(giorno("09:00", "13:00", d: "2026-11-07")?.contate, 0, "e non copre le ore dovute")
+    eq(giorno("09:00", "18:00", d: "2026-12-08")?.festivo, 480, "festività lavorata: 8 ore di festivo"); eq(giorno("09:00", "18:00", d: "2026-11-08")?.festivo, 480, "domenica lavorata"); eq(giorno("09:00", "18:30", d: "2026-04-27")?.festivo, 510, "patrono: conta tutto")
 
     // società, buoni pasto, sigle del cedolino
     var con = o("p", ["9-13 14-16", "9-13 14-16", "9-13 14-16", "9-13 14-16", "9-13 14-16", "", ""], dal: "2026-11-01"); con.societa = "superconnective"; con.buono = 240
@@ -123,7 +124,7 @@ func provePresenze() {
     eq(mese(ott, [], "2026-10", [o("*", piena), con, pre], oggi: "2026-10-31").first?.societa ?? "", "Signorotto + Partners", "prima della data vale quella di prima")
     let f1 = Foglio.csv(cal, mese: "2026-11", regole: Regole([o("*", piena), con, pre]), convalide: [:], societa: "Super Connective"), rf = f1.components(separatedBy: "\r\n")
     ok(rf.contains { $0.hasPrefix(";Giustificativi;R F;;RO 0,35;EO 2,00;") }, "foglio: sigle come nel cedolino")
-    ok(rf.contains { $0.hasPrefix("p;Ore lavorate;;6,00;5,65;4,00;3,50;6,00;;") }, "foglio: ore in centesimi"); ok(rf.contains { $0.hasPrefix(";Fuori dai giorni previsti;;;;;;;5,00;") }, "foglio: il sabato lavorato si vede")
+    ok(rf.contains { $0.hasPrefix("p;Ore lavorate;;6,00;5,65;4,00;3,50;6,00;;") }, "foglio: ore in centesimi"); ok(rf.contains { $0.hasPrefix(";Lavoro in altri giorni non previsti;;;;;;;5,00;") }, "foglio: il sabato lavorato si segna"); ok(!f1.contains("Lavoro festivo"), "foglio: niente riga se non serve")
     ok(rf.contains { $0.hasPrefix(";Buoni pasto;") && $0.hasSuffix(";5 (di cui 1 in smart working)") }, "foglio: buoni pasto")
     ok(rf.filter { $0.hasPrefix(";") || $0.hasPrefix("p;") }.filter { !$0.contains("onvalidato") }.allSatisfy { $0.components(separatedBy: ";").count == 33 }, "foglio: una colonna per giorno")
     ok(!Foglio.csv(cal, mese: "2026-11", regole: Regole([o("*", piena), con, pre]), convalide: [:], societa: "Altro").contains("Ore lavorate"), "foglio di un'altra società: non c'è")

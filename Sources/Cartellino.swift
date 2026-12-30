@@ -328,8 +328,10 @@ struct RigaAccessi {
         return max(0, min(m, smart ? (orario?.previste() ?? 0) : (previste ?? 0) - aPermesso))
     }
     var mancano: Int { return saldo == nil ? 0 : max(0, (previste ?? 0) - (contate ?? 0)) }
-    /// Ore fatte in un giorno in cui non era tenuto a lavorare (sabato, festa, ferie): si vedono, ma non entrano nei totali.
+    /// Lavoro in un giorno in cui non era tenuto a esserci: si segna tutto, in un conto separato da quello delle ore dovute.
     var fuori: Int { return !collab && !smart && previste == 0 ? (minutes ?? 0) : 0 }
+    /// Festività, patrono o domenica. Il resto è sabato, giorno libero, ferie o chiusura.
+    var festivo: Int { return Feste.nome(day) != nil || Regole.indice(day) == 6 ? fuori : 0 }
 }
 
 enum Cartellino {
@@ -592,12 +594,13 @@ enum Cartellino {
     }
 
     /// Totali di un gruppo di righe (una persona, o tutti i dipendenti).
-    struct Totali { var fatte = 0, previste = 0, fuori = 0, mancano = 0, ritardi = 0, anticipate = 0, daChiarire = 0, smart = 0, buoni = 0, buoniSmart = 0 }
+    struct Totali { var fatte = 0, previste = 0, fuori = 0, festivo = 0, mancano = 0, ritardi = 0, anticipate = 0, daChiarire = 0, smart = 0, buoni = 0, buoniSmart = 0 }
     static func totali(_ rows: [RigaAccessi]) -> Totali {
         var t = Totali()
         for r in rows where !r.vuoto {
             t.fatte += r.contate ?? 0
             t.fuori += r.fuori
+            t.festivo += r.festivo
             t.mancano += r.mancano
             t.ritardi += r.ritardo ?? 0
             t.anticipate += r.anticipata ?? 0
@@ -656,12 +659,13 @@ enum Foglio {
     /// 21 minuti = "0,35", come nei cedolini.
     static func cento(_ m: Int) -> String { return String(format: "%.2f", Double(m) / 60).replacingOccurrences(of: ".", with: ",") }
 
-    struct Giorno { var ore = 0, sigle = "", piu = 0, meno = 0, buono = false }
+    struct Giorno { var ore = 0, sigle = "", festivo = 0, altri = 0, meno = 0, buono = false }
     static func giorno(_ r: RigaAccessi) -> Giorno {
         var g = Giorno()
         let dom = Regole.indice(r.day) == 6
         g.ore = r.contate ?? 0
-        g.piu = r.fuori
+        g.festivo = r.festivo
+        g.altri = r.fuori - r.festivo
         g.meno = max(0, r.mancano - r.aPermesso)
         var v = r.voci.map { $0.1 > 0 ? $0.0 + " " + cento($0.1) : $0.0 }
         if Feste.nome(r.day) != nil, !v.contains("F") { v.append("F") }
@@ -699,7 +703,8 @@ enum Foglio {
             let vale = v != nil && v?.deleted != true && v?.impronta == Cartellino.impronta(intero)
             out.append(riga(nome, "Ore lavorate", celle { $0.ore }, somma { $0.ore }))
             out.append(riga(regole.codiceFiscale(id), "Giustificativi", g.map { $0.sigle }, tot.map { $0.0 + " " + cento($0.1) }.joined(separator: " ")))
-            if g.contains(where: { $0.piu > 0 }) { out.append(riga("", "Fuori dai giorni previsti", celle { $0.piu }, somma { $0.piu })) }
+            if g.contains(where: { $0.festivo > 0 }) { out.append(riga("", "Lavoro festivo", celle { $0.festivo }, somma { $0.festivo })) }
+            if g.contains(where: { $0.altri > 0 }) { out.append(riga("", "Lavoro in altri giorni non previsti", celle { $0.altri }, somma { $0.altri })) }
             out.append(riga("", "Ore che mancano", celle { $0.meno }, somma { $0.meno }))
             let b = g.filter { $0.buono }.count, bs = zip(g, intero).filter { $0.0.buono && $0.1.smart }.count
             if b > 0 { out.append(riga("", "Buoni pasto", g.map { $0.buono ? "1" : "" }, String(b) + (bs > 0 ? " (di cui \(bs) in smart working)" : ""))) }

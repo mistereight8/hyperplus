@@ -379,9 +379,9 @@ magenta dopo l'uscita, pallino se manca una timbratura dei giorni passati. Dal m
 - *Codice fiscale…* (tabella Orari, sulla riga scelta): compare solo nei file per il consulente. I valori si scrivono lì, mai nel codice del programma.
 - **ROL ed ex festività**: si scelgono segnando il permesso o approvando la richiesta.
   Ritardi e uscite anticipate non giustificati si contano da soli come ROL, al minuto. Chi resta oltre l'orario non accumula ore e non recupera un ritardo;
-  le ore fatte di sabato, in festa o in ferie si vedono ma non entrano nei totali. Entrate e uscite restano sempre quelle vere.
+  chi lavora in una festività, per il patrono o di domenica ha le ore segnate come *Lavoro festivo*; sabato, ferie e giorni liberi in una voce separata. Entrate e uscite restano sempre quelle vere.
 - **Foglio per il consulente**: insieme al dettaglio esce *Foglio Accessi aaaa-mm Società.csv*, una colonna per giorno come nel calendario del cedolino: ore in
-  centesimi, sigle (R, Z, F, FE, RO, EO…), ore che mancano, ore fatte in giorni non previsti, buoni pasto, stato della convalida.
+  centesimi, sigle (R, Z, F, FE, RO, EO…), ore che mancano, lavoro festivo e in altri giorni non previsti, buoni pasto, stato della convalida.
 - **Giorni da chiarire**: giorno di lavoro passato senza timbrature né assenze, o con una sola timbratura. Si sistema con *+ Smart working, ferie,
   malattia…* (o doppio clic sul giorno) o con la timbratura dimenticata. Partono dal primo accesso conosciuto della persona.
 - **Smart working**: lo segna un Mac abilitato, per un giorno o un periodo. Contano le ore timbrate, senza ritardi e senza saldo; se non ci sono
