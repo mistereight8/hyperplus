@@ -155,7 +155,7 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         salva.isEnabled = n > 0
         annulla.isHidden = n == 0
         avviso.textColor = errore != nil || n > 0 ? Style.accent : Style.muted
-        avviso.stringValue = errore ?? (n == 0 ? "Ritardi, uscite anticipate e saldo si calcolano con questi orari, uguali su tutti i Mac abilitati"
+        avviso.stringValue = errore ?? (n == 0 ? "Ritardi, uscite anticipate e ore mancanti si calcolano con questi orari, uguali su tutti i Mac abilitati"
                                              : (n == 1 ? "1 riga modificata, da salvare" : "\(n) righe modificate, da salvare"))
     }
 
@@ -290,7 +290,7 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         v.addSubview(p)
         let a = NSAlert()
         a.messageText = "Da quando valgono questi orari?"
-        a.informativeText = "Da quel giorno ritardi, uscite anticipate e saldo si ricalcolano. I giorni prima restano con l'orario che avevano. Un mese già convalidato che cambia va convalidato di nuovo."
+        a.informativeText = "Da quel giorno ritardi, uscite anticipate e ore mancanti si ricalcolano. I giorni prima restano con l'orario che avevano. Un mese già convalidato che cambia va convalidato di nuovo."
         a.addButton(withTitle: "Salva")
         a.addButton(withTitle: "Annulla")
         a.accessoryView = v
@@ -402,7 +402,7 @@ final class CampoOrario: NSTextField {
         isBordered = false
         drawsBackground = false
         focusRingType = .none
-        font = Style.font(s.count > 18 ? 11 : 12.5)   // "8:30-12:30 13:30-17:30" deve starci tutto
+        font = Style.font(s.count > 18 ? 10 : 12.5)   // "8:30-12:30 13:30-17:30" deve starci tutto
         textColor = colore
         usesSingleLineMode = true
         lineBreakMode = .byTruncatingTail

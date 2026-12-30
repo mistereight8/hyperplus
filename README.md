@@ -377,9 +377,11 @@ magenta dopo l'uscita, pallino se manca una timbratura dei giorni passati. Dal m
   **Buono da** (ore di lavoro nel giorno da cui spetta il buono pasto; vuoto = non spetta). I buoni si contano dal lunedì al venerdì, non in ferie,
   festività o chiusure; quelli in smart working sono indicati a parte. Le trasferte con pasto rimborsato si tolgono a mano.
 - *Codice fiscale…* (tabella Orari, sulla riga scelta): compare solo nei file per il consulente. I valori si scrivono lì, mai nel codice del programma.
-- **ROL ed ex festività**: si scelgono segnando il permesso o approvando la richiesta. Tasto destro su un ritardo: *Copri … con ROL*, al minuto.
+- **ROL ed ex festività**: si scelgono segnando il permesso o approvando la richiesta.
+  Ritardi e uscite anticipate non giustificati si contano da soli come ROL, al minuto. Chi resta oltre l'orario non accumula ore e non recupera un ritardo;
+  le ore fatte di sabato, in festa o in ferie si vedono ma non entrano nei totali. Entrate e uscite restano sempre quelle vere.
 - **Foglio per il consulente**: insieme al dettaglio esce *Foglio Accessi aaaa-mm Società.csv*, una colonna per giorno come nel calendario del cedolino: ore in
-  centesimi, sigle (R, Z, F, FE, RO, EO…), ore che mancano, ore oltre l'orario (non contate in nessun totale), buoni pasto, stato della convalida.
+  centesimi, sigle (R, Z, F, FE, RO, EO…), ore che mancano, ore fatte in giorni non previsti, buoni pasto, stato della convalida.
 - **Giorni da chiarire**: giorno di lavoro passato senza timbrature né assenze, o con una sola timbratura. Si sistema con *+ Smart working, ferie,
   malattia…* (o doppio clic sul giorno) o con la timbratura dimenticata. Partono dal primo accesso conosciuto della persona.
 - **Smart working**: lo segna un Mac abilitato, per un giorno o un periodo. Contano le ore timbrate, senza ritardi e senza saldo; se non ci sono

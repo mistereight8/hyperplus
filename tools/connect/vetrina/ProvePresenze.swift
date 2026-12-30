@@ -98,9 +98,13 @@ func provePresenze() {
     eq(Cartellino.impronta(intero), Cartellino.impronta(dic), "le righe vuote non cambiano l'impronta")
 
     let misto = Cartellino.totali(mese(t("p", "2026-11-02", "09:00", "19:00") + t("p", "2026-11-03", "08:00", "17:00"), [a("p", "smart", "2026-11-03", "2026-11-03")], "2026-11", [o("*", piena)]))
-    eq(misto.previste - misto.fatte, misto.mancano, "previste meno fatte sono quelle che mancano, anche con lo smart working"); eq(misto.fatte, 960, "oltre l'orario non si conta"); eq(misto.oltre, 60, "un'ora oltre l'orario")
+    eq(misto.previste - misto.fatte, misto.mancano, "previste meno fatte sono quelle che mancano, anche con lo smart working"); eq(misto.fatte, 960, "oltre l'orario non si conta"); eq(misto.fuori, 0, "e non compare")
     let sep = Cartellino.totali(mese(t("p", "2026-11-02", "09:00", "19:00") + t("p", "2026-11-03", "09:00", "17:40"), [], "2026-11", [o("*", piena)]).filter { $0.day < "2026-11-04" })
     eq(sep.fatte, 940, "ore contate"); eq(sep.mancano, 20, "le ore oltre l'orario non coprono quelle che mancano")
+    r = giorno("09:20", "18:50")
+    eq(r?.ritardo, 20, "ritardo di 20"); eq(r?.contate, 460, "chi si ferma mezz'ora non recupera il ritardo"); eq(r?.mancano, 20, "restano 20 minuti"); ok(r?.voci.first.map { $0.0 == "RO" && $0.1 == 20 } == true, "contati come permesso")
+    r = giorno("09:00", "18:30"); eq(r?.contate, 480, "la mezz'ora in più non si conta"); eq(r?.mancano, 0, "in pari"); eq(r?.voci.isEmpty, true, "e non compare")
+    eq(giorno("09:00", "13:00", d: "2026-11-07")?.fuori, 240, "il sabato si vede"); eq(giorno("09:00", "13:00", d: "2026-11-07")?.contate, 0, "ma non si conta")
 
     // società, buoni pasto, sigle del cedolino
     var con = o("p", ["9-13 14-16", "9-13 14-16", "9-13 14-16", "9-13 14-16", "9-13 14-16", "", ""], dal: "2026-11-01"); con.societa = "superconnective"; con.buono = 240
@@ -119,7 +123,7 @@ func provePresenze() {
     eq(mese(ott, [], "2026-10", [o("*", piena), con, pre], oggi: "2026-10-31").first?.societa ?? "", "Signorotto + Partners", "prima della data vale quella di prima")
     let f1 = Foglio.csv(cal, mese: "2026-11", regole: Regole([o("*", piena), con, pre]), convalide: [:], societa: "Super Connective"), rf = f1.components(separatedBy: "\r\n")
     ok(rf.contains { $0.hasPrefix(";Giustificativi;R F;;RO 0,35;EO 2,00;") }, "foglio: sigle come nel cedolino")
-    ok(rf.contains { $0.hasPrefix("p;Ore lavorate;;6,00;5,65;4,00;3,50;6,00;;") }, "foglio: ore in centesimi"); ok(rf.contains { $0.hasPrefix(";Oltre l'orario, non contate;;;;;;1,00;5,00;") }, "foglio: ore oltre l'orario non contate")
+    ok(rf.contains { $0.hasPrefix("p;Ore lavorate;;6,00;5,65;4,00;3,50;6,00;;") }, "foglio: ore in centesimi"); ok(rf.contains { $0.hasPrefix(";Fuori dai giorni previsti;;;;;;;5,00;") }, "foglio: il sabato lavorato si vede")
     ok(rf.contains { $0.hasPrefix(";Buoni pasto;") && $0.hasSuffix(";5 (di cui 1 in smart working)") }, "foglio: buoni pasto")
     ok(rf.filter { $0.hasPrefix(";") || $0.hasPrefix("p;") }.filter { !$0.contains("onvalidato") }.allSatisfy { $0.components(separatedBy: ";").count == 33 }, "foglio: una colonna per giorno")
     ok(!Foglio.csv(cal, mese: "2026-11", regole: Regole([o("*", piena), con, pre]), convalide: [:], societa: "Altro").contains("Ore lavorate"), "foglio di un'altra società: non c'è")

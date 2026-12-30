@@ -318,14 +318,18 @@ struct RigaAccessi {
     var voci: [(String, Int)] = [] // giustificativi con la sigla del cedolino e i minuti: ("FE", 480), ("RO", 21)
     var buono = false            // spetta il buono pasto
 
-    /// Le ore che si contano: mai oltre l'orario previsto. Entrata e uscita restano quelle vere. Agli esterni si contano tutte.
+    /// Ritardo e uscita anticipata non giustificati: si contano come ore di permesso (ROL), al minuto.
+    var aPermesso: Int { return collab || smart ? 0 : (ritardo ?? 0) + (anticipata ?? 0) }
+    /// Le ore che si contano: mai oltre l'orario previsto, e chi resta di più non recupera un ritardo.
+    /// Entrata e uscita restano quelle vere. Agli esterni si contano tutte.
     var contate: Int? {
         guard let m = minutes else { return nil }
-        return collab ? m : min(m, smart ? (orario?.previste() ?? 0) : (previste ?? 0))
+        if collab { return m }
+        return max(0, min(m, smart ? (orario?.previste() ?? 0) : (previste ?? 0) - aPermesso))
     }
-    /// Il resto, solo per il foglio del consulente: non entra in nessun totale.
-    var oltre: Int { return max(0, (minutes ?? 0) - (contate ?? 0)) }
-    var mancano: Int { return max(0, -(saldo ?? 0)) }
+    var mancano: Int { return saldo == nil ? 0 : max(0, (previste ?? 0) - (contate ?? 0)) }
+    /// Ore fatte in un giorno in cui non era tenuto a lavorare (sabato, festa, ferie): si vedono, ma non entrano nei totali.
+    var fuori: Int { return !collab && !smart && previste == 0 ? (minutes ?? 0) : 0 }
 }
 
 enum Cartellino {
@@ -486,6 +490,7 @@ enum Cartellino {
                                 note: notes.joined(separator: "; "), collab: collab, ids: stamps.map { $0.id })
             r.societa = societa(persona, day, dayCtx.team)
             r.voci = voci(persona, day, g)
+            if r.aPermesso > 0 { if let j = r.voci.firstIndex(where: { $0.0 == "RO" }) { r.voci[j].1 += r.aPermesso } else { r.voci.append(("RO", r.aPermesso)) } }
             // il buono spetta nei giorni di lavoro dal lunedì al venerdì, se ha lavorato almeno le ore richieste (non in ferie, festa o chiusura)
             if let soglia = regole.dati(persona, day)?.buono, soglia > 0, !collab, !libero, !Assenze.isWeekend(day), let m = mins, m >= soglia { r.buono = true }
             r.assenza = etichette(persona, day).joined(separator: ", ")
@@ -587,12 +592,12 @@ enum Cartellino {
     }
 
     /// Totali di un gruppo di righe (una persona, o tutti i dipendenti).
-    struct Totali { var fatte = 0, previste = 0, oltre = 0, mancano = 0, ritardi = 0, anticipate = 0, daChiarire = 0, smart = 0, buoni = 0, buoniSmart = 0 }
+    struct Totali { var fatte = 0, previste = 0, fuori = 0, mancano = 0, ritardi = 0, anticipate = 0, daChiarire = 0, smart = 0, buoni = 0, buoniSmart = 0 }
     static func totali(_ rows: [RigaAccessi]) -> Totali {
         var t = Totali()
         for r in rows where !r.vuoto {
             t.fatte += r.contate ?? 0
-            t.oltre += r.oltre
+            t.fuori += r.fuori
             t.mancano += r.mancano
             t.ritardi += r.ritardo ?? 0
             t.anticipate += r.anticipata ?? 0
@@ -656,8 +661,8 @@ enum Foglio {
         var g = Giorno()
         let dom = Regole.indice(r.day) == 6
         g.ore = r.contate ?? 0
-        g.piu = r.oltre
-        g.meno = r.mancano
+        g.piu = r.fuori
+        g.meno = max(0, r.mancano - r.aPermesso)
         var v = r.voci.map { $0.1 > 0 ? $0.0 + " " + cento($0.1) : $0.0 }
         if Feste.nome(r.day) != nil, !v.contains("F") { v.append("F") }
         if r.smart { v.insert("SW", at: 0) }
@@ -694,7 +699,7 @@ enum Foglio {
             let vale = v != nil && v?.deleted != true && v?.impronta == Cartellino.impronta(intero)
             out.append(riga(nome, "Ore lavorate", celle { $0.ore }, somma { $0.ore }))
             out.append(riga(regole.codiceFiscale(id), "Giustificativi", g.map { $0.sigle }, tot.map { $0.0 + " " + cento($0.1) }.joined(separator: " ")))
-            out.append(riga("", "Oltre l'orario, non contate", celle { $0.piu }, somma { $0.piu }))
+            if g.contains(where: { $0.piu > 0 }) { out.append(riga("", "Fuori dai giorni previsti", celle { $0.piu }, somma { $0.piu })) }
             out.append(riga("", "Ore che mancano", celle { $0.meno }, somma { $0.meno }))
             let b = g.filter { $0.buono }.count, bs = zip(g, intero).filter { $0.0.buono && $0.1.smart }.count
             if b > 0 { out.append(riga("", "Buoni pasto", g.map { $0.buono ? "1" : "" }, String(b) + (bs > 0 ? " (di cui \(bs) in smart working)" : ""))) }
@@ -702,7 +707,7 @@ enum Foglio {
             out.append("")
         }
         out.append(esc(legenda))
-        out.append(esc("Le ore oltre l'orario non sono contate in nessun totale. MA, SW, CH, PE e AS sono sigle di Hyper+, da confermare col consulente."))
+        out.append(esc("Le ore sono contate entro l'orario previsto: entrate e uscite effettive sono nel file Accessi. RO comprende ritardi e uscite anticipate, al minuto. MA, SW, CH, PE e AS sono sigle di Hyper+, da confermare col consulente."))
         return "\u{FEFF}" + out.joined(separator: "\r\n") + "\r\n"
     }
 }
