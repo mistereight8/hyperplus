@@ -145,7 +145,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
     private let table = PaperTable()
     private let monthLabel = NSTextField(labelWithString: "")
     private let cifre = CifreView(frame: .zero)
-    private let empty = EmptyNote(.clock, "Nessun accesso in questo mese")
+    private let empty = EmptyNote(.calendar, "Nessun accesso in questo mese")
     private var asse = AsseOre()
     /// Da dove vengono i dati. Le prove grafiche ne mettono di inventati: quelli veri restano cifrati e si leggono solo su un Mac abilitato.
     var fonte: () -> (accessi: [Punch], assenze: [Absence], chiusure: [Closure]) = {
