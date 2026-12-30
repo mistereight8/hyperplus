@@ -52,7 +52,7 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         c.addSubview(guida)
 
         var x: CGFloat = 26
-        for (t, f) in [("Copia il lunedì fino al venerdì", { [weak self] in self?.copiaLunedi() }), ("Come tutti gli altri", { [weak self] in self?.comeTutti() }), ("Codice fiscale…", { [weak self] in self?.codiceFiscale() })] as [(String, () -> Void)] {
+        for (t, f) in [("Copia il lunedì fino al venerdì", { [weak self] in self?.copiaLunedi() }), ("Come tutti gli altri", { [weak self] in self?.comeTutti() }), ("Dati per il consulente…", { [weak self] in self?.datiConsulente() })] as [(String, () -> Void)] {
             let wd = ceil(Style.label(t, size: 12, spacing: 0.2, medium: true).size().width) + 8
             let b = TextButton(t, size: 12, frame: NSRect(x: x, y: H - 120, width: wd, height: 20))
             b.autoresizingMask = [.minYMargin]
@@ -127,7 +127,7 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
             let suo = vigente(p.id)
             if let o = suo, o.comeTutti != true { righe.append(Riga(id: p.id, nome: p.name, orario: o, propria: true)) } else {
                 var o = base; o.id = p.id; o.nome = p.name; o.dal = suo?.dal ?? ""; o.by = suo?.by ?? ""
-                o.comeTutti = true; o.societa = suo?.societa; o.buono = suo?.buono; o.cf = suo?.cf   // l'orario è di tutti, società e buoni sono suoi
+                o.comeTutti = true; o.societa = suo?.societa; o.buono = suo?.buono; o.cf = suo?.cf; o.ritardi = suo?.ritardi   // l'orario è di tutti, società e buoni sono suoi
                 righe.append(Riga(id: p.id, nome: p.name, orario: o, propria: false))
             }
         }
@@ -166,7 +166,7 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         var o = righe[i].orario
         let prima = o
         f(&o)
-        guard o.giorni != prima.giorni || o.pausa != prima.pausa || o.tolleranza != prima.tolleranza || o.passo != prima.passo || o.comeTutti != prima.comeTutti || o.societa != prima.societa || o.buono != prima.buono || o.cf != prima.cf else { return }
+        guard o.giorni != prima.giorni || o.pausa != prima.pausa || o.tolleranza != prima.tolleranza || o.passo != prima.passo || o.comeTutti != prima.comeTutti || o.societa != prima.societa || o.buono != prima.buono || o.cf != prima.cf || o.ritardi != prima.ritardi else { return }
         bozze[righe[i].id] = o
         reload()
     }
@@ -245,24 +245,41 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         modifica(i) { o in o.giorni = base.giorni; o.pausa = base.pausa; o.tolleranza = base.tolleranza; o.comeTutti = true }
     }
 
-    /// Serve solo nel foglio per il consulente, per non confondere le persone.
-    private func codiceFiscale() {
+    /// Codice fiscale e da dove si scalano i ritardi: servono al foglio per il consulente.
+    private func datiConsulente() {
         window.makeFirstResponder(nil)
         let i = table.selectedRow
         guard i > 0, righe.indices.contains(i) else { mostra("Scegli la riga di una persona"); return }
-        let f = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+        let v = NSView(frame: NSRect(x: 0, y: 0, width: 280, height: 112))
+        func etichetta(_ t: String, _ y: CGFloat) {
+            let l = NSTextField(labelWithString: t)
+            l.font = Style.font(12); l.textColor = Style.muted
+            l.frame = NSRect(x: 0, y: y, width: 280, height: 16)
+            v.addSubview(l)
+        }
+        etichetta("Codice fiscale", 94)
+        let f = NSTextField(frame: NSRect(x: 0, y: 66, width: 280, height: 24))
         f.stringValue = righe[i].orario.cf ?? ""
+        f.setAccessibilityLabel("Codice fiscale")
+        v.addSubview(f)
+        etichetta("Ritardi e uscite anticipate si scalano da", 32)
+        let da = NSPopUpButton(frame: NSRect(x: -2, y: 2, width: 284, height: 26))
+        da.addItems(withTitles: ["ROL", "Ex festività (non ha ancora ROL)"])
+        da.selectItem(at: righe[i].orario.ritardi == "exfest" ? 1 : 0)
+        da.setAccessibilityLabel("Ritardi e uscite anticipate si scalano da")
+        v.addSubview(da)
         let a = NSAlert()
-        a.messageText = "Codice fiscale di " + righe[i].nome
-        a.informativeText = "Compare solo nei file per il consulente. Resta sui Mac abilitati e viaggia cifrato."
+        a.messageText = righe[i].nome
+        a.informativeText = "Dati per il consulente. Restano sui Mac abilitati e viaggiano cifrati."
         a.addButton(withTitle: "Va bene")
         a.addButton(withTitle: "Annulla")
-        a.accessoryView = f
+        a.accessoryView = v
         a.window.initialFirstResponder = f
         guard a.runModal() == .alertFirstButtonReturn else { return }
         let c = CodiceFiscale.pulito(f.stringValue)
         guard c.isEmpty || CodiceFiscale.valido(c) else { core.alert("Questo codice fiscale non torna: controlla lettere e cifre."); return }
-        modifica(i) { $0.cf = c.isEmpty ? nil : c }
+        let ritardi: String? = da.indexOfSelectedItem == 1 ? "exfest" : nil
+        modifica(i) { $0.cf = c.isEmpty ? nil : c; $0.ritardi = ritardi }
     }
 
     @objc private func societaScelta(_ p: SceltaSocieta) {
@@ -299,7 +316,7 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         let list = bozze.values.map { b -> OrarioPersona in
             var o = b
             o.dal = dal; o.deleted = nil; o.sig = nil
-            if o.id != OrarioPersona.tutti { o.passo = nil } else { o.societa = nil; o.buono = nil; o.cf = nil; o.comeTutti = nil }
+            if o.id != OrarioPersona.tutti { o.passo = nil } else { o.societa = nil; o.buono = nil; o.cf = nil; o.ritardi = nil; o.comeTutti = nil }
             return o
         }
         guard Orari.shared.scrivi(list, by: core.myName) else { core.alert("Non riesco a salvare gli orari su questo Mac."); return }

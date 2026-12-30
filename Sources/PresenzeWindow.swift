@@ -500,7 +500,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         case "rit": text = (r.ritardo ?? 0) > 0 ? "\(r.ritardo ?? 0) min" : ""; color = Style.accent; medium = true
         case "ant": text = (r.anticipata ?? 0) > 0 ? "\(r.anticipata ?? 0) min" : ""; color = Style.accent; medium = true
         case "ass":
-            text = r.daChiarire && r.assenza.isEmpty ? "da chiarire" : ([r.festivo > 0 ? "Lavoro festivo" : (r.fuori > 0 ? "Giorno non previsto" : ""), r.assenza] + (r.aPermesso > 0 ? ["ROL \(r.aPermesso) min"] : [])).filter { !$0.isEmpty }.joined(separator: ", ")
+            text = r.daChiarire && r.assenza.isEmpty ? "da chiarire" : ([r.festivo > 0 ? "Lavoro festivo" : (r.fuori > 0 ? "Giorno non previsto" : ""), r.assenza] + (r.aPermesso > 0 ? [(r.daExFestivita ? "Ex festività " : "ROL ") + "\(r.aPermesso) min"] : [])).filter { !$0.isEmpty }.joined(separator: ", ")
             medium = r.daChiarire
             color = r.daChiarire ? Style.accent : (r.vuoto ? Style.faint : Style.muted)
             tip = text.isEmpty ? nil : text
@@ -710,7 +710,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
             var order: [String] = []
             var byId: [String: [Row]] = [:]
             for r in list0 { if byId[r.persona] == nil { order.append(r.persona) }; byId[r.persona, default: []].append(r) }
-            out.append(ritardi ? "Società;Persona;Giorno;Entrata;Uscita;Ore;Minuti;Ritardo (min);Uscita anticipata (min);A permesso ROL (min);Assenza;Permesso (min);Note;Previste (min);Mancano (min);Lavoro festivo (min);Lavoro in altri giorni non previsti (min);Orario;Buono pasto;Codice fiscale"
+            out.append(ritardi ? "Società;Persona;Giorno;Entrata;Uscita;Ore;Minuti;Ritardo (min);Uscita anticipata (min);A permesso, ROL o ex festività (min);Assenza;Permesso (min);Note;Previste (min);Mancano (min);Lavoro festivo (min);Lavoro in altri giorni non previsti (min);Orario;Buono pasto;Codice fiscale"
                                : "Persona;Giorno;Entrata;Uscita;Ore;Minuti;Assenza;Note")
             for id in order {
                 let list = (byId[id] ?? []).sorted { $0.day < $1.day }

@@ -376,9 +376,10 @@ magenta dopo l'uscita, pallino se manca una timbratura dei giorni passati. Dal m
 - Nella stessa tabella: **Società** (chi assume la persona dalla data scelta; vale più dei *Dipartimenti* del suo Mac, che restano per le Pratiche) e
   **Buono da** (ore di lavoro nel giorno da cui spetta il buono pasto; vuoto = non spetta). I buoni si contano dal lunedì al venerdì, non in ferie,
   festività o chiusure; quelli in smart working sono indicati a parte. Le trasferte con pasto rimborsato si tolgono a mano.
-- *Codice fiscale…* (tabella Orari, sulla riga scelta): compare solo nei file per il consulente. I valori si scrivono lì, mai nel codice del programma.
+- *Dati per il consulente…* (tabella Orari, sulla riga scelta): codice fiscale, che compare solo nei file per il consulente, e da dove si scalano ritardi e uscite
+  anticipate: ROL, o ex festività per chi non ha ancora ROL (nel commercio i primi due anni). I valori si scrivono lì, mai nel codice del programma.
 - **ROL ed ex festività**: si scelgono segnando il permesso o approvando la richiesta.
-  Ritardi e uscite anticipate non giustificati si contano da soli come ROL, al minuto. Chi resta oltre l'orario non accumula ore e non recupera un ritardo;
+  Ritardi e uscite anticipate non giustificati si contano da soli come ROL (o ex festività, secondo la persona), al minuto. Chi resta oltre l'orario non accumula ore e non recupera un ritardo;
   chi lavora in una festività, per il patrono o di domenica ha le ore segnate come *Lavoro festivo*; sabato, ferie e giorni liberi in una voce separata. Entrate e uscite restano sempre quelle vere.
 - **Foglio per il consulente**: insieme al dettaglio esce *Foglio Accessi aaaa-mm Società.csv*, una colonna per giorno come nel calendario del cedolino: ore in
   centesimi, sigle (R, Z, F, FE, RO, EO…), ore che mancano, lavoro festivo e in altri giorni non previsti, buoni pasto, stato della convalida.

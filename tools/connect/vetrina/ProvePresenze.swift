@@ -134,6 +134,9 @@ func provePresenze() {
     // codice fiscale (inventato: è quello d'esempio di Mario Rossi)
     eq(CodiceFiscale.valido("RSSMRA80A01H501U"), true, "codice fiscale giusto"); eq(CodiceFiscale.valido("RSSMRA80A01H501X"), false, "lettera di controllo sbagliata")
     eq(CodiceFiscale.valido(CodiceFiscale.pulito(" rssmra80a01 h501u ")), true, "minuscole e spazi"); eq(CodiceFiscale.valido("RSSMRA80A01"), false, "troppo corto"); eq(CodiceFiscale.valido("àààààà80A01H501U"), false, "lettere accentate")
+    var senzaRol = o("p", piena); senzaRol.ritardi = "exfest"
+    let eo = mese(t("p", "2026-11-02", "09:15", "18:00"), [], "2026-11", [o("*", piena), senzaRol]).first { $0.day == "2026-11-02" }
+    eq(eo?.voci.first?.0 ?? "", "EO", "chi non ha ROL: il ritardo va sulle ex festività"); eq(eo?.voci.first?.1, 15, "15 minuti")
     var conCf = con; conCf.cf = "RSSMRA80A01H501U"
     ok(Foglio.csv(cal, mese: "2026-11", regole: Regole([o("*", piena), conCf, pre]), convalide: [:], societa: "Super Connective").contains("RSSMRA80A01H501U;Giustificativi;"), "foglio: codice fiscale")
 

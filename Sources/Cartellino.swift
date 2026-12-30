@@ -85,6 +85,7 @@ struct OrarioPersona: Codable {
     var societa: String? = nil      // chi lo assume da quella data, scelto dall'ufficio; nil = la società indicata sul suo Mac
     var buono: Int? = nil           // buono pasto: minuti di lavoro da cui spetta (240 = 4 ore); nil = non spetta
     var cf: String? = nil           // codice fiscale, solo per il foglio del consulente
+    var ritardi: String? = nil      // "exfest": ritardi e uscite anticipate si scalano dalle ex festività (chi non ha ancora ROL)
     var by = ""
     var at = ""
     var deleted: Bool? = nil
@@ -93,7 +94,7 @@ struct OrarioPersona: Codable {
     static let tutti = "*"
     var chiave: String { return id + "|" + dal }
     var signedText: Data {
-        return (["orario", id, dal] + giorni + [String(pausa), String(tolleranza), String(passo ?? 0), comeTutti == true ? "1" : "0", societa ?? "", String(buono ?? 0), cf ?? "", by, at,
+        return (["orario", id, dal] + giorni + [String(pausa), String(tolleranza), String(passo ?? 0), comeTutti == true ? "1" : "0", societa ?? "", String(buono ?? 0), cf ?? "", ritardi ?? "", by, at,
                                                 deleted == true ? "1" : "0"]).joined(separator: "|").data(using: .utf8) ?? Data()
     }
     var verified: Bool {
@@ -318,7 +319,9 @@ struct RigaAccessi {
     var voci: [(String, Int)] = [] // giustificativi con la sigla del cedolino e i minuti: ("FE", 480), ("RO", 21)
     var buono = false            // spetta il buono pasto
 
-    /// Ritardo e uscita anticipata non giustificati: si contano come ore di permesso (ROL), al minuto.
+    var daExFestivita = false    // i suoi ritardi si scalano dalle ex festività, non dai ROL
+
+    /// Ritardo e uscita anticipata non giustificati: si contano come ore di permesso (ROL o ex festività), al minuto.
     var aPermesso: Int { return collab || smart ? 0 : (ritardo ?? 0) + (anticipata ?? 0) }
     /// Le ore che si contano: mai oltre l'orario previsto, e chi resta di più non recupera un ritardo.
     /// Entrata e uscita restano quelle vere. Agli esterni si contano tutte.
@@ -493,7 +496,11 @@ enum Cartellino {
                                 note: notes.joined(separator: "; "), collab: collab, ids: stamps.map { $0.id })
             r.societa = societa(persona, day, dayCtx.team)
             r.voci = voci(persona, day, g)
-            if r.aPermesso > 0 { if let j = r.voci.firstIndex(where: { $0.0 == "RO" }) { r.voci[j].1 += r.aPermesso } else { r.voci.append(("RO", r.aPermesso)) } }
+            r.daExFestivita = regole.dati(persona, day)?.ritardi == "exfest"
+            if r.aPermesso > 0 {
+                let k = r.daExFestivita ? "EO" : "RO"
+                if let j = r.voci.firstIndex(where: { $0.0 == k }) { r.voci[j].1 += r.aPermesso } else { r.voci.append((k, r.aPermesso)) }
+            }
             // il buono spetta nei giorni di lavoro dal lunedì al venerdì, se ha lavorato almeno le ore richieste (non in ferie, festa o chiusura)
             if let soglia = regole.dati(persona, day)?.buono, soglia > 0, !collab, !libero, !Assenze.isWeekend(day), let m = mins, m >= soglia { r.buono = true }
             r.assenza = etichette(persona, day).joined(separator: ", ")
@@ -713,7 +720,7 @@ enum Foglio {
             out.append("")
         }
         out.append(esc(legenda))
-        out.append(esc("Le ore sono contate entro l'orario previsto: entrate e uscite effettive sono nel file Accessi. RO comprende ritardi e uscite anticipate, al minuto. MA, SW, CH, PE e AS sono sigle di Hyper+, da confermare col consulente."))
+        out.append(esc("Le ore sono contate entro l'orario previsto: entrate e uscite effettive sono nel file Accessi. RO (o EO, per chi non ha ancora ROL) comprende ritardi e uscite anticipate, al minuto. MA, SW, CH, PE e AS sono sigle di Hyper+, da confermare col consulente."))
         return "\u{FEFF}" + out.joined(separator: "\r\n") + "\r\n"
     }
 }
