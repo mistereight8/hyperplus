@@ -1,0 +1,30 @@
+name: Vetrina
+
+# Fotografa le finestre di Hyper+ con dati inventati, per controllare la grafica. Le immagini escono nel registro.
+on:
+  push:
+    branches: [connect-spike]
+    paths: ['tools/connect/vetrina/**', '.github/workflows/vetrina.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compila e fotografa
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app /Applications/Xcode_16*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$X/Contents/Developer"
+          K="$(xcrun --sdk macosx --show-sdk-path)"; T=arm64-apple-macos11.0
+          xcrun clang -c -fobjc-arc -isysroot "$K" -target $T Sources/HPTry.m -o /tmp/HPTry.o
+          A=/tmp/vetrina.app/Contents; mkdir -p $A/MacOS $A/Resources
+          cp Resources/Info.plist $A/; plutil -replace CFBundleIdentifier -string it.signorottoandpartners.vetrina $A/Info.plist; plutil -replace CFBundleExecutable -string vetrina $A/Info.plist
+          cp Resources/Logo-* $A/Resources/ || true
+          xcrun swiftc -swift-version 5 -sdk "$K" -target $T -import-objc-header Sources/HPTry.h -o $A/MacOS/vetrina /tmp/HPTry.o $(ls Sources/*.swift | grep -v '/main.swift') tools/connect/vetrina/main.swift
+          codesign --force --sign - /tmp/vetrina.app
+          for t in chiaro scuro; do mkdir -p /tmp/v$t; rm -rf "$HOME/Library/Application Support/Hyperplus"; perl -e 'alarm shift; exec @ARGV' 150 $A/MacOS/vetrina /tmp/v$t $t 2>&1 || echo "uscito male ($t)"; done
