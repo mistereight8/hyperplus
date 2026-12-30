@@ -375,6 +375,11 @@ final class TavolaTextView: NSTextView {
 /// Riga scelta di una tabella: fondo appena tinto e barretta in vermiglio, al posto dell'azzurro di sistema.
 final class RigaView: NSTableRowView {
     override var isEmphasized: Bool { get { return false } set {} }
+    /// Il filo sotto ogni riga: nelle tabelle a viste il sistema lo disegna solo sotto l'ultima.
+    override func drawBackground(in dirtyRect: NSRect) {
+        super.drawBackground(in: dirtyRect)
+        Style.rule.setFill(); NSBezierPath.fill(NSRect(x: 0, y: isFlipped ? bounds.maxY - 1 : 0, width: bounds.width, height: 1))
+    }
     override func drawSelection(in dirtyRect: NSRect) {
         Style.tint.setFill(); NSBezierPath.fill(bounds)
         Style.accent.setFill(); NSBezierPath.fill(NSRect(x: 0, y: 0, width: 3, height: bounds.height))
@@ -393,7 +398,7 @@ final class CellaView: NSTableCellView {
         addSubview(t)
         textField = t
         NSLayoutConstraint.activate([t.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2), t.trailingAnchor.constraint(equalTo: trailingAnchor),
-                                     t.centerYAnchor.constraint(equalTo: centerYAnchor)])
+                                     t.firstBaselineAnchor.constraint(equalTo: centerYAnchor, constant: 5)])
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) non usato") }
 }

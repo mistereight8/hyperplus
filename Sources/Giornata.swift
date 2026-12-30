@@ -147,8 +147,10 @@ final class GiornataTesta: TestaCell {
         let gap = ((v as? NSTableHeaderView)?.tableView?.intercellSpacing.width ?? 12) / 2
         let f = whole.insetBy(dx: gap + 2, dy: 0)
         guard f.width > 40 else { return }
+        // se le ore sono fitte si scrivono solo le dispari: 9, 13 e 17 dicono più di 8, 12 e 16
+        let fitte = f.width / CGFloat(asse.a - asse.da) * 60 < 26
         var last = -CGFloat.greatestFiniteMagnitude
-        for o in stride(from: asse.da, through: asse.a, by: 60) {
+        for o in stride(from: asse.da, through: asse.a, by: 60) where !fitte || (o / 60) % 2 == 1 {
             let x = asse.x(o, f).rounded()
             let s = Style.label(String(o / 60), size: 11, color: Style.muted, spacing: 0), w = ceil(s.size().width)
             Style.ink.setFill()
@@ -240,6 +242,6 @@ final class StatoView: NSTableCellView {
         }
         let par = NSMutableParagraphStyle(); par.lineBreakMode = .byTruncatingTail
         let s = Style.label(stato, size: 13, color: no || (viva && stato == "in attesa") ? Style.accent : (via ? Style.muted : Style.ink), spacing: 0, paragraph: par)
-        s.draw(in: NSRect(x: 25, y: bounds.midY - 8, width: max(1, bounds.width - 25), height: 17))
+        s.draw(in: NSRect(x: 25, y: bounds.midY - 9, width: max(1, bounds.width - 25), height: 17))
     }
 }

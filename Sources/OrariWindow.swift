@@ -29,7 +29,7 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
     }
 
     private func build() {
-        let W: CGFloat = 1240, H: CGFloat = 600
+        let W: CGFloat = 1300, H: CGFloat = 600
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H), styleMask: [.titled, .closable, .miniaturizable, .resizable],
                          backing: .buffered, defer: false)
         w.isReleasedWhenClosed = false
@@ -70,8 +70,8 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         c.addSubview(passo)
 
         let scroll = NSScrollView(frame: NSRect(x: 18, y: 56, width: W - 18, height: H - 56 - 130))
-        Style.tavola(table, in: scroll, [("nome", "Persona", 170), ("0", "Lunedì", 92), ("1", "Martedì", 92), ("2", "Mercoledì", 92), ("3", "Giovedì", 92), ("4", "Venerdì", 92),
-                                        ("5", "Sabato", 78), ("6", "Domenica", 78), ("pausa", "Pausa", 48), ("toll", "Tolleranza", 64), ("ore", "Ore", 48), ("dal", "Vale dal", 90)], riga: 38)
+        Style.tavola(table, in: scroll, [("nome", "Persona", 146), ("0", "Lunedì", 128), ("1", "Martedì", 128), ("2", "Mercoledì", 128), ("3", "Giovedì", 128), ("4", "Venerdì", 128),
+                                        ("5", "Sabato", 60), ("6", "Domenica", 60), ("pausa", "Pausa", 40), ("toll", "Tolleranza", 62), ("ore", "Ore", 40), ("dal", "Vale dal", 74)], riga: 38)
         table.dataSource = self
         table.delegate = self
         c.addSubview(scroll)
@@ -296,7 +296,7 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         let bozza = bozze[r.id] != nil, colore = r.propria ? Style.ink : Style.faint
         switch id {
         case "nome": return Style.cella(r.nome, 14, medium: r.propria, color: bozza ? Style.accent : (r.propria ? Style.ink : Style.muted), tip: r.propria ? nil : "Segue l'orario della prima riga")
-        case "ore": return Style.cella(Cartellino.ore(r.orario.minutiSettimana), 13, medium: r.propria, color: colore, tip: "Ore a settimana, tolta la pausa")
+        case "ore": return Style.cella(Cartellino.oreTonde(r.orario.minutiSettimana), 13, medium: r.propria, color: colore, tip: "Ore a settimana, tolta la pausa")
         case "dal":
             return Style.cella(bozza ? "da salvare" : (r.propria && !r.orario.dal.isEmpty ? DateText.display(r.orario.dal) : ""), 13, color: bozza ? Style.accent : Style.muted,
                                tip: r.orario.by.isEmpty ? nil : "Scritto da " + r.orario.by)
@@ -333,7 +333,7 @@ final class CampoOrario: NSTextField {
         isBordered = false
         drawsBackground = false
         focusRingType = .none
-        font = Style.font(13)
+        font = Style.font(12.5)
         textColor = colore
         usesSingleLineMode = true
         lineBreakMode = .byTruncatingTail
@@ -355,7 +355,8 @@ final class CampoOrario: NSTextField {
 final class CellaMezzo: NSTextFieldCell {
     private func mezzo(_ r: NSRect) -> NSRect {
         let h = min(r.height, cellSize(forBounds: r).height)
-        return NSRect(x: r.minX, y: r.minY + ((r.height - h) / 2).rounded(), width: r.width, height: h)
+        // stessa linea di base delle altre celle: 5 punti sotto il centro
+        return NSRect(x: r.minX, y: (r.midY + 5 - (font?.ascender ?? 12)).rounded(), width: r.width, height: h)
     }
     override func drawInterior(withFrame f: NSRect, in v: NSView) { super.drawInterior(withFrame: mezzo(f), in: v) }
     override func edit(withFrame f: NSRect, in v: NSView, editor: NSText, delegate: Any?, event: NSEvent?) {

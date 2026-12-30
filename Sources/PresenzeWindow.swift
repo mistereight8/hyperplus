@@ -232,6 +232,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         sotto.lineBreakMode = .byTruncatingTail
         sotto.autoresizingMask = [.minYMargin]
         c.addSubview(sotto)
+        cifre.size = 42
         cifre.frame = NSRect(x: x0 + 400, y: H - 84, width: W - x0 - 400 - 28, height: 50)
         cifre.autoresizingMask = [.width, .minYMargin]
         c.addSubview(cifre)
@@ -265,9 +266,9 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         }
 
         let scroll = NSScrollView(frame: NSRect(x: L + 18, y: 56, width: W - L - 18, height: H - 56 - 146))
-        Style.tavola(table, in: scroll, [("day", "Giorno", 60), ("giornata", "Giornata", 236), ("in", "Entrata", 50), ("out", "Uscita", 50),
+        Style.tavola(table, in: scroll, [("day", "Giorno", 60), ("giornata", "Giornata", 218), ("in", "Entrata", 50), ("out", "Uscita", 50),
                                         ("prev", "Previste", 54), ("h", "Fatte", 48), ("saldo", "Saldo", 52), ("rit", "Ritardo", 52), ("ant", "Usc. ant.", 54),
-                                        ("ass", "Giustificativo", 130), ("note", "Note", 110)], riga: 32)
+                                        ("ass", "Giustificativo", 130), ("note", "Note", 96)], riga: 32)
         table.allowsMultipleSelection = true
         table.dataSource = self
         table.delegate = self
@@ -369,8 +370,8 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         if let p = io, !p.esterno {
             let g = min(pre + "-28", DateText.iso.string(from: Date()))
             let s = regole.scheda(p.id, max(g, pre + "-01"))
-            sotto.stringValue = s.descrizione + ", " + Cartellino.ore(s.minutiSettimana) + " ore a settimana" + (regole.propria(p.id, max(g, pre + "-01")) == nil ? " (orario di tutti)" : "")
-            var c = [Cifra(valore: Cartellino.ore(t.previste), sotto: "ore\npreviste"), Cifra(valore: Cartellino.ore(t.fatte), sotto: "ore\nfatte"),
+            sotto.stringValue = s.descrizione + ", " + Cartellino.oreTonde(s.minutiSettimana) + " ore a settimana" + (regole.propria(p.id, max(g, pre + "-01")) == nil ? " (orario di tutti)" : "")
+            var c = [Cifra(valore: Cartellino.ore(t.fatte), sotto: "ore fatte\nsu " + Cartellino.ore(t.previste)),
                      Cifra(valore: Cartellino.segno(t.saldo), sotto: "saldo\ndel mese", viva: t.saldo < 0)]
             if t.ritardi + t.anticipate > 0 { c.append(Cifra(valore: String(t.ritardi + t.anticipate), sotto: "minuti da\ngiustificare", viva: true)) }
             if t.daChiarire > 0 { c.append(Cifra(valore: String(t.daChiarire), sotto: t.daChiarire == 1 ? "giorno da\nchiarire" : "giorni da\nchiarire", viva: true)) }

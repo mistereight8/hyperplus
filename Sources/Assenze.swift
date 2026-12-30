@@ -583,7 +583,7 @@ final class RichiesteWindowController: NSObject, NSTableViewDataSource, NSTableV
         w.contentView = c
         Style.dress(w)
         _ = Style.intesta("Ferie, permessi e malattie", in: c, width: 460)
-        cifre.frame = NSRect(x: 490, y: H - 70, width: W - 490 - 28, height: 50)
+        cifre.frame = NSRect(x: 490, y: H - 62, width: W - 490 - 28, height: 50)
         cifre.autoresizingMask = [.width, .minYMargin]
         c.addSubview(cifre)
         filter.frame = NSRect(x: 26, y: H - 99, width: filter.fit, height: 26)

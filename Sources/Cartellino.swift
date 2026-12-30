@@ -552,6 +552,7 @@ enum Cartellino {
             t.ritardi += r.ritardo ?? 0
             t.anticipate += r.anticipata ?? 0
             if let s = r.saldo { t.saldo += s; t.previste += r.previste ?? 0 }
+            if r.smart { t.previste += r.minutes ?? 0 }   // lo smart working è in pari: così fatte − previste torna col saldo
             if r.daChiarire { t.daChiarire += 1 }
             if r.smart { t.smart += 1 }
         }
@@ -571,5 +572,7 @@ enum Cartellino {
     static func segno(_ m: Int) -> String {
         return (m > 0 ? "+" : (m < 0 ? "−" : "")) + "\(Swift.abs(m) / 60):" + String(format: "%02d", Swift.abs(m) % 60)
     }
+    /// "36" oppure "37:30".
+    static func oreTonde(_ m: Int) -> String { return m % 60 == 0 ? String(m / 60) : ore(m) }
     static func ore(_ m: Int) -> String { return "\(m / 60):" + String(format: "%02d", m % 60) }
 }

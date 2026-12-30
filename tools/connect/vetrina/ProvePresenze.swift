@@ -97,6 +97,9 @@ func provePresenze() {
     eq(intero.count, 31, "il mese sullo schermo ha tutti i giorni")
     eq(Cartellino.impronta(intero), Cartellino.impronta(dic), "le righe vuote non cambiano l'impronta")
 
+    let misto = Cartellino.totali(mese(t("p", "2026-11-02", "09:00", "19:00") + t("p", "2026-11-03", "08:00", "17:00"), [a("p", "smart", "2026-11-03", "2026-11-03")], "2026-11", [o("*", piena)]))
+    eq(misto.fatte - misto.previste, misto.saldo, "fatte meno previste fa il saldo, anche con lo smart working"); eq(misto.saldo, 60, "saldo del mese")
+
     // vale dal
     let cambio = [o("*", piena), o("p", ["9-13", "9-13", "9-13", "9-13", "9-13", "", ""], dal: "2026-11-16")]
     let mezzi = mese(t("p", "2026-11-09", "09:00", "13:00") + t("p", "2026-11-16", "09:00", "13:00"), [], "2026-11", cambio)
