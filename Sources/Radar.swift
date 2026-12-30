@@ -10,6 +10,7 @@ struct RadarEvent {
     var text: String
     var commessa: String
     var icon: HPIcon
+    var viva = false          // è cambiata una scadenza: barretta in vermiglio
     var open: () -> Void
 }
 
@@ -20,7 +21,8 @@ final class RadarWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTa
     private let people = NSPopUpButton(frame: .zero, pullsDown: false)
     private let jobs = NSPopUpButton(frame: .zero, pullsDown: false)
     private var all: [RadarEvent] = []
-    private var rows: [RadarEvent] = []
+    private enum Riga { case giorno(Date), evento(RadarEvent) }
+    private var rows: [Riga] = []
     private var timer: Timer?
     private let empty = EmptyNote(.radar, "Niente di nuovo negli ultimi 14 giorni", "File, pratiche, decisioni e votazioni compaiono qui da soli, dal più recente.")
     private var core: AppCore { return AppCore.shared }
@@ -34,7 +36,7 @@ final class RadarWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTa
     }
 
     private override init() {
-        let W: CGFloat = 760, H: CGFloat = 560
+        let W: CGFloat = 780, H: CGFloat = 660
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H), styleMask: [.titled, .closable, .resizable, .miniaturizable],
                           backing: .buffered, defer: false)
         super.init()
@@ -47,16 +49,13 @@ final class RadarWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTa
         let c = FlatPaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
         c.autoresizingMask = [.width, .height]
         window.contentView = c
-        let title = NSTextField(labelWithString: "Cosa succede nello studio")
-        title.font = Style.font(21, medium: true); title.textColor = Style.ink
-        title.frame = NSRect(x: 24, y: H - 36, width: 300, height: 28)
+        let title = NSTextField(labelWithString: "")
+        title.attributedStringValue = Style.title("Radar", size: 32)
+        title.frame = NSRect(x: 24, y: H - 56, width: 200, height: 40)
         title.autoresizingMask = [.minYMargin]
         c.addSubview(title)
-        people.frame = NSRect(x: W - 366, y: H - 36, width: 170, height: 26)
-        jobs.frame = NSRect(x: W - 192, y: H - 36, width: 170, height: 26)
-        let line = RuleView(frame: NSRect(x: 0, y: H - 52, width: W, height: 1))
-        line.autoresizingMask = [.width, .minYMargin]
-        c.addSubview(line)
+        people.frame = NSRect(x: W - 372, y: H - 50, width: 170, height: 26)
+        jobs.frame = NSRect(x: W - 194, y: H - 50, width: 170, height: 26)
         for p in [people, jobs] {
             p.autoresizingMask = [.minXMargin, .minYMargin]
             Style.flat(p)
@@ -64,13 +63,14 @@ final class RadarWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTa
             p.action = #selector(filterChanged)
             c.addSubview(p)
         }
-        let sv = NSScrollView(frame: NSRect(x: 26, y: 0, width: W - 26, height: H - 53))
+        let sv = NSScrollView(frame: NSRect(x: 0, y: 0, width: W, height: H - 68))
         sv.autoresizingMask = [.width, .height]
         sv.hasVerticalScroller = true
         sv.drawsBackground = false
         table.headerView = nil
         table.backgroundColor = .clear
-        table.rowHeight = 50
+        table.rowHeight = 54
+        table.selectionHighlightStyle = .none
         table.intercellSpacing = NSSize(width: 0, height: 0)
         Style.plain(table, in: sv)
         let col = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("e"))
@@ -191,7 +191,7 @@ final class RadarWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTa
                     let verb = e.2 ? " modificato una scadenza" : " aggiornato"
                     let what = (col == "pratiche" ? " la pratica " : " il lavoro ") + label + (fields.isEmpty ? "" : " (" + fields + ")")
                     ev.append(RadarEvent(date: e.0, who: who, text: name(who) + (who == me ? " hai" : " ha") + verb + (e.2 ? " ·" : "") + what,
-                                         commessa: job.isEmpty ? label : job, icon: col == "pratiche" ? .pratiche : .todo,
+                                         commessa: job.isEmpty ? label : job, icon: col == "pratiche" ? .pratiche : .todo, viva: e.2,
                                          open: { col == "pratiche" ? RecordWindowController.pratiche.show() : RecordWindowController.todo.show() }))
                 }
             }
@@ -216,8 +216,15 @@ final class RadarWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTa
     private func applyFilter() {
         let p = people.indexOfSelectedItem > 0 ? people.titleOfSelectedItem : nil
         let j = jobs.indexOfSelectedItem > 0 ? jobs.titleOfSelectedItem : nil
-        rows = all.filter { e in
+        let list = all.filter { e in
             (p == nil || (e.who == core.myName ? "Tu" : e.who) == p!) && (j == nil || e.commessa == j!)
+        }
+        rows = []
+        var day: Date?
+        for e in list {
+            let d = Calendar.current.startOfDay(for: e.date)
+            if d != day { rows.append(.giorno(d)); day = d }
+            rows.append(.evento(e))
         }
         empty.isHidden = !rows.isEmpty
         table.reloadData()
@@ -225,41 +232,106 @@ final class RadarWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTa
 
     func numberOfRows(in tableView: NSTableView) -> Int { return rows.count }
 
+    func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
+        guard row < rows.count else { return 54 }
+        if case .giorno = rows[row] { return row == 0 ? 66 : 84 }
+        return 54
+    }
+
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         guard row < rows.count else { return nil }
-        let e = rows[row]
-        let f = DateFormatter(); f.locale = Locale(identifier: "it_IT")
-        f.dateFormat = Calendar.current.isDateInToday(e.date) ? "'oggi' HH:mm" : (Calendar.current.isDateInYesterday(e.date) ? "'ieri' HH:mm" : "EEE d MMM HH:mm")
-        return RadarRow(e, when: f.string(from: e.date))
+        switch rows[row] {
+        case .giorno(let d): return GiornoRow(d)
+        case .evento(let e): return RadarRow(e)
+        }
     }
 
     @objc private func openRow() {
         let r = table.clickedRow
-        guard r >= 0, r < rows.count else { return }
-        rows[r].open()
+        guard r >= 0, r < rows.count, case .evento(let e) = rows[r] else { return }
+        e.open()
     }
 }
 
-/// Riga del Radar: icona, che cosa è successo, quando e per quale lavoro.
-private final class RadarRow: NSView {
-    private let e: RadarEvent, when: String
-    init(_ e: RadarEvent, when: String) {
-        self.e = e; self.when = when
+/// Testata di un giorno: numero grande, nome del giorno e del mese, filo d'inchiostro. La stessa della chat.
+final class GiornoRow: NSView {
+    static let filo: CGFloat = 86   // la colonna degli orari
+    private let date: Date
+    init(_ d: Date) {
+        date = d
         super.init(frame: .zero)
-        toolTip = e.text
         setAccessibilityElement(true)
         setAccessibilityRole(.staticText)
-        setAccessibilityLabel(e.text + ", " + when)
+        let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "EEEE d MMMM"
+        setAccessibilityLabel(f.string(from: d))
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) non usato") }
     override var isFlipped: Bool { return true }
     override func draw(_ dirtyRect: NSRect) {
-        e.icon.draw(in: NSRect(x: 0, y: 15, width: 20, height: 20), flipped: true, ink: Style.ink)
-        let par = NSMutableParagraphStyle(); par.lineBreakMode = .byTruncatingTail
-        let w = max(10, bounds.width - 34 - 16)
-        NSAttributedString(string: e.text, attributes: [.font: Style.font(13), .foregroundColor: Style.ink, .paragraphStyle: par]).draw(in: NSRect(x: 34, y: 8, width: w, height: 18))
-        Style.label(when + (e.commessa.isEmpty ? "" : "  ·  " + e.commessa), size: 11, color: Style.muted, spacing: 0.3, paragraph: par).draw(in: NSRect(x: 34, y: 27, width: w, height: 16))
+        let cal = Calendar.current, x = GiornoRow.filo, b = bounds.height - 18
+        let num = NSAttributedString(string: "\(cal.component(.day, from: date))", attributes: [.font: Style.light(50), .foregroundColor: Style.ink, .kern: -2.5])
+        num.draw(at: NSPoint(x: x + 5 - num.size().width, y: b - Style.light(50).ascender + 1))
+        let f = DateFormatter(); f.locale = Locale(identifier: "it_IT")
+        f.dateFormat = "EEEE"
+        let name = (cal.isDateInToday(date) ? "oggi, " : (cal.isDateInYesterday(date) ? "ieri, " : "")) + f.string(from: date)
+        f.dateFormat = "LLLL"
+        let a = Style.label(name, size: 12.5, color: Style.ink, spacing: 0, medium: true), m = Style.label(f.string(from: date), size: 12.5, color: Style.muted, spacing: 0)
+        let base = b - Style.font(12.5).ascender
+        a.draw(at: NSPoint(x: x + 24, y: base - 16))
+        m.draw(at: NSPoint(x: x + 24, y: base))
+        let from = x + 24 + max(m.size().width, 0) + 12
+        Style.ink.setFill()
+        NSBezierPath.fill(NSRect(x: from, y: b - 1, width: max(0, bounds.width - from - 28), height: 1))
+    }
+}
+
+/// Riga del Radar: ora, barretta, icona, che cosa è successo e per quale lavoro.
+private final class RadarRow: NSView {
+    private let e: RadarEvent
+    private static let ora: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "HH:mm"; return f }()
+    private var hover = false { didSet { needsDisplay = true } }
+    private var tracking: NSTrackingArea?
+    init(_ e: RadarEvent) {
+        self.e = e
+        super.init(frame: .zero)
+        toolTip = e.text + "\nDoppio clic per aprire"
+        setAccessibilityElement(true)
+        setAccessibilityRole(.staticText)
+        setAccessibilityLabel(e.text + ", " + RadarRow.ora.string(from: e.date))
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) non usato") }
+    override var isFlipped: Bool { return true }
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let t = tracking { removeTrackingArea(t) }
+        let t = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self, userInfo: nil)
+        addTrackingArea(t)
+        tracking = t
+    }
+    override func mouseEntered(with event: NSEvent) { hover = true }
+    override func mouseExited(with event: NSEvent) { hover = false }
+
+    /// Il testo in due pesi: prima del punto chi e che cosa, il resto sotto.
+    private var parti: (String, String) {
+        guard let k = e.text.range(of: " · ") else { return (e.text, e.commessa) }
+        let sotto = String(e.text[k.upperBound...])
+        return (String(e.text[..<k.lowerBound]), sotto)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let x = GiornoRow.filo
+        if hover { Style.tint.setFill(); NSBezierPath.fill(NSRect(x: x + 16, y: 2, width: bounds.width - x - 16 - 20, height: bounds.height - 8)) }
         Style.rule.setFill()
-        NSBezierPath.fill(NSRect(x: 34, y: bounds.height - 1, width: bounds.width - 34, height: 1))
+        NSBezierPath.fill(NSRect(x: x, y: 0, width: 1, height: bounds.height))
+        let t = NSAttributedString(string: RadarRow.ora.string(from: e.date), attributes: [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular), .foregroundColor: e.viva ? Style.accent : Style.muted])
+        t.draw(at: NSPoint(x: x - 11 - t.size().width, y: 9))
+        (e.viva ? Style.accent : Style.ink).setFill()
+        NSBezierPath.fill(NSRect(x: x - 2, y: 7, width: 5, height: 17))
+        e.icon.draw(in: NSRect(x: x + 24, y: 8, width: 22, height: 22), flipped: true, ink: Style.ink)
+        let par = NSMutableParagraphStyle(); par.lineBreakMode = .byTruncatingTail
+        let tx = x + 58, w = max(10, bounds.width - tx - 28), (a, b) = parti
+        NSAttributedString(string: a, attributes: [.font: Style.font(13.5, medium: true), .foregroundColor: Style.ink, .paragraphStyle: par]).draw(in: NSRect(x: tx, y: 7, width: w, height: 18))
+        Style.label(b, size: 12.5, color: Style.muted, spacing: 0, paragraph: par).draw(in: NSRect(x: tx, y: 25, width: w, height: 17))
     }
 }

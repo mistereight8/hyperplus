@@ -260,7 +260,8 @@ final class IconTextButton: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let s = size + 4
-        icon.draw(in: NSRect(x: 0, y: (bounds.height - s) / 2, width: s, height: s), flipped: isFlipped, ink: hover ? Style.ink : Style.muted)
+        icon.draw(in: NSRect(x: 0, y: (bounds.height - s) / 2, width: s, height: s), flipped: isFlipped, ink: text.isEmpty ? (hover ? Style.accent : Style.ink) : (hover ? Style.ink : Style.muted))
+        if text.isEmpty { return }
         let t = Style.label(text, size: size, color: hover ? Style.accent : Style.ink, spacing: 0.3)
         t.draw(at: NSPoint(x: s + 5, y: (bounds.height - t.size().height) / 2))
     }

@@ -580,7 +580,11 @@ final class HoldTextButton: NSView {
     var onDown: (() -> Void)?
     var onUp: (() -> Void)?
     var level: Float = 0 { didSet { needsDisplay = true } }
-    private(set) var held = false { didSet { needsDisplay = true } }
+    private(set) var held = false { didSet {
+        // solo icona: mentre si parla si allarga verso sinistra per far posto alla scritta e al livello della voce
+        if text.isEmpty, held != oldValue { frame = NSRect(x: frame.minX + (held ? -92 : 92), y: frame.minY, width: frame.width + (held ? 92 : -92), height: frame.height) }
+        needsDisplay = true
+    } }
     var icon: HPIcon? { didSet { needsDisplay = true } }
 
     init(_ text: String, active: String, size: CGFloat = 11, frame: NSRect) {
@@ -595,6 +599,17 @@ final class HoldTextButton: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         var x: CGFloat = 0
+        if text.isEmpty, let i = icon {
+            let side = size + 4
+            if held { Style.paper.setFill(); NSBezierPath.fill(bounds) }
+            i.draw(in: NSRect(x: bounds.maxX - side - 1, y: (bounds.height - side) / 2, width: side, height: side), flipped: isFlipped, ink: held ? Style.accent : Style.ink)
+            guard held else { return }
+            let s = Style.label(activeText, size: 12.5, color: Style.accent, spacing: 0, medium: true)
+            s.draw(at: NSPoint(x: 0, y: (bounds.height - s.size().height) / 2))
+            Style.accent.setFill()
+            NSBezierPath.fill(NSRect(x: 0, y: isFlipped ? bounds.maxY - 2 : 0, width: max(2, (bounds.width - side - 8) * CGFloat(min(1, level * 3))), height: 2))
+            return
+        }
         if let i = icon {
             let side = size + 4
             i.draw(in: NSRect(x: 0, y: (bounds.height - side) / 2, width: side, height: side), flipped: isFlipped,

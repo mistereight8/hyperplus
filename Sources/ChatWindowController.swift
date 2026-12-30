@@ -66,7 +66,12 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
     private var window: NSWindow!
     private var content: DropView!
-    private let sideW: CGFloat = 210
+    private let sideW: CGFloat = 236
+    private let headH: CGFloat = 104       // testata della conversazione
+    private let composerH: CGFloat = 66    // zona di scrittura
+    /// Corpo del testo dei messaggi e rientro dopo la colonna degli orari.
+    static let corpo: CGFloat = 14.5
+    static let rientro: CGFloat = 78
 
     private let logoView = NSImageView()
     private let wordmark = NSTextField(labelWithString: "")
@@ -78,6 +83,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     private var internoButton: IconTextButton?
     private var talkButton: HoldTextButton?
     private var addButton: IconTextButton?
+    private var folderButton: IconTextButton?
     private var decButton: IconTextButton?
     private var atEnd = true, midY: CGFloat = 0
     private let search = NSSearchField()
@@ -87,7 +93,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     private let pinBar = NSTextField(labelWithString: "")      // messaggi fissati, sopra i messaggi
     private var transcriptScroll: NSScrollView?
     private var pinIndex = 0
-    private let transcript = NSTextView()
+    private let transcript = TavolaTextView()
     private let input = NSTextField()
 
     private var current = ConvRef.all {
@@ -179,8 +185,8 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     // MARK: - Costruzione
 
     private func build() {
-        let W: CGFloat = 860
-        let H: CGFloat = 580
+        let W: CGFloat = 1040
+        let H: CGFloat = 700
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                          backing: .buffered, defer: false)
@@ -189,7 +195,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         w.titlebarAppearsTransparent = true
         w.isMovableByWindowBackground = true
         w.isReleasedWhenClosed = false
-        w.minSize = NSSize(width: 640, height: 420)
+        w.minSize = NSSize(width: 700, height: 440)
         w.delegate = self
         w.center()
         window = w
@@ -209,31 +215,31 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         content = c
 
         // --- Colonna sinistra ---
-        logoView.frame = NSRect(x: 16, y: 46, width: sideW - 32, height: 17)
+        logoView.frame = NSRect(x: 20, y: 50, width: sideW - 40, height: 19)
         logoView.imageScaling = .scaleProportionallyDown
         logoView.imageAlignment = .alignLeft
         logoView.autoresizingMask = [.maxYMargin]
         c.addSubview(logoView)
 
-        wordmark.frame = NSRect(x: 16, y: 44, width: sideW - 32, height: 22)
+        wordmark.frame = NSRect(x: 20, y: 48, width: sideW - 40, height: 24)
         wordmark.attributedStringValue = NSAttributedString(string: "Hyper+", attributes: [
-            .font: Style.font(17, medium: true), .kern: -0.2, .foregroundColor: Style.ink])
+            .font: Style.bold(19), .kern: -0.4, .foregroundColor: Style.sideInk])
         wordmark.autoresizingMask = [.maxYMargin]
         c.addSubview(wordmark)
 
-        myMeta.frame = NSRect(x: 16, y: 80, width: sideW - 32, height: 15)
+        myMeta.frame = NSRect(x: 20, y: 84, width: sideW - 40, height: 15)
         myMeta.autoresizingMask = [.maxYMargin]
         myMeta.lineBreakMode = .byTruncatingTail
         c.addSubview(myMeta)
 
-        let logoClick = ElasticArea(frame: NSRect(x: 16, y: 38, width: sideW - 32, height: 32))
+        let logoClick = ElasticArea(frame: NSRect(x: 20, y: 42, width: sideW - 40, height: 34))
         logoClick.autoresizingMask = [.maxYMargin]
         logoClick.targets = [logoView, wordmark]
         logoClick.onClick = { [weak self] in self?.logoClicked() }
         c.addSubview(logoClick)
 
-        let sideTop: CGFloat = 108
-        let sideBottom: CGFloat = 46
+        let sideTop: CGFloat = 114
+        let sideBottom: CGFloat = 52
         let ss = NSScrollView(frame: NSRect(x: 0, y: sideTop, width: sideW, height: H - sideTop - sideBottom))
         ss.autoresizingMask = [.height]
         ss.drawsBackground = false
@@ -245,50 +251,59 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         c.addSubview(ss)
         sideScroll = ss
 
-        let footLine = RuleView(frame: NSRect(x: 0, y: H - sideBottom, width: sideW, height: 1))
+        let footLine = InkRule(frame: NSRect(x: 0, y: H - sideBottom, width: sideW, height: 1))
+        footLine.side = true
         footLine.autoresizingMask = [.minYMargin]
         c.addSubview(footLine)
 
-        let newGroup = TextButton("+  Nuovo gruppo", size: 12, frame: NSRect(x: 16, y: H - sideBottom + 10, width: sideW - 32, height: 26))
+        let newGroup = TextButton("+  Nuovo gruppo", size: 12.5, frame: NSRect(x: 20, y: H - sideBottom + 13, width: sideW - 40, height: 26))
+        newGroup.onDark = true
         newGroup.autoresizingMask = [.minYMargin]
         newGroup.onClick = { [weak self] in self?.newGroup() }
         c.addSubview(newGroup)
 
-        let vLine = RuleView(frame: NSRect(x: sideW, y: 0, width: 1, height: H))
-        vLine.autoresizingMask = [.height]
-        c.addSubview(vLine)
-
         // --- Intestazione conversazione ---
-        let x0 = sideW + 1
+        let x0 = sideW
         let mainW = W - x0
-        titleLabel.frame = NSRect(x: x0 + 24, y: 34, width: mainW - 48 - 310, height: 28)
-        titleLabel.font = Style.font(21, medium: true)
-        titleLabel.textColor = Style.ink
+        titleLabel.frame = NSRect(x: x0 + 28, y: 26, width: mainW - 56, height: 40)
         titleLabel.lineBreakMode = .byTruncatingTail
-        titleLabel.autoresizingMask = [.width, .maxYMargin]
+        titleLabel.autoresizingMask = [.maxYMargin]
         c.addSubview(titleLabel)
 
-        metaLabel.frame = NSRect(x: x0 + 24, y: 64, width: max(120, mainW - 590), height: 15)
+        metaLabel.frame = NSRect(x: x0 + 30, y: 70, width: mainW - 60, height: 16)
         metaLabel.lineBreakMode = .byTruncatingTail
-        metaLabel.autoresizingMask = [.width, .maxYMargin]
+        metaLabel.autoresizingMask = [.maxYMargin]
         c.addSubview(metaLabel)
 
-        search.frame = NSRect(x: W - 220, y: 36, width: 196, height: 22)
-        search.placeholderString = "Cerca nella chat"
+        // cerca: solo un filo sotto, come un campo da compilare
+        search.frame = NSRect(x: W - 28 - 176, y: 56, width: 176, height: 24)
+        search.placeholderString = "Cerca"
+        (search.cell as? NSSearchFieldCell)?.isBezeled = false
+        (search.cell as? NSSearchFieldCell)?.isBordered = false
+        search.drawsBackground = false
+        search.focusRingType = .none
+        search.font = Style.font(13)
         search.sendsSearchStringImmediately = true
         search.delegate = self
         search.target = self
         search.action = #selector(searchChanged)
         search.autoresizingMask = [.minXMargin, .maxYMargin]
+        search.setAccessibilityLabel("Cerca nella chat")
         c.addSubview(search)
+        let searchLine = InkRule(frame: NSRect(x: W - 28 - 176, y: 82, width: 176, height: 1))
+        searchLine.autoresizingMask = [.minXMargin, .maxYMargin]
+        c.addSubview(searchLine)
 
-        let folder = IconTextButton(.folder, "Cartella ricevuti", size: 11, frame: NSRect(x: W - 127, y: 62, width: 107, height: 18))
+        let folder = IconTextButton(.folder, "", size: 18, frame: NSRect(x: W - 250, y: 57, width: 24, height: 24))
         folder.autoresizingMask = [.minXMargin, .maxYMargin]
+        folder.toolTip = "Cartella dei file ricevuti"
+        folder.setAccessibilityLabel("Cartella ricevuti")
         folder.onClick = { [weak self] in self?.openReceived() }
         c.addSubview(folder)
+        folderButton = folder
 
         // interno telefonico della persona (dalla pianta dello studio): clic per copiarlo
-        let intB = IconTextButton(.phone, "", size: 11, frame: NSRect(x: W - 537, y: 62, width: 100, height: 18))
+        let intB = IconTextButton(.phone, "", size: 12, frame: NSRect(x: W - 537, y: 57, width: 84, height: 24))
         intB.autoresizingMask = [.minXMargin, .maxYMargin]
         intB.isHidden = true
         intB.toolTip = "Interno telefonico: clic per copiarlo"
@@ -299,13 +314,15 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(n, forType: .string)
             intB?.text = "copiato"
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { intB?.text = "int. " + n }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { intB?.text = n }
         }
         c.addSubview(intB)
         internoButton = intB
 
-        let call = IconTextButton(.bell, "Chiama", size: 11, frame: NSRect(x: W - 229, y: 62, width: 84, height: 18))
+        let call = IconTextButton(.bell, "", size: 18, frame: NSRect(x: W - 229, y: 57, width: 24, height: 24))
         call.autoresizingMask = [.minXMargin, .maxYMargin]
+        call.toolTip = "Chiama: fa suonare il suo Mac"
+        call.setAccessibilityLabel("Chiama")
         call.onClick = { [weak self] in
             guard let self = self else { return }
             self.core.ring(self.current)
@@ -314,7 +331,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         callButton = call
 
         // interfono: tieni premuto e la voce esce dal Mac del collega (o dei colleghi del gruppo)
-        let talk = HoldTextButton("Interfono", active: "Parla…", size: 11, frame: NSRect(x: W - 322, y: 38, width: 96, height: 18))
+        let talk = HoldTextButton("", active: "Parla…", size: 18, frame: NSRect(x: W - 322, y: 57, width: 24, height: 24))
         talk.icon = .mic
         talk.autoresizingMask = [.minXMargin, .maxYMargin]
         talk.toolTip = "Tieni premuto e parla: ti sente dal suo Mac"
@@ -328,9 +345,10 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         c.addSubview(talk)
         talkButton = talk
 
-        let dec = IconTextButton(.scales, "Decisioni", size: 11, frame: NSRect(x: W - 429, y: 62, width: 97, height: 18))
+        let dec = IconTextButton(.scales, "", size: 18, frame: NSRect(x: W - 429, y: 57, width: 24, height: 24))
         dec.autoresizingMask = [.minXMargin, .maxYMargin]
         dec.toolTip = "Registro delle decisioni di questa conversazione"
+        dec.setAccessibilityLabel("Decisioni")
         dec.onClick = { [weak self] in
             guard let self = self else { return }
             DecisioniWindowController.shared.show(convKey: self.current.key)
@@ -338,19 +356,20 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         c.addSubview(dec)
         decButton = dec
 
-        let addP = IconTextButton(.person, "Persona", size: 11, frame: NSRect(x: W - 324, y: 62, width: 87, height: 18))
+        let addP = IconTextButton(.person, "", size: 18, frame: NSRect(x: W - 324, y: 57, width: 24, height: 24))
         addP.autoresizingMask = [.minXMargin, .maxYMargin]
+        addP.toolTip = "Aggiungi una persona"
+        addP.setAccessibilityLabel("Aggiungi una persona")
         addP.onClick = { [weak self] in self?.addPeople() }
         c.addSubview(addP)
         addButton = addP
 
-        let headLine = RuleView(frame: NSRect(x: x0, y: 92, width: mainW, height: 1))
+        let headLine = RuleView(frame: NSRect(x: x0, y: headH - 1, width: mainW, height: 1))
         headLine.autoresizingMask = [.width, .maxYMargin]
         c.addSubview(headLine)
 
         // --- Messaggi ---
-        let composerH: CGFloat = 58
-        let ts = NSScrollView(frame: NSRect(x: x0, y: 93, width: mainW, height: H - 93 - composerH))
+        let ts = NSScrollView(frame: NSRect(x: x0, y: headH, width: mainW, height: H - headH - composerH))
         ts.autoresizingMask = [.width, .height]
         ts.drawsBackground = false
         ts.hasVerticalScroller = true
@@ -365,7 +384,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         transcript.autoresizingMask = [.width]
         transcript.textContainer?.containerSize = NSSize(width: cs.width, height: CGFloat.greatestFiniteMagnitude)
         transcript.textContainer?.widthTracksTextView = true
-        transcript.textContainerInset = NSSize(width: 20, height: 18)
+        transcript.textContainerInset = NSSize(width: 24, height: 20)
         transcript.drawsBackground = false
         transcript.isEditable = false
         transcript.isSelectable = true
@@ -380,7 +399,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         c.addSubview(aurora, positioned: .below, relativeTo: ts)
 
         // barra dei messaggi fissati (compare solo se ce ne sono): clic = vai al messaggio
-        pinBar.frame = NSRect(x: x0 + 24, y: 97, width: mainW - 48, height: 18)
+        pinBar.frame = NSRect(x: x0 + 30, y: headH + 7, width: mainW - 60, height: 18)
         pinBar.lineBreakMode = .byTruncatingTail
         pinBar.autoresizingMask = [.width, .maxYMargin]
         pinBar.isHidden = true
@@ -388,7 +407,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         c.addSubview(pinBar)
 
         // frase a cui si sta rispondendo (sopra il campo di scrittura): clic = togli
-        quoteBar.frame = NSRect(x: x0 + 24, y: H - composerH - 24, width: mainW - 48, height: 18)
+        quoteBar.frame = NSRect(x: x0 + 30, y: H - composerH - 25, width: mainW - 60, height: 18)
         quoteBar.lineBreakMode = .byTruncatingTail
         quoteBar.autoresizingMask = [.width, .minYMargin]
         quoteBar.isHidden = true
@@ -397,20 +416,20 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         c.addSubview(quoteBar)
 
         // --- Scrittura ---
-        let compLine = RuleView(frame: NSRect(x: x0, y: H - composerH, width: mainW, height: 1))
+        let compLine = InkRule(frame: NSRect(x: x0, y: H - composerH, width: mainW, height: 2))
         compLine.autoresizingMask = [.width, .minYMargin]
         c.addSubview(compLine)
 
-        let plus = TextButton("+", size: 20, frame: NSRect(x: x0 + 22, y: H - composerH + 14, width: 22, height: 30))
+        let plus = TextButton("+", size: 26, frame: NSRect(x: x0 + 30, y: H - composerH + 17, width: 26, height: 34))
         plus.autoresizingMask = [.minYMargin]
         plus.onClick = { [weak self] in self?.plusMenu() }
         c.addSubview(plus)
 
-        input.frame = NSRect(x: x0 + 54, y: H - composerH + 18, width: mainW - 54 - 128, height: 22)
+        input.frame = NSRect(x: x0 + 70, y: H - composerH + 23, width: mainW - 70 - 170, height: 24)
         input.isBordered = false
         input.drawsBackground = false
         input.focusRingType = .none
-        input.font = Style.font(13.5)
+        input.font = Style.font(ChatWindowController.corpo)
         input.textColor = Style.ink
         input.target = self
         input.action = #selector(sendText)
@@ -419,7 +438,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         c.addSubview(input)
 
         // Hyper+ Tools: strumenti di calcolo, il risultato si inserisce nella bozza (mai inviato da solo)
-        let tools = GlyphButton(.tools, frame: NSRect(x: W - 116, y: H - composerH + 16, width: 26, height: 26))
+        let tools = GlyphButton(.tools, frame: NSRect(x: W - 148, y: H - composerH + 20, width: 28, height: 28))
         tools.autoresizingMask = [.minXMargin, .minYMargin]
         tools.toolTip = "Hyper+ Tools: scale, rampe, tetti, sottotetti, pixel…"
         tools.setAccessibilityRole(.button)
@@ -427,14 +446,14 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         tools.onClick = { [weak self] in HyperToolsWindow.show(fromConv: self?.current.key) }
         c.addSubview(tools)
 
-        let later = GlyphButton(.clock, frame: NSRect(x: W - 87, y: H - composerH + 16, width: 26, height: 26))
+        let later = GlyphButton(.clock, frame: NSRect(x: W - 108, y: H - composerH + 20, width: 28, height: 28))
         later.autoresizingMask = [.minXMargin, .minYMargin]
         later.toolTip = "Programma l'invio del messaggio"
         later.setAccessibilityLabel("Programma l'invio")
         later.onClick = { [weak self] in self?.scheduleCurrentText() }
         c.addSubview(later)
 
-        let send = SendButton(frame: NSRect(x: W - 54, y: H - composerH + 13, width: 32, height: 32))
+        let send = SendButton(frame: NSRect(x: W - composerH, y: H - composerH, width: composerH, height: composerH))
         send.autoresizingMask = [.minXMargin, .minYMargin]
         send.onClick = { [weak self] in self?.sendText() }
         send.onLongPress = { [weak self] in self?.sendRocket() }
@@ -523,10 +542,8 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
     private func applyTheme() {
         NotificationCenter.default.post(name: .hyperStyleChanged, object: nil)
-        titleLabel.textColor = Style.ink
-        titleLabel.font = Style.font(21, medium: true)
         input.textColor = Style.ink
-        input.font = Style.font(13.5)
+        input.font = Style.font(ChatWindowController.corpo)
         content.needsDisplay = true
         content.subviews.forEach { $0.needsDisplay = true }
         reload()
@@ -534,7 +551,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
     private func updateLogo() {
         wordmark.attributedStringValue = NSAttributedString(string: "Hyper+", attributes: [
-            .font: Style.font(17, medium: true), .kern: -0.2, .foregroundColor: Style.ink])
+            .font: Style.bold(19), .kern: -0.4, .foregroundColor: Style.sideInk])
         if poopLogo {
             logoView.image = Style.emojiImage("💩", height: 17)
             logoView.contentTintColor = nil
@@ -542,7 +559,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             wordmark.isHidden = true
         } else if let img = Style.currentLogo() {
             logoView.image = img
-            logoView.contentTintColor = Style.ink
+            logoView.contentTintColor = Style.sideInk
             logoView.isHidden = false
             wordmark.isHidden = true
         } else {
@@ -594,7 +611,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             core.store.unread.remove(current.key)
         }
         updateLogo()
-        myMeta.attributedStringValue = Style.label(core.myName + "  ·  " + "\(core.net.onlineIds.count) in rete", size: 11)
+        myMeta.attributedStringValue = Style.label(core.myName + ", \(core.net.onlineIds.count) in rete", size: 12, color: Style.sideMuted, spacing: 0)
         buildSidebar()
         render()
     }
@@ -615,6 +632,33 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         }
     }
 
+    // MARK: - Testata
+
+    /// Icone della testata da destra a sinistra, senza buchi per quelle che non servono; il titolo si prende il resto.
+    private func layoutHead() {
+        guard let c = content else { return }
+        var x = c.bounds.width - 28 - 176 - 22
+        for b in [folderButton, decButton, addButton, callButton, talkButton, internoButton] as [NSView?] {
+            guard let b = b, !b.isHidden else { continue }
+            if b === talkButton, talkButton?.held == true { continue }   // mentre si parla non si muove niente
+            b.frame.origin.x = x - b.frame.width
+            x -= b.frame.width + (b === folderButton || b === decButton || b === addButton || b === callButton ? 14 : 18)
+        }
+        let left = sideW + 28
+        titleLabel.frame.size.width = max(120, c.bounds.width - left - 28)
+        metaLabel.frame.size.width = max(80, x - left - 10)
+    }
+
+    /// Quanti messaggi di altri aspettano di essere aperti: si contano dal fondo, fermandosi al primo già letto.
+    private func nonLetti(_ key: String) -> Int {
+        var n = 0
+        for it in (core.store.history[key] ?? []).reversed() where it.system != true && it.local != true && it.deleted != true && it.replyTo == nil {
+            if it.outgoing || it.readSent == true || n >= 100 { break }
+            n += 1
+        }
+        return n
+    }
+
     // MARK: - Colonna sinistra
 
     private func buildSidebar() {
@@ -628,14 +672,14 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         var y: CGFloat = 0
 
         func section(_ s: String) {
-            let r = SidebarRow(kind: .section(s), frame: NSRect(x: 0, y: y, width: width, height: y == 0 ? 22 : 34))
+            let r = SidebarRow(kind: .section(s), frame: NSRect(x: 0, y: y, width: width, height: y == 0 ? 26 : 38))
             r.autoresizingMask = [.width]
             sideDoc.addSubview(r)
             y += r.frame.height
         }
 
         func row(_ c: ConvRef, title: String, badge: String, online: Bool) {
-            let r = SidebarRow(kind: .conv(c), frame: NSRect(x: 0, y: y, width: width, height: 32))
+            let r = SidebarRow(kind: .conv(c), frame: NSRect(x: 0, y: y, width: width, height: 38))
             r.autoresizingMask = [.width]
             r.title = title
             r.badge = badge
@@ -643,6 +687,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             r.online = online
             r.selected = c == current
             r.unread = core.store.unread.contains(c.key)
+            if r.unread { r.count = nonLetti(c.key) }
             r.onClick = { [weak self] in self?.select(c) }
             r.menuProvider = { [weak self] in self?.contextMenu(for: c) }
             // Magnet: una persona trascinata su un'altra crea un gruppo, su un gruppo la aggiunge
@@ -655,7 +700,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                 r.onPersonDropped = { [weak self] who in self?.magnet(who, onto: c) }
             }
             sideDoc.addSubview(r)
-            y += 32
+            y += 38
         }
 
         section("Canali")
@@ -789,11 +834,10 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         callButton?.isHidden = current.kind == .all
         talkButton?.isHidden = current.kind == .all
         addButton?.isHidden = current.kind == .all
-        if let d = decButton, let w = d.superview?.bounds.width { d.frame.origin.x = w - (current.kind == .all ? 229 : 429) }   // senza Persona e Chiama non resta il vuoto
         let interno = current.kind == .direct && current.id != core.myId ? Pianta.interno(current.id) : ""
         internoButton?.isHidden = interno.isEmpty
-        if !interno.isEmpty { internoButton?.text = "int. " + interno }
-        titleLabel.stringValue = core.title(current)
+        if !interno.isEmpty { internoButton?.text = interno }
+        titleLabel.attributedStringValue = Style.title(core.title(current), size: 32)
         let others = Ricorrenze.compleanniColleghi
         if Ricorrenze.active != nil || !others.isEmpty {
             let s = NSMutableAttributedString(attributedString: titleLabel.attributedStringValue)
@@ -805,8 +849,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             }
             titleLabel.attributedStringValue = s
         }
-        metaLabel.attributedStringValue = Style.label(metaText(), size: 11)
-        input.placeholderAttributedString = Style.label(placeholderText(), size: 13.5, color: Style.faint, spacing: 0)
+        metaLabel.attributedStringValue = Style.label(metaText(), size: 12.5, spacing: 0)
+        layoutHead()
+        input.placeholderAttributedString = Style.label(placeholderText(), size: ChatWindowController.corpo, color: Style.faint, spacing: 0)
 
         let all = core.store.history[current.key] ?? []
         // una passata sola su storico e coda, invece di una per ogni messaggio mostrato
@@ -853,21 +898,23 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
         if q.isEmpty && threadRoot == nil && !items.isEmpty && items.count <= 400 {
             let fp = NSMutableParagraphStyle()
-            fp.alignment = .center
-            fp.paragraphSpacingBefore = 40
-            fp.paragraphSpacing = 40
+            fp.firstLineHeadIndent = ChatWindowController.rientro
+            fp.paragraphSpacingBefore = 26
+            fp.paragraphSpacing = 10
             out.append(NSAttributedString(string: "Prima di questo c'era il fax.\n", attributes: [
                 .font: NSFontManager.shared.convert(Style.font(12), toHaveTrait: .italicFontMask),
                 .foregroundColor: Style.faint, .paragraphStyle: fp]))
         }
-        var lastDay: String?
+        var lastDay: String?, prev: ChatItem?
         for it in items.suffix(400) {
             let day = dayFormatter.string(from: it.date)
             if day != lastDay {
-                appendDivider(day, to: out)
+                appendDivider(it.date, to: out)
                 lastDay = day
+                prev = nil
             }
-            appendItem(it, to: out)
+            appendItem(it, after: prev, to: out)
+            prev = it
         }
         appendScheduled(to: out)
         if !q.isEmpty { highlight(q, in: out) }
@@ -913,10 +960,10 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         let show = !pins.isEmpty
         if show {
             let it = pins[pins.count - 1]
-            var t = it.text.map { AppCore.hidingSpoilers($0) } ?? it.fileName.map { "📎 " + $0 } ?? ""
+            var t = it.text.map { AppCore.hidingSpoilers($0) } ?? it.fileName.map { "File " + $0 } ?? ""
             t = t.replacingOccurrences(of: "\n", with: " ")
             let line = NSMutableAttributedString()
-            line.append(Style.label("📌  " + (pins.count > 1 ? "\(pins.count) fissati · " : "Fissato · ") + (it.outgoing ? "Tu" : it.fromName) + ":  ",
+            line.append(Style.label((pins.count > 1 ? "\(pins.count) fissati · " : "Fissato · ") + (it.outgoing ? "Tu" : it.fromName) + ":  ",
                                     size: 11, color: Style.muted, spacing: 0.3, medium: true))
             line.append(NSAttributedString(string: t, attributes: [.font: Style.font(12), .foregroundColor: Style.ink]))
             pinBar.attributedStringValue = line
@@ -1017,7 +1064,8 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     }
 
     @objc private func transfersChanged() {
-        metaLabel.attributedStringValue = Style.label(metaText(), size: 11)
+        metaLabel.attributedStringValue = Style.label(metaText(), size: 12.5, spacing: 0)
+        layoutHead()
     }
 
     /// Testo del campo di scrittura (in modalità cianografia cambia).
@@ -1034,7 +1082,8 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     }
 
     @objc private func typingChanged() {
-        metaLabel.attributedStringValue = Style.label(metaText(), size: 11)
+        metaLabel.attributedStringValue = Style.label(metaText(), size: 12.5, spacing: 0)
+        layoutHead()
         var ids = Typing.shared.people(in: current.key)
         if Typing.shared.meTypingIn == current.key { ids.append(core.myId) }
         let cols = ids.map { id -> NSColor in
@@ -1048,12 +1097,12 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         let typing = Typing.shared.people(in: current.key)
         if !typing.isEmpty {
             let names = typing.map { core.displayName($0) }
-            return "✎  " + AppCore.listText(names) + (names.count == 1 ? " sta scrivendo…" : " stanno scrivendo…")
+            return AppCore.listText(names) + (names.count == 1 ? " sta scrivendo…" : " stanno scrivendo…")
         }
         // trasferimenti in corso di questa conversazione: "⇅ pianta.dwg → Marco  45% · 38 MB/s · 2 min"
         let ids = Set((core.store.history[current.key] ?? []).suffix(200).map { $0.id })
         if let t = core.transfers.values.filter({ $0.item.map { ids.contains($0) } ?? false }).sorted(by: { $0.label < $1.label }).first {
-            return "⇅  " + t.label + "   " + t.detail
+            return t.label + "   " + t.detail
         }
         return baseMeta()
     }
@@ -1072,84 +1121,107 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         }
     }
 
-    private func appendDivider(_ day: String, to out: NSMutableAttributedString) {
+    private let giornoFormatter: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "EEEE"; return f }()
+    private let meseFormatter: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "LLLL"; return f }()
+    private let meseAnnoFormatter: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "LLLL yyyy"; return f }()
+
+    /// Un nuovo giorno: il numero grande nella colonna degli orari (lo disegna la vista), giorno e mese qui, poi un filo d'inchiostro.
+    private func appendDivider(_ date: Date, to out: NSMutableAttributedString) {
+        let cal = Calendar.current
         let p = NSMutableParagraphStyle()
-        p.alignment = .center
-        p.paragraphSpacingBefore = out.length == 0 ? 0 : 18
-        p.paragraphSpacing = 6
-        let line = NSTextAttachment()
-        line.image = Style.lineImage(width: 70)
-        line.bounds = NSRect(x: 0, y: 4, width: 70, height: 1)
-        let s = NSMutableAttributedString(attributedString: NSAttributedString(attachment: line))
-        s.append(Style.label("    " + day + "    ", size: 10.5, color: Style.muted, spacing: 1.0))
-        let line2 = NSTextAttachment()
-        line2.image = Style.lineImage(width: 70)
-        line2.bounds = NSRect(x: 0, y: 4, width: 70, height: 1)
-        s.append(NSAttributedString(attachment: line2))
-        s.append(NSAttributedString(string: "\n"))
-        s.addAttribute(.paragraphStyle, value: p, range: NSRange(location: 0, length: s.length))
-        out.append(s)
+        p.firstLineHeadIndent = ChatWindowController.rientro
+        p.headIndent = ChatWindowController.rientro
+        p.paragraphSpacingBefore = out.length == 0 ? 6 : 34
+        let name = cal.isDateInToday(date) ? "oggi, " + giornoFormatter.string(from: date) : (cal.isDateInYesterday(date) ? "ieri, " + giornoFormatter.string(from: date) : giornoFormatter.string(from: date))
+        out.append(NSAttributedString(string: name + "\n", attributes: [.font: Style.font(12.5, medium: true), .foregroundColor: Style.ink, .paragraphStyle: p]))
+        let p2 = p.mutableCopy() as! NSMutableParagraphStyle
+        p2.paragraphSpacingBefore = 0
+        p2.paragraphSpacing = 12
+        let month = cal.isDate(date, equalTo: Date(), toGranularity: .year) ? meseFormatter.string(from: date) : meseAnnoFormatter.string(from: date)
+        out.append(NSAttributedString(string: month + "\n", attributes: [.font: Style.font(12.5), .foregroundColor: Style.muted, .paragraphStyle: p2,
+                                                                         TavolaTextView.giornoKey: "\(cal.component(.day, from: date))"]))
     }
 
     /// Attributo che lega il testo al messaggio (per il menu del clic destro).
     static let msgKey = NSAttributedString.Key("hpMessageId")
 
-    private func appendItem(_ it: ChatItem, to out: NSMutableAttributedString) {
+    /// Messaggi della stessa persona a pochi minuti l'uno dall'altro: il nome si scrive una volta sola.
+    private func segue(_ it: ChatItem, _ prev: ChatItem?) -> Bool {
+        guard let q = prev, query.isEmpty, q.fromId == it.fromId, q.outgoing == it.outgoing, it.date.timeIntervalSince(q.date) < 300 else { return false }
+        return ![q, it].contains { $0.system == true || $0.local == true } && it.pinned != true && it.rocket != true
+    }
+
+    private func appendItem(_ it: ChatItem, after prev: ChatItem?, to out: NSMutableAttributedString) {
         let start = out.length
-        appendItemBody(it, to: out)
+        appendItemBody(it, segue: segue(it, prev), to: out)
+        if it.system != true && it.local != true && out.length > start {
+            let viva = it.mention == true || (it.askAck == true && !it.outgoing && !(it.ackBy ?? []).contains(core.myId))
+            out.addAttribute(TavolaTextView.oraKey, value: (viva ? "!" : "") + timeFormatter.string(from: it.date), range: NSRange(location: start, length: 1))
+        }
         if it.system != true && out.length > start {
             out.addAttribute(ChatWindowController.msgKey, value: it.id, range: NSRange(location: start, length: out.length - start))
         }
     }
 
-    private func appendItemBody(_ it: ChatItem, to out: NSMutableAttributedString) {
+    private func appendItemBody(_ it: ChatItem, segue: Bool, to out: NSMutableAttributedString) {
         if it.local == true {
             appendCalc(it, to: out)
             return
         }
         if it.system == true {
             let p = NSMutableParagraphStyle()
-            p.alignment = .center
-            p.paragraphSpacingBefore = 12
-            out.append(Style.label((it.text ?? "") + "  ·  " + timeFormatter.string(from: it.date) + "\n", size: 11, color: Style.muted, spacing: 0.3, paragraph: p))
+            p.firstLineHeadIndent = ChatWindowController.rientro
+            p.headIndent = ChatWindowController.rientro
+            p.tailIndent = -30
+            p.paragraphSpacingBefore = 14
+            out.append(Style.label((it.text ?? "") + ", " + timeFormatter.string(from: it.date) + "\n", size: 12, color: Style.muted, spacing: 0, paragraph: p))
             return
         }
-        let indent: CGFloat = it.outgoing ? 0 : 30
+        let indent = ChatWindowController.rientro
 
-        // Riga di testa: iniziali + nome — ora
-        let head = NSMutableParagraphStyle()
-        head.alignment = it.outgoing ? .right : .left
-        head.paragraphSpacingBefore = 14
-        let headLine = NSMutableAttributedString()
-        if !it.outgoing {
-            let a = NSTextAttachment()
-            let face = core.avatar(it.fromId).map { Style.avatarBadge($0) } ?? Style.badgeImage(Style.initials(it.fromName), size: 20)
-            a.image = UnoPerCento.hit(it.id, "occhiali") ? UnoPerCento.withSunglasses(face) : face   // 1% Club
-            a.bounds = NSRect(x: 0, y: -6, width: 20, height: 20)
-            headLine.append(NSAttributedString(attachment: a))
-            headLine.append(Style.label("   ", size: 11))
-        }
-        if Style.colorMode {
+        // Riga di testa: il nome (con la foto, se c'è). L'ora sta nella colonna a sinistra, accanto alla sua barretta.
+        if !segue {
+            let head = NSMutableParagraphStyle()
+            head.firstLineHeadIndent = indent
+            head.headIndent = indent
+            head.paragraphSpacingBefore = 22
+            let headLine = NSMutableAttributedString()
+            let glasses = !it.outgoing && UnoPerCento.hit(it.id, "occhiali")   // 1% Club
+            if !it.outgoing, core.avatar(it.fromId) != nil || glasses {
+                let a = NSTextAttachment()
+                let face = core.avatar(it.fromId).map { Style.avatarBadge($0, size: 22) } ?? Style.badgeImage(Style.initials(it.fromName), size: 22)
+                a.image = glasses ? UnoPerCento.withSunglasses(face) : face
+                a.bounds = NSRect(x: 0, y: -6, width: 22, height: 22)
+                headLine.append(NSAttributedString(attachment: a))
+                headLine.append(Style.label("  ", size: 12.5))
+            }
             let ci = it.outgoing ? core.myColor : core.store.peers[it.fromId]?.color
-            headLine.append(Style.label(it.outgoing ? "Tu" : core.displayName(it.fromId, fallback: it.fromName), size: 11, color: Style.personColor(ci), spacing: 0.4, medium: true))
-            headLine.append(Style.label("  —  " + timeFormatter.string(from: it.date) + (it.pinned == true ? "  ·  📌" : "") + (it.rocket == true ? "  ·  🚀" : ""),
-                                        size: 11, color: Style.muted, spacing: 0.4))
-        } else {
-            headLine.append(Style.label((it.outgoing ? "Tu" : core.displayName(it.fromId, fallback: it.fromName)) + "  —  " + timeFormatter.string(from: it.date)
-                                        + (it.pinned == true ? "  ·  📌" : "") + (it.rocket == true ? "  ·  🚀" : ""), size: 11, color: Style.muted, spacing: 0.4))
+            headLine.append(Style.label(it.outgoing ? "Tu" : core.displayName(it.fromId, fallback: it.fromName), size: 13,
+                                        color: Style.colorMode ? Style.personColor(ci) : Style.ink, spacing: 0, medium: true))
+            if it.pinned == true { headLine.append(Style.label("   fissato", size: 12, color: Style.accent, spacing: 0)) }
+            if it.rocket == true { headLine.append(Style.label("   lanciato come un razzo", size: 12, color: Style.muted, spacing: 0)) }
+            headLine.append(NSAttributedString(string: "\n"))
+            headLine.addAttribute(.paragraphStyle, value: head, range: NSRange(location: 0, length: headLine.length))
+            out.append(headLine)
         }
-        headLine.append(NSAttributedString(string: "\n"))
-        headLine.addAttribute(.paragraphStyle, value: head, range: NSRange(location: 0, length: headLine.length))
-        out.append(headLine)
 
         let body = NSMutableParagraphStyle()
-        body.alignment = it.outgoing ? .right : .left
         body.firstLineHeadIndent = indent
         body.headIndent = indent
         body.paragraphSpacingBefore = 3
-        body.lineSpacing = 2
-        if !it.outgoing {
-            body.tailIndent = -80
+        body.lineSpacing = 3
+        body.tailIndent = -46
+        // i miei messaggi stanno su un fondo appena tinto, con un filo d'inchiostro a sinistra (lo disegna la vista)
+        let bodyText: NSMutableParagraphStyle = {
+            guard it.outgoing else { return body }
+            let q = body.mutableCopy() as! NSMutableParagraphStyle
+            q.firstLineHeadIndent = indent + 17
+            q.headIndent = indent + 17
+            q.tailIndent = -62
+            return q
+        }()
+        if segue {   // senza il nome serve un po' d'aria sopra
+            for q in [body, bodyText] where q.paragraphSpacingBefore < 9 { q.paragraphSpacingBefore = 9 }
         }
 
         if it.deleted == true {
@@ -1192,13 +1264,13 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             if showDiff, let old = it.previousText {
                 msg = NSMutableAttributedString()
                 for (piece, k) in AppCore.wordDiff(AppCore.hidingSpoilers(old), AppCore.hidingSpoilers(t0)) {
-                    var a: [NSAttributedString.Key: Any] = [.font: Style.font(13.5), .foregroundColor: Style.ink, .paragraphStyle: body]
+                    var a: [NSAttributedString.Key: Any] = [.font: Style.font(ChatWindowController.corpo), .foregroundColor: Style.ink, .paragraphStyle: bodyText]
                     if k < 0 { a[.strikethroughStyle] = NSUnderlineStyle.single.rawValue; a[.foregroundColor] = Style.muted }
-                    if k > 0 { a[.backgroundColor] = NSColor(srgbRed: 1, green: 0.85, blue: 0.2, alpha: 0.45); a[.font] = Style.font(13.5, medium: true) }
+                    if k > 0 { a[.backgroundColor] = NSColor(srgbRed: 1, green: 0.85, blue: 0.2, alpha: 0.45); a[.font] = Style.font(ChatWindowController.corpo, medium: true) }
                     msg.append(NSAttributedString(string: piece, attributes: a))
                 }
             } else {
-                msg = ChatWindowController.formatted(t, body: body)
+                msg = ChatWindowController.formatted(t, body: bodyText)
             }
             if !tasks.isEmpty {
                 var k = 0
@@ -1235,16 +1307,14 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                 }
             }
             msg.append(NSAttributedString(string: (it.edited == true ? "  (modificato)" : "") + "\n", attributes: [
-                .font: Style.font(13.5), .foregroundColor: Style.ink, .paragraphStyle: body]))
+                .font: Style.font(ChatWindowController.corpo), .foregroundColor: Style.ink, .paragraphStyle: bodyText]))
             // le menzioni (@nome) in evidenza; se riguardano me, tutto il messaggio
             if let re = try? NSRegularExpression(pattern: "@[\\p{L}][\\p{L}\\p{N}]*", options: []) {
                 for m in re.matches(in: msg.string, options: [], range: NSRange(location: 0, length: (msg.string as NSString).length)) {
-                    msg.addAttributes([.font: Style.font(13.5, medium: true), .foregroundColor: Style.accent], range: m.range)
+                    msg.addAttributes([.font: Style.font(ChatWindowController.corpo, medium: true), .foregroundColor: Style.accent], range: m.range)
                 }
             }
-            if it.mention == true {
-                msg.addAttribute(.backgroundColor, value: Style.accent.withAlphaComponent(0.10), range: NSRange(location: 0, length: msg.length - 1))
-            } else if Style.colorMode {
+            if Style.colorMode {
                 let ci = it.outgoing ? core.myColor : core.store.peers[it.fromId]?.color
                 msg.addAttribute(.backgroundColor, value: Style.personColor(ci).withAlphaComponent(0.10), range: NSRange(location: 0, length: msg.length - 1))
             }
@@ -1253,6 +1323,10 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                 if r.location != NSNotFound {
                     msg.addAttributes([.font: Style.font(11), .foregroundColor: Style.muted], range: r)
                 }
+            }
+            if it.outgoing {
+                ChatWindowController.aria(msg, sopra: 9, sotto: 11)
+                msg.addAttribute(TavolaTextView.mioKey, value: it.id, range: NSRange(location: 0, length: msg.length))
             }
             out.append(msg)
             let ip = body.mutableCopy() as! NSMutableParagraphStyle
@@ -1295,34 +1369,27 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                 .font: Style.font(12, medium: true), .foregroundColor: Style.paper, .backgroundColor: Style.ink,
                 .link: "spoiler|" + it.id, .paragraphStyle: sp]))
         } else if let fname = it.fileName {
-            // anteprima (PDF, immagini, documenti): clic = apri il file
-            if let path = it.filePath, it.deleted != true,
-               let img = Anteprime.thumbnail(for: path, ready: { [weak self] in self?.scheduleRender() }) {
-                let a = NSTextAttachment()
-                a.image = img
-                a.bounds = NSRect(x: 0, y: 0, width: img.size.width, height: img.size.height)
-                let pv = body.mutableCopy() as! NSMutableParagraphStyle
-                pv.paragraphSpacingBefore = 6
-                let thumb = NSMutableAttributedString(attachment: a)
-                thumb.addAttributes([.paragraphStyle: pv, .link: "open|" + path, .toolTip: "Apri " + fname],
-                                    range: NSRange(location: 0, length: thumb.length))
-                thumb.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: pv]))
-                out.append(thumb)
-            }
+            // immagini, PDF e documenti: anteprima e cartiglio in un foglio solo (clic = apri); gli altri solo il cartiglio (clic = Finder)
             var detail = it.fileSize.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? ""
-            if detail.isEmpty { detail = "File" }
-            if it.spoiler == true && it.outgoing { detail += "  ·  oscurato per gli altri" }
+            if detail.isEmpty { detail = "file" }
+            if it.spoiler == true && it.outgoing { detail += ", oscurato per gli altri" }
             let a = NSTextAttachment()
-            a.image = Style.fileCard(name: fname, detail: detail, filled: it.outgoing)
-            a.bounds = NSRect(x: 0, y: 0, width: 270, height: 42)
-            let card = NSMutableAttributedString(attributedString: NSAttributedString(attachment: a))
-            let cardStyle = body.mutableCopy() as! NSMutableParagraphStyle
-            cardStyle.paragraphSpacingBefore = 6
-            var attrs: [NSAttributedString.Key: Any] = [.paragraphStyle: cardStyle]
-            if let path = it.filePath {
-                attrs[.link] = URL(fileURLWithPath: path)
-                attrs[.toolTip] = "Mostra nel Finder"
+            var attrs: [NSAttributedString.Key: Any] = [:]
+            if let path = it.filePath, it.deleted != true, let img = Anteprime.thumbnail(for: path, ready: { [weak self] in self?.scheduleRender() }) {
+                let sheet = Style.fileSheet(img, name: fname, detail: detail, filled: it.outgoing)
+                a.image = sheet
+                a.bounds = NSRect(origin: .zero, size: sheet.size)
+                attrs = [.link: "open|" + path, .toolTip: "Apri " + fname]
+            } else {
+                a.image = Style.fileCard(name: fname, detail: detail, filled: it.outgoing)
+                a.bounds = NSRect(x: 0, y: 0, width: 340, height: 46)
+                if let path = it.filePath { attrs = [.link: URL(fileURLWithPath: path), .toolTip: "Mostra nel Finder"] }
             }
+            let cardStyle = body.mutableCopy() as! NSMutableParagraphStyle
+            cardStyle.paragraphSpacingBefore = 7
+            cardStyle.lineSpacing = 0
+            attrs[.paragraphStyle] = cardStyle
+            let card = NSMutableAttributedString(attributedString: NSAttributedString(attachment: a))
             card.addAttributes(attrs, range: NSRange(location: 0, length: card.length))
             card.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: cardStyle]))
             out.append(card)
@@ -1330,14 +1397,12 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             // Pulsanti sotto il cartiglio
             if let path = it.filePath {
                 let bp = body.mutableCopy() as! NSMutableParagraphStyle
-                bp.paragraphSpacingBefore = 5
+                bp.paragraphSpacingBefore = 7
                 let buttons = NSMutableAttributedString()
                 func button(_ title: String, _ action: String) -> NSAttributedString {
                     return NSAttributedString(string: title, attributes: [
-                        .font: Style.font(11.5, medium: true), .kern: 0.4,
+                        .font: Style.font(12, medium: true),
                         .foregroundColor: Style.ink,
-                        .underlineStyle: NSUnderlineStyle.single.rawValue,
-                        .underlineColor: Style.faint,
                         .link: action + "|" + path,
                         .paragraphStyle: bp])
                 }
@@ -1353,7 +1418,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                     buttons.append(button("Revisione", "review"))
                     buttons.append(NSAttributedString(string: "     ", attributes: [.paragraphStyle: bp]))
                 }
-                buttons.append(button("Mostra nel Finder", "reveal"))
+                buttons.append(button("Finder", "reveal"))
                 buttons.append(NSAttributedString(string: "     ", attributes: [.paragraphStyle: bp]))
                 buttons.append(button("Inoltra", "forward"))
                 buttons.append(NSAttributedString(string: "     ", attributes: [.paragraphStyle: bp]))
@@ -1367,7 +1432,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         if it.liveId != nil {
             let lp = body.mutableCopy() as! NSMutableParagraphStyle
             lp.paragraphSpacingBefore = 3
-            out.append(NSAttributedString(string: "✎  Modifica e rispondi sulla composizione\n", attributes: [
+            out.append(NSAttributedString(string: "Modifica e rispondi sulla composizione\n", attributes: [
                 .font: Style.font(11.5, medium: true), .foregroundColor: Style.accent, .link: "live|" + it.id, .paragraphStyle: lp]))
         }
 
@@ -1402,7 +1467,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                 let rp2 = body.mutableCopy() as! NSMutableParagraphStyle
                 rp2.paragraphSpacingBefore = 3
                 let open = rs.total - rs.resolved
-                out.append(NSAttributedString(string: "✎  Revisione · \(rs.total) osservazioni di \(rs.people) " + (rs.people == 1 ? "persona" : "persone")
+                out.append(NSAttributedString(string: "Revisione · \(rs.total) osservazioni di \(rs.people) " + (rs.people == 1 ? "persona" : "persone")
                                               + (open > 0 ? " · \(open) da risolvere" : " · tutte risolte") + "\n", attributes: [
                     .font: Style.font(11.5, medium: true), .foregroundColor: open > 0 ? Style.accent : Style.muted,
                     .link: "rev|" + it.id, .toolTip: "Apri la revisione", .paragraphStyle: rp2]))
@@ -1416,7 +1481,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             let st = Decisioni.shared.statoText(d)
             var vig = false
             if case .inVigore = Decisioni.shared.stato(d) { vig = true }
-            out.append(NSAttributedString(string: "⚖︎  Decisione · " + d.voce + " · " + st + "\n", attributes: [
+            out.append(NSAttributedString(string: "Decisione · " + d.voce + " · " + st + "\n", attributes: [
                 .font: Style.font(11.5, medium: true), .foregroundColor: vig ? Style.accent : Style.muted,
                 .link: "dec|", .toolTip: "Apri il registro delle decisioni", .paragraphStyle: dp]))
         }
@@ -1464,7 +1529,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                 let tp = body.mutableCopy() as! NSMutableParagraphStyle
                 tp.paragraphSpacingBefore = 4
                 let unreadMention = reps.contains { $0.mention == true && !$0.outgoing }
-                out.append(NSAttributedString(string: "💬 \(reps.count) " + (reps.count == 1 ? "risposta" : "risposte")
+                out.append(NSAttributedString(string: "\(reps.count) " + (reps.count == 1 ? "risposta" : "risposte")
                                               + " · ultima " + timeFormatter.string(from: last.date) + (unreadMention ? " · @te" : "") + "\n",
                                               attributes: [.font: Style.font(11.5, medium: true), .foregroundColor: Style.accent,
                                                            .link: "thread|" + it.id, .paragraphStyle: tp]))
@@ -1473,8 +1538,10 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
         if it.outgoing {
             let p = NSMutableParagraphStyle()
-            p.alignment = .right
-            p.paragraphSpacingBefore = 4
+            p.firstLineHeadIndent = indent
+            p.headIndent = indent
+            p.tailIndent = -46
+            p.paragraphSpacingBefore = 5
             let queued = queuedOf[it.id] ?? 0
             let s = NSMutableAttributedString()
             // chiamate, righe di servizio ed eliminati: niente solleciti
@@ -1852,7 +1919,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         // altezza in base allo spazio: alla cronologia restano almeno 140 punti (revisione 3, punto 12)
         let ph: CGFloat = max(150, min(360, (transcriptScroll?.frame.height ?? 400) - 140))
         liveHeight = ph
-        let panel = NSView(frame: NSRect(x: sideW, y: H - 58 - ph, width: W - sideW, height: ph))
+        let panel = NSView(frame: NSRect(x: sideW, y: H - composerH - ph, width: W - sideW, height: ph))
         panel.wantsLayer = true
         panel.layer?.backgroundColor = Style.paper.cgColor
         panel.autoresizingMask = [.width, .minYMargin]
@@ -2596,12 +2663,13 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         let list = core.store.scheduled.filter { $0.convKey == current.key }.sorted { $0.at < $1.at }
         guard !list.isEmpty else { return }
         let p = NSMutableParagraphStyle()
-        p.alignment = .right
-        p.paragraphSpacingBefore = 12
+        p.firstLineHeadIndent = ChatWindowController.rientro
+        p.headIndent = ChatWindowController.rientro
+        p.paragraphSpacingBefore = 14
         let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "EEE d/M 'alle' HH:mm"
         for m in list {
             let line = NSMutableAttributedString()
-            line.append(Style.label((m.sospeso.map { "⏸ Sospeso (" + $0 + "), era per " } ?? "⏱ Programmato ") + f.string(from: m.at) + ":  ",
+            line.append(Style.label((m.sospeso.map { "Sospeso (" + $0 + "), era per " } ?? "Programmato ") + f.string(from: m.at) + ":  ",
                                     size: 11, color: Style.muted, spacing: 0.3, medium: true))
             line.append(NSAttributedString(string: m.text + "   ", attributes: [.font: Style.font(12.5), .foregroundColor: Style.muted]))
             line.append(NSAttributedString(string: "Annulla", attributes: [.font: Style.font(11.5, medium: true),
@@ -2616,24 +2684,24 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     private func appendCalc(_ it: ChatItem, to out: NSMutableAttributedString) {
         let p = NSMutableParagraphStyle()
         p.paragraphSpacingBefore = 16
-        p.headIndent = 12
-        p.firstLineHeadIndent = 12
+        p.headIndent = ChatWindowController.rientro
+        p.firstLineHeadIndent = ChatWindowController.rientro
         let head = NSMutableAttributedString()
-        head.append(Style.label("🧮  " + (it.localQuery ?? "Calcolo") + "   ·   solo per te", size: 11, color: Style.muted, spacing: 0.4, medium: true))
+        head.append(Style.label((it.localQuery ?? "Calcolo") + "   ·   solo per te", size: 11, color: Style.muted, spacing: 0.4, medium: true))
         head.append(NSAttributedString(string: "\n"))
         head.addAttribute(.paragraphStyle, value: p, range: NSRange(location: 0, length: head.length))
         out.append(head)
         let bp = NSMutableParagraphStyle()
         bp.paragraphSpacingBefore = 4
-        bp.headIndent = 12
-        bp.firstLineHeadIndent = 12
+        bp.headIndent = ChatWindowController.rientro
+        bp.firstLineHeadIndent = ChatWindowController.rientro
         bp.lineSpacing = 2
         out.append(NSAttributedString(string: (it.text ?? "") + "\n", attributes: [
             .font: NSFont.userFixedPitchFont(ofSize: 12) ?? Style.font(12), .foregroundColor: Style.ink,
             .backgroundColor: Style.accent.withAlphaComponent(0.05), .paragraphStyle: bp]))
         let lp = NSMutableParagraphStyle()
         lp.paragraphSpacingBefore = 4
-        lp.firstLineHeadIndent = 12
+        lp.firstLineHeadIndent = ChatWindowController.rientro
         let links = NSMutableAttributedString()
         links.append(NSAttributedString(string: "Invia in chat", attributes: [.font: Style.font(11.5, medium: true),
                                         .foregroundColor: Style.accent, .link: "sendcalc|" + it.id, .paragraphStyle: lp]))
@@ -2656,8 +2724,22 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     private static let reSpoiler = try? NSRegularExpression(pattern: "\\|\\|([^|\n]+?)\\|\\|")
     private static let linkDetector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
 
+    /// Aria sopra il primo e sotto l'ultimo capoverso, per il fondo dei miei messaggi.
+    static func aria(_ s: NSMutableAttributedString, sopra: CGFloat, sotto: CGFloat) {
+        guard s.length > 0 else { return }
+        let ns = s.string as NSString
+        let first = ns.paragraphRange(for: NSRange(location: 0, length: 0)), last = ns.paragraphRange(for: NSRange(location: s.length - 1, length: 0))
+        func change(_ r: NSRange, _ f: (NSMutableParagraphStyle) -> Void) {
+            guard let p = (s.attribute(.paragraphStyle, at: r.location, effectiveRange: nil) as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle else { return }
+            f(p)
+            s.addAttribute(.paragraphStyle, value: p, range: r)
+        }
+        change(first) { $0.paragraphSpacingBefore += sopra }
+        change(last) { $0.paragraphSpacing += sotto }
+    }
+
     static func formatted(_ text: String, body: NSParagraphStyle) -> NSMutableAttributedString {
-        let base: [NSAttributedString.Key: Any] = [.font: Style.font(13.5), .foregroundColor: Style.ink, .paragraphStyle: body]
+        let base: [NSAttributedString.Key: Any] = [.font: Style.font(corpo), .foregroundColor: Style.ink, .paragraphStyle: body]
         // elenchi: "- " o "* " a inizio riga diventano "•  "
         let lines = text.components(separatedBy: "\n").map { l -> String in
             if l.hasPrefix("- ") || l.hasPrefix("* ") { return "•  " + l.dropFirst(2) }
@@ -2676,8 +2758,8 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         }
         apply(ChatWindowController.reCode, "`", [.font: NSFont.userFixedPitchFont(ofSize: 12.5) ?? Style.font(12.5),
                                .backgroundColor: Style.accent.withAlphaComponent(0.08)])
-        apply(ChatWindowController.reBold, "*", [.font: Style.font(13.5, medium: true)])
-        apply(ChatWindowController.reItalic, "_", [.font: NSFontManager.shared.convert(Style.font(13.5), toHaveTrait: .italicFontMask)])
+        apply(ChatWindowController.reBold, "*", [.font: Style.font(corpo, medium: true)])
+        apply(ChatWindowController.reItalic, "_", [.font: NSFontManager.shared.convert(Style.font(corpo), toHaveTrait: .italicFontMask)])
         apply(ChatWindowController.reSpoiler, "|", [ChatWindowController.spoilerKey: true])
         // link cliccabili
         if text.contains("."), let det = ChatWindowController.linkDetector {
@@ -2805,6 +2887,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
     func windowDidResize(_ notification: Notification) {
         buildSidebar()
+        layoutHead()
         if atEnd { toEnd() } else if let ts = transcriptScroll { ts.contentView.scroll(to: NSPoint(x: 0, y: midY)); ts.reflectScrolledClipView(ts.contentView) }
     }
 }

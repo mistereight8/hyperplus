@@ -11,6 +11,7 @@ struct ColumnSpec {
         case team           // società (per chi ne segue più di una)
         case choice([String])          // scelta da un elenco (clic sulla cella)
         case computed((Rec) -> String) // data calcolata, non modificabile
+        case tempi((Rec) -> String)    // barra nel tempo; nel CSV e nel suggerimento il conto alla rovescia
     }
     let key: String
     let title: String
@@ -51,9 +52,8 @@ final class FlatPaperView: NSView {
     }
 }
 
-final class RecordTable: NSTableView {
+final class RecordTable: PaperTable {
     var onDelete: (() -> Void)?
-    override func drawGrid(inClipRect r: NSRect) { drawRowGrid(r) { super.drawGrid(inClipRect: $0) } }
     override func keyDown(with event: NSEvent) {
         if event.keyCode == 51 || event.keyCode == 117 {   // Backspace / Canc
             onDelete?()
@@ -68,10 +68,10 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
 
     static let praticheSpecs: [ColumnSpec] = [
         ColumnSpec(key: "nome", title: "Nome", width: 150, kind: .text),
-        ColumnSpec(key: "countdown", title: "Cronometro consegna", width: 250, kind: .computed(Consegne.countdown)),
         ColumnSpec(key: "progetto", title: "Progetto", width: 170, kind: .text),
-        ColumnSpec(key: "tipo", title: "Titolo", width: 96, kind: .choice(Pratica.tipi)),
-        ColumnSpec(key: "stato", title: "Stato", width: 130, kind: .choice(Pratica.stati)),
+        ColumnSpec(key: "tipo", title: "Titolo", width: 84, kind: .choice(Pratica.tipi)),
+        ColumnSpec(key: "stato", title: "Stato", width: 160, kind: .choice(Pratica.stati)),
+        ColumnSpec(key: "countdown", title: "Cronometro consegna", width: 480, kind: .tempi(Consegne.countdown)),
         ColumnSpec(key: "deposito", title: "Deposito", width: 86, kind: .date),
         ColumnSpec(key: "integraEntro", title: "Integrazioni entro", width: 112, kind: .date),
         ColumnSpec(key: "approvazione", title: "Rilascio / approv.", width: 112, kind: .date),
@@ -93,8 +93,8 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         ColumnSpec(key: "progetto", title: "Progetto", width: 170, kind: .text),
         ColumnSpec(key: "assegnato", title: "Assegnato a", width: 150, kind: .person),
         ColumnSpec(key: "entro", title: "Entro", width: 86, kind: .date),
+        ColumnSpec(key: "countdown", title: "Cronometro consegna", width: 400, kind: .tempi(Consegne.countdown)),
         ColumnSpec(key: "mancano", title: "", width: 100, kind: .days("entro")),
-        ColumnSpec(key: "countdown", title: "Cronometro consegna", width: 250, kind: .computed(Consegne.countdown)),
         ColumnSpec(key: "consegna", title: "Consegna", width: 86, kind: .date),
         ColumnSpec(key: "oraConsegna", title: "Ora", width: 50, kind: .text),
         ColumnSpec(key: "elaborati", title: "Elaborati fatti/totali", width: 130, kind: .text),
@@ -118,6 +118,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
     private let table = RecordTable()
     private let titleLabel = NSTextField(labelWithString: "")
     private let metaLabel = NSTextField(labelWithString: "")
+    private let cifre = CifreView(frame: .zero)
     private var trashButton: TextButton!
     private var doneButton: TextButton?
     private var rows: [Rec] = []
@@ -167,22 +168,23 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         c.autoresizingMask = [.width, .height]
         w.contentView = c
 
-        titleLabel.frame = NSRect(x: 24, y: 34, width: 400, height: 28)
-        titleLabel.font = Style.font(21, medium: true)
-        titleLabel.textColor = Style.ink
-        titleLabel.stringValue = titleText
+        titleLabel.frame = NSRect(x: 24, y: 44, width: 260, height: 40)
+        titleLabel.attributedStringValue = Style.title(titleText, size: 32)
         titleLabel.autoresizingMask = [.maxYMargin]
         c.addSubview(titleLabel)
 
-        metaLabel.frame = NSRect(x: 24, y: 64, width: W - 48, height: 15)
+        cifre.frame = NSRect(x: 300, y: 30, width: W - 300 - 34, height: 54)
+        cifre.autoresizingMask = [.width, .maxYMargin]
+        c.addSubview(cifre)
+        metaLabel.alignment = .right
         metaLabel.lineBreakMode = .byTruncatingTail
-        metaLabel.autoresizingMask = [.width, .maxYMargin]
+        metaLabel.autoresizingMask = [.maxYMargin]
         c.addSubview(metaLabel)
 
         // Pulsanti su una riga loro, da sinistra: restringendo la finestra non si sovrappongono al testo
         var x: CGFloat = 26
         func place(_ text: String, _ width: CGFloat, _ action: @escaping () -> Void) -> TextButton {
-            let b = TextButton(text, size: 12, frame: NSRect(x: x, y: 92, width: width, height: 22))
+            let b = TextButton(text, size: 12, frame: NSRect(x: x, y: 104, width: width, height: 22))
             b.autoresizingMask = [.maxXMargin, .maxYMargin]
             b.onClick = action
             c.addSubview(b)
@@ -201,11 +203,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
             companyButton = place("Tutti i dipartimenti", 200) { [weak self] in self?.chooseCompany() }
         }
 
-        let line = RuleView(frame: NSRect(x: 0, y: 124, width: W, height: 1))
-        line.autoresizingMask = [.width, .maxYMargin]
-        c.addSubview(line)
-
-        let sv = NSScrollView(frame: NSRect(x: 18, y: 125, width: W - 18, height: H - 125))
+        let sv = NSScrollView(frame: NSRect(x: 18, y: 136, width: W - 18, height: H - 136))
         sv.autoresizingMask = [.width, .height]
         sv.hasVerticalScroller = true
         sv.hasHorizontalScroller = true
@@ -217,7 +215,11 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
             let tc = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(s.key))
             tc.width = s.width
             tc.minWidth = 30
-            tc.headerCell.attributedStringValue = Style.label(s.title, size: 11, color: Style.muted, spacing: 0.6)
+            var testa = TestaCell(textCell: s.title)
+            if case .tempi = s.kind { testa = TempiTesta(textCell: s.title) }
+            testa.attributedStringValue = Style.label(s.title, size: 11.5, color: Style.muted, spacing: 0)
+            tc.headerCell = testa
+            if case .tempi = s.kind { tc.minWidth = 240; tc.maxWidth = 1200 }
             switch s.kind {
             case .check:
                 let cell = NSButtonCell()
@@ -226,15 +228,18 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
                 cell.alignment = .center
                 tc.dataCell = cell
                 tc.isEditable = true
+            case .tempi:
+                tc.dataCell = TempiCell(textCell: "")
+                tc.isEditable = false
             case .days, .person, .team, .choice, .computed:
                 let cell = MiddleCell()
-                cell.font = Style.font(12.5)
+                cell.font = Style.font(13)
                 cell.lineBreakMode = .byTruncatingTail
                 tc.dataCell = cell
                 tc.isEditable = false
             default:
                 let cell = MiddleCell()
-                cell.font = Style.font(12.5)
+                cell.font = Style.font(13)
                 cell.isEditable = true
                 cell.lineBreakMode = .byTruncatingTail
                 tc.dataCell = cell
@@ -242,9 +247,12 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
             }
             table.addTableColumn(tc)
         }
-        table.rowHeight = 28
+        table.rowHeight = 40
+        let testa = TestaView(frame: NSRect(x: 0, y: 0, width: 100, height: 46))
+        table.headerView = testa
+        table.cornerView = nil
         Style.plain(table, in: sv)
-        table.intercellSpacing = NSSize(width: 12, height: 2)
+        table.intercellSpacing = NSSize(width: 12, height: 1)
         table.gridStyleMask = [.solidHorizontalGridLineMask]
         table.gridColor = Style.rule
         table.backgroundColor = Style.paper
@@ -338,7 +346,11 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         rows = list
         empty.isHidden = !rows.isEmpty || showDeleted
         table.reloadData()
-        metaLabel.attributedStringValue = Style.label(metaText(), size: 11)
+        for tc in table.tableColumns { (tc.headerCell as? TestaCell)?.ordinata = sortKeys != defaultSort && sortKeys.first == sortKey(tc) }
+        table.headerView?.needsDisplay = true
+        cifre.cifre = numeri()
+        metaLabel.attributedStringValue = Style.label(metaText(), size: 11.5, color: Style.faint, spacing: 0)
+        metaLabel.alignment = .right
         trashButton.text = showDeleted ? "Torna all'elenco" : "Eliminate"
         doneButton?.text = hideDone ? "Mostra fatti" : "Nascondi fatti"
         mineButton?.text = onlyMine ? "Tutti" : "Solo i miei"
@@ -346,23 +358,62 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         companyButton?.isHidden = !multi
         companyButton?.text = companyFilter.map { AppCore.teamTitle($0) + "  ▾" } ?? "Tutti i dipartimenti  ▾"
         table.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier("_team"))?.isHidden = !multi
+        placeMeta()
+    }
+
+    /// I numeri in alto: quello che serve sapere prima di leggere la tabella.
+    private func numeri() -> [Cifra] {
+        let active = SharedDB.shared.records(col, deleted: false)
+        if showDeleted { return [Cifra(valore: "\(rows.count)", sotto: "nel\ncestino")] }
+        var out: [Cifra] = []
+        if let dk = doneKey {
+            let me = AppCore.shared.myId
+            let open = active.filter { r in SharedDB.val(r, dk) != "1" && (companyFilter == nil || SharedDB.teamOf(r) == companyFilter) }
+            let mine = open.filter { SharedDB.val($0, "assegnatoId") == me }.count
+            let late = open.filter { (DateText.days(SharedDB.val($0, "entro")) ?? 0) < 0 }.count
+            out.append(Cifra(valore: "\(open.count)", sotto: open.count == 1 ? "lavoro\nda fare" : "lavori\nda fare"))
+            if mine > 0 { out.append(Cifra(valore: "\(mine)", sotto: mine == 1 ? "assegnato\na te" : "assegnati\na te")) }
+            if late > 0 { out.append(Cifra(valore: "\(late)", sotto: late == 1 ? "oltre\nla data" : "oltre\nla data", viva: true)) }
+            return out
+        }
+        let open = active.filter { !Pratica.closed($0) }
+        out.append(Cifra(valore: "\(open.count)", sotto: open.count == 1 ? "pratica\naperta" : "pratiche\naperte"))
+        let soon = open.filter { r in (DateText.days(SharedDB.val(r, "fine"))).map { $0 >= 0 && $0 <= warnDays } ?? false }.count
+        if soon > 0 { out.append(Cifra(valore: "\(soon)", sotto: "a fine lavori\nentro \(warnDays) giorni", viva: true)) }
+        let wait = open.filter { Pratica.attendeIntegrazioni($0) }.count
+        if wait > 0 { out.append(Cifra(valore: "\(wait)", sotto: wait == 1 ? "integrazione\nda consegnare" : "integrazioni\nda consegnare", viva: true)) }
+        if let n = open.compactMap({ DateText.days(SharedDB.val($0, "consegna")) }).filter({ $0 >= 0 }).min() {
+            out.append(n == 0 ? Cifra(valore: "oggi", sotto: "la prossima\nconsegna", viva: true)
+                       : Cifra(valore: "\(n)", sotto: (n == 1 ? "giorno alla\n" : "giorni alla\n") + "prossima consegna", viva: n <= 7))
+        }
+        return out
+    }
+
+    func windowDidResize(_ notification: Notification) { placeMeta() }
+
+    /// La riga di aiuto sta a destra dei pulsanti, se c'è posto.
+    private func placeMeta() {
+        guard let W = window?.contentView?.bounds.width else { return }
+        let last = [companyButton, trashButton].compactMap { $0 }.first { !$0.isHidden }
+        let x = (last?.frame.maxX ?? 300) + 18
+        metaLabel.isHidden = W - x - 34 < 160
+        if !metaLabel.isHidden { metaLabel.frame = NSRect(x: x, y: 107, width: W - x - 34, height: 16) }
     }
 
     private func metaText() -> String {
-        let db = SharedDB.shared
-        let active = db.records(col, deleted: false)
-        if showDeleted { return "Cestino · \(rows.count) eliminate · tasto destro > Ripristina" }
+        if showDeleted { return "Tasto destro su una riga per ripristinarla" }
+        var t = "Doppio clic su una cella per modificarla"
         if let dk = doneKey {
-            let done = active.filter { SharedDB.val($0, dk) == "1" }.count
-            let who = companyFilter.map { AppCore.teamTitle($0) } ?? AppCore.shared.teamTitle
-            return who + "  ·  \(active.count - done) da fare  ·  \(done) fatti  ·  doppio clic su una cella per modificarla"
+            let done = SharedDB.shared.records(col, deleted: false).filter { SharedDB.val($0, dk) == "1" }.count
+            t = (companyFilter.map { AppCore.teamTitle($0) } ?? AppCore.shared.teamTitle) + ", \(done) fatti. " + t
         }
-        let soon = active.filter { r in
-            guard let d = DateText.days(SharedDB.val(r, "fine")) else { return false }
-            return d >= 0 && d <= warnDays
-        }.count
-        let wait = active.filter { Pratica.attendeIntegrazioni($0) }.count
-        return "\(active.count) pratiche  ·  " + (wait > 0 ? "\(wait) in attesa di integrazioni  ·  " : "") + "\(soon) con fine lavori entro \(warnDays) giorni  ·  doppio clic su una cella per modificarla"
+        return t
+    }
+
+    private func sortKey(_ c: NSTableColumn) -> String? {
+        guard let s = spec(c) else { return nil }
+        if case .days(let from) = s.kind { return from }
+        return s.key
     }
 
     private func spec(_ c: NSTableColumn?) -> ColumnSpec? {
@@ -379,6 +430,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
             let v = fn(r)
             return v.isEmpty ? "9999-99-99" : v
         }
+        if let sp = specs.first(where: { $0.key == k }), case .tempi = sp.kind { return Fascia.di(r, col: col).map { DateText.iso.string(from: $0.fine) } ?? "9999-99-99" }
         let v = SharedDB.val(r, k)
         if isDateKey(k) { return v.isEmpty ? "9999-99-99" : v }
         if let dk = doneKey, k == dk { return v == "1" ? "1" : "0" }
@@ -398,6 +450,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         case .check: return NSNumber(value: SharedDB.val(r, s.key) == "1" ? 1 : 0)
         case .date: return DateText.display(SharedDB.val(r, s.key))
         case .computed(let fn): return DateText.display(fn(r))
+        case .tempi: return Fascia.di(r, col: col)?.testo ?? ""   // letto anche da VoiceOver
         case .choice:
             let v = SharedDB.val(r, s.key)
             if v.isEmpty { return Style.label("scegli…", size: 12, color: Style.faint, spacing: 0.2) }
@@ -432,7 +485,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
                 return
             }
             v = p
-        case .days, .person, .team, .choice, .computed:
+        case .days, .person, .team, .choice, .computed, .tempi:
             return
         case .text:
             v = ((object as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -447,13 +500,19 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
     func tableView(_ tableView: NSTableView, shouldEdit tableColumn: NSTableColumn?, row: Int) -> Bool {
         guard let s = spec(tableColumn), !showDeleted else { return false }
         switch s.kind {
-        case .days, .person, .team, .choice, .computed: return false
+        case .days, .person, .team, .choice, .computed, .tempi: return false
         default: return true
         }
     }
 
     func tableView(_ tableView: NSTableView, willDisplayCell cell: Any, for tableColumn: NSTableColumn?, row: Int) {
         guard row < rows.count, let s = spec(tableColumn), let tc = cell as? NSTextFieldCell else { return }
+        if let t = cell as? TempiCell {
+            t.fascia = Fascia.di(rows[row], col: col)
+            t.spenta = showDeleted
+            return
+        }
+        (cell as? MiddleCell)?.stato = s.key == "stato" ? SharedDB.val(rows[row], "stato") : nil
         if case .person = s.kind { return }   // colori già nel testo
         let r = rows[row]
         var color = Style.ink
@@ -470,7 +529,8 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         }
         tc.textColor = color
         let first = specs.first { if case .text = $0.kind { return true }; return false }?.key
-        tc.font = s.key == first ? Style.font(12.5, medium: true) : Style.font(12.5)
+        tc.font = s.key == first ? Style.font(14, medium: true) : Style.font(13)
+        if s.key == "progetto", color == Style.ink { tc.textColor = Style.muted }
     }
 
     func tableView(_ tableView: NSTableView, didClick tableColumn: NSTableColumn) {
@@ -492,6 +552,10 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         if s.key == "integraEntro" {
             return Pratica.attendeIntegrazioni(rows[row]) ? "Termine scritto nella richiesta di integrazioni. Avvisi a 15, 7, 3, 1 giorno e il giorno stesso."
                 : "Conta solo con lo stato «Integrazione richiesta» o «Sospesa»."
+        }
+        if case .tempi(let fn) = s.kind {
+            let t = fn(rows[row])
+            return t.isEmpty ? (Fascia.di(rows[row], col: col)?.testo ?? "") : t
         }
         if case .computed = s.kind {
             return "Termine massimo: 1 anno dal rilascio del permesso di costruire (art. 15, c. 2, DPR 380/2001). Se il titolo indica un termine più breve, vale quello."
@@ -778,7 +842,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
                 case .days(let from): return esc(DateText.daysText(SharedDB.val(r, from)))
                 case .check: return SharedDB.val(r, s.key) == "1" ? "sì" : ""
                 case .text, .choice: return esc(SharedDB.val(r, s.key))
-                case .computed(let fn): return esc(DateText.display(fn(r)))
+                case .computed(let fn), .tempi(let fn): return esc(DateText.display(fn(r)))
                 case .team:
                     return esc(AppCore.teamTitle(SharedDB.teamOf(r)))
                 case .person:

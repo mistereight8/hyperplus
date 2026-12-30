@@ -246,7 +246,7 @@ final class DecisioniWindowController: NSObject, NSTableViewDataSource, NSTableV
 
     override init() {
         super.init()
-        let W: CGFloat = 900, H: CGFloat = 460
+        let W: CGFloat = 960, H: CGFloat = 540
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H), styleMask: [.titled, .closable, .resizable, .miniaturizable],
                          backing: .buffered, defer: false)
         w.title = "Registro decisioni"
@@ -260,16 +260,14 @@ final class DecisioniWindowController: NSObject, NSTableViewDataSource, NSTableV
         c.autoresizingMask = [.width, .height]
         w.contentView = c
 
-        header.frame = NSRect(x: 24, y: H - 36, width: W - 24 - 372, height: 28)
-        header.font = Style.font(21, medium: true)
-        header.textColor = Style.ink
+        header.frame = NSRect(x: 24, y: H - 56, width: W - 24 - 380, height: 40)
         header.lineBreakMode = .byTruncatingTail
         header.autoresizingMask = [.width, .minYMargin]
         c.addSubview(header)
 
         var x: CGFloat = 26
         func button(_ t: String, _ wd: CGFloat, _ f: @escaping () -> Void) {
-            let b = TextButton(t, size: 11.5, frame: NSRect(x: x, y: H - 66, width: wd, height: 18))
+            let b = TextButton(t, size: 12, frame: NSRect(x: x, y: H - 90, width: wd, height: 20))
             b.autoresizingMask = [.minYMargin]
             b.onClick = f
             c.addSubview(b)
@@ -283,13 +281,13 @@ final class DecisioniWindowController: NSObject, NSTableViewDataSource, NSTableV
         button("Vai al messaggio", 120) { [weak self] in self?.openSelected() }
         button("Esporta CSV…", 100) { [weak self] in self?.export() }
 
-        history.frame = NSRect(x: W - 356, y: H - 34, width: 150, height: 22)
+        history.frame = NSRect(x: W - 364, y: H - 48, width: 150, height: 22)
         history.autoresizingMask = [.minXMargin, .minYMargin]
         history.font = Style.font(12)
         history.target = self
         history.action = #selector(reload)
         c.addSubview(history)
-        scope.frame = NSRect(x: W - 196, y: H - 36, width: 180, height: 26)
+        scope.frame = NSRect(x: W - 204, y: H - 50, width: 180, height: 26)
         scope.autoresizingMask = [.minXMargin, .minYMargin]
         Style.flat(scope)
         scope.addItems(withTitles: ["Questa conversazione", "Tutte le conversazioni"])
@@ -297,12 +295,14 @@ final class DecisioniWindowController: NSObject, NSTableViewDataSource, NSTableV
         scope.action = #selector(reload)
         c.addSubview(scope)
 
-        let scroll = NSScrollView(frame: NSRect(x: 18, y: 0, width: W - 18, height: H - 84))
+        let scroll = NSScrollView(frame: NSRect(x: 18, y: 0, width: W - 18, height: H - 102))
         scroll.autoresizingMask = [.width, .height]
         scroll.hasVerticalScroller = true
         scroll.drawsBackground = false
         table.backgroundColor = .clear
-        table.rowHeight = 28
+        table.rowHeight = 38
+        table.headerView = TestaView(frame: NSRect(x: 0, y: 0, width: 100, height: 34))
+        table.cornerView = nil
         table.gridStyleMask = [.solidHorizontalGridLineMask]
         table.gridColor = Style.rule
         table.intercellSpacing = NSSize(width: 12, height: 1)
@@ -319,7 +319,9 @@ final class DecisioniWindowController: NSObject, NSTableViewDataSource, NSTableV
             col.title = t
             col.width = wd
             col.minWidth = 60
-            col.headerCell.attributedStringValue = Style.label(t, size: 11, color: Style.muted, spacing: 0.6)
+            let testa = TestaCell(textCell: t)
+            testa.attributedStringValue = Style.label(t, size: 11.5, color: Style.muted, spacing: 0)
+            col.headerCell = testa
             table.addTableColumn(col)
         }
         scroll.documentView = table
@@ -341,7 +343,9 @@ final class DecisioniWindowController: NSObject, NSTableViewDataSource, NSTableV
 
     @objc private func reload() {
         let title = ConvRef(key: convKey).map { core.title($0) } ?? ""
-        header.stringValue = allScope ? "Decisioni · tutte le conversazioni" : "Decisioni · " + title
+        let t = NSMutableAttributedString(attributedString: Style.title("Decisioni", size: 32))
+        t.append(Style.label("   " + (allScope ? "tutte le conversazioni" : title), size: 14, color: Style.muted, spacing: 0))
+        header.attributedStringValue = t
         let dec = Decisioni.shared
         var list = dec.list(convKey: allScope ? nil : convKey)
         if history.state != .on {
@@ -377,13 +381,12 @@ final class DecisioniWindowController: NSObject, NSTableViewDataSource, NSTableV
         case "pratica": text = d.pratica ?? ""
         default: text = ConvRef(key: d.convKey).map { core.title($0) } ?? ""
         }
-        let cell = NSTextField(labelWithString: text)
-        cell.font = Style.font(12, medium: id == "voce" && vigore)
-        cell.textColor = vigore ? Style.ink : Style.muted
-        cell.lineBreakMode = .byTruncatingTail
-        cell.toolTip = id == "testo" ? d.testo : nil
-        return cell
+        return CellaView(NSAttributedString(string: text, attributes: [.font: Style.font(id == "voce" ? 14 : 13, medium: id == "voce" && vigore),
+                                                                       .foregroundColor: vigore ? (id == "stato" ? Style.accent : Style.ink) : Style.muted]),
+                         tip: id == "testo" ? d.testo : nil)
     }
+
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { return RigaView() }
 
     private func selected() -> Decision? {
         let i = table.selectedRow

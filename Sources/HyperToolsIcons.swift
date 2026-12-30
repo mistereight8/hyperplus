@@ -5,20 +5,20 @@ import Cocoa
 // devono funzionare anche su Mojave); seguono tema, epoche e cianografia.
 
 enum HTIcons {
-    static func image(_ m: HTModule, selected: Bool, size: CGFloat = 20) -> NSImage {
+    static func image(_ m: HTModule, selected: Bool, size: CGFloat = 20, side: Bool = false) -> NSImage {
         let id = m.id
         return NSImage(size: NSSize(width: size, height: size), flipped: true) { r in
-            let ink = selected ? Style.ink : Style.muted
-            let tile = NSBezierPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), xRadius: size * 0.24, yRadius: size * 0.24)
-            if selected {
-                Style.accent.withAlphaComponent(0.10).setFill()
-                tile.fill()
+            // quadrato a filo come le iniziali della chat; pieno in vermiglio quando è scelto nella colonna nera
+            let full = side && selected
+            let ink = full ? NSColor.white : (side ? Style.sideInk : (selected ? Style.ink : Style.muted))
+            let tile = NSBezierPath(rect: r.insetBy(dx: 0.5, dy: 0.5))
+            if full { Style.accent.setFill(); NSBezierPath.fill(r) } else {
+                tile.lineWidth = 1
+                (side ? Style.sideFaint : (selected ? Style.ink : Style.rule)).setStroke()
+                tile.stroke()
             }
-            tile.lineWidth = selected ? 1 : 0.75
-            (selected ? Style.accent.withAlphaComponent(0.55) : Style.rule).setStroke()
-            tile.stroke()
-            let inset = size * 0.2
-            Glyph(box: r.insetBy(dx: inset, dy: inset), color: ink, accent: Style.accent).draw(id)
+            let inset = size * 0.18
+            Glyph(box: r.insetBy(dx: inset, dy: inset), color: ink, accent: full ? NSColor.white : Style.accent).draw(id)
             return true
         }
     }

@@ -187,6 +187,7 @@ final class HandoffWindow: NSObject, NSWindowDelegate {
     private let window: NSWindow
     private let doc = FlippedView(frame: .zero)
     private let scroll = NSScrollView(frame: .zero)
+    private let saluto = Saluto.campo(.zero)
     private let empty = EmptyNote(.handoff, "Nessuna consegna in sospeso", "Quello che i colleghi ti lasciano a fine giornata lo trovi qui la mattina dopo.")
 
     static func show() {
@@ -198,7 +199,7 @@ final class HandoffWindow: NSObject, NSWindowDelegate {
     }
 
     private override init() {
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 520), styleMask: [.titled, .closable, .resizable],
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 640), styleMask: [.titled, .closable, .resizable],
                           backing: .buffered, defer: false)
         super.init()
         window.title = "Consegne per oggi"
@@ -206,10 +207,16 @@ final class HandoffWindow: NSObject, NSWindowDelegate {
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.center()
-        let c = FlatPaperView(frame: NSRect(x: 0, y: 0, width: 560, height: 520))
+        let c = FlatPaperView(frame: NSRect(x: 0, y: 0, width: 560, height: 640))
         c.autoresizingMask = [.width, .height]
         window.contentView = c
-        scroll.frame = NSRect(x: 24, y: 0, width: 536, height: 512)
+        saluto.frame = NSRect(x: 25, y: 640 - 96, width: 510, height: 80)
+        saluto.autoresizingMask = [.width, .minYMargin]
+        c.addSubview(saluto)
+        let line = InkRule(frame: NSRect(x: 28, y: 640 - 113, width: 504, height: 1.5))
+        line.autoresizingMask = [.width, .minYMargin]
+        c.addSubview(line)
+        scroll.frame = NSRect(x: 28, y: 0, width: 532, height: 640 - 114)
         scroll.autohidesScrollers = true
         scroll.autoresizingMask = [.width, .height]
         scroll.hasVerticalScroller = true
@@ -224,7 +231,7 @@ final class HandoffWindow: NSObject, NSWindowDelegate {
 
     private func rebuild() {
         doc.subviews.forEach { $0.removeFromSuperview() }
-        let w = scroll.contentSize.width - 10
+        let w = scroll.contentSize.width - 28
         var y: CGFloat = 0
         func label(_ s: String, _ size: CGFloat, medium: Bool = false, color: NSColor = Style.ink, height: CGFloat? = nil) {
             let l = NSTextField(wrappingLabelWithString: s)
@@ -236,28 +243,41 @@ final class HandoffWindow: NSObject, NSWindowDelegate {
         }
         let list = Handoff.shared.pending
         let f = DateFormatter(); f.locale = Locale(identifier: "it_IT"); f.dateFormat = "EEEE d MMMM, HH:mm"
-        label("Buongiorno " + AppCore.shared.firstName(AppCore.shared.myName) + ".", 20, medium: true)
+        Saluto.scrivi(saluto, AppCore.shared.firstName(AppCore.shared.myName))
         empty.isHidden = !list.isEmpty
         for n in list {
-            y += 10
-            label("Da " + n.fromName + "  ·  " + f.string(from: n.date), 11.5, medium: true, color: Style.accent)
-            if !n.text.isEmpty { label(n.text, 13.5) }
+            if y > 0 {
+                let l = RuleView(frame: NSRect(x: 0, y: y + 6, width: w, height: 1)); l.autoresizingMask = [.width]
+                doc.addSubview(l)
+                y += 8
+            }
+            y += 16
+            label(n.fromName, 16, medium: true)
+            y -= 4
+            label(f.string(from: n.date), 12.5, color: Style.muted)
+            y += 4
+            if !n.text.isEmpty { label(n.text, 14) }
             for (i, t) in n.tasks.enumerated() {
                 let b = NSButton(checkboxWithTitle: t, target: self, action: #selector(toggle(_:)))
                 b.state = (n.done ?? []).contains(i) ? .on : .off
                 b.identifier = NSUserInterfaceItemIdentifier(n.id + "|\(i)")
-                b.frame = NSRect(x: 0, y: y, width: w, height: 22)
+                b.font = Style.font(13.5)
+                b.frame = NSRect(x: 0, y: y, width: w, height: 24)
                 doc.addSubview(b)
-                y += 26
+                y += 28
             }
             if !n.files.isEmpty { label("In chat: " + n.files.joined(separator: ", "), 12, color: Style.muted) }
-            let open = TextButton("Apri la chat con " + AppCore.shared.firstName(n.fromName), size: 11.5, frame: NSRect(x: 0, y: y, width: 220, height: 18))
-            open.onClick = { ChatWindowController.shared.show(convKey: ConvRef(kind: .direct, id: n.from).key) }
+            y += 6
+            let take = PaperButton("Preso in carico", primary: true)
+            take.frame = NSRect(x: 0, y: y, width: 128, height: 28)
+            take.onPress = { [weak self] in Handoff.shared.take(n.id); self?.rebuild() }
+            let open = PaperButton("Apri la chat con " + AppCore.shared.firstName(n.fromName))
+            open.sizeToFit()
+            open.frame.origin = NSPoint(x: 138, y: y)
+            open.onPress = { ChatWindowController.shared.show(convKey: ConvRef(kind: .direct, id: n.from).key) }
             doc.addSubview(open)
-            let take = TextButton("Preso in carico", size: 11.5, frame: NSRect(x: 240, y: y, width: 160, height: 18))
-            take.onClick = { [weak self] in Handoff.shared.take(n.id); self?.rebuild() }
             doc.addSubview(take)
-            y += 30
+            y += 40
         }
         doc.frame = NSRect(x: 0, y: 0, width: w, height: max(y, scroll.contentSize.height))
     }

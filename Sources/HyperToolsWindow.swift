@@ -61,7 +61,6 @@ final class HTContentView: NSView {
 final class HTSidebarView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         Style.sidebar.setFill(); NSBezierPath.fill(bounds)
-        Style.rule.setFill(); NSBezierPath.fill(NSRect(x: bounds.maxX - 1, y: 0, width: 1, height: bounds.height))
     }
 }
 
@@ -224,9 +223,9 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
     }
 
     private override init() {
-        let W: CGFloat = 980, H: CGFloat = 660
+        let W: CGFloat = 1080, H: CGFloat = 720
         panel = HTPanel(contentRect: NSRect(x: 0, y: 0, width: W, height: H),
-                        styleMask: [.titled, .closable, .resizable, .miniaturizable, .utilityWindow], backing: .buffered, defer: false)
+                        styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
         content = HTContentView(frame: NSRect(x: 0, y: 0, width: W, height: H))
         super.init()
         panel.title = "Hyper+ Tools"
@@ -414,30 +413,30 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         let b = content.bounds
         let W = b.width, H = b.height
         compact = W < 820
-        let headerH: CGFloat = 54, footerH: CGFloat = 46
-        let sideW: CGFloat = compact ? 0 : 210
+        let headerH: CGFloat = compact ? 84 : 66, footerH: CGFloat = 50
+        let sideW: CGFloat = compact ? 0 : 236
         sidebar.isHidden = compact
-        sidebar.frame = NSRect(x: 0, y: footerH, width: sideW, height: H - headerH - footerH)
-        listScroll.frame = sidebar.bounds.insetBy(dx: 0, dy: 6)
+        sidebar.frame = NSRect(x: 0, y: 0, width: sideW, height: H)
+        listScroll.frame = NSRect(x: 0, y: 0, width: sideW, height: H - 92)
         list.tableColumns.first?.width = listScroll.contentSize.width
-        brand.frame = NSRect(x: 20, y: H - 38, width: 190, height: 24)
+        brand.frame = NSRect(x: 20, y: compact ? H - 62 : H - 74, width: 190, height: 26)
         compactPicker.isHidden = !compact
-        let searchX: CGFloat = compact ? 200 : sideW + 20
-        if compact { compactPicker.frame = NSRect(x: 196, y: H - 40, width: 170, height: 26) }
-        search.frame = NSRect(x: compact ? 376 : searchX, y: H - 40, width: min(280, max(120, W - (compact ? 376 : searchX) - 150)), height: 24)
-        onTop.frame = NSRect(x: W - 130, y: H - 38, width: 120, height: 20)
-        headerRule.frame = NSRect(x: 0, y: H - headerH, width: W, height: 1)
-        footerRule.frame = NSRect(x: 0, y: footerH, width: W, height: 1)
+        let searchX: CGFloat = compact ? 200 : sideW + 28
+        if compact { compactPicker.frame = NSRect(x: 196, y: H - 64, width: 170, height: 26) }
+        search.frame = NSRect(x: compact ? 376 : searchX, y: compact ? H - 62 : H - 46, width: min(280, max(120, W - (compact ? 376 : searchX) - 150)), height: 24)
+        onTop.frame = NSRect(x: W - 128, y: compact ? H - 60 : H - 44, width: 114, height: 20)
+        headerRule.frame = NSRect(x: sideW, y: H - headerH, width: W - sideW, height: 1)
+        footerRule.frame = NSRect(x: sideW, y: footerH, width: W - sideW, height: 1)
 
-        let mx = sideW + 22
-        let mw = W - mx - 18
-        titleIcon.frame = NSRect(x: mx, y: H - headerH - 37, width: 28, height: 28)
-        titleLabel.frame = NSRect(x: mx + 38, y: H - headerH - 38, width: mw - 178, height: 26)
-        star.frame = NSRect(x: mx + 38 + min(titleLabel.attributedStringValue.size().width + 8, mw - 198), y: H - headerH - 32, width: 18, height: 18)
-        resetButton.frame = NSRect(x: W - 18 - 70, y: H - headerH - 34, width: 70, height: 22)
-        summaryLabel.frame = NSRect(x: mx, y: H - headerH - 74, width: mw, height: 34)
+        let mx = sideW + 28
+        let mw = W - mx - 28
+        titleIcon.isHidden = true   // il nome grande basta: l'icona è nell'elenco accanto
+        titleLabel.frame = NSRect(x: mx - 2, y: H - headerH - 52, width: mw - 110, height: 40)
+        star.frame = NSRect(x: mx + min(titleLabel.attributedStringValue.size().width + 10, mw - 130), y: H - headerH - 38, width: 18, height: 18)
+        resetButton.frame = NSRect(x: W - 28 - 70, y: H - headerH - 44, width: 70, height: 26)
+        summaryLabel.frame = NSRect(x: mx, y: H - headerH - 92, width: mw, height: 36)
 
-        let topY = H - headerH - 84
+        let topY = H - headerH - 104
         let formW: CGFloat = compact ? min(mw, 360) : min(380, max(330, mw * 0.42))
         let narrow = mw - formW < 280
         if narrow {
@@ -449,7 +448,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
             drawing.frame = NSRect(x: rx, y: footerH + 10, width: rw * 0.5 - 8, height: half - 6)
         } else {
             formScroll.frame = NSRect(x: mx, y: footerH + 10, width: formW, height: topY - footerH - 10)
-            let rx = mx + formW + 18, rw = W - rx - 18
+            let rx = mx + formW + 18, rw = W - rx - 28
             let dh = max(160, (topY - footerH - 10) * 0.56)
             drawing.frame = NSRect(x: rx, y: topY - dh, width: rw, height: dh)
             resultsScroll.frame = NSRect(x: rx, y: footerH + 10, width: rw, height: topY - dh - footerH - 18)
@@ -457,9 +456,9 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         results.frame.size.width = resultsScroll.contentSize.width
         layoutForm()
 
-        decimals.frame = NSRect(x: 16, y: 12, width: 118, height: 24)
-        options.frame = NSRect(x: 140, y: 12, width: 96, height: 24)
-        exportButton.frame = NSRect(x: W - 16 - 116, y: 8, width: 116, height: 30)
+        decimals.frame = NSRect(x: sideW + 24, y: 13, width: 104, height: 24)
+        options.frame = NSRect(x: sideW + 134, y: 13, width: 84, height: 24)
+        exportButton.frame = NSRect(x: W - 28 - 116, y: 8, width: 116, height: 30)
         var left = exportButton.frame.minX
         dxfButton.isHidden = !module.dxf
         if module.dxf { dxfButton.frame = NSRect(x: left - 70, y: 8, width: 66, height: 30); left -= 70 }
@@ -470,18 +469,21 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         }
         insertButton.frame = NSRect(x: left - 140, y: 8, width: 136, height: 30)
         copyButton.frame = NSRect(x: insertButton.frame.minX - 84, y: 8, width: 80, height: 30)
-        status.frame = NSRect(x: 246, y: 15, width: max(40, copyButton.frame.minX - 256), height: 16)
+        for b in [exportButton, dxfButton, actionButton, insertButton, copyButton] { b.frame.origin.y = 10 }
+        status.frame = NSRect(x: sideW + 226, y: 17, width: max(10, copyButton.frame.minX - sideW - 236), height: 16)
+        status.isHidden = copyButton.frame.minX - sideW < 270
     }
 
     private func applyTheme() {
         brand.attributedStringValue = {
-            let s = NSMutableAttributedString(attributedString: Style.label("HYPER+", size: 13, color: Style.ink, spacing: 1.4, medium: true))
-            s.append(Style.label("  /  TOOLS", size: 13, color: Style.accent, spacing: 1.4, medium: true))
+            let s = NSMutableAttributedString(attributedString: Style.title("Hyper", size: 20, color: compact ? Style.ink : Style.sideInk))
+            s.append(Style.title("+", size: 20, color: Style.accent))
+            s.append(Style.title(" Tools", size: 20, color: compact ? Style.ink : Style.sideInk))
             return s
         }()
-        titleLabel.attributedStringValue = Style.label(module.title, size: 20, color: Style.ink, spacing: -0.2, medium: true)
+        titleLabel.attributedStringValue = Style.title(module.title, size: 30)
         titleIcon.image = HTIcons.image(module, selected: true, size: 28)
-        summaryLabel.attributedStringValue = Style.label(module.summary, size: 12, color: Style.muted, spacing: 0.1)
+        summaryLabel.attributedStringValue = Style.label(module.summary, size: 13, color: Style.muted, spacing: 0)
         status.textColor = Style.muted
         for r in rows { styleRow(r) }
         content.needsDisplay = true
@@ -501,16 +503,16 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         let q = search.stringValue
         if !q.trimmingCharacters(in: .whitespaces).isEmpty {
             let found = HTCatalog.search(q)
-            e.append(.header(found.isEmpty ? "NESSUN RISULTATO" : "RISULTATI"))
+            e.append(.header(found.isEmpty ? "Nessun risultato" : "Risultati"))
             e += found.map { Entry.module($0) }
         } else {
             let fav = favorites.compactMap { HTCatalog.module($0) }
-            if !fav.isEmpty { e.append(.header("PREFERITI")); e += fav.map { Entry.module($0) } }
+            if !fav.isEmpty { e.append(.header("Preferiti")); e += fav.map { Entry.module($0) } }
             if shownRecents == nil { shownRecents = recents }
             let rec = (shownRecents ?? []).compactMap { HTCatalog.module($0) }.filter { m in !fav.contains { $0.id == m.id } }
-            if !rec.isEmpty { e.append(.header("RECENTI")); e += rec.map { Entry.module($0) } }
+            if !rec.isEmpty { e.append(.header("Recenti")); e += rec.map { Entry.module($0) } }
             for cat in HTCatalog.categories {
-                e.append(.header(cat.uppercased()))
+                e.append(.header(cat))
                 e += HTCatalog.all.filter { $0.category == cat }.map { Entry.module($0) }
             }
         }
@@ -537,8 +539,8 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
     func numberOfRows(in tableView: NSTableView) -> Int { return entries.count }
 
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
-        if case .header = entries[row] { return row == 0 ? 26 : 34 }
-        return 28
+        if case .header = entries[row] { return row == 0 ? 26 : 40 }
+        return 32
     }
 
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
@@ -553,19 +555,19 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         let cut = NSMutableParagraphStyle(); cut.lineBreakMode = .byTruncatingTail
         switch entries[row] {
         case .header(let h):
-            t.attributedStringValue = Style.label(h, size: 9.5, color: Style.muted, spacing: 1.2, medium: true)
-            t.frame = NSRect(x: 18, y: 4, width: 180, height: 14)
+            t.attributedStringValue = Style.label(h, size: 11, color: Style.sideMuted, spacing: 0.4)
+            t.frame = NSRect(x: 18, y: 4, width: 200, height: 16)
         case .module(let m):
             let sel = m.id == module.id
-            let icon = NSImageView(frame: NSRect(x: 14, y: 4, width: 20, height: 20))
-            icon.image = HTIcons.image(m, selected: sel)
+            let icon = NSImageView(frame: NSRect(x: 20, y: 5, width: 22, height: 22))
+            icon.image = HTIcons.image(m, selected: sel, size: 22, side: true)
             icon.imageScaling = .scaleNone
             v.addSubview(icon)
-            let s = NSMutableAttributedString(attributedString: Style.label(m.title, size: 13, color: sel ? Style.accent : Style.ink, spacing: 0, medium: sel, paragraph: cut))
+            let s = NSMutableAttributedString(attributedString: Style.label(m.title, size: 13.5, color: sel ? Style.ink : Style.sideInk, spacing: 0, medium: sel, paragraph: cut))
             if favorites.contains(m.id) { s.append(Style.label("  ★", size: 9, color: Style.accent, spacing: 0)) }
             t.attributedStringValue = s
             t.toolTip = m.title
-            t.frame = NSRect(x: 42, y: 5, width: max(60, (tableColumn?.width ?? 200) - 46), height: 18)
+            t.frame = NSRect(x: 52, y: 7, width: max(60, (tableColumn?.width ?? 200) - 60), height: 18)
             v.setAccessibilityLabel(m.title)
         }
         v.addSubview(t)
@@ -886,10 +888,10 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
                 section = r.field.section
                 y += section.isEmpty ? 0 : 10
                 let h = NSTextField(labelWithString: "")
-                h.attributedStringValue = Style.label(section.uppercased(), size: 9.5, color: Style.muted, spacing: 1.1, medium: true)
+                h.attributedStringValue = Style.label(section, size: 12, color: Style.muted, spacing: 0, medium: true)
                 h.identifier = NSUserInterfaceItemIdentifier("section." + section)
                 h.lineBreakMode = .byTruncatingTail
-                h.frame = NSRect(x: 0, y: y, width: w - 8, height: 14)
+                h.frame = NSRect(x: 0, y: y, width: w - 8, height: 16)
                 formDoc.addSubview(h)
                 y += 20
             }
@@ -1083,11 +1085,15 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         tabs.paragraphSpacing = 3
         func section(_ t: String) {
             if s.length > 0 { s.append(NSAttributedString(string: "\n")) }
-            s.append(Style.label(t.uppercased() + "\n", size: 9.5, color: Style.muted, spacing: 1.1, medium: true))
+            s.append(Style.label(t + "\n", size: 12, color: Style.muted, spacing: 0, medium: true))
         }
         func row(_ l: String, _ v: String, hi: Bool, big: Bool) {
             let a = NSMutableAttributedString(attributedString: Style.label(l + "\t", size: 12, color: Style.muted, spacing: 0, paragraph: tabs))
-            a.append(Style.label(v + "\n", size: big ? 15 : 12, color: hi ? Style.accent : Style.ink, spacing: 0, medium: big, paragraph: tabs))
+            if big && hi {   // il risultato cercato si legge da lontano
+                a.append(NSAttributedString(string: v + "\n", attributes: [.font: Style.light(28), .foregroundColor: Style.accent, .kern: -0.8, .paragraphStyle: tabs]))
+            } else {
+                a.append(Style.label(v + "\n", size: big ? 15 : 12, color: hi ? Style.accent : Style.ink, spacing: 0, medium: big, paragraph: tabs))
+            }
             s.append(a)
         }
         if let i = imageInfo { s.append(Style.label("Immagine: " + i + "\n", size: 11, color: Style.muted, spacing: 0)) }
@@ -1099,7 +1105,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
             s.append(Style.label("Mancano: " + o.missing.joined(separator: "; ") + "\n", size: 12, color: Style.muted, spacing: 0))
         }
         if !o.warnings.isEmpty {
-            for w in o.warnings { s.append(Style.label("⚠  " + w + "\n", size: 12, color: Style.accent, spacing: 0)) }
+            for w in o.warnings { s.append(Style.label(w + "\n", size: 12, color: Style.accent, spacing: 0)) }
         }
         if o.error == nil && !o.results.isEmpty {
             section("Risultati")
@@ -1333,10 +1339,10 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
 /// Riga dell'elenco: selezione con filetto vermiglio a sinistra, senza riempimenti.
 final class HTRowView: NSTableRowView {
     override func drawSelection(in dirtyRect: NSRect) {
-        Style.accent.setFill()
-        NSBezierPath.fill(NSRect(x: 0, y: 4, width: 2.5, height: bounds.height - 8))
-        Style.ink.withAlphaComponent(0.05).setFill()
+        Style.paper.setFill()
         NSBezierPath.fill(bounds)
+        Style.accent.setFill()
+        NSBezierPath.fill(NSRect(x: 0, y: 0, width: 4, height: bounds.height))
     }
     override func drawBackground(in dirtyRect: NSRect) {}
 }

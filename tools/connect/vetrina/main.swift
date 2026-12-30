@@ -35,13 +35,19 @@ var f = item("6", "a", 30, ""); f.text = nil; f.fileName = "Facciata nord.jpg"; 
 var g = item("7", nil, 12, "Bella. Tengo questa."); g.reactions = ["👍": ["a", "m"]]; msgs.append(g)
 store.history["all:all"] = msgs
 store.history["direct:a"] = [item("9", "a", 5, "Hai cinque minuti per la facciata?")]
+store.history["group:g1"] = [item("20", "m", 50, "Ho aggiornato il computo."), item("21", "a", 48, "Visto."), item("22", "m", 20, "Domani sopralluogo alle 9.")]
+store.unread = ["direct:a", "group:g1"]
+if let i = store.history["all:all"]!.firstIndex(where: { $0.id == "3" }) { store.history["all:all"]![i].mention = true }
+var vecchio = item("0", "l", 1600, "Il preventivo del serramentista è nella cartella."); vecchio.readSent = true; store.history["all:all"]!.insert(vecchio, at: 0)
+store.history["all:all"]!.insert(item("4b", "s", 58, "Porto io le copie."), at: 5)
 func day(_ d: Int) -> String { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f.string(from: now.addingTimeInterval(Double(d) * 86400)) }
-for (n, p, t, s, dep, c) in [("Rossi", "Casa sul Sile", "PdC", "Depositata", -40, 2), ("Condominio Alba", "Ristrutturazione atrio", "CILA", "Integrazione richiesta", -20, 0), ("Neri", "Ampliamento", "SCIA", "In preparazione", 0, 6), ("Studio Medico", "Cambio d'uso", "PdC", "Rilasciata", -120, 0), ("Gallo", "Barchessa", "PdC", "Depositata", -10, 25)] {
+for (n, p, t, s, dep, c) in [("Rossi", "Casa sul Sile", "PdC", "In preparazione", 0, 2), ("Condominio Alba", "Ristrutturazione atrio", "CILA", "Integrazione richiesta", -20, 0), ("Neri", "Ampliamento", "SCIA", "In preparazione", 0, 6), ("Studio Medico", "Cambio d'uso", "SCIA", "Rilasciata", -95, 0), ("Gallo", "Barchessa", "PdC", "Depositata", -20, 0), ("Bruni", "Casa bifamiliare", "PdC", "Lavori in corso", -300, 0)] {
     let id = db.create("pratiche", team: "signorotto")
-    db.set(id, col: "pratiche", ["nome": n, "progetto": p, "tipo": t, "stato": s, "deposito": dep == 0 ? "" : day(dep), "consegna": c == 0 ? "" : day(c), "elaborati": "Tavole, relazione", "integraEntro": s.hasPrefix("Integ") ? day(9) : ""])
+    db.set(id, col: "pratiche", ["nome": n, "progetto": p, "tipo": t, "stato": s, "deposito": dep == 0 ? "" : day(dep), "consegna": c == 0 ? "" : day(c), "elaborati": "Tavole, relazione", "integraEntro": s.hasPrefix("Integ") ? day(9) : "", "approvazione": s == "Rilasciata" ? day(-30) : "", "inizio": s == "Lavori in corso" ? day(-200) : "", "fine": s == "Lavori in corso" ? day(22) : ""])
+    db.set(id, col: "pratiche", ["_creato": day(dep == 0 ? -35 : dep - 10)])
 }
 for (l, a, i, e) in [("Relazione paesaggistica", "Anna Bianchi", "a", 1), ("Render ingresso", "Marco Verdi", "m", 4), ("Computo opere murarie", "Giulia Rossi", core.myId, -1), ("Dettaglio parapetto", "Sara Neri", "s", 12)] {
-    let id = db.create("todo", team: "signorotto"); db.set(id, col: "todo", ["lavoro": l, "assegnato": a, "assegnatoId": i, "entro": day(e), "progetto": "Casa sul Sile"])
+    let id = db.create("todo", team: "signorotto"); db.set(id, col: "todo", ["lavoro": l, "assegnato": a, "assegnatoId": i, "entro": day(e), "progetto": "Casa sul Sile", "_creato": day(-14)])
 }
 let status = StatusController()
 func posizione(_ name: String) {
@@ -61,13 +67,13 @@ func shot(_ name: String, _ size: NSSize? = nil, _ open: () -> Void) {
     NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bg)
     (dark ? NSColor(white: 0.13, alpha: 1) : NSColor.white).setFill(); let all = NSRect(x: 0, y: 0, width: r.pixelsWide, height: r.pixelsHigh); all.fill(); r.draw(in: all)
     NSGraphicsContext.restoreGraphicsState()
-    let t = Array(bg.representation(using: .jpeg, properties: [.compressionFactor: 0.72])!.base64EncodedString())
+    let t = Array(bg.representation(using: .jpeg, properties: [.compressionFactor: 0.8])!.base64EncodedString())
     stride(from: 0, to: t.count, by: 2000).forEach { print("IMG_\(name)_\(dark ? "scuro" : "chiaro") " + String(t[$0..<min($0 + 2000, t.count)])) }
     fflush(stdout); w.close(); spin(0.3)
 }
-shot("chat", NSSize(width: 1080, height: 720)) { ChatWindowController.shared.show(convKey: "all:all") }
-shot("pratiche", NSSize(width: 1240, height: 460)) { RecordWindowController.pratiche.show() }
-shot("dafare", NSSize(width: 960, height: 420)) { RecordWindowController.todo.show() }
+shot("chat", NSSize(width: 1180, height: 820)) { ChatWindowController.shared.show(convKey: "all:all") }
+shot("pratiche", NSSize(width: 1180, height: 480)) { RecordWindowController.pratiche.show() }
+shot("dafare", NSSize(width: 1180, height: 440)) { RecordWindowController.todo.show() }
 shot("radar") { RadarWindow.show() }
 shot("perme") { PerMeWindow.shared.show() }
 shot("tools") { HyperToolsWindow.show(fromConv: nil) }
@@ -84,6 +90,8 @@ if !dark {
     if let f = imgs.first { shot("lavagna") { LavagnaWindowController.open(path: f.path, convKey: "all:all", msgId: nil, author: "a") } }
     shot("annuncio") { AnnouncePanel.shared.show() }
     shot("chat-persona", NSSize(width: 1080, height: 640)) { ChatWindowController.shared.show(convKey: "direct:a") }
+    var hh = WireHeader(type: "handoff", fromId: "a", fromName: "Anna Bianchi"); hh.conv = ConvRef(kind: .direct, id: "a"); hh.date = now
+    hh.handoff = HandoffNote(id: "h1", from: "a", fromName: "Anna Bianchi", to: core.myId, text: "La relazione è quasi finita: manca il paragrafo sui materiali.", tasks: ["Rileggere il capitolo 3", "Chiamare il geologo"], files: ["Relazione.pdf"], date: now.addingTimeInterval(-50000)); core.net.onHeader?(hh); spin(1)
     shot("consegne") { HandoffWindow.show() }
 }
 exit(0)

@@ -23,12 +23,20 @@ enum Style {
     }
     private static let rbInk = NSColor(srgbRed: 0.22, green: 0.1, blue: 0.42, alpha: 1)
 
-    static var ink: NSColor { if let e = Epoca.current { return e.ink }; return blueprint ? NSColor(white: 1, alpha: 0.95) : (rainbow ? rbInk : NSColor.labelColor) }
-    static var paper: NSColor { if let e = Epoca.current { return e.paper }; return blueprint ? NSColor(srgbRed: 0.106, green: 0.29, blue: 0.53, alpha: 1) : (rainbow ? NSColor(srgbRed: 1, green: 0.975, blue: 0.94, alpha: 1) : NSColor.textBackgroundColor) }
-    static var muted: NSColor { if let e = Epoca.current { return e.muted }; return blueprint ? NSColor(white: 1, alpha: 0.7) : (rainbow ? rbInk.withAlphaComponent(0.68) : NSColor.secondaryLabelColor) }
-    static var faint: NSColor { if let e = Epoca.current { return e.faint }; return blueprint ? NSColor(white: 1, alpha: 0.45) : (rainbow ? rbInk.withAlphaComponent(0.42) : NSColor.tertiaryLabelColor) }
-    static var rule: NSColor { if let e = Epoca.current { return e.rule }; return blueprint ? NSColor(white: 1, alpha: 0.28) : (rainbow ? NSColor(srgbRed: 0.93, green: 0.18, blue: 0.55, alpha: 0.35) : NSColor.separatorColor) }
-    static var sidebar: NSColor { if let e = Epoca.current { return e.sidebar }; return blueprint ? NSColor(srgbRed: 0.086, green: 0.247, blue: 0.467, alpha: 1) : (rainbow ? NSColor(srgbRed: 0.97, green: 0.93, blue: 1, alpha: 1) : NSColor.windowBackgroundColor) }
+    static var ink: NSColor { if let e = Epoca.current { return e.ink }; return blueprint ? NSColor(white: 1, alpha: 0.95) : (rainbow ? rbInk : Tono.inchiostro.color) }
+    static var paper: NSColor { if let e = Epoca.current { return e.paper }; return blueprint ? NSColor(srgbRed: 0.106, green: 0.29, blue: 0.53, alpha: 1) : (rainbow ? NSColor(srgbRed: 1, green: 0.975, blue: 0.94, alpha: 1) : Tono.carta.color) }
+    static var muted: NSColor { if let e = Epoca.current { return e.muted }; return blueprint ? NSColor(white: 1, alpha: 0.7) : (rainbow ? rbInk.withAlphaComponent(0.68) : Tono.grigio.color) }
+    static var faint: NSColor { if let e = Epoca.current { return e.faint }; return blueprint ? NSColor(white: 1, alpha: 0.45) : (rainbow ? rbInk.withAlphaComponent(0.42) : Tono.chiaro.color) }
+    static var rule: NSColor { if let e = Epoca.current { return e.rule }; return blueprint ? NSColor(white: 1, alpha: 0.28) : (rainbow ? NSColor(srgbRed: 0.93, green: 0.18, blue: 0.55, alpha: 0.35) : Tono.filo.color) }
+    static var sidebar: NSColor { if let e = Epoca.current { return e.sidebar }; return blueprint ? NSColor(srgbRed: 0.086, green: 0.247, blue: 0.467, alpha: 1) : (rainbow ? NSColor(srgbRed: 0.97, green: 0.93, blue: 1, alpha: 1) : Tono.fascia.color) }
+
+    /// Aspetto normale (niente epoche, cianografia o arcobaleno): la colonna laterale è nera e la conversazione aperta si stacca in chiaro.
+    static var plainLook: Bool { return Epoca.current == nil && !blueprint && !rainbow }
+    static var tint: NSColor { return plainLook ? Tono.velo.color : ink.withAlphaComponent(0.06) }
+    static var sideInk: NSColor { return plainLook ? Tono.fasciaTesto.color : ink }
+    static var sideMuted: NSColor { return plainLook ? Tono.fasciaGrigio.color : muted }
+    static var sideFaint: NSColor { return plainLook ? Tono.fasciaSpento.color : faint }
+    static var sideRule: NSColor { return plainLook ? Tono.fasciaFilo.color : rule }
 
     /// Arcobaleno per il tema multicolore.
     static let rainbowColors: [NSColor] = [
@@ -98,6 +106,22 @@ enum Style {
         }
     }
 
+    /// Titoli grandi.
+    static func bold(_ size: CGFloat) -> NSFont {
+        if Epoca.current != nil { return font(size, medium: true) }
+        return NSFont(name: "HelveticaNeue-Bold", size: size) ?? NSFont.boldSystemFont(ofSize: size)
+    }
+    /// Numeri grandi, a tratto sottile.
+    static func light(_ size: CGFloat) -> NSFont {
+        if Epoca.current != nil { return font(size) }
+        return NSFont(name: "HelveticaNeue-Light", size: size) ?? NSFont.systemFont(ofSize: size, weight: .light)
+    }
+    /// Titolo di finestra: grande, stretto, in inchiostro.
+    static func title(_ s: String, size: CGFloat = 30, color: NSColor = Style.ink) -> NSAttributedString {
+        let p = NSMutableParagraphStyle(); p.lineBreakMode = .byTruncatingTail
+        return NSAttributedString(string: s, attributes: [.font: bold(size), .foregroundColor: color, .kern: -size * 0.028, .paragraphStyle: p])
+    }
+
     static func font(_ size: CGFloat, medium: Bool = false) -> NSFont {
         if let e = Epoca.current, let f = NSFont(name: medium ? e.fontMedium : e.font, size: size * e.fontScale) ?? NSFont(name: e.font, size: size * e.fontScale) {
             return f
@@ -151,22 +175,22 @@ enum Style {
     }
 
     /// Cartiglio del file: tipo a sinistra, nome e dati a destra.
-    static func fileCard(name: String, detail: String, filled: Bool, width: CGFloat = 270) -> NSImage {
-        let h: CGFloat = 42
+    static func fileCard(name: String, detail: String, filled: Bool, width: CGFloat = 340) -> NSImage {
+        let h: CGFloat = 46
         return NSImage(size: NSSize(width: width, height: h), flipped: true) { r in
             let frame = NSBezierPath(rect: r.insetBy(dx: 0.5, dy: 0.5))
             frame.lineWidth = 1
-            Style.ink.withAlphaComponent(0.55).setStroke()
+            Style.ink.setStroke()
             frame.stroke()
 
-            let cell = NSRect(x: 0, y: 0, width: 46, height: h)
+            let cell = NSRect(x: 0, y: 0, width: 54, height: h)
             if filled {
                 Style.ink.setFill()
                 NSBezierPath.fill(cell)
             } else {
                 let sep = NSBezierPath()
-                sep.move(to: NSPoint(x: 46.5, y: 0))
-                sep.line(to: NSPoint(x: 46.5, y: h))
+                sep.move(to: NSPoint(x: 54.5, y: 0))
+                sep.line(to: NSPoint(x: 54.5, y: h))
                 sep.lineWidth = 1
                 sep.stroke()
             }
@@ -182,9 +206,44 @@ enum Style {
             p.lineBreakMode = .byTruncatingMiddle
             let n = NSAttributedString(string: name, attributes: [
                 .font: Style.font(12.5, medium: true), .foregroundColor: Style.ink, .paragraphStyle: p])
-            n.draw(with: NSRect(x: 56, y: 6, width: width - 64, height: 16), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            n.draw(with: NSRect(x: 66, y: 8, width: width - 78, height: 16), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
             let d = Style.label(detail, size: 10.5, color: Style.muted, spacing: 0.4, paragraph: p)
-            d.draw(with: NSRect(x: 56, y: 23, width: width - 64, height: 14), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            d.draw(with: NSRect(x: 66, y: 25, width: width - 78, height: 14), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            return true
+        }
+    }
+
+    /// Immagine o tavola con il suo cartiglio sotto, come su un foglio: tipo, nome, peso.
+    static func fileSheet(_ img: NSImage, name: String, detail: String, filled: Bool) -> NSImage {
+        let strip: CGFloat = 32, w = max(300, ceil(img.size.width)) + 2, ih = ceil(img.size.height), h = ih + strip + 2
+        return NSImage(size: NSSize(width: w, height: h), flipped: true) { r in
+            NSColor.white.setFill()   // il foglio: le tavole hanno sempre fondo bianco, anche col tema scuro
+            if img.size.width < w - 2 { Style.tint.setFill() }
+            NSBezierPath.fill(NSRect(x: 0, y: 0, width: w, height: ih + 1))
+            img.draw(in: NSRect(x: ((w - img.size.width) / 2).rounded(), y: 1, width: img.size.width, height: img.size.height),
+                     from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: [.interpolation: NSImageInterpolation.high.rawValue])
+            let top = ih + 1
+            var ext = (name as NSString).pathExtension.uppercased()
+            if ext.isEmpty || ext.count > 4 { ext = "FILE" }
+            if filled { Style.ink.setFill(); NSBezierPath.fill(NSRect(x: 0, y: top, width: 54, height: strip + 1)) }
+            Style.ink.setStroke()
+            let lines = NSBezierPath(); lines.lineWidth = 1
+            lines.appendRect(r.insetBy(dx: 0.5, dy: 0.5))
+            lines.move(to: NSPoint(x: 0, y: top + 0.5)); lines.line(to: NSPoint(x: w, y: top + 0.5))
+            lines.move(to: NSPoint(x: 54.5, y: top)); lines.line(to: NSPoint(x: 54.5, y: h))
+            lines.stroke()
+            func put(_ s: NSAttributedString, _ x: CGFloat, _ wd: CGFloat) {
+                let sz = s.size()
+                s.draw(with: NSRect(x: x, y: top + 1 + ((strip - sz.height) / 2).rounded(), width: wd, height: sz.height + 1), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            }
+            let t = NSAttributedString(string: ext, attributes: [.font: Style.font(10.5, medium: true), .kern: 0.6, .foregroundColor: filled ? Style.paper : Style.ink])
+            put(t, 27 - t.size().width / 2, 54)
+            let d = Style.label(detail, size: 11, color: Style.muted, spacing: 0.1)
+            let dw = min(ceil(d.size().width), w * 0.4)
+            put(d, w - dw - 12, dw + 2)
+            let p = NSMutableParagraphStyle(); p.lineBreakMode = .byTruncatingMiddle
+            put(NSAttributedString(string: (name as NSString).deletingPathExtension, attributes: [.font: Style.font(12, medium: true), .foregroundColor: Style.ink, .paragraphStyle: p]),
+                66, w - 66 - dw - 26)
             return true
         }
     }
@@ -304,8 +363,9 @@ final class SendButton: NSView {
         a.lineCapStyle = .round
         a.lineJoinStyle = .round
         let cx = bounds.midX
-        let top = isFlipped ? bounds.minY + 9 : bounds.maxY - 9
-        let bottom = isFlipped ? bounds.maxY - 9 : bounds.minY + 9
+        let half = min(10, bounds.height / 2 - 9)
+        let top = isFlipped ? bounds.midY - half : bounds.midY + half
+        let bottom = isFlipped ? bounds.midY + half : bounds.midY - half
         let dir: CGFloat = isFlipped ? 1 : -1
         a.move(to: NSPoint(x: cx, y: bottom))
         a.line(to: NSPoint(x: cx, y: top))
@@ -367,7 +427,34 @@ final class SidebarRow: NSView, NSDraggingSource {
     var selected = false
     var online = true
     var unread = false
+    var count = 0                               // messaggi non letti, se si sa quanti sono
     var avatar: NSImage?
+    private var hover = false { didSet { needsDisplay = true } }
+    private var tracking: NSTrackingArea?
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let t = tracking { removeTrackingArea(t) }
+        let t = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self, userInfo: nil)
+        addTrackingArea(t)
+        tracking = t
+    }
+    override func mouseEntered(with event: NSEvent) { hover = true }
+    override func mouseExited(with event: NSEvent) { hover = false }
+
+    /// Iniziali nel quadrato: vermiglio pieno per la conversazione aperta, tratteggiato per chi non è in rete.
+    private func drawMark(_ text: String, in r: NSRect, dashed: Bool) {
+        let p = NSBezierPath(rect: r.insetBy(dx: 0.5, dy: 0.5))
+        p.lineWidth = 1
+        if selected { Style.accent.setFill(); NSBezierPath.fill(r) } else {
+            if dashed { p.setLineDash([2, 2], count: 2, phase: 0) }
+            (dashed ? Style.sideFaint : Style.sideMuted).setStroke()
+            p.stroke()
+        }
+        let s = NSAttributedString(string: text, attributes: [.font: Style.font(text == "+" ? 15 : 9.5, medium: true),
+                                                              .foregroundColor: selected ? NSColor.white : (dashed ? Style.sideFaint : Style.sideInk)])
+        s.draw(at: NSPoint(x: r.midX - s.size().width / 2, y: r.midY - s.size().height / 2))
+    }
     var onClick: (() -> Void)?
     var onDoubleClick: (() -> Void)?
     var menuProvider: (() -> NSMenu?)?
@@ -401,8 +488,8 @@ final class SidebarRow: NSView, NSDraggingSource {
     override func draw(_ dirtyRect: NSRect) {
         switch kind {
         case .section(let s):
-            Style.label(s, size: 10.5, color: Style.muted, spacing: 1.2)
-                .draw(at: NSPoint(x: 16, y: bounds.height - 18))
+            Style.label(s, size: 11, color: Style.sideMuted, spacing: 0.4)
+                .draw(at: NSPoint(x: 20, y: bounds.height - 20))
         case .conv(let c):
             if dropHighlight {
                 Style.accent.withAlphaComponent(0.12).setFill()
@@ -415,10 +502,13 @@ final class SidebarRow: NSView, NSDraggingSource {
             if selected {
                 Style.paper.setFill()
                 NSBezierPath.fill(bounds)
-                Style.ink.setFill()
-                NSBezierPath.fill(NSRect(x: 0, y: 0, width: 2, height: bounds.height))
+                Style.accent.setFill()
+                NSBezierPath.fill(NSRect(x: 0, y: 0, width: 4, height: bounds.height))
+            } else if hover {
+                Style.sideInk.withAlphaComponent(0.07).setFill()
+                NSBezierPath.fill(bounds)
             }
-            let b = NSRect(x: 16, y: floor((bounds.height - 20) / 2), width: 20, height: 20)
+            let b = NSRect(x: 20, y: floor((bounds.height - 24) / 2), width: 24, height: 24)
             if let a = avatar, c.kind == .direct {
                 Style.drawAvatar(a, in: b, strong: selected)
                 if !online && !selected {   // non in rete: foto velata
@@ -426,25 +516,26 @@ final class SidebarRow: NSView, NSDraggingSource {
                     NSBezierPath.fill(b)
                 }
             } else {
-                Style.drawBadge(c.kind == .all ? "∗" : badge, in: b, filled: selected, dashed: !online && !selected)
+                drawMark(c.kind == .all ? "+" : badge, in: b, dashed: !online && !selected)
             }
 
             let p = NSMutableParagraphStyle()
             p.lineBreakMode = .byTruncatingTail
             let t = NSAttributedString(string: title, attributes: [
-                .font: Style.font(13, medium: selected || unread),
-                .foregroundColor: online ? Style.ink : Style.faint,
+                .font: Style.font(13.5, medium: selected || unread),
+                .foregroundColor: selected ? Style.ink : (online || unread ? Style.sideInk : Style.sideFaint),
                 .paragraphStyle: p])
-            let right: CGFloat = 26
-            t.draw(with: NSRect(x: 44, y: floor((bounds.height - 16) / 2), width: bounds.width - 44 - right, height: 17),
+            let right: CGFloat = unread ? 44 : 20
+            t.draw(with: NSRect(x: 56, y: floor((bounds.height - 17) / 2), width: max(10, bounds.width - 56 - right), height: 18),
                    options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
 
             if unread {
+                let n = NSAttributedString(string: count > 99 ? "99" : (count > 0 ? "\(count)" : ""), attributes: [.font: Style.font(11, medium: true), .foregroundColor: NSColor.white])
+                let side = count > 0 ? max(20, ceil(n.size().width) + 10) : 10
+                let q = NSRect(x: bounds.width - 16 - side, y: floor(bounds.midY - (count > 0 ? 10 : 5)), width: side, height: count > 0 ? 20 : 10)
                 Style.accent.setFill()
-                NSBezierPath(ovalIn: NSRect(x: bounds.width - 18, y: bounds.midY - 3, width: 6, height: 6)).fill()
-            } else if c.kind == .direct && online {
-                Style.ink.setFill()
-                NSBezierPath(ovalIn: NSRect(x: bounds.width - 17.5, y: bounds.midY - 2.5, width: 5, height: 5)).fill()
+                NSBezierPath.fill(q)
+                n.draw(at: NSPoint(x: q.midX - n.size().width / 2, y: q.midY - n.size().height / 2))
             }
         }
     }
@@ -544,6 +635,7 @@ final class SidebarRow: NSView, NSDraggingSource {
 final class TextButton: NSView {
     var text: String { didSet { needsDisplay = true } }
     var size: CGFloat
+    var onDark = false   // nella colonna nera
     var onClick: (() -> Void)?
 
     init(_ text: String, size: CGFloat = 12, frame: NSRect) {
@@ -575,7 +667,7 @@ final class TextButton: NSView {
 
     /// Il "+" davanti al testo è in vermiglio come nel logo; sotto il mouse tutta la scritta.
     override func draw(_ dirtyRect: NSRect) {
-        let s = NSMutableAttributedString(attributedString: Style.label(text, size: size, color: hover ? Style.accent : Style.ink, spacing: 0.3))
+        let s = NSMutableAttributedString(attributedString: Style.label(text, size: size, color: hover ? Style.accent : (onDark ? Style.sideInk : Style.ink), spacing: 0.1))
         if text.hasPrefix("+") { s.addAttribute(.foregroundColor, value: Style.accent, range: NSRange(location: 0, length: 1)) }
         let sz = s.size()
         s.draw(at: NSPoint(x: 0, y: (bounds.height - sz.height) / 2))
