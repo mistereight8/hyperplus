@@ -749,8 +749,11 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     private func toEnd() {
         if let c = transcript.textContainer { transcript.layoutManager?.ensureLayout(for: c) }
         transcript.sizeToFit()
-        transcript.scrollToEndOfDocument(nil)
-        endY = transcriptScroll?.contentView.bounds.origin.y ?? -1
+        guard let ts = transcriptScroll else { return }
+        // non scrollToEndOfDocument: sui macOS recenti è animato e un ridisegno subito dopo lo fermava a metà strada
+        ts.contentView.scroll(to: NSPoint(x: 0, y: max(0, transcript.frame.height - ts.contentView.bounds.height)))
+        ts.reflectScrolledClipView(ts.contentView)
+        endY = ts.contentView.bounds.origin.y
     }
 
     private var repliesOf: [String: [ChatItem]] = [:]

@@ -49,6 +49,8 @@ func shot(_ name: String, _ size: NSSize? = nil, _ open: () -> Void) {
     open(); spin(1.2)
     guard let w = app.windows.filter({ $0.isVisible && !before.contains($0.windowNumber) && $0.frame.width > 150 }).max(by: { $0.frame.width < $1.frame.width }) else { print("nessuna finestra: \(name)"); return }
     if let s = size { _ = w.delegate?.windowWillResize?(w, to: s); w.setContentSize(s); spin(0.6) }
+    func scrolls(_ v: NSView) { if let s = v as? NSScrollView, s.documentView is NSTextView { print("\(name): scorrimento \(Int(s.contentView.bounds.maxY)) su \(Int(s.documentView!.frame.height))") }; v.subviews.forEach(scrolls) }
+    if name.hasPrefix("chat"), let c = w.contentView { scrolls(c) }
     guard let v = w.contentView?.superview ?? w.contentView, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
     v.cacheDisplay(in: v.bounds, to: r)
     let bg = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: r.pixelsWide, pixelsHigh: r.pixelsHigh, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
@@ -68,6 +70,7 @@ shot("tools") { HyperToolsWindow.show(fromConv: nil) }
 if !dark {
     core.store.settings.myName = "Giulia Rossi"
     Votazioni.shared.create(kind: "confronto", title: "Quale facciata", urls: Array(imgs.prefix(2)), blind: false, in: .all); spin(8)
+    app.windows.filter { $0.isVisible && $0.styleMask.contains(.closable) }.forEach { $0.close() }; spin(0.5)
     if let p = Votazioni.shared.tutte.first { shot("votazione") { PollWindowController.open(p.id) } }
     let d0 = Decision(id: "d1", convKey: "all:all", voce: "Pavimento atrio", testo: "Seminato veneziano, fondo chiaro", by: "a", byName: "Anna Bianchi", date: now.addingTimeInterval(-86400), pratica: "Condominio Alba")
     var dh = WireHeader(type: "decision", fromId: "a", fromName: "Anna Bianchi"); dh.decision = d0; dh.conv = .all; dh.date = now; core.net.onHeader?(dh); spin(0.5)
