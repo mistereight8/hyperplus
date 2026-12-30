@@ -403,42 +403,41 @@ enum AssenzeDialogs {
 final class MieRichiesteWindowController: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     static let shared = MieRichiesteWindowController()
     private var window: NSWindow!
-    private let table = NSTableView()
+    private let table = PaperTable()
+    private let cifre = CifreView(frame: .zero)
+    private let empty = EmptyNote(.calendar, "Nessuna richiesta", "Ferie, permessi e malattie si chiedono dal menu di Hyper+.")
     private var rows: [Absence] = []
+    /// Le prove grafiche ne mettono di inventate.
+    var fonte: () -> [Absence] = { Array(Assenze.shared.mine.values) }
 
     override init() {
         super.init()
-        let W: CGFloat = 620, H: CGFloat = 400
+        let W: CGFloat = 760, H: CGFloat = 460
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H), styleMask: [.titled, .closable, .resizable],
                          backing: .buffered, defer: false)
         w.isReleasedWhenClosed = false   // la finestra resta viva dopo la chiusura: chi la tiene non punta a memoria liberata
         w.title = "Le mie richieste"
+        w.minSize = NSSize(width: 620, height: 320)
         w.center()
         window = w
         let c = FlatPaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
         c.autoresizingMask = [.width, .height]
         w.contentView = c
-        let cancel = TextButton("Annulla la richiesta selezionata", size: 11.5, frame: NSRect(x: 20, y: H - 36, width: 240, height: 18))
+        Style.dress(w)
+        _ = Style.intesta("Le mie richieste", in: c, width: 300)
+        cifre.frame = NSRect(x: 330, y: H - 70, width: W - 330 - 28, height: 50)
+        cifre.autoresizingMask = [.width, .minYMargin]
+        c.addSubview(cifre)
+        let cancel = TextButton("Annulla la richiesta selezionata", size: 12, frame: NSRect(x: 26, y: H - 90, width: 240, height: 20))
         cancel.autoresizingMask = [.minYMargin]
         cancel.onClick = { [weak self] in self?.cancelSelected() }
         c.addSubview(cancel)
-        let scroll = NSScrollView(frame: NSRect(x: 20, y: 20, width: W - 40, height: H - 70))
-        scroll.autoresizingMask = [.width, .height]
-        scroll.hasVerticalScroller = true
-        scroll.drawsBackground = false
-        table.backgroundColor = .clear
-        table.rowHeight = 24
+        let scroll = NSScrollView(frame: NSRect(x: 18, y: 0, width: W - 18, height: H - 102))
+        Style.tavola(table, in: scroll, [("tipo", "Tipo", 100), ("per", "Periodo", 180), ("stato", "Stato", 120), ("nota", "Note", 260)])
         table.dataSource = self
         table.delegate = self
-        for (k, t, wd) in [("tipo", "Tipo", CGFloat(90)), ("per", "Periodo", 170), ("stato", "Stato", 100), ("nota", "Note", 200)] {
-            let col = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(k))
-            col.title = t
-            col.width = wd
-            col.headerCell.attributedStringValue = Style.label(t, size: 11, color: Style.muted, spacing: 0.6)
-            table.addTableColumn(col)
-        }
-        scroll.documentView = table
         c.addSubview(scroll)
+        empty.cover(scroll)
         NotificationCenter.default.addObserver(self, selector: #selector(reload), name: .assenzeChanged, object: nil)
         w.restoreFrame("HyperplusMieRichieste")   // dopo i contenuti: così si ridimensionano con la finestra
     }
@@ -450,7 +449,11 @@ final class MieRichiesteWindowController: NSObject, NSTableViewDataSource, NSTab
     }
 
     @objc private func reload() {
-        rows = Assenze.shared.mine.values.filter { $0.deleted != true }.sorted { $0.dal > $1.dal }
+        rows = fonte().filter { $0.deleted != true }.sorted { $0.dal > $1.dal }
+        let attesa = rows.filter { $0.stato == "in attesa" }.count, ok = rows.filter { $0.stato == "approvata" }.count
+        cifre.cifre = rows.isEmpty ? [] : [Cifra(valore: String(ok), sotto: ok == 1 ? "richiesta\napprovata" : "richieste\napprovate"),
+                                           Cifra(valore: String(attesa), sotto: "in attesa\ndi risposta")]
+        empty.isHidden = !rows.isEmpty
         table.reloadData()
     }
 
@@ -482,84 +485,87 @@ final class MieRichiesteWindowController: NSObject, NSTableViewDataSource, NSTab
             if let n = a.nota, !n.isEmpty { parts.append(n) }
             text = parts.joined(separator: " · ")
         }
-        let cell = NSTextField(labelWithString: text)
-        cell.font = Style.font(12)
-        cell.lineBreakMode = .byTruncatingTail
-        cell.textColor = id == "stato" && a.stato == "rifiutata" ? Style.accent : Style.ink
-        return cell
+        if id == "stato" { return StatoView(a.stato) }
+        return Style.cella(text, id == "tipo" ? 14 : 13, medium: id == "tipo", color: id == "nota" ? Style.muted : Style.ink, tip: id == "nota" && !text.isEmpty ? text : nil)
     }
+
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { return RigaView() }
 }
 
 /// Richieste di tutti (solo Mac abilitati): approva, rifiuta, elimina.
 final class RichiesteWindowController: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     static let shared = RichiesteWindowController()
     private var window: NSWindow!
-    private let table = NSTableView()
-    private let filter = NSSegmentedControl(labels: ["Da decidere", "Tutte"], trackingMode: .selectOne, target: nil, action: nil)
+    private let table = PaperTable()
+    private let filter = Schede(["Da decidere", "Tutte"], frame: .zero)
+    private let cifre = CifreView(frame: .zero)
+    private let empty = EmptyNote(.calendar, "Niente da decidere")
     private var rows: [Absence] = []
+    /// Le prove grafiche ne mettono di inventate: quelle vere si leggono solo su un Mac abilitato.
+    var fonte: () -> [Absence] = { Array(Assenze.shared.all.values) }
 
     override init() {
         super.init()
-        let W: CGFloat = 860, H: CGFloat = 460
+        let W: CGFloat = 1040, H: CGFloat = 520
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H), styleMask: [.titled, .closable, .resizable],
                          backing: .buffered, defer: false)
         w.isReleasedWhenClosed = false   // la finestra resta viva dopo la chiusura: chi la tiene non punta a memoria liberata
         w.title = "Ferie, permessi e malattie"
-        w.minSize = NSSize(width: 560, height: 260)
+        w.minSize = NSSize(width: 760, height: 340)
         w.center()
         window = w
         let c = FlatPaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
         c.autoresizingMask = [.width, .height]
         w.contentView = c
-        filter.frame = NSRect(x: 20, y: H - 40, width: 200, height: 24)
-        filter.selectedSegment = 0
+        Style.dress(w)
+        _ = Style.intesta("Ferie, permessi e malattie", in: c, width: 460)
+        cifre.frame = NSRect(x: 490, y: H - 70, width: W - 490 - 28, height: 50)
+        cifre.autoresizingMask = [.width, .minYMargin]
+        c.addSubview(cifre)
+        filter.frame = NSRect(x: 26, y: H - 99, width: filter.fit, height: 26)
         filter.target = self
         filter.action = #selector(reload)
         filter.autoresizingMask = [.minYMargin]
         c.addSubview(filter)
-        var x = W - 20
-        for (t, wd, act) in [("Elimina…", CGFloat(70), #selector(deleteSel)), ("Rifiuta…", 70, #selector(rejectSel)), ("Approva", 70, #selector(approveSel))] {
+        var x = W - 28
+        for (t, wd, act) in [("Elimina…", CGFloat(88), #selector(deleteSel)), ("Rifiuta…", 88, #selector(rejectSel)), ("Approva", 96, #selector(approveSel))] {
             x -= wd
-            let b = NSButton(title: t, target: self, action: act)
-            b.bezelStyle = .rounded
-            b.frame = NSRect(x: x, y: H - 42, width: wd, height: 28)
+            let b = PaperButton(t, target: self, action: act, primary: t == "Approva")
+            b.frame = NSRect(x: x, y: H - 102, width: wd, height: 28)
             b.autoresizingMask = [.minXMargin, .minYMargin]
             c.addSubview(b)
             x -= 8
         }
-        let scroll = NSScrollView(frame: NSRect(x: 20, y: 20, width: W - 40, height: H - 74))
-        scroll.autoresizingMask = [.width, .height]
-        scroll.hasVerticalScroller = true
-        scroll.drawsBackground = false
-        table.backgroundColor = .clear
-        table.rowHeight = 24
+        let scroll = NSScrollView(frame: NSRect(x: 18, y: 0, width: W - 18, height: H - 112))
+        Style.tavola(table, in: scroll, [("nome", "Persona", 160), ("tipo", "Tipo", 80), ("per", "Periodo", 176), ("motivo", "Motivo", 160),
+                                        ("stato", "Stato", 112), ("creata", "Inviata", 110), ("dec", "Decisione", 120)])
         table.allowsMultipleSelection = true
         table.dataSource = self
         table.delegate = self
-        for (k, t, wd) in [("nome", "Persona", CGFloat(130)), ("tipo", "Tipo", 80), ("per", "Periodo", 170), ("motivo", "Motivo", 170),
-                           ("stato", "Stato", 90), ("creata", "Inviata", 110), ("dec", "Decisione", 110)] {
-            let col = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(k))
-            col.title = t
-            col.width = wd
-            col.headerCell.attributedStringValue = Style.label(t, size: 11, color: Style.muted, spacing: 0.6)
-            table.addTableColumn(col)
-        }
-        scroll.documentView = table
         c.addSubview(scroll)
+        empty.cover(scroll)
         NotificationCenter.default.addObserver(self, selector: #selector(reload), name: .assenzeChanged, object: nil)
         w.restoreFrame("HyperplusRichieste")   // dopo i contenuti: così si ridimensionano con la finestra
     }
 
     func show() {
         guard PresenzeAdmin.shared.isAdmin else { return }
+        apri()
+    }
+
+    /// Senza controllo: la usano show() e le prove grafiche. Su un Mac non abilitato non c'è niente da mostrare.
+    func apri() {
         reload()
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
     }
 
     @objc private func reload() {
-        let list = Assenze.shared.all.values.filter { $0.deleted != true }
+        let list = fonte().filter { $0.deleted != true }
+        let attesa = list.filter { $0.stato == "in attesa" }.count
+        cifre.cifre = [Cifra(valore: String(attesa), sotto: attesa == 1 ? "richiesta\nda decidere" : "richieste\nda decidere", viva: attesa > 0)]
         rows = (filter.selectedSegment == 0 ? list.filter { $0.stato == "in attesa" } : list).sorted { $0.creata > $1.creata }
+        empty.isHidden = !rows.isEmpty
         table.reloadData()
     }
 
@@ -611,71 +617,70 @@ final class RichiesteWindowController: NSObject, NSTableViewDataSource, NSTableV
         case "creata": text = ResocontoWindowController.when(a.creata)
         default: text = a.decisoDa.map { $0 + ((a.nota ?? "").isEmpty ? "" : ": " + (a.nota ?? "")) } ?? ""
         }
-        let cell = NSTextField(labelWithString: text)
-        cell.font = Style.font(12)
-        cell.lineBreakMode = .byTruncatingTail
-        cell.toolTip = text
-        cell.textColor = id == "stato" && a.stato == "in attesa" ? Style.accent : Style.ink
-        return cell
+        if id == "stato" { return StatoView(a.stato, viva: true) }
+        return Style.cella(text, id == "nome" ? 14 : 13, medium: id == "nome", color: id == "creata" || id == "motivo" || id == "dec" ? Style.muted : Style.ink, tip: text)
     }
+
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { return RigaView() }
 }
 
 /// Chiusure collettive (solo Mac abilitati): Natale, agosto, ponti.
 final class ChiusureWindowController: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     static let shared = ChiusureWindowController()
     private var window: NSWindow!
-    private let table = NSTableView()
+    private let table = PaperTable()
+    private let empty = EmptyNote(.calendar, "Nessuna chiusura", "Natale, agosto, ponti: valgono per tutti i dipendenti.")
     private var rows: [Closure] = []
+    /// Le prove grafiche ne mettono di inventate.
+    var fonte: () -> [Closure] = { Assenze.shared.activeClosures }
 
     override init() {
         super.init()
-        let W: CGFloat = 520, H: CGFloat = 360
+        let W: CGFloat = 640, H: CGFloat = 420
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H), styleMask: [.titled, .closable, .resizable],
                          backing: .buffered, defer: false)
         w.isReleasedWhenClosed = false   // la finestra resta viva dopo la chiusura: chi la tiene non punta a memoria liberata
         w.title = "Chiusure collettive"
+        w.minSize = NSSize(width: 520, height: 300)
         w.center()
         window = w
         let c = FlatPaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
         c.autoresizingMask = [.width, .height]
         w.contentView = c
-        let add = TextButton("+ Nuova chiusura", size: 11.5, frame: NSRect(x: 20, y: H - 36, width: 130, height: 18))
+        Style.dress(w)
+        _ = Style.intesta("Chiusure collettive", in: c, width: W - 48)
+        let add = TextButton("+ Nuova chiusura", size: 12, frame: NSRect(x: 26, y: H - 90, width: 130, height: 20))
         add.autoresizingMask = [.minYMargin]
         add.onClick = { [weak self] in self?.addClosure() }
         c.addSubview(add)
-        let del = TextButton("Elimina selezionata", size: 11.5, frame: NSRect(x: 170, y: H - 36, width: 150, height: 18))
+        let del = TextButton("Elimina la selezionata", size: 12, frame: NSRect(x: 170, y: H - 90, width: 160, height: 20))
         del.autoresizingMask = [.minYMargin]
         del.onClick = { [weak self] in self?.deleteSelected() }
         c.addSubview(del)
-        let scroll = NSScrollView(frame: NSRect(x: 20, y: 20, width: W - 40, height: H - 70))
-        scroll.autoresizingMask = [.width, .height]
-        scroll.hasVerticalScroller = true
-        scroll.drawsBackground = false
-        table.backgroundColor = .clear
-        table.rowHeight = 24
+        let scroll = NSScrollView(frame: NSRect(x: 18, y: 0, width: W - 18, height: H - 102))
+        Style.tavola(table, in: scroll, [("nome", "Nome", 220), ("dal", "Dal", 100), ("al", "Al", 100), ("by", "Inserita da", 130)])
         table.dataSource = self
         table.delegate = self
-        for (k, t, wd) in [("nome", "Nome", CGFloat(180)), ("dal", "Dal", 100), ("al", "Al", 100), ("by", "Inserita da", 100)] {
-            let col = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(k))
-            col.title = t
-            col.width = wd
-            col.headerCell.attributedStringValue = Style.label(t, size: 11, color: Style.muted, spacing: 0.6)
-            table.addTableColumn(col)
-        }
-        scroll.documentView = table
         c.addSubview(scroll)
+        empty.cover(scroll)
         NotificationCenter.default.addObserver(self, selector: #selector(reload), name: .assenzeChanged, object: nil)
     }
 
     func show() {
         guard PresenzeAdmin.shared.isAdmin else { return }
+        apri()
+    }
+
+    /// Senza controllo: la usano show() e le prove grafiche.
+    func apri() {
         reload()
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
     }
 
     @objc private func reload() {
-        rows = Assenze.shared.activeClosures.reversed()
+        rows = fonte().reversed()
+        empty.isHidden = !rows.isEmpty
         table.reloadData()
     }
 
@@ -720,8 +725,8 @@ final class ChiusureWindowController: NSObject, NSTableViewDataSource, NSTableVi
         case "al": text = DateText.display(c.al)
         default: text = c.by
         }
-        let cell = NSTextField(labelWithString: text)
-        cell.font = Style.font(12)
-        return cell
+        return Style.cella(text, id == "nome" ? 14 : 13, medium: id == "nome", color: id == "by" ? Style.muted : Style.ink)
     }
+
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { return RigaView() }
 }

@@ -94,4 +94,43 @@ if !dark {
     hh.handoff = HandoffNote(id: "h1", from: "a", fromName: "Anna Bianchi", to: core.myId, text: "La relazione è quasi finita: manca il paragrafo sui materiali.", tasks: ["Rileggere il capitolo 3", "Chiamare il geologo"], files: ["Relazione.pdf"], date: now.addingTimeInterval(-50000)); Handoff.shared.receive(hh); spin(1)
     shot("consegne") { HandoffWindow.show() }
 }
+// presenze e assenze: persone e orari inventati, dati direttamente alle finestre (quelli veri sono cifrati e qui non si leggono)
+let mesePre = String(day(0).prefix(8)), oggiN = Int(day(0).suffix(2))!
+var timbri: [Punch] = []
+func timbro(_ i: String, _ n: String, _ g: Int, _ k: String, _ h: String, _ ruolo: String? = nil) {
+    let d = mesePre + String(format: "%02d", g)
+    var p = Punch(id: "\(i)\(g)\(k)", persona: i, nome: n, team: "signorotto", kind: k, ts: d + "T" + h + ":00", giorno: d); p.ruolo = ruolo; timbri.append(p)
+}
+let lavorativi = (1...oggiN).filter { !Assenze.isWeekend(mesePre + String(format: "%02d", $0)) }
+for (k, g) in lavorativi.enumerated() {
+    let en = ["08:56", "09:02", "08:51", "09:24", "08:58"], us = ["18:07", "18:15", "17:20", "18:02", "18:34"]
+    if k != 3 && k != 4 { timbro("a", "Anna Bianchi", g, "entrata", en[k % 5]); if g != oggiN { timbro("a", "Anna Bianchi", g, "uscita", us[(k + 1) % 5]) } }
+    timbro("m", "Marco Verdi", g, "entrata", en[(k + 2) % 5]); if k != 6 && g != oggiN { timbro("m", "Marco Verdi", g, "uscita", us[k % 5]) }
+    if k % 4 == 0 { timbro("x", "Paolo Sarti", g, "entrata", "10:10", "collaboratore"); timbro("x", "Paolo Sarti", g, "uscita", "16:40", "collaboratore") }
+    for (kind, h) in [("entrata", en[k % 5]), ("uscita", us[k % 5])] where !(kind == "uscita" && (g == oggiN || k == 5)) {
+        let d = mesePre + String(format: "%02d", g)
+        db.set("tim\(g)\(kind)", col: "timbrature", ["_del": "0", "persona": core.myId, "nome": "Giulia Rossi", "kind": kind, "giorno": d, "ts": d + "T" + h + ":00"])
+    }
+}
+func assenza(_ id: String, _ i: String, _ n: String, _ t: String, _ a: String, _ b: String, _ st: String, _ mot: String? = nil, _ da: String? = nil, _ al: String? = nil, _ chi: String? = nil, _ nota: String? = nil) -> Absence {
+    return Absence(id: id, persona: i, nome: n, team: "signorotto", ruolo: nil, tipo: t, dal: a, al: b, oraDa: da, oraA: al, motivo: mot, creata: day(-3) + "T10:20:00", stato: st, decisoDa: chi, decisoIl: nil, nota: nota)
+}
+let gg = lavorativi.map { mesePre + String(format: "%02d", $0) }
+let assenti = [assenza("f1", "a", "Anna Bianchi", "ferie", gg.count > 4 ? gg[3] : gg[0], gg.count > 4 ? gg[4] : gg[0], "approvata", nil, nil, nil, "Giulia"),
+               assenza("f2", "m", "Marco Verdi", "permesso", day(6), day(6), "in attesa", "Visita dal dentista", "09:00", "11:00"),
+               assenza("f3", "s", "Sara Neri", "ferie", day(12), day(16), "in attesa"),
+               assenza("f4", "l", "Luca Gallo", "altro", day(20), day(20), "rifiutata", "Trasloco", nil, nil, "Giulia", "consegna in Comune"),
+               assenza("f5", "a", "Anna Bianchi", "malattia", day(-14), day(-13), "comunicata")]
+let chiusure = [Closure(id: "c1", nome: "Epifania", dal: day(7), al: day(7), by: "Giulia Rossi", at: day(-9)), Closure(id: "c2", nome: "Ferie d'agosto", dal: day(225), al: day(239), by: "Giulia Rossi", at: day(-9))]
+ResocontoWindowController.shared.fonte = { (timbri, assenti, []) }
+shot("accessi") { PresenzeWindowController.shared.show() }
+shot("resoconto") { ResocontoWindowController.shared.apri() }
+RichiesteWindowController.shared.fonte = { assenti }
+shot("richieste") { RichiesteWindowController.shared.apri() }
+if !dark {
+    MieRichiesteWindowController.shared.fonte = { assenti }
+    shot("mie") { MieRichiesteWindowController.shared.show() }
+    ChiusureWindowController.shared.fonte = { chiusure }
+    shot("chiusure") { ChiusureWindowController.shared.apri() }
+}
 exit(0)

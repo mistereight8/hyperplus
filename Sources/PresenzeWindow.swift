@@ -2,17 +2,14 @@ import Cocoa
 
 /// Gli accessi di CHI USA QUESTO MAC, solo del mese corrente: per oggi gli orari, per gli altri giorni solo
 /// se ha timbrato entrata e uscita. Niente ore: il resoconto è solo sui Mac abilitati (ResocontoWindowController).
-final class PresenzeWindowController: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate {
+final class PresenzeWindowController: NSObject, NSWindowDelegate {
     static let shared = PresenzeWindowController()
 
     private var window: NSWindow!
-    private let table = NSTableView()
-    private let monthLabel = NSTextField(labelWithString: "")
-    private let totalLabel = NSTextField(labelWithString: "")
+    private let who = NSTextField(labelWithString: "")
+    private let cifre = CifreView(frame: .zero)
+    private let mese = MeseView(frame: .zero)
     private var month = Calendar.current.dateComponents([.year, .month], from: Date())
-
-    private struct Row { var day: String; var entrata: Bool; var uscita: Bool; var inTime: String; var outTime: String }
-    private var rows: [Row] = []
     private var core: AppCore { return AppCore.shared }
 
     static let dayFmt: DateFormatter = {
@@ -28,65 +25,47 @@ final class PresenzeWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     }
 
     private func build() {
-        let W: CGFloat = 440, H: CGFloat = 520
+        let W: CGFloat = 540, H: CGFloat = 620
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable],
                          backing: .buffered, defer: false)
         w.isReleasedWhenClosed = false   // la finestra resta viva dopo la chiusura: chi la tiene non punta a memoria liberata
         w.title = "I miei accessi"
-        w.minSize = NSSize(width: 380, height: 340)
+        w.minSize = NSSize(width: 500, height: 520)
         w.delegate = self
         w.center()
         window = w
+        Style.dress(w)
 
         let c = FlatPaperView(frame: NSRect(x: 0, y: 0, width: W, height: H))
         c.autoresizingMask = [.width, .height]
         w.contentView = c
+        _ = Style.intesta("I miei accessi", in: c, width: W - 48)
 
-        let who = NSTextField(labelWithString: core.myName)
-        who.frame = NSRect(x: 20, y: H - 44, width: W - 40, height: 24)
-        who.font = Style.font(17, medium: true)
-        who.textColor = Style.ink
+        who.frame = NSRect(x: 26, y: H - 86, width: W - 52, height: 18)
+        who.font = Style.font(13)
+        who.textColor = Style.muted
         who.autoresizingMask = [.width, .minYMargin]
         c.addSubview(who)
 
+        cifre.right = false
+        cifre.size = 38
+        cifre.frame = NSRect(x: 28, y: H - 152, width: W - 56, height: 44)
+        cifre.autoresizingMask = [.width, .minYMargin]
+        c.addSubview(cifre)
+
         // solo il mese corrente: niente frecce per i mesi passati
-        monthLabel.frame = NSRect(x: 20, y: H - 76, width: 240, height: 20)
-        monthLabel.font = Style.font(13, medium: true)
-        monthLabel.textColor = Style.ink
-        monthLabel.autoresizingMask = [.minYMargin]
-        c.addSubview(monthLabel)
+        mese.frame = NSRect(x: 28, y: 50, width: W - 56, height: H - 50 - 176)
+        mese.autoresizingMask = [.width, .height]
+        c.addSubview(mese)
 
-        let scroll = NSScrollView(frame: NSRect(x: 20, y: 56, width: W - 40, height: H - 56 - 92))
-        scroll.autoresizingMask = [.width, .height]
-        scroll.hasVerticalScroller = true
-        scroll.borderType = .noBorder
-        scroll.drawsBackground = false
-
-        table.backgroundColor = .clear
-        table.rowHeight = 26
-        table.gridStyleMask = []
-        table.usesAlternatingRowBackgroundColors = false
-        table.headerView = NSTableHeaderView()
-        table.dataSource = self
-        table.delegate = self
-        for (key, title, width) in [("day", "Giorno", CGFloat(160)), ("in", "Entrata", 100), ("out", "Uscita", 100)] {
-            let col = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(key))
-            col.title = title
-            col.width = width
-            col.headerCell.attributedStringValue = Style.label(title, size: 11, color: Style.muted, spacing: 0.6)
-            table.addTableColumn(col)
-        }
-        scroll.documentView = table
-        c.addSubview(scroll)
-
-        let line = RuleView(frame: NSRect(x: 0, y: 48, width: W, height: 1))
-        line.autoresizingMask = [.width, .maxYMargin]
-        c.addSubview(line)
-
-        totalLabel.frame = NSRect(x: 20, y: 16, width: W - 40, height: 20)
-        totalLabel.autoresizingMask = [.width, .maxYMargin]
-        c.addSubview(totalLabel)
+        let nota = NSTextField(labelWithString: "Le due barrette sono entrata e uscita: piena se c'è, vuota se manca.")
+        nota.font = Style.font(12)
+        nota.textColor = Style.muted
+        nota.lineBreakMode = .byTruncatingTail
+        nota.frame = NSRect(x: 26, y: 18, width: W - 52, height: 17)
+        nota.autoresizingMask = [.width, .maxYMargin]
+        c.addSubview(nota)
         w.restoreFrame("HyperplusPresenze")   // dopo i contenuti: così si ridimensionano con la finestra
     }
 
@@ -98,52 +77,28 @@ final class PresenzeWindowController: NSObject, NSWindowDelegate, NSTableViewDat
     }
 
     private func reload() {
-        if let d = Calendar.current.date(from: month) {
-            monthLabel.stringValue = PresenzeWindowController.monthFmt.string(from: d).capitalized
-        }
+        let nomeMese = Calendar.current.date(from: month).map { PresenzeWindowController.monthFmt.string(from: $0) } ?? ""
+        who.stringValue = core.myName + ", " + nomeMese
         let prefix = String(format: "%04d-%02d", month.year ?? 2026, month.month ?? 1)
         let mine = SharedDB.shared.records("timbrature", deleted: false)
             .filter { SharedDB.val($0, "persona") == core.myId && SharedDB.val($0, "giorno").hasPrefix(prefix) }
-        var byDay: [String: [Rec]] = [:]
-        for r in mine { byDay[SharedDB.val(r, "giorno"), default: []].append(r) }
-        let today = DateText.iso.string(from: Date())
+        var giorni: [Int: MeseView.Giorno] = [:]
+        for r in mine {
+            guard let g = Int(SharedDB.val(r, "giorno").suffix(2)) else { continue }
+            var x = giorni[g] ?? MeseView.Giorno(entrata: false, uscita: false)
+            switch SharedDB.val(r, "kind") {
+            case "entrata": x.entrata = true
+            case "uscita": x.uscita = true
+            default: break
+            }
+            giorni[g] = x
+        }
         let t = core.todayTimes()
-        rows = byDay.keys.sorted().map { day in
-            let list = byDay[day] ?? []
-            let isToday = day == today
-            return Row(day: day,
-                       entrata: list.contains { SharedDB.val($0, "kind") == "entrata" },
-                       uscita: list.contains { SharedDB.val($0, "kind") == "uscita" },
-                       inTime: isToday ? (t.entrata ?? "") : "", outTime: isToday ? (t.uscita ?? "") : "")
-        }
-        let text = rows.isEmpty ? "Nessun accesso in questo mese"
-            : "\(rows.count) " + (rows.count == 1 ? "giorno" : "giorni") + " con accessi"
-        totalLabel.attributedStringValue = Style.label(text, size: 12, color: Style.ink, spacing: 0.2, medium: true)
-        table.reloadData()
-    }
-
-    func numberOfRows(in tableView: NSTableView) -> Int { return rows.count }
-
-    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        let r = rows[row]
-        let id = tableColumn?.identifier.rawValue ?? ""
-        let text: String
-        var missing = false
-        switch id {
-        case "day":
-            text = DateText.isoStamp.date(from: r.day + "T00:00:00")
-                .map { PresenzeWindowController.dayFmt.string(from: $0).capitalized } ?? r.day
-        case "in":
-            text = !r.inTime.isEmpty ? r.inTime : (r.entrata ? "✓" : "—")
-            missing = !r.entrata
-        default:
-            text = !r.outTime.isEmpty ? r.outTime : (r.uscita ? "✓" : "—")
-            missing = !r.uscita
-        }
-        let cell = NSTextField(labelWithString: text)
-        cell.font = id == "day" ? Style.font(12.5) : Style.font(13, medium: true)
-        cell.textColor = missing ? Style.accent : Style.ink
-        return cell
+        cifre.cifre = [Cifra(valore: t.entrata ?? "—", sotto: "entrata\ndi oggi"), Cifra(valore: t.uscita ?? "—", sotto: "uscita\ndi oggi"),
+                       Cifra(valore: String(giorni.count), sotto: (giorni.count == 1 ? "giorno" : "giorni") + "\ncon accessi")]
+        mese.mese = month
+        mese.oggi = Calendar.current.component(.day, from: Date())
+        mese.giorni = giorni
     }
 }
 
@@ -187,9 +142,15 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
     static let shared = ResocontoWindowController()
 
     private var window: NSWindow!
-    private let table = NSTableView()
+    private let table = PaperTable()
     private let monthLabel = NSTextField(labelWithString: "")
-    private let totalLabel = NSTextField(labelWithString: "")
+    private let cifre = CifreView(frame: .zero)
+    private let empty = EmptyNote(.clock, "Nessun accesso in questo mese")
+    private var asse = AsseOre()
+    /// Da dove vengono i dati. Le prove grafiche ne mettono di inventati: quelli veri restano cifrati e si leggono solo su un Mac abilitato.
+    var fonte: () -> (accessi: [Punch], assenze: [Absence], chiusure: [Closure]) = {
+        (PresenzeAdmin.shared.all, Array(Assenze.shared.all.values), Assenze.shared.activeClosures)
+    }
     private let personPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private var month = Calendar.current.dateComponents([.year, .month], from: Date())
     private var people: [(id: String, name: String)] = []
@@ -222,13 +183,13 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
     }
 
     private func build() {
-        let W: CGFloat = 1100, H: CGFloat = 580
+        let W: CGFloat = 1240, H: CGFloat = 640
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable],
                          backing: .buffered, defer: false)
         w.isReleasedWhenClosed = false   // la finestra resta viva dopo la chiusura: chi la tiene non punta a memoria liberata
         w.title = "Resoconto accessi"
-        w.minSize = NSSize(width: 1060, height: 360)
+        w.minSize = NSSize(width: 1060, height: 420)
         w.delegate = self
         w.center()
         window = w
@@ -237,102 +198,89 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         c.autoresizingMask = [.width, .height]
         w.contentView = c
 
-        let title = NSTextField(labelWithString: "Resoconto accessi")
-        title.frame = NSRect(x: 20, y: H - 44, width: 300, height: 24)
-        title.font = Style.font(17, medium: true)
-        title.textColor = Style.ink
-        title.autoresizingMask = [.minYMargin]
-        c.addSubview(title)
+        Style.dress(w)
+        _ = Style.intesta("Accessi", in: c, width: 240)
+        cifre.frame = NSRect(x: 280, y: H - 70, width: W - 280 - 28, height: 50)
+        cifre.autoresizingMask = [.width, .minYMargin]
+        c.addSubview(cifre)
 
-        let prev = TextButton("‹", size: 20, frame: NSRect(x: 20, y: H - 78, width: 20, height: 24))
+        let prev = TextButton("‹", size: 20, frame: NSRect(x: 26, y: H - 100, width: 20, height: 24))
         prev.autoresizingMask = [.minYMargin]
+        prev.setAccessibilityHelp("Mese precedente")
         prev.onClick = { [weak self] in self?.step(-1) }
         c.addSubview(prev)
 
-        monthLabel.frame = NSRect(x: 44, y: H - 76, width: 190, height: 20)
+        monthLabel.frame = NSRect(x: 48, y: H - 97, width: 124, height: 18)
         monthLabel.font = Style.font(13, medium: true)
         monthLabel.textColor = Style.ink
+        monthLabel.alignment = .center
         monthLabel.autoresizingMask = [.minYMargin]
         c.addSubview(monthLabel)
 
-        let next = TextButton("›", size: 20, frame: NSRect(x: 240, y: H - 78, width: 20, height: 24))
+        let next = TextButton("›", size: 20, frame: NSRect(x: 180, y: H - 100, width: 20, height: 24))
         next.autoresizingMask = [.minYMargin]
+        next.setAccessibilityHelp("Mese successivo")
         next.onClick = { [weak self] in self?.step(1) }
         c.addSubview(next)
 
-        personPopup.frame = NSRect(x: 280, y: H - 80, width: 220, height: 26)
+        personPopup.frame = NSRect(x: 226, y: H - 101, width: 220, height: 26)
         personPopup.autoresizingMask = [.minYMargin]
+        Style.flat(personPopup)
         personPopup.target = self
         personPopup.action = #selector(personChanged)
         c.addSubview(personPopup)
 
-        let buttons: [(String, CGFloat, () -> Void)] = [
-            ("Esporta per Excel  ↓", 160, { [weak self] in self?.exportCSV() }),
-            ("+ Timbratura dimenticata", 180, { [weak self] in self?.addForgotten() }),
-            ("Orario e ritardi…", 130, { [weak self] in self?.editOrario() })
+        let buttons: [(String, () -> Void)] = [
+            ("Esporta per Excel", { [weak self] in self?.exportCSV() }),
+            ("+ Timbratura dimenticata", { [weak self] in self?.addForgotten() }),
+            ("Orario e ritardi…", { [weak self] in self?.editOrario() })
         ]
-        var x = W - 20
-        for (t, width, action) in buttons {
+        var x = W - 28
+        for (t, action) in buttons {
+            let width = ceil(Style.label(t, size: 12, spacing: 0.2, medium: true).size().width) + 8
             x -= width
-            let b = TextButton(t, size: 11.5, frame: NSRect(x: x, y: H - 74, width: width, height: 18))
+            let b = TextButton(t, size: 12, frame: NSRect(x: x, y: H - 98, width: width, height: 20))
             b.autoresizingMask = [.minXMargin, .minYMargin]
             b.onClick = action
             c.addSubview(b)
-            x -= 16
+            x -= 22
         }
 
-        let scroll = NSScrollView(frame: NSRect(x: 20, y: 56, width: W - 40, height: H - 56 - 96))
-        scroll.autoresizingMask = [.width, .height]
-        scroll.hasVerticalScroller = true
-        scroll.borderType = .noBorder
-        scroll.drawsBackground = false
-
-        table.backgroundColor = .clear
-        table.rowHeight = 24
-        table.gridStyleMask = []
-        table.usesAlternatingRowBackgroundColors = false
+        let scroll = NSScrollView(frame: NSRect(x: 18, y: 46, width: W - 18, height: H - 46 - 114))
+        Style.tavola(table, in: scroll, [("nome", "Persona", 146), ("day", "Giorno", 60), ("giornata", "Giornata", 214), ("in", "Entrata", 48), ("out", "Uscita", 48),
+                                        ("h", "Ore", 62), ("rit", "Ritardo", 56), ("ant", "Usc. ant.", 56), ("ass", "Assenza", 126), ("team", "Società", 136),
+                                        ("note", "Note", 120)], riga: 34)
         table.allowsMultipleSelection = true
-        table.headerView = NSTableHeaderView()
         table.dataSource = self
         table.delegate = self
-        let cols: [(String, String, CGFloat)] = [("team", "Società", 120), ("nome", "Persona", 130), ("day", "Giorno", 80),
-                                                 ("in", "Entrata", 58), ("out", "Uscita", 58), ("h", "Ore", 68),
-                                                 ("rit", "Ritardo", 62), ("ant", "Usc. ant.", 62), ("ass", "Assenza", 140),
-                                                 ("note", "Note", 220)]
-        for (key, t, width) in cols {
-            let col = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(key))
-            col.title = t
-            col.width = width
-            col.headerCell.attributedStringValue = Style.label(t, size: 11, color: Style.muted, spacing: 0.6)
-            table.addTableColumn(col)
-        }
         let menu = NSMenu()
         menu.delegate = self
         table.menu = menu
-        scroll.documentView = table
         c.addSubview(scroll)
+        empty.cover(scroll)
 
-        let line = RuleView(frame: NSRect(x: 0, y: 48, width: W, height: 1))
+        let line = RuleView(frame: NSRect(x: 0, y: 45, width: W, height: 1))
         line.autoresizingMask = [.width, .maxYMargin]
         c.addSubview(line)
-
-        totalLabel.frame = NSRect(x: 20, y: 16, width: W - 400, height: 20)
-        totalLabel.autoresizingMask = [.width, .maxYMargin]
-        c.addSubview(totalLabel)
-
-        let req = TextButton("Ferie, permessi e malattie…", size: 11.5, frame: NSRect(x: W - 380, y: 17, width: 200, height: 18))
-        req.autoresizingMask = [.minXMargin, .maxYMargin]
-        req.onClick = { RichiesteWindowController.shared.show() }
-        c.addSubview(req)
-        let clo = TextButton("Chiusure collettive…", size: 11.5, frame: NSRect(x: W - 170, y: 17, width: 150, height: 18))
-        clo.autoresizingMask = [.minXMargin, .maxYMargin]
-        clo.onClick = { ChiusureWindowController.shared.show() }
-        c.addSubview(clo)
+        x = 26
+        for (t, action) in [("Ferie, permessi e malattie…", { RichiesteWindowController.shared.show() }), ("Chiusure collettive…", { ChiusureWindowController.shared.show() })] as [(String, () -> Void)] {
+            let width = ceil(Style.label(t, size: 12, spacing: 0.2, medium: true).size().width) + 8
+            let b = TextButton(t, size: 12, frame: NSRect(x: x, y: 13, width: width, height: 20))
+            b.autoresizingMask = [.maxXMargin, .maxYMargin]
+            b.onClick = action
+            c.addSubview(b)
+            x += width + 22
+        }
         w.restoreFrame("HyperplusResoconto")   // dopo i contenuti: così si ridimensionano con la finestra
     }
 
     func show() {
         guard PresenzeAdmin.shared.isAdmin else { return }
+        apri()
+    }
+
+    /// Senza controllo: la usano show() e le prove grafiche. Su un Mac non abilitato non c'è niente da mostrare.
+    func apri() {
         reload()
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
@@ -529,9 +477,8 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         if let d = Calendar.current.date(from: month) {
             monthLabel.stringValue = PresenzeWindowController.monthFmt.string(from: d).capitalized
         }
-        let all = ResocontoWindowController.rows(PresenzeAdmin.shared.all, monthPrefix: monthPrefix(),
-                                                 absences: Array(Assenze.shared.all.values),
-                                                 closures: Assenze.shared.activeClosures)
+        let dati = fonte()
+        let all = ResocontoWindowController.rows(dati.accessi, monthPrefix: monthPrefix(), absences: dati.assenze, closures: dati.chiusure)
         if !keepPeople {
             let i0 = personPopup.indexOfSelectedItem
             let selected = i0 > 0 && i0 - 1 < people.count ? people[i0 - 1].id : nil
@@ -554,11 +501,18 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         let rit = dip.compactMap { $0.ritardo }.reduce(0, +) + dip.compactMap { $0.anticipata }.reduce(0, +)
         let n = Set(dip.map { $0.persona }).count
         let nc = Set(rows.filter { $0.collab }.map { $0.persona }).count
-        var t = "Dipendenti: " + ResocontoWindowController.hm(total) + " · \(n) " + (n == 1 ? "persona" : "persone")
-        if rit > 0 { t += " · da giustificare \(rit) min" }
-        if nc > 0 { t += "   ·   esterni: \(nc)" }
-        totalLabel.attributedStringValue = Style.label(rows.isEmpty ? "Nessun accesso in questo mese" : t,
-                                                       size: 12, color: Style.ink, spacing: 0.2, medium: true)
+        var c: [Cifra] = []
+        if nc > 0 { c.append(Cifra(valore: String(nc), sotto: nc == 1 ? "collaboratore\nesterno" : "collaboratori\nesterni")) }
+        c.append(Cifra(valore: String(n), sotto: n == 1 ? "dipendente\nnel mese" : "dipendenti\nnel mese"))
+        c.append(Cifra(valore: "\(total / 60):" + String(format: "%02d", total % 60), sotto: "ore dei\ndipendenti"))
+        if rit > 0 { c.append(Cifra(valore: String(rit), sotto: "minuti da\ngiustificare", viva: true)) }
+        cifre.cifre = rows.isEmpty ? [] : c
+        empty.isHidden = !rows.isEmpty
+        asse = AsseOre(rows)
+        if let testa = table.tableColumns.first(where: { $0.identifier.rawValue == "giornata" })?.headerCell as? GiornataTesta, testa.asse != asse {
+            testa.asse = asse
+            table.headerView?.needsDisplay = true
+        }
         table.reloadData()
     }
 
@@ -572,6 +526,9 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         let r = rows[row]
         let id = tableColumn?.identifier.rawValue ?? ""
+        if id == "giornata" { return GiornataView(r, asse) }
+        // il nome si legge sulla prima riga di ogni persona; sotto resta in chiaro
+        let primo = row == 0 || rows[row - 1].persona != r.persona
         let text: String
         switch id {
         case "team": text = r.team
@@ -587,16 +544,16 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         case "ass": text = r.assenza
         default: text = r.note
         }
-        let cell = NSTextField(labelWithString: text)
-        cell.lineBreakMode = .byTruncatingTail
-        cell.toolTip = (id == "note" && !r.note.isEmpty) ? r.note : (id == "ass" && !r.assenza.isEmpty ? r.assenza : nil)
-        cell.font = id == "h" ? Style.font(12, medium: true) : Style.font(12)
         let absent = !r.assenza.isEmpty && r.ids.isEmpty
         let warn = (!absent && id == "in" && r.entrata.isEmpty) || (!absent && id == "out" && r.uscita.isEmpty)
             || (id == "note" && !r.note.isEmpty) || id == "rit" || id == "ant"
-        cell.textColor = warn ? Style.accent : Style.ink
-        return cell
+        let spento = (id == "nome" && !primo) || (absent && (id == "in" || id == "out" || id == "h"))
+        return Style.cella(text, 13, medium: id == "h" || (id == "nome" && primo) || id == "rit" || id == "ant",
+                           color: warn ? Style.accent : (spento ? Style.faint : (id == "team" || id == "ass" ? Style.muted : Style.ink)),
+                           tip: (id == "note" && !r.note.isEmpty) ? r.note : (id == "ass" && !r.assenza.isEmpty ? r.assenza : nil))
     }
+
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { return RigaView() }
 
     // MARK: - Eliminazione (solo da qui, cioè da un Mac abilitato)
 
@@ -681,6 +638,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         Orario.tolleranza = t
         Orario.passo = [1, 15, 30][max(0, step.indexOfSelectedItem)]
         reload(keepPeople: true)
+        table.needsDisplay = true
     }
 
     /// Aggiunge una timbratura dimenticata: persona, entrata/uscita, giorno e ora.
@@ -693,7 +651,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         let i = personPopup.indexOfSelectedItem
         if i > 0, i - 1 < people.count, let j = list.firstIndex(where: { $0.id == people[i - 1].id }) { who.selectItem(at: j) }
         v.addSubview(who)
-        let kind = NSSegmentedControl(labels: ["Entrata", "Uscita"], trackingMode: .selectOne, target: nil, action: nil)
+        let kind = Schede(["Entrata", "Uscita"], frame: .zero)
         kind.frame = NSRect(x: 0, y: 38, width: 200, height: 26)
         kind.selectedSegment = 1
         v.addSubview(kind)
