@@ -3,7 +3,7 @@
   "use strict";
   function caso(n) { var x = Math.sin(n * 91.17 + 4.7) * 43758.5453; return x - Math.floor(x); }
   function cl(x) { return Math.max(0, Math.min(1, x)); }
-  var scaldata = "", lasciata = "", CONTI = ["SFONDÀ!", "SFONDÀ!", "E DO!", "E TRE!", "E QUATRO!", "E SINQUE!"];
+  var scaldata = "", lasciata = "", CONTI = ["SFONDÀ!", "SFONDÀ!", "E DO!", "E TRE!", "E QUATRO!", "E SINQUE!", "E SIE!", "E SETE!", "E OTO!", "E NOVE!", "E DIESE!"];
   N.sfonda = function (c, s) {
     // la prossima arena si prepara prima: al momento buono non deve esserci lo scatto
     if (s.crepa && scaldata !== s.partita + s.crepa.a) {
