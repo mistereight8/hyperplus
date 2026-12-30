@@ -370,7 +370,9 @@ magenta dopo l'uscita, pallino se manca una timbratura dei giorni passati. Dal m
   il mese intero con fascia dell'orario previsto e barretta di quello fatto, entrata, uscita, ore previste, fatte (mai oltre l'orario), ritardo, uscita
   anticipata, giustificativo, note. *Excel per il consulente…* esporta il mese: un file CSV per ogni società (o una sola, o tutte insieme), dipendenti con totali e poi gli esterni.
 - **Orari di ciascuno…**: tabella persone per giorni. Nella cella si scrive `9-13 14-18`, `8:30-12:30`, o niente se quel giorno non lavora (Tab e
-  Invio per spostarsi). Con la pausa scritta (`9-13 14-18`) si toglie quella parte; con `9-18` si tolgono i minuti della colonna Pausa oltre le 6 ore.
+  Invio per spostarsi). La pausa pranzo non si timbra: nella colonna **Pausa** si scrive a che ora è
+  (`13-14`, `13-13:30`) e vale in tutti i giorni della persona, tranne le mezze giornate; con i soli minuti (`60`) si tolgono oltre le 6 ore. Un giorno diverso si
+  scrive per intero (`9-13 14-18`). Chi entra prima dell'inizio non guadagna minuti.
   La prima riga vale per chi non ha un orario suo. Si salva scegliendo **da quando vale**: i giorni prima non cambiano. Firmata, cifrata, uguale su
   tutti i Mac abilitati. Finché non si scrive la prima riga vale l'orario unico impostato in passato su quel Mac.
 - Nella stessa tabella: **Società** (chi assume la persona dalla data scelta; vale più dei *Dipartimenti* del suo Mac, che restano per le Pratiche) e

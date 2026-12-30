@@ -41,8 +41,9 @@ struct GiornoOrario: Equatable {
         return Orario.hhmm(da) + "-" + Orario.hhmm(a)
     }
     /// Scrittura breve per le tabelle: "9-13 14-18", "8:30-12:30".
+    static func h(_ m: Int) -> String { return m % 60 == 0 ? String(m / 60) : String(format: "%d:%02d", m / 60, m % 60) }
     var breve: String {
-        func h(_ m: Int) -> String { return m % 60 == 0 ? String(m / 60) : String(format: "%d:%02d", m / 60, m % 60) }
+        let h = GiornoOrario.h
         if let x = pDa, let y = pA { return h(da) + "-" + h(x) + " " + h(y) + "-" + h(a) }
         return h(da) + "-" + h(a)
     }
@@ -126,6 +127,42 @@ struct OrarioPersona: Codable {
             i = j + 1
         }
         return out.isEmpty ? "nessun giorno di lavoro" : out.joined(separator: ", ")
+    }
+
+    // MARK: pausa pranzo fissa. Nessuno la timbra: si scrive una volta per persona e vale in tutti i suoi giorni.
+
+    /// La pausa uguale in tutti i giorni che ne hanno una: (13:00, 14:00). nil se non c'è o se cambia da un giorno all'altro.
+    var pausaFissa: (Int, Int)? {
+        let p = (0..<7).compactMap { i -> (Int, Int)? in
+            guard let g = giorno(i), let x = g.pDa, let y = g.pA else { return nil }
+            return (x, y)
+        }
+        guard let u = p.first, p.allSatisfy({ $0 == u }) else { return nil }
+        return u
+    }
+    var pausaDiversa: Bool { return pausaFissa == nil && (0..<7).contains { giorno($0)?.pDa != nil } }
+    /// Come si legge nella colonna Pausa: "13-14", "12:30-13", i soli minuti se non ha un'ora, "varia" se cambia da un giorno all'altro.
+    var pausaScritta: String {
+        if let p = pausaFissa { return GiornoOrario.h(p.0) + "-" + GiornoOrario.h(p.1) }
+        return pausaDiversa ? "varia" : String(pausa)
+    }
+    /// Il giorno come si legge nella tabella: con la pausa nella sua colonna bastano l'inizio e la fine.
+    func giornoScritto(_ i: Int) -> String {
+        guard let g = giorno(i) else { return "" }
+        return pausaFissa != nil && g.pDa != nil && g.a - g.da > 360 ? GiornoOrario.h(g.da) + "-" + GiornoOrario.h(g.a) : g.breve
+    }
+    /// Mette la pausa in un giorno, se ci cade dentro. Nelle mezze giornate (fino a 6 ore) solo se c'era già.
+    static func conPausa(_ g: GiornoOrario, _ p: (Int, Int)?) -> String {
+        var o = GiornoOrario(da: g.da, a: g.a)
+        if let p = p, g.da < p.0, p.1 < g.a, g.pDa != nil || g.a - g.da > 360 { o.pDa = p.0; o.pA = p.1 }
+        return o.testo
+    }
+    /// Pausa a un'ora precisa, oppure solo minuti (se un'ora c'era già resta l'inizio, 0 la toglie).
+    mutating func fissaPausa(_ p: (Int, Int)?, minuti: Int) {
+        var x = p
+        if x == nil, minuti > 0, let prima = pausaFissa { x = (prima.0, prima.0 + minuti) }
+        for i in giorni.indices { if let g = giorno(i) { giorni[i] = OrarioPersona.conPausa(g, x) } }
+        pausa = x.map { $0.1 - $0.0 } ?? minuti
     }
 
     /// L'orario unico di prima della tabella (impostato su questo Mac): vale finché non se ne scrive uno.
@@ -451,7 +488,9 @@ enum Cartellino {
             if let a = inP, let b = outP, b.ts > a.ts {
                 if let x = Orario.minuteOfDay(a.ts), let y = Orario.minuteOfDay(b.ts), y > x {
                     let modello = g ?? GiornoOrario(da: x, a: y, pausa: collab ? Orario.pausa : scheda.pausa)
-                    mins = modello.lavoro(x, y, permessi: perm)
+                    // chi arriva prima non guadagna minuti: si parte dall'inizio dell'orario (lo smart working non ha un'ora d'inizio)
+                    let da = smart ? x : min(y, max(x, modello.da))
+                    mins = modello.lavoro(da, y, permessi: perm)
                 } else { mins = 0 }
             }
             var rit: Int? = nil, ant: Int? = nil, previste: Int? = nil, saldo: Int? = nil

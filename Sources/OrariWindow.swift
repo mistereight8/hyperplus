@@ -43,7 +43,7 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         c.autoresizingMask = [.width, .height]
         w.contentView = c
         _ = Style.intesta("Orari", in: c, width: 300)
-        let guida = NSTextField(labelWithString: "Scrivi nella cella 9-13 14-18, oppure lascia vuoto se quel giorno non lavora. Chi non ha un orario suo segue la prima riga. «Buono da»: ore di lavoro da cui spetta il buono pasto.")
+        let guida = NSTextField(labelWithString: "Nei giorni scrivi 9-18, o niente se non lavora. In «Pausa» scrivi 13-14 o 13-13:30: vale per tutti i suoi giorni. Chi non ha un orario suo segue la prima riga. «Buono da»: ore da cui spetta il buono pasto.")
         guida.font = Style.font(12.5)
         guida.textColor = Style.muted
         guida.lineBreakMode = .byTruncatingTail
@@ -70,8 +70,8 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         c.addSubview(passo)
 
         let scroll = NSScrollView(frame: NSRect(x: 18, y: 56, width: W - 18, height: H - 56 - 130))
-        Style.tavola(table, in: scroll, [("nome", "Persona", 140), ("societa", "Società", 160), ("0", "Lunedì", 118), ("1", "Martedì", 118), ("2", "Mercoledì", 118), ("3", "Giovedì", 118), ("4", "Venerdì", 118),
-                                        ("5", "Sabato", 50), ("6", "Domenica", 56), ("pausa", "Pausa", 38), ("toll", "Tolleranza", 60), ("buono", "Buono da", 54), ("ore", "Ore", 38), ("dal", "Vale dal", 76)], riga: 38)
+        Style.tavola(table, in: scroll, [("nome", "Persona", 140), ("societa", "Società", 160), ("0", "Lunedì", 112), ("1", "Martedì", 112), ("2", "Mercoledì", 112), ("3", "Giovedì", 112), ("4", "Venerdì", 112),
+                                        ("5", "Sabato", 50), ("6", "Domenica", 56), ("pausa", "Pausa", 68), ("toll", "Tolleranza", 60), ("buono", "Buono da", 54), ("ore", "Ore", 38), ("dal", "Vale dal", 76)], riga: 38)
         table.dataSource = self
         table.delegate = self
         c.addSubview(scroll)
@@ -188,11 +188,12 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
             if l == .errore {
                 NSSound.beep()
                 c.stringValue = c.prima
-                mostra("«" + t + "» non è un orario: scrivi per esempio 9-13 14-18, oppure 8:30-12:30")
+                mostra("«" + t + "» non è un orario: scrivi per esempio 9-18, oppure 8:30-12:30")
                 return
             }
             var testo = ""
-            if case .orario(let o) = l { testo = o.testo }
+            // "9-18" prende la pausa della persona; "9-13 14-18" resta come è scritto
+            if case .orario(let o) = l { testo = o.pDa != nil ? o.testo : OrarioPersona.conPausa(o, righe[i].orario.pausaFissa) }
             // reload() rifà le celle: si fa a scrittura finita
             DispatchQueue.main.async { [weak self] in self?.modifica(i) { $0.giorni[g] = testo; $0.comeTutti = nil } }
         } else if c.colonna == "buono" {
@@ -205,6 +206,18 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
                 return
             }
             DispatchQueue.main.async { [weak self] in self?.modifica(i) { $0.buono = m == 0 ? nil : m } }
+        } else if c.colonna == "pausa" {
+            // "13-14": a quell'ora in tutti i giorni; "30": solo i minuti; vuoto o 0: nessuna pausa
+            var ora: (Int, Int)? = nil
+            var minuti = Int(t.isEmpty || t == "-" || t == "—" ? "0" : t)
+            if minuti == nil, case .orario(let o) = GiornoOrario.leggi(t), o.pDa == nil { ora = (o.da, o.a); minuti = o.a - o.da }
+            guard let v = minuti, (0...240).contains(v) else {
+                NSSound.beep()
+                c.stringValue = c.prima
+                mostra("Scrivi l'ora della pausa, per esempio 13-14 o 13-13:30, oppure solo i minuti")
+                return
+            }
+            DispatchQueue.main.async { [weak self] in self?.modifica(i) { $0.fissaPausa(ora, minuti: v); $0.comeTutti = nil } }
         } else {
             guard let v = Int(t.isEmpty ? "0" : t), (0...240).contains(v) else {
                 NSSound.beep()
@@ -212,8 +225,7 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
                 mostra("Servono i minuti, da 0 a 240")
                 return
             }
-            let pausa = c.colonna == "pausa"
-            DispatchQueue.main.async { [weak self] in self?.modifica(i) { if pausa { $0.pausa = v } else { $0.tolleranza = v }; $0.comeTutti = nil } }
+            DispatchQueue.main.async { [weak self] in self?.modifica(i) { $0.tolleranza = v; $0.comeTutti = nil } }
         }
     }
 
@@ -368,12 +380,17 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
             let c = CampoOrario(b == 0 ? "" : (b % 60 == 0 ? String(b / 60) : Orario.hhmm(b)), riga: row, persona: r.id, colonna: id, colore: Style.ink, segnaposto: "—", delegate: self)
             c.toolTip = "Ore di lavoro nel giorno da cui spetta il buono pasto. Vuoto: non spetta"
             return c
-        case "pausa", "toll":
-            let v = id == "pausa" ? r.orario.pausa : r.orario.tolleranza
-            return CampoOrario(String(v), riga: row, persona: r.id, colonna: id, colore: colore, segnaposto: "0", delegate: self)
+        case "pausa":
+            let c = CampoOrario(r.orario.pausaScritta, riga: row, persona: r.id, colonna: id, colore: colore, segnaposto: "0", delegate: self)
+            c.toolTip = "Pausa pranzo, che non si timbra: 13-14, 13-13:30, oppure solo i minuti (tolti oltre le 6 ore)"
+            return c
+        case "toll":
+            return CampoOrario(String(r.orario.tolleranza), riga: row, persona: r.id, colonna: id, colore: colore, segnaposto: "0", delegate: self)
         default:
-            let g = Int(id).flatMap { r.orario.giorno($0) }
-            return CampoOrario(g?.breve ?? "", riga: row, persona: r.id, colonna: id, colore: colore, segnaposto: "—", delegate: self)
+            let k = Int(id) ?? 0
+            let c = CampoOrario(r.orario.giornoScritto(k), riga: row, persona: r.id, colonna: id, colore: colore, segnaposto: "—", delegate: self)
+            c.toolTip = r.orario.giorno(k)?.breve
+            return c
         }
     }
 

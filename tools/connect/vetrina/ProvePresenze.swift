@@ -36,6 +36,16 @@ func provePresenze() {
     eq(o("p", ["9-13 14-18", "9-13 14-18", "", "9-13", "9-13", "", ""]).descrizione, "lun-mar 9-13 14-18, gio-ven 9-13", "descrizione dell'orario")
     eq(o("p", piena).minutiSettimana, 2400, "40 ore a settimana")
 
+    // pausa pranzo fissa, persona per persona
+    var pp = o("p", ["9-18", "9-18", "9-18", "9-18", "9-13", "", ""])
+    eq(pp.pausaScritta, "60", "solo minuti"); pp.fissaPausa((780, 840), minuti: 60)
+    eq(pp.pausaScritta, "13-14", "pausa a un'ora fissa"); eq(pp.giornoScritto(0), "9-18", "nel giorno bastano inizio e fine"); eq(pp.giornoScritto(4), "9-13", "la mezza giornata non ha pausa"); eq(pp.minutiSettimana, 2160, "36 ore")
+    pp.fissaPausa((780, 810), minuti: 30); eq(pp.pausaScritta, "13-13:30", "mezz'ora"); eq(pp.minutiSettimana, 2280, "38 ore")
+    pp.fissaPausa(nil, minuti: 60); eq(pp.pausaScritta, "13-14", "solo i minuti: resta l'inizio")
+    pp.fissaPausa(nil, minuti: 0); eq(pp.pausaScritta, "0", "senza pausa"); eq(pp.minutiSettimana, 2400, "40 ore di fila")
+    eq(o("p", ["9-13 14-18", "9-13 13:30-17:30", "", "", "", "", ""]).pausaScritta, "varia", "pause diverse nei giorni"); eq(o("p", ["9-13 14-18", "9-13 13:30-17:30", "", "", "", "", ""]).giornoScritto(1), "9-13 13:30-17:30", "e si leggono intere")
+    let corto = giorno("08:40", "17:30", ["9-13 13:30-17:30", "", "", "", "", "", ""]); eq(corto?.contate, 480, "mezz'ora di pausa: 9-17:30 sono 8 ore"); eq(corto?.aPermesso, 0, "arrivare prima non cambia niente")
+
     // giornata piena
     var r = giorno("09:00", "18:00")
     eq(r?.minutes, 480, "9-18 sono 8 ore"); eq(r?.saldo, 0, "saldo zero"); eq(r?.ritardo, 0, "nessun ritardo"); eq(r?.anticipata, 0, "nessuna uscita anticipata"); eq(r?.daChiarire, false, "niente da chiarire")
@@ -45,7 +55,7 @@ func provePresenze() {
     eq(r?.ritardo, 0, "dentro la tolleranza"); eq(r?.saldo, -20, "la tolleranza non regala ore")
     eq(giorno("09:10", "18:00", passo: 15)?.ritardo, 15, "ritardo per quarti d'ora")
     r = giorno("08:45", "18:30")
-    eq(r?.ritardo, 0, "in anticipo non è ritardo"); eq(r?.saldo, 45, "45 minuti in più")
+    eq(r?.ritardo, 0, "in anticipo non è ritardo"); eq(r?.saldo, 30, "i minuti prima dell'orario non contano"); eq(r?.minutes, 510, "si parte dalle 9"); eq(r?.contate, 480, "8 ore")
     r = giorno("09:00", "13:30")
     eq(r?.minutes, 240, "esce a metà pausa: 4 ore"); eq(r?.anticipata, 240, "mancano le 4 del pomeriggio"); eq(r?.saldo, -240, "saldo meno 4 ore")
 
