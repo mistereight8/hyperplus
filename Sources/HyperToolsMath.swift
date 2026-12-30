@@ -6,6 +6,7 @@ extension Int {
     init(_ v: Double) { self = v.isNaN ? 0 : Int(exactly: Swift.max(-9e15, Swift.min(9e15, v)).rounded(.towardZero)) ?? 0 }
     init(_ v: CGFloat) { self.init(Double(v)) }
 }
+extension Int64 { init(_ v: Double) { self = Int64(Int(v)) } }
 
 // HYPER+ TOOLS · motore di calcolo puro (solo Foundation, nessuna interfaccia).
 // Unità interne SI: metri, radianti, metri quadri/cubi. Gli arrotondamenti si fanno solo nel testo mostrato,

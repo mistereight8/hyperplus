@@ -17,7 +17,13 @@ let last = work.appendingPathComponent("ultimo.txt")
 func step(_ s: String) { try? (mode + " " + String(seed) + "\n" + s).write(to: last, atomically: false, encoding: .utf8) }
 func spin(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
 
-let app = NSApplication.shared
+/// Come l'app vera, ma prima di chiudersi dice il motivo delle eccezioni di sistema.
+final class Applicazione: NSApplication {
+    @objc(_crashOnException:) func motivo(_ e: NSException) {
+        print("ECCEZIONE", e.name.rawValue, String((e.reason ?? "").prefix(700))); e.callStackSymbols.prefix(26).forEach { print("   ", $0) }; fflush(stdout); exit(77)
+    }
+}
+let app: NSApplication = Applicazione.shared
 var status: StatusController!
 app.setActivationPolicy(.accessory)
 UserDefaults.standard.set(false, forKey: "hp.connect.enabled")

@@ -53,7 +53,7 @@ jobs:
             perl -e 'alarm shift; exec @ARGV' $3 /tmp/urti.app/Contents/MacOS/urti $1 $2 $W > $W/log.txt 2>&1; C=$?
             grep -a "^ok \|^FAIL" $W/log.txt | cut -c1-300 || true
             if [ $C -ne 0 ]; then
-              E=1; echo "FAIL $1 seme $2: uscito con $C"; echo "   ultimo passo: $(head -c 1500 $W/ultimo.txt | tr '\n' ' ')"; tail -5 $W/log.txt | cut -c1-600; sleep 12; python3 /tmp/stato.py urti
+              E=1; echo "FAIL $1 seme $2: uscito con $C"; echo "   ultimo passo: $(head -c 1500 $W/ultimo.txt | tr '\n' ' ')"; tail -30 $W/log.txt | cut -c1-900; sleep 12; python3 /tmp/stato.py urti
             fi
             grep -aq "^FAIL" $W/log.txt && E=1 || true
           }
