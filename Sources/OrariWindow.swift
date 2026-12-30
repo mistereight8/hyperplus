@@ -166,7 +166,11 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         var o = righe[i].orario
         let prima = o
         f(&o)
-        guard o.giorni != prima.giorni || o.pausa != prima.pausa || o.tolleranza != prima.tolleranza || o.passo != prima.passo || o.comeTutti != prima.comeTutti || o.societa != prima.societa || o.buono != prima.buono || o.cf != prima.cf || o.ritardi != prima.ritardi else { return }
+        let orario = o.giorni != prima.giorni || o.pausa != prima.pausa || o.tolleranza != prima.tolleranza
+        let regola = o.passo != prima.passo || o.comeTutti != prima.comeTutti
+        let dati = o.societa != prima.societa || o.buono != prima.buono
+        let consulente = o.cf != prima.cf || o.ritardi != prima.ritardi
+        guard orario || regola || dati || consulente else { return }
         bozze[righe[i].id] = o
         reload()
     }

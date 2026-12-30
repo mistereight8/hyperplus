@@ -502,7 +502,11 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
         case "rit": text = (r.ritardo ?? 0) > 0 ? "\(r.ritardo ?? 0) min" : ""; color = Style.accent; medium = true
         case "ant": text = (r.anticipata ?? 0) > 0 ? "\(r.anticipata ?? 0) min" : ""; color = Style.accent; medium = true
         case "ass":
-            text = r.daChiarire && r.assenza.isEmpty ? "da chiarire" : ([r.festivo > 0 ? (r.assenza.isEmpty ? "Lavoro festivo" : "Festivo") : (r.fuori > 0 ? "Giorno non previsto" : ""), r.assenza] + (r.aPermesso > 0 ? [(r.daExFestivita ? "Ex festività " : "ROL ") + "\(r.aPermesso) min"] : [])).filter { !$0.isEmpty }.joined(separator: ", ")
+            var pezzi: [String] = []
+            if r.festivo > 0 { pezzi.append(r.assenza.isEmpty ? "Lavoro festivo" : "Festivo") } else if r.fuori > 0 { pezzi.append("Giorno non previsto") }
+            if !r.assenza.isEmpty { pezzi.append(r.assenza) }
+            if r.aPermesso > 0 { pezzi.append((r.daExFestivita ? "Ex festività " : "ROL ") + String(r.aPermesso) + " min") }
+            text = r.daChiarire && r.assenza.isEmpty ? "da chiarire" : pezzi.joined(separator: ", ")
             medium = r.daChiarire
             color = r.daChiarire ? Style.accent : (r.vuoto ? Style.faint : Style.muted)
             tip = text.isEmpty ? nil : text
@@ -725,9 +729,11 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
                     if ritardi {
                         let g = (r.ritardo ?? 0) + (r.anticipata ?? 0)
                         let nota = r.daChiarire ? "DA CHIARIRE" + (r.note.isEmpty ? "" : ": " + r.note) : r.note
-                        out.append([esc(r.team), esc(r.nome), DateText.display(r.day), r.entrata, r.uscita, h, m,
-                                    n(r.ritardo), n(r.anticipata), g > 0 ? String(g) : "", esc(r.assenza), n(r.permesso), esc(nota),
-                                    r.previste.map { String($0) } ?? "", n(r.mancano), n(r.festivo), n(r.fuori - r.festivo), r.orario?.breve ?? "", r.buono ? "1" : "", regole.codiceFiscale(r.persona)].joined(separator: ";"))
+                        var riga: [String] = [esc(r.team), esc(r.nome), DateText.display(r.day), r.entrata, r.uscita, h, m]
+                        riga += [n(r.ritardo), n(r.anticipata), g > 0 ? String(g) : "", esc(r.assenza), n(r.permesso), esc(nota)]
+                        riga += [r.previste.map { String($0) } ?? "", n(r.mancano), n(r.festivo), n(r.fuori - r.festivo)]
+                        riga += [r.orario?.breve ?? "", r.buono ? "1" : "", regole.codiceFiscale(r.persona)]
+                        out.append(riga.joined(separator: ";"))
                     } else {
                         out.append([esc(r.nome), DateText.display(r.day), r.entrata, r.uscita, h, m, esc(r.assenza), esc(r.note)].joined(separator: ";"))
                     }
@@ -740,8 +746,10 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
                 let nota = v != nil && v?.deleted != true && v?.impronta == Cartellino.impronta(suo) ? "convalidato da " + (v?.by ?? "")
                     : "non convalidato" + (t.daChiarire > 0 ? ", \(t.daChiarire) da chiarire" : "")
                 if ritardi {
-                    out.append(";" + esc("Totale " + nome) + ";;;;" + hm(t.fatte) + ";\(t.fatte);\(t.ritardi);\(t.anticipate);\(t.ritardi + t.anticipate);"
-                               + esc(days) + ";" + n(sumP) + ";" + esc(nota) + ";\(t.previste);" + n(t.mancano) + ";" + n(t.festivo) + ";" + n(t.fuori - t.festivo) + ";;" + (t.buoni > 0 ? String(t.buoni) : "") + ";" + regole.codiceFiscale(id))
+                    var riga: [String] = ["", esc("Totale " + nome), "", "", "", hm(t.fatte), String(t.fatte)]
+                    riga += [String(t.ritardi), String(t.anticipate), String(t.ritardi + t.anticipate), esc(days), n(sumP), esc(nota)]
+                    riga += [String(t.previste), n(t.mancano), n(t.festivo), n(t.fuori - t.festivo), "", n(t.buoni), regole.codiceFiscale(id)]
+                    out.append(riga.joined(separator: ";"))
                 } else {
                     out.append(esc("Totale " + nome) + ";;;;" + hm(t.fatte) + ";\(t.fatte);" + esc(days) + ";")
                 }

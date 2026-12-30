@@ -94,8 +94,13 @@ struct OrarioPersona: Codable {
     static let tutti = "*"
     var chiave: String { return id + "|" + dal }
     var signedText: Data {
-        return (["orario", id, dal] + giorni + [String(pausa), String(tolleranza), String(passo ?? 0), comeTutti == true ? "1" : "0", societa ?? "", String(buono ?? 0), cf ?? "", ritardi ?? "", by, at,
-                                                deleted == true ? "1" : "0"]).joined(separator: "|").data(using: .utf8) ?? Data()
+        var t: [String] = ["orario", id, dal]
+        t += giorni
+        t += [String(pausa), String(tolleranza), String(passo ?? 0)]
+        t.append(comeTutti == true ? "1" : "0")
+        t += [societa ?? "", String(buono ?? 0), cf ?? "", ritardi ?? "", by, at]
+        t.append(deleted == true ? "1" : "0")
+        return t.joined(separator: "|").data(using: .utf8) ?? Data()
     }
     var verified: Bool {
         guard giorni.count == 7, let s = sig, let d = Data(base64Encoded: s) else { return false }
