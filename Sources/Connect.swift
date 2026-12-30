@@ -79,6 +79,7 @@ final class Connect: NSObject, URLSessionDelegate {
         }
         DispatchQueue.main.async {
             self.phonesTimer?.invalidate()
+            self.resumeFiles()
             self.phonesTimer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in self?.refreshPhones() }
         }
     }
@@ -303,18 +304,44 @@ final class Connect: NSObject, URLSessionDelegate {
 
     private func inboxLoop(_ g: Int) {
         guard running, g == generation, deviceId != nil else { return }
-        call("GET", "/v1/mac/inbox?after=\(cursor)&wait=25", timeout: 60) { [weak self] st, js in
+        call("GET", "/v1/mac/inbox?after=\(cursor)&wait=25&asks=1", timeout: 60) { [weak self] st, js in
             guard let self = self, self.running, g == self.generation else { return }
             if st == 200, let evs = js["events"] as? [[String: Any]] {
                 self.status = "collegato"
                 self.backoff = 5
                 if let last = evs.last, let c = (last["cursor"] as? NSNumber)?.int64Value { self.cursor = c }
                 if !evs.isEmpty { DispatchQueue.main.async { evs.forEach { self.handle($0) } } }
+                if let qs = js["asks"] as? [[String: Any]] { DispatchQueue.main.async { qs.forEach { self.question($0) } } }
                 self.inboxLoop(g)
             } else {
                 self.status = st == 0 ? "Hub non raggiungibile" : "errore del Hub (\(st))"
                 self.q.asyncAfter(deadline: .now() + self.backoff) { self.inboxLoop(g) }
                 self.backoff = min(self.backoff * 2, 120)
+            }
+        }
+    }
+
+    // MARK: - Domande del proprio telefono
+
+    private func question(_ q: [String: Any]) {
+        guard let id = q["id"] as? String, let op = q["op"] as? String else { return }
+        ConnectDati.answer(op, q["args"] as? [String: Any] ?? [:]) { [weak self] out in
+            self?.q.async { self?.call("POST", "/v1/mac/answer", ["id": id, "body": out]) { _, _ in } }
+        }
+    }
+
+    /// Una scadenza avvisata su questo Mac arriva anche ai telefoni della stessa persona. Il Hub non la conserva.
+    func pushAvviso(title: String, body: String, view: String) {
+        guard enabled, linked else { return }
+        let b: [String: Any] = ["id": UUID().uuidString.lowercased(), "title": title, "body": body, "view": view]
+        q.async { self.sendAvviso(b, attempt: 0) }
+    }
+
+    private func sendAvviso(_ b: [String: Any], attempt: Int) {
+        call("POST", "/v1/mac/notify", b) { [weak self] st, _ in
+            guard let self = self else { return }
+            if st == 0 || st >= 500, attempt < 5 {
+                self.q.asyncAfter(deadline: .now() + Double(60 * (attempt + 1))) { self.sendAvviso(b, attempt: attempt + 1) }
             }
         }
     }
@@ -344,10 +371,11 @@ final class Connect: NSObject, URLSessionDelegate {
         let date = Date(timeIntervalSince1970: ((m["date"] as? NSNumber)?.doubleValue ?? Date().timeIntervalSince1970 * 1000) / 1000)
         let kind = m["kind"] as? String ?? "text"
         if kind == "file", let f = m["file"] as? [String: Any], let fname = f["name"] as? String {
-            download(id: id, name: fname) { url in
-                guard let url = url else { return }
-                AppCore.shared.connectIncomingFile(id: id, conv: conv, from: from, fromName: name, date: date, url: url)
-            }
+            // finché il file non è arrivato davvero la richiesta resta scritta: un riavvio o una caduta di rete non lo perdono
+            var wait = ud.dictionary(forKey: kWaiting) ?? [:]
+            wait[id] = ["conv": conv, "from": from, "name": name, "date": date.timeIntervalSince1970, "file": fname]
+            ud.set(wait, forKey: kWaiting)
+            fetchFile(id, attempt: 0)
             return
         }
         if kind == "ring" {
@@ -374,6 +402,47 @@ final class Connect: NSObject, URLSessionDelegate {
         }
         AppCore.shared.connectIncomingText(id: id, conv: conv, from: from, fromName: name, date: date, text: text,
                                            quote: m["quote"] as? String, quoteOf: m["quoteOf"] as? String)
+    }
+
+    private let kWaiting = "hp.connect.waiting"
+
+    /// File rimasti da scaricare (Mac chiuso o rete caduta a metà): si riprendono all'avvio.
+    private func resumeFiles() {
+        for id in (ud.dictionary(forKey: kWaiting) ?? [:]).keys { fetchFile(id, attempt: 0) }
+        Sopralluoghi.resume()
+    }
+
+    private var fetching = Set<String>()
+    private func fetchFile(_ id: String, attempt: Int) {
+        guard linked, !fetching.contains(id), let w = ud.dictionary(forKey: kWaiting)?[id] as? [String: Any], let conv = w["conv"] as? String, let from = w["from"] as? String,
+              let file = w["file"] as? String else { return }
+        let mine = conv.hasPrefix("m:") && from == AppCore.shared.myId
+        let site = mine ? Sopralluoghi.split(file) : nil, print = mine && file.hasPrefix(StampaDalTelefono.prefix)
+        let shown = print ? String(file.dropFirst(StampaDalTelefono.prefix.count)) : file
+        fetching.insert(id)
+        download(id: id, name: shown, keepIn: site == nil ? nil : FileManager.default.temporaryDirectory) { [weak self] url, gone in
+            guard let self = self else { return }
+            self.fetching.remove(id)
+            guard let url = url else {
+                if gone { self.forgetFile(id); return }   // non c'è più sul NAS: inutile insistere
+                if attempt < 10 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(min(600, 15 << attempt))) { self.fetchFile(id, attempt: attempt + 1) } }
+                return
+            }
+            if let (sid, name) = site {
+                if Sopralluoghi.arrived(id: sid, name: name, tmp: url) { self.forgetFile(id) }
+                return
+            }
+            self.forgetFile(id)
+            if print, PrintPlusLink.canPrint(url.path) { StampaDalTelefono.arrived(url); return }
+            AppCore.shared.connectIncomingFile(id: id, conv: conv, from: from, fromName: w["name"] as? String ?? "",
+                                               date: Date(timeIntervalSince1970: w["date"] as? Double ?? Date().timeIntervalSince1970), url: url)
+        }
+    }
+
+    private func forgetFile(_ id: String) {
+        var w = ud.dictionary(forKey: kWaiting) ?? [:]
+        w.removeValue(forKey: id)
+        ud.set(w, forKey: kWaiting)
     }
 
     // MARK: - Verso il Hub
@@ -485,28 +554,27 @@ final class Connect: NSObject, URLSessionDelegate {
         }
     }
 
-    /// Foto o allegato arrivato da un telefono: si scarica nella cartella dei ricevuti.
-    private func download(id: String, name: String, done: @escaping (URL?) -> Void) {
+    /// Foto o allegato arrivato da un telefono: si scarica nella cartella dei ricevuti (o in `keepIn`).
+    /// Secondo valore: vero se sul NAS il file non c'è più.
+    private func download(id: String, name: String, keepIn: URL?, done: @escaping (URL?, Bool) -> Void) {
         let receive = AppCore.shared.store.settings.receiveFolder
+        func end(_ u: URL?, _ gone: Bool) { DispatchQueue.main.async { done(u, gone) } }
         q.async {
-            guard let r = self.request("GET", "/v1/file?id=" + Connect.qv(id), bodyHash: Connect.hex(Connect.sha256(Data()))) else {
-                DispatchQueue.main.async { done(nil) }
-                return
-            }
+            guard let r = self.request("GET", "/v1/file?id=" + Connect.qv(id), bodyHash: Connect.hex(Connect.sha256(Data()))) else { return end(nil, false) }
             self.session.downloadTask(with: r) { tmp, resp, _ in
                 let st = (resp as? HTTPURLResponse)?.statusCode ?? 0
-                guard st == 200, let tmp = tmp else { DispatchQueue.main.async { done(nil) }; return }
-                let safe = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
-                let folder = URL(fileURLWithPath: receive, isDirectory: true)
-                    .appendingPathComponent("Dal telefono", isDirectory: true)
+                guard st == 200, let tmp = tmp else { return end(nil, [202, 403, 404, 410].contains(st)) }
+                // contenuto diverso da quello mandato (scaricamento a metà): si riprova
+                let head = (resp as? HTTPURLResponse)?.allHeaderFields.first { ("\($0.key)").lowercased() == "x-hp-sha256" }
+                if let want = head?.value as? String, let got = Connect.sha256(file: tmp), Connect.hex(got) != want.lowercased() { return end(nil, false) }
+                let safe = Sopralluoghi.clean(name, 200)
+                let folder = keepIn ?? URL(fileURLWithPath: receive, isDirectory: true).appendingPathComponent("Dal telefono", isDirectory: true)
                 try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                let dest = PeerService.uniqueURL(folder.appendingPathComponent(safe.isEmpty ? "Foto" : safe))
+                let dest = keepIn == nil ? PeerService.uniqueURL(folder.appendingPathComponent(safe.isEmpty ? "Foto" : safe)) : folder.appendingPathComponent("hp-" + UUID().uuidString)
                 do {
                     try FileManager.default.moveItem(at: tmp, to: dest)
-                    DispatchQueue.main.async { done(dest) }
-                } catch {
-                    DispatchQueue.main.async { done(nil) }
-                }
+                    end(dest, false)
+                } catch { end(nil, false) }
             }.resume()
         }
     }

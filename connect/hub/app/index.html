@@ -59,7 +59,9 @@
 
 <main id="list" hidden>
   <div class="toprow"><button id="b-new" class="newmsg" data-icon="compose">Nuovo</button><button id="b-perme" class="newmsg" data-icon="perme">Per me</button><button id="b-tools" class="newmsg" data-icon="tools">Strumenti</button></div>
+  <div class="toprow"><button id="b-site" class="newmsg" data-icon="camera">Sopralluogo</button><button id="b-studio" class="newmsg" data-icon="folder">Studio</button></div>
   <div class="toprow"><button id="b-game" class="newmsg" data-icon="game" hidden>Nutria Fight Club</button></div>
+  <button id="coda-bar" class="coda-bar" hidden></button>
   <ul id="convs"></ul>
   <p class="empty" id="no-convs" hidden>Nessuna conversazione per ora.</p>
   <footer class="foot"><button id="b-settings" class="link">Impostazioni</button></footer>
@@ -73,6 +75,7 @@
 
 <main id="chat" hidden>
   <ol id="msgs"></ol>
+  <p class="offline-note" id="chat-off" hidden>Fuori studio: quello che scrivi resta in coda e parte quando riapri Hyper+ sul Wi-Fi dello studio.</p>
   <div id="quote-bar" class="quote-bar" hidden><span id="quote-text"></span><button type="button" id="quote-x" aria-label="Annulla la risposta">✕</button></div>
   <div id="rec" class="rec" hidden>● Registro <span id="rec-t">0:00</span> · rilascia per mandare</div>
   <form id="composer">
@@ -83,8 +86,17 @@
     <button id="b-send" class="p" aria-label="Invia">↑</button>
   </form>
   <div id="sheet" class="sheet" hidden></div>
-  <p class="offline-note" id="chat-off" hidden>Fuori dallo studio puoi leggere i messaggi arrivati con le notifiche. Per rispondere torna in studio.</p>
 </main>
+
+<main id="coda" hidden>
+  <p class="note">Parte da solo quando apri Hyper+ sul Wi-Fi dello studio. L'iPhone non lo permette ad app chiusa.</p>
+  <ul id="coda-list" class="rows"></ul>
+  <p class="empty" id="coda-empty" hidden>Niente in coda: è partito tutto.</p>
+</main>
+
+<main id="site" hidden></main>
+
+<main id="studio" hidden></main>
 
 <main id="tools" hidden></main>
 
@@ -109,6 +121,9 @@
   <p class="note">Hyper+ Connect · protocollo <span id="proto"></span></p>
 </main>
 
+<div id="sheet2" class="sheet" hidden></div>
+<div id="marks" hidden><canvas id="marks-cv"></canvas><div id="marks-bar"></div></div>
+
 <script src="tools/ht-core.js"></script>
 <script src="tools/ht-cat-a.js"></script>
 <script src="tools/ht-cat-b.js"></script>
@@ -122,5 +137,7 @@
 <script src="hp-icons.js"></script>
 <script src="hp.js"></script>
 <script src="app.js"></script>
+<script src="sopralluogo.js"></script>
+<script src="studio.js"></script>
 </body>
 </html>

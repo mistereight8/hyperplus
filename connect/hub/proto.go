@@ -11,6 +11,7 @@ const ProtoVersion = 1
 var Capabilities = map[string][]string{
 	"supported": {"text", "read", "file", "ring", "knock"},
 	"excluded":  {"edit", "delete", "react", "pin", "poll", "punch", "absreq", "db"},
+	"asks":      {"mac"},                  // domande dal telefono al proprio Mac (asks.go)
 	"phone_out": {"text", "read", "file"}, // ciò che un telefono può inviare (file: foto e video, solo in studio)
 }
 

@@ -42,6 +42,38 @@
   HP.range = (store, lo, hi) => tx(store, "readonly", (s) => s.getAll(IDBKeyRange.bound(lo, hi)));
   HP.clear = (store) => tx(store, "readwrite", (s) => s.clear());
 
+  // ---- Coda e sopralluoghi: archivio a parte, così l'altro non cambia versione ----
+  // out: ciò che aspetta di partire; sites e items: i sopralluoghi con foto, note, misure e voci
+  let qp = null;
+  HP.qdb = () => qp || (qp = new Promise((ok, ko) => {
+    const r = indexedDB.open("hyperplus-connect-coda", 1);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      d.createObjectStore("out", { keyPath: "id" });
+      d.createObjectStore("sites", { keyPath: "id" });
+      d.createObjectStore("items", { keyPath: "id" }).createIndex("sid", "sid");
+    };
+    r.onsuccess = () => { r.result.onclose = () => { qp = null; }; ok(r.result); };
+    r.onerror = () => { qp = null; ko(r.error); };
+  }));
+  const qtx = async (store, mode, fn) => {
+    const d = await HP.qdb();
+    return new Promise((ok, ko) => {
+      const t = d.transaction(store, mode);
+      const res = fn(t.objectStore(store));
+      t.oncomplete = () => ok(res && "result" in res ? res.result : res);
+      t.onerror = t.onabort = () => ko(t.error || new Error("memoria del telefono piena"));
+    });
+  };
+  HP.q = {
+    get: (st, id) => qtx(st, "readonly", (s) => s.get(id)),
+    all: (st) => qtx(st, "readonly", (s) => s.getAll()),
+    put: (st, v) => qtx(st, "readwrite", (s) => s.put(v)),
+    del: (st, id) => qtx(st, "readwrite", (s) => s.delete(id)),
+    clear: (st) => qtx(st, "readwrite", (s) => s.clear()),
+    items: (sid) => qtx("items", "readonly", (s) => s.index("sid").getAll(sid)),
+  };
+
   // ---- Chiave del dispositivo ----
   HP.deviceKey = async () => {
     let k = await HP.get("key");
@@ -55,7 +87,9 @@
   HP.fingerprint = async (raw) => HP.b64u(new Uint8Array(await crypto.subtle.digest("SHA-256", raw)).slice(0, 9));
 
   // ---- Richieste firmate (stesso testo del Hub: HP1, metodo, percorso, ora, nonce, hash del corpo) ----
-  HP.signedFetch = async (base, dev, key, method, path, body) => {
+  // ms: attesa massima; fuori studio l'indirizzo del NAS non risponde e senza limite si resterebbe fermi per un minuto.
+  HP.within = (ms) => { if (!ms || typeof AbortController === "undefined") return undefined; const a = new AbortController(); setTimeout(() => a.abort(), ms); return a.signal; };
+  HP.signedFetch = async (base, dev, key, method, path, body, ms) => {
     const raw = body === undefined ? new Uint8Array() : new TextEncoder().encode(JSON.stringify(body));
     const bodyHash = HP.hex(await crypto.subtle.digest("SHA-256", raw));
     const ts = String(Date.now());
@@ -64,7 +98,7 @@
     const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key.privateKey, new TextEncoder().encode(canon));
     const headers = { "X-HP-Device": dev, "X-HP-Time": ts, "X-HP-Nonce": nonce, "X-HP-Body": bodyHash, "X-HP-Sig": HP.b64u(sig) };
     if (body !== undefined) headers["Content-Type"] = "application/json";
-    return fetch(base + path, { method, headers, body: body === undefined ? undefined : raw, cache: "no-store" });
+    return fetch(base + path, { method, headers, body: body === undefined ? undefined : raw, cache: "no-store", signal: HP.within(ms) });
   };
 
   // Caricamento di un file (foto, video): corpo grezzo, hash firmato nell'intestazione.

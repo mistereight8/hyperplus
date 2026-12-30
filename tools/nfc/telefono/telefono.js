@@ -7,5 +7,5 @@
     salva: function (t) { try { localStorage.setItem(CHIAVE, t); } catch (e) { /* come sopra */ } },
     chiudi: function () { location.replace("/"); } };
   // un messaggio toccato mentre si gioca apre la conversazione
-  if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.type === "open") location.replace("/?c=" + encodeURIComponent(e.data.c || "")); });
+  if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.type === "open") location.replace(e.data.v ? "/?v=" + encodeURIComponent(e.data.v) : "/?c=" + encodeURIComponent(e.data.c || "")); });
 })();

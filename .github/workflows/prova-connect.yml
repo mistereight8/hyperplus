@@ -1,0 +1,58 @@
+name: Prova Connect
+
+on:
+  push:
+    branches: [connect-spike]
+    paths: ['Sources/Connect*.swift', 'tools/connect/**', 'connect/hub/*.go', '.github/workflows/prova-connect.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Compila Hyper+ senza finestra e il Hub
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app /Applications/Xcode_16*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$X/Contents/Developer"
+          (cd connect/hub && go build -o /tmp/hubd ./cmd/hubd)
+          A=/tmp/Prova.app/Contents; mkdir -p $A/MacOS
+          cp Resources/Info.plist $A/Info.plist
+          plutil -replace CFBundleIdentifier -string it.signorottoandpartners.provaconnect $A/Info.plist
+          plutil -replace CFBundleExecutable -string prova $A/Info.plist
+          plutil -replace NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true,"NSAllowsArbitraryLoads":true}' $A/Info.plist
+          SRC=$(ls Sources/*.swift | grep -v '/main.swift')
+          xcrun swiftc -swift-version 5 -sdk "$(xcrun --sdk macosx --show-sdk-path)" -target x86_64-apple-macos10.14 -o $A/MacOS/prova $SRC tools/connect/prova/main.swift
+          codesign --force --sign - /tmp/Prova.app
+      - name: Telefono, Hub e Mac insieme
+        run: |
+          mkdir -p /tmp/lavoro
+          sips -s format jpeg -Z 3000 Resources/nfc/demo/copertina.jpg --out /tmp/foto.jpg >/dev/null
+          node tools/connect/prova/telefono.mjs /tmp/hubd /tmp/Prova.app/Contents/MacOS/prova /tmp/lavoro /tmp/foto.jpg
+      - name: Il PDF del sopralluogo
+        if: always()
+        run: |
+          P=$(cat /tmp/lavoro/pdf.txt); ls -la "$(dirname "$P")"
+          cat > /tmp/pagine.swift <<'S'
+          import Cocoa
+          let d = CGPDFDocument(URL(fileURLWithPath: CommandLine.arguments[1]) as CFURL)!
+          print("pagine", d.numberOfPages)
+          for i in 1...min(3, d.numberOfPages) {
+              let g = CGContext(data: nil, width: 595, height: 842, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+              g.setFillColor(.white); g.fill(CGRect(x: 0, y: 0, width: 595, height: 842)); g.drawPDFPage(d.page(at: i)!)
+              let r = NSBitmapImageRep(cgImage: g.makeImage()!), j = r.representation(using: .jpeg, properties: [.compressionFactor: 0.5])!
+              print("PAGINA\(i) " + j.base64EncodedString())
+          }
+          S
+          xcrun swift /tmp/pagine.swift "$P"

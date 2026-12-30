@@ -1129,6 +1129,11 @@ final class AppCore {
                 if fired.contains(key) { continue }
                 fired.insert(key)
                 notifyWindow(title: title(d), body: body(r) + "  ·  " + DateText.display(date), window: col)
+                // sul telefono: tutte le pratiche; dei lavori solo i propri e quelli di nessuno
+                let who = SharedDB.val(r, "assegnatoId")
+                if col == "pratiche" || who.isEmpty || who == myId {
+                    Connect.shared.pushAvviso(title: title(d), body: body(r) + "  ·  " + DateText.display(date), view: col == "todo" ? "lavori" : col)
+                }
             }
         }
         func when(_ d: Int) -> String { return d == 0 ? "oggi" : d == 1 ? "domani" : "tra \(d) giorni" }
@@ -2799,6 +2804,11 @@ extension AppCore {
     }
 
     /// Lettura fatta su un telefono: conferme per id, come quelle tra Mac.
+    /// Sopralluogo arrivato tutto dal telefono: "Apri" apre il PDF, l'altro pulsante mostra la cartella.
+    func connectSiteReady(title: String, folder: URL) {
+        notify(title: "📱 Sopralluogo arrivato", body: title, convKey: "", filePath: folder.appendingPathComponent("Sopralluogo.pdf").path)
+    }
+
     func connectRead(conv: String, ids: [String], by: String) {
         guard let c = connectConv(conv) else { return }
         if by == myId {

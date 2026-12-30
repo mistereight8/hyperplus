@@ -2,7 +2,7 @@
 importScripts("hp.js");
 
 const SHELL = "hp-shell-9";
-const FILES = ["./", "index.html", "app.js", "hp.js", "hp-icons.js", "style.css", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png",
+const FILES = ["./", "index.html", "app.js", "sopralluogo.js", "studio.js", "hp.js", "hp-icons.js", "style.css", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png",
   "tools/ht-core.js", "tools/ht-cat-a.js", "tools/ht-cat-b.js", "tools/ht-cat-c.js", "tools/ht-cat-d.js", "tools/ht-cat-e.js",
   "tools/ht-files.js", "tools/ht-icons.js", "tools/ht-render.js", "tools/ht-ui.js"];
 
@@ -36,8 +36,8 @@ self.addEventListener("push", (e) => {
     }
     // Una notifica per conversazione: la nuova sostituisce la precedente (iOS propone di silenziare l'app se si accumulano).
     await self.registration.showNotification(HP.notifTitle(p), {
-      body: HP.notifBody(p), tag: p.c || "hp", renotify: true, icon: "icon-192.png", badge: "icon-192.png",
-      data: { c: p.c, s: p.s },
+      body: HP.notifBody(p), tag: p.c || (p.id ? "avviso-" + p.id : "hp"), renotify: true, icon: "icon-192.png", badge: "icon-192.png",
+      data: { c: p.c, s: p.s, v: p.v || "" },
     });
     const cs = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     cs.forEach((c) => c.postMessage({ type: "push", c: p.c, s: p.s }));
@@ -46,13 +46,13 @@ self.addEventListener("push", (e) => {
 
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  const tag = (e.notification.data && e.notification.data.c) || "";
+  const tag = (e.notification.data && e.notification.data.c) || "", v = (e.notification.data && e.notification.data.v) || "";
   e.waitUntil((async () => {
     const cs = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const c of cs) {
-      c.postMessage({ type: "open", c: tag });
+      c.postMessage({ type: "open", c: tag, v });
       if ("focus" in c) return c.focus();
     }
-    return self.clients.openWindow("./?c=" + encodeURIComponent(tag));
+    return self.clients.openWindow("./?" + (v ? "v=" + encodeURIComponent(v) : "c=" + encodeURIComponent(tag)));
   })());
 });

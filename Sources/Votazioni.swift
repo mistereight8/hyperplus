@@ -78,6 +78,7 @@ final class Votazioni {
     }
 
     func poll(_ id: String) -> Poll? { return data.polls[id] }
+    var tutte: [Poll] { return Array(data.polls.values) }
     func votes(_ id: String) -> [PollVote] { return Array((data.votes[id] ?? [:]).values) }
     func myVote(_ id: String) -> PollVote? { return data.votes[id]?[core.myId] }
     func notes(_ id: String) -> [PollNote] { return (data.notes[id] ?? []).sorted { $0.date < $1.date } }

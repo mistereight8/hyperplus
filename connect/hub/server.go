@@ -50,6 +50,7 @@ type Hub struct {
 
 	fmu         sync.Mutex
 	fileReq     map[string]int64 // allegati chiesti dal telefono al Mac del mittente (id -> ms)
+	asks        *asks            // domande dei telefoni ai Mac, solo in memoria
 	enrollUntil int64            // finestra di associazione automatica dei Mac aperta dall'amministratore (ms)
 	done        chan struct{}
 }
@@ -83,7 +84,7 @@ func New(cfg Config) (*Hub, error) {
 	}
 	h := &Hub{cfg: cfg, store: st, pair: newPairing(cfg.Now), nonces: map[string]int64{}, waits: map[string]chan struct{}{},
 		tagKey: hkdfExpand(hkdfExtract(nil, cfg.DataKey), []byte("hyperplus connect tag"), 32), pushQ: make(chan pushJob, 1000),
-		fileReq: map[string]int64{}, done: make(chan struct{})}
+		fileReq: map[string]int64{}, asks: newAsks(), done: make(chan struct{})}
 	h.ExpireFiles()
 	h.wg.Add(1)
 	go func() {
@@ -119,6 +120,9 @@ func (h *Hub) Close() {
 // e lo cancella dopo FileTTL. Tra Mac i file non passano mai dal Hub.
 
 const fileReqWindow = 30 * time.Minute
+
+// pendingTTL: attesa massima di un file mandato dal telefono finché il Mac di chi l'ha mandato non lo scarica.
+const pendingTTL = 30 * 24 * time.Hour
 
 // requestFile chiede il file al Mac del mittente (al massimo una volta ogni 2 minuti per allegato).
 func (h *Hub) requestFile(m Message) bool {
@@ -167,8 +171,15 @@ func (h *Hub) ExpireFiles() {
 			}
 			p := filePath(h.store.dir, msgs[i].ID)
 			st, err := os.Stat(p)
-			if err != nil || st.ModTime().Before(limit) {
+			lim := limit
+			if isMember(h.store.st.Pending[msgs[i].ID], msgs[i].From) {
+				// mandato dal telefono e non ancora scaricato dal Mac di chi l'ha mandato (spento nel fine settimana, ferie):
+				// è l'unica copia fuori dal telefono, si tiene più a lungo
+				lim = h.cfg.Now().Add(-pendingTTL)
+			}
+			if err != nil || st.ModTime().Before(lim) {
 				os.Remove(p)
+				delete(h.store.st.Pending, msgs[i].ID)
 				h.store.msgs[conv][i].File.Stored = false
 			}
 		}
@@ -190,6 +201,9 @@ func (h *Hub) Handler() http.Handler {
 	m.HandleFunc("/v1/mac/file", h.authed("mac", h.macFile))
 	m.HandleFunc("/v1/mac/read", h.authed("mac", h.macRead))
 	m.HandleFunc("/v1/mac/inbox", h.authed("mac", h.macInbox))
+	m.HandleFunc("/v1/mac/answer", h.authed("mac", h.macAnswer))
+	m.HandleFunc("/v1/mac/notify", h.authed("mac", h.macNotify))
+	m.HandleFunc("/v1/ask", h.authed("phone", h.phoneAsk))
 	m.HandleFunc("/v1/mac/phones", h.authed("mac", h.macPhones))
 	m.HandleFunc("/v1/push/subscribe", h.authed("phone", h.subscribe))
 	m.HandleFunc("/v1/send", h.authed("phone", h.phoneSend))
@@ -220,7 +234,7 @@ func secureHeaders(next http.Handler) http.Handler {
 			w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "+
 				"script-src 'self'; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 		} else {
-			w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; "+
+			w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self'; "+
 				"script-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 		}
 		next.ServeHTTP(w, r)
@@ -295,8 +309,12 @@ func (h *Hub) authed(kind string, fn authedFn) http.HandlerFunc {
 		}
 		var body []byte
 		if r.URL.Path != "/v1/mac/file" && r.URL.Path != "/v1/upload" {
-			body, err = io.ReadAll(io.LimitReader(r.Body, maxJSON+1))
-			if err != nil || len(body) > maxJSON {
+			limit := maxJSON
+			if r.URL.Path == "/v1/mac/answer" {
+				limit = maxAnswer
+			}
+			body, err = io.ReadAll(io.LimitReader(r.Body, int64(limit)+1))
+			if err != nil || len(body) > limit {
 				fail(w, 413, "richiesta troppo grande")
 				return
 			}
@@ -778,7 +796,14 @@ func (h *Hub) macInbox(w http.ResponseWriter, r *http.Request, d *Device, body [
 	}
 	deadline := time.NewTimer(wait)
 	defer deadline.Stop()
+	// asks=1: questo Mac sa rispondere alle domande del telefono (Hyper+ dalla 3.0.312)
+	asks := r.URL.Query().Get("asks") == "1"
+	if asks {
+		h.asks.listening(d.Owner, 1, h.cfg.Now().UnixMilli())
+		defer func() { h.asks.listening(d.Owner, -1, h.cfg.Now().UnixMilli()) }()
+	}
 	for {
+		ch := h.waiter(d.Owner) // prima di guardare le code: una sveglia che arriva nel mezzo non si perde
 		h.store.mu.Lock()
 		h.store.ackLocked(d.Owner, after)
 		var evs []Event
@@ -788,11 +813,21 @@ func (h *Hub) macInbox(w http.ResponseWriter, r *http.Request, d *Device, body [
 			}
 		}
 		h.store.mu.Unlock()
-		if len(evs) > 0 {
-			ok(w, map[string]any{"events": evs})
+		var qs []Ask
+		if asks {
+			qs = h.asks.take(d.Owner)
+		}
+		if len(evs) > 0 || len(qs) > 0 {
+			out := map[string]any{"events": evs}
+			if evs == nil {
+				out["events"] = []Event{}
+			}
+			if len(qs) > 0 {
+				out["asks"] = qs
+			}
+			ok(w, out)
 			return nil
 		}
-		ch := h.waiter(d.Owner)
 		select {
 		case <-ch:
 		case <-deadline.C:
@@ -1157,7 +1192,7 @@ func (h *Hub) phoneUpload(w http.ResponseWriter, r *http.Request, d *Device, _ [
 		h.store.st.Pending[id] = macs
 	}
 	h.store.mu.Unlock()
-	m := Message{ID: id, Conv: conv, From: d.Owner, FromName: pname, Kind: KindFile, Date: h.cfg.Now().UnixMilli(), Via: "phone",
+	m := Message{ID: id, Conv: conv, From: d.Owner, FromName: pname, Kind: KindFile, Date: h.uploadDate(q.Get("date")), Via: "phone",
 		File: &FileRef{Name: name, Size: size, SHA256: sum, Stored: true}}
 	saved, err := h.deliver(m)
 	if err != nil {
@@ -1165,6 +1200,15 @@ func (h *Hub) phoneUpload(w http.ResponseWriter, r *http.Request, d *Device, _ [
 	}
 	ok(w, map[string]any{"seq": saved.Seq, "size": size})
 	return nil
+}
+
+// uploadDate: l'ora in cui il file è stato fatto (coda fuori studio), se plausibile; altrimenti adesso.
+func (h *Hub) uploadDate(s string) int64 {
+	now := h.cfg.Now()
+	if v, err := strconv.ParseInt(s, 10, 64); err == nil && v <= now.UnixMilli() && v > now.Add(-60*24*time.Hour).UnixMilli() {
+		return v
+	}
+	return now.UnixMilli()
 }
 
 // ---------- Consegna ----------
