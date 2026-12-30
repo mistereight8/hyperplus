@@ -64,7 +64,7 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         Style.flat(passo)
         passo.frame = NSRect(x: W - 28 - 210, y: H - 123, width: 210, height: 26)
         passo.autoresizingMask = [.minXMargin, .minYMargin]
-        passo.toolTip = "Il CCNL Studi professionali 2024 (art. 155) conta il ritardo effettivo: quarti d'ora e mezz'ore solo se lo prevede il contratto applicato"
+        passo.toolTip = "Studi professionali e Commercio trattengono il ritardo effettivo: quarti d'ora e mezz'ore solo se li prevede il contratto applicato"
         passo.target = self
         passo.action = #selector(passoScelto)
         c.addSubview(passo)
