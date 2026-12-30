@@ -339,6 +339,20 @@ final class Interfono: NSObject, NSSpeechSynthesizerDelegate {
         return e
     }
 
+    /// Finita la voce il motore si spegne: lasciato acceso consuma e può tenere sveglio il Mac. Al prossimo annuncio si riaccende da sé.
+    private var idleTimer: Timer?
+    private func stopWhenIdle(after sec: TimeInterval) {
+        idleTimer?.invalidate()
+        idleTimer = Timer.scheduledTimer(withTimeInterval: sec, repeats: false) { [weak self] _ in
+            guard let self = self else { return }
+            guard self.incoming.isEmpty else { self.stopWhenIdle(after: 10); return }
+            self.announcePlayer.stop()
+            self.dryPlayer.stop()
+            self.playEngine?.stop()
+            self.playEngine = nil
+        }
+    }
+
     private func floats(_ d: Data) -> AVAudioPCMBuffer? {
         let n = d.count / 2
         guard n > 0, let b = AVAudioPCMBuffer(pcmFormat: flt, frameCapacity: AVAudioFrameCount(n)), let out = b.floatChannelData else { return nil }
@@ -412,6 +426,7 @@ final class Interfono: NSObject, NSSpeechSynthesizerDelegate {
             }
             let when = min(h.date ?? Date(), Date().addingTimeInterval(3))   // orari strani: al massimo 3 secondi di attesa
             p.play(at: hostTime(at: when))
+            stopWhenIdle(after: 12 + Double(clip.count) / 2 / Interfono.rate)
         }
         announceCard(h, played: decision.play && !decision.chimeOnly)
     }
@@ -434,6 +449,7 @@ final class Interfono: NSObject, NSSpeechSynthesizerDelegate {
         if let c = chime(up: true) { p.scheduleBuffer(c, completionHandler: nil) }
         p.scheduleBuffer(v, completionHandler: nil)
         p.play()
+        stopWhenIdle(after: 8 + Double(clip.count) / 2 / Interfono.rate)
     }
 
     // MARK: - Voce in diretta in arrivo
@@ -519,6 +535,7 @@ final class Interfono: NSObject, NSSpeechSynthesizerDelegate {
     private func finishIncoming(_ st: Incoming) {
         incoming[st.id] = nil
         st.card?.close()
+        stopWhenIdle(after: 15)   // coda di voce e din-don di chiusura compresi
         lastClip[st.from] = st.clip
         if st.mode == .announce {
             if st.play && !st.chimeOnly, playEngine?.isRunning == true {
@@ -541,6 +558,7 @@ final class Interfono: NSObject, NSSpeechSynthesizerDelegate {
         dryPlayer.stop()
         dryPlayer.scheduleBuffer(v, completionHandler: nil)
         dryPlayer.play()
+        stopWhenIdle(after: 8 + Double(clip.count) / 2 / Interfono.rate)
     }
 }
 

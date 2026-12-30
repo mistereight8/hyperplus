@@ -14,6 +14,7 @@ struct Peer: Codable {
     var admin: Bool? = nil    // Mac abilitato al resoconto presenze
     var caps: [String]? = nil // funzioni che il suo Hyper+ sa gestire (per esempio "voce": interfono e annunci)
     var short: String? = nil  // nome da mostrare: soprannome se indicato, altrimenti il nome (nil = Hyper+ vecchio)
+    var lastSeen: Date? = nil // ultimo saluto ricevuto (per accorgersi dei Mac dismessi)
     var sala: Bool? = nil     // Mac di una sala riunioni o postazione condivisa (non è una persona)
 }
 
@@ -202,13 +203,21 @@ final class Store {
 
     let dir: URL
     let outbox: URL
-    var settings: Settings
-    var peers: [String: Peer]
-    var groups: [String: WorkGroup]
-    var history: [String: [ChatItem]]
-    var queue: [QueuedSend]
-    var unread: Set<String>
-    var scheduled: [ScheduledMsg]
+    var settings: Settings { didSet { dirty.insert("settings") } }
+    var peers: [String: Peer] { didSet { dirty.insert("peers") } }
+    var groups: [String: WorkGroup] { didSet { dirty.insert("groups") } }
+    var history: [String: [ChatItem]] { didSet { dirty.insert("history") } }
+    var queue: [QueuedSend] { didSet { dirty.insert("queue") } }
+    var unread: Set<String> { didSet { dirty.insert("unread") } }
+    var scheduled: [ScheduledMsg] { didSet { dirty.insert("scheduled") } }
+
+    // Prima ogni messaggio riscriveva tutti e sette i file (storico intero compreso) sul thread principale. Ora si segna
+    // che cosa è cambiato e si scrive una volta sola poco dopo, in secondo piano, partendo da una copia dei dati.
+    // Lo storico, che è grande, ha una coda sua: la coda degli invii non lo aspetta mai.
+    private var dirty = Set<String>()
+    private var flushPending = false, historyBusy = false
+    private let io = DispatchQueue(label: "hyperplus.archivi", qos: .utility)
+    private let ioHistory = DispatchQueue(label: "hyperplus.storico", qos: .utility)
 
     private init() {
         let fm = FileManager.default
@@ -301,7 +310,9 @@ final class Store {
                 if let p = x.filePath, !fm.fileExists(atPath: p), let n = fix(p) { x.filePath = n }
                 return x
             }
+            dirty.formUnion(["history", "queue"])
         }
+        dirty.insert("settings")
         try? fm.createDirectory(atPath: settings.receiveFolder, withIntermediateDirectories: true)
         save()
     }
@@ -313,8 +324,8 @@ final class Store {
         return nil
     }
 
-    private func write<T: Encodable>(_ value: T, _ name: String) {
-        Archivio.write(value, to: dir.appendingPathComponent(name))
+    private func write<T: Encodable>(_ value: T, _ name: String) -> Bool {
+        return Archivio.write(value, to: dir.appendingPathComponent(name + ".json"))
     }
 
     /// settings.json illeggibile: l'identità in memoria è provvisoria e non va annunciata in rete.
@@ -367,16 +378,109 @@ final class Store {
         return false   // qualcosa non si è spostato: resta lì, si riprova al prossimo avvio
     }
 
-    /// Solo la coda (leggera): prima di ogni primo tentativo d'invio.
-    func saveQueue() { write(queue, "queue.json") }
+    /// La coda degli invii, subito su disco: va scritta prima di ogni primo tentativo.
+    func saveQueue() {
+        let v = queue
+        var ok = false
+        io.sync { ok = write(v, "queue") }
+        if ok { dirty.remove("queue") } else { retryLater("queue") }
+    }
 
+    /// Salvataggio: parte entro mezzo secondo e raccoglie tutto ciò che è cambiato nel frattempo. Solo dal thread principale.
     func save() {
-        write(settings, "settings.json")
-        write(peers, "peers.json")
-        write(groups, "groups.json")
-        write(history, "history.json")
-        write(queue, "queue.json")
-        write(Array(unread), "unread.json")
-        write(scheduled, "scheduled.json")
+        guard !dirty.isEmpty, !flushPending else { return }
+        flushPending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.flush() }
+    }
+
+    /// Tutto da riscrivere (si riparte da zero dopo un archivio illeggibile).
+    func saveAll() {
+        dirty = ["settings", "peers", "groups", "history", "queue", "unread", "scheduled"]
+        save()
+    }
+
+    private func flush() {
+        flushPending = false
+        let names = dirty
+        dirty.removeAll()
+        for n in names.sorted() where n != "history" {
+            let job: () -> Bool
+            switch n {
+            case "settings": let v = settings; job = { self.write(v, n) }
+            case "peers": let v = peers; job = { self.write(v, n) }
+            case "groups": let v = groups; job = { self.write(v, n) }
+            case "queue": let v = queue; job = { self.write(v, n) }
+            case "unread": let v = Array(unread); job = { self.write(v, n) }
+            default: let v = scheduled; job = { self.write(v, n) }
+            }
+            io.async { if !job() { DispatchQueue.main.async { self.retryLater(n) } } }
+        }
+        guard names.contains("history") else { return }
+        if historyBusy { dirty.insert("history"); return }   // si riparte da qui quando la scrittura in corso finisce
+        historyBusy = true
+        let v = history
+        ioHistory.async {
+            let ok = self.write(v, "history")
+            DispatchQueue.main.async {
+                self.historyBusy = false
+                if !ok { self.retryLater("history") } else if self.dirty.contains("history") { self.save() }
+            }
+        }
+    }
+
+    /// Scrittura non riuscita (disco pieno, volume non pronto): resta da fare e si riprova. Un archivio illeggibile no: è sospeso apposta.
+    private func retryLater(_ n: String) {
+        dirty.insert(n)
+        guard !Archivio.frozen, !Archivio.damaged.contains(dir.appendingPathComponent(n + ".json").path) else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in self?.save() }
+    }
+
+    /// Prima di uscire o di andare in stop: si aspetta che sia tutto scritto.
+    func flushNow() {
+        ioHistory.sync {}
+        historyBusy = false
+        flush()
+        drain()
+    }
+
+    func drain() { io.sync {}; ioHistory.sync {} }
+
+    // MARK: Messaggi più vecchi del limite
+
+    /// Oltre il limite i messaggi più vecchi lasciano la chat ma restano scritti in "storico", una riga per messaggio.
+    func archive(_ items: [ChatItem], convKey: String) {
+        guard !items.isEmpty else { return }
+        let folder = dir.appendingPathComponent("storico", isDirectory: true)
+        let name = convKey.components(separatedBy: CharacterSet(charactersIn: "/:")).joined(separator: "_") + ".jsonl"
+        ioHistory.async {
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            var d = Data()
+            let e = JSONEncoder()
+            for i in items { if let j = try? e.encode(i) { d.append(j); d.append(10) } }
+            let fd = open(folder.appendingPathComponent(name).path, O_WRONLY | O_CREAT | O_APPEND, 0o600)
+            guard fd >= 0 else { return }
+            _ = PeerService.writeAll(fd, d)
+            close(fd)
+        }
+    }
+
+    /// Una volta al giorno: pacchetti già consegnati e bozze grafiche abbandonate. Mai ciò che è ancora in coda.
+    func cleanOutbox() {
+        let inUse = Set(queue.compactMap { $0.filePath })
+        let out = outbox, live = dir.appendingPathComponent("live", isDirectory: true)
+        io.async {
+            let fm = FileManager.default
+            func old(_ u: URL, _ days: Double) -> Bool {
+                guard let d = (try? fm.attributesOfItem(atPath: u.path))?[.modificationDate] as? Date else { return false }
+                return d < Date().addingTimeInterval(-days * 86400)
+            }
+            for f in (try? fm.contentsOfDirectory(at: out, includingPropertiesForKeys: nil)) ?? [] {
+                if inUse.contains(where: { $0 == f.path || $0.hasPrefix(f.path + "/") }) || !old(f, 30) { continue }
+                try? fm.removeItem(at: f)
+            }
+            for f in (try? fm.contentsOfDirectory(at: live, includingPropertiesForKeys: nil)) ?? [] where f.lastPathComponent.hasPrefix("bozza-") && old(f, 7) {
+                try? fm.removeItem(at: f)
+            }
+        }
     }
 }

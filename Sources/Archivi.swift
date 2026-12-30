@@ -14,8 +14,23 @@ extension Notification.Name {
 enum Archivio {
     enum Esito<T> { case assente, letto(T), illeggibile }
 
-    private(set) static var damaged = Set<String>()       // percorsi illeggibili (scritture sospese)
-    private(set) static var writeFailed = Set<String>()   // percorsi la cui ultima scrittura è fallita
+    // Gli archivi si scrivono anche fuori dal thread principale (Store): questi insiemi passano da un lucchetto.
+    private static let mutex = NSRecursiveLock()
+    private static func locked<T>(_ f: () -> T) -> T { mutex.lock(); defer { mutex.unlock() }; return f() }
+    private static var _damaged = Set<String>(), _writeFailed = Set<String>(), _frozen = false
+    private(set) static var damaged: Set<String> {        // percorsi illeggibili (scritture sospese)
+        get { return locked { _damaged } }
+        set { locked { _damaged = newValue } }
+    }
+    private(set) static var writeFailed: Set<String> {    // percorsi la cui ultima scrittura è fallita
+        get { return locked { _writeFailed } }
+        set { locked { _writeFailed = newValue } }
+    }
+    /// Durante un ripristino o un reset nessun salvataggio rimasto indietro deve scrivere sopra i file appena sistemati.
+    static var frozen: Bool {
+        get { return locked { _frozen } }
+        set { locked { _frozen = newValue } }
+    }
     private static var goodCopied = Set<String>()
 
     static var recoveryDir: URL {
@@ -42,7 +57,7 @@ enum Archivio {
         let fm = FileManager.default
         guard fm.fileExists(atPath: url.path) else { return .assente }
         let fail: () -> Esito<T> = {
-            damaged.insert(url.path)
+            locked { _ = _damaged.insert(url.path) }
             try? fm.createDirectory(at: recoveryDir, withIntermediateDirectories: true)
             // i byte originali restano dove sono; in più una copia datata, che nessun salvataggio tocca
             try? fm.copyItem(at: url, to: recoveryDir.appendingPathComponent(tag(url) + "." + stamp() + ".illeggibile"))
@@ -68,17 +83,16 @@ enum Archivio {
     /// Scrive se il file non è sospeso. true = scritto davvero.
     @discardableResult
     static func write(_ data: Data, to url: URL, privateFile: Bool = false) -> Bool {
-        guard !damaged.contains(url.path) else { return false }
+        guard !frozen, !damaged.contains(url.path) else { return false }
         do {
             try data.write(to: url, options: .atomic)
             if privateFile { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path) }
-            if writeFailed.remove(url.path) != nil {
+            if locked({ _writeFailed.remove(url.path) }) != nil {
                 DispatchQueue.main.async { NotificationCenter.default.post(name: .archivioProblema, object: nil) }
             }
             return true
         } catch {
-            if !writeFailed.contains(url.path) {
-                writeFailed.insert(url.path)
+            if locked({ _writeFailed.insert(url.path).inserted }) {
                 DispatchQueue.main.async { NotificationCenter.default.post(name: .archivioProblema, object: nil) }
             }
             return false
@@ -94,17 +108,21 @@ enum Archivio {
     /// Ripristina l'ultima copia valida al posto del file illeggibile (che resta in Recupero).
     static func restore(_ url: URL) -> Bool {
         guard let g = lastGood(url) else { return false }
-        let fm = FileManager.default
+        let fm = FileManager.default, was = frozen
+        frozen = true
+        var ok = false
+        defer { if !ok { frozen = was } }   // riuscito: resta fermo fino al riavvio, che arriva subito dopo
         let tmp = url.appendingPathExtension("ripristino")
         try? fm.removeItem(at: tmp)
         guard (try? fm.copyItem(at: g, to: tmp)) != nil else { return false }
         guard (try? fm.replaceItemAt(url, withItemAt: tmp)) != nil else { return false }
-        damaged.remove(url.path)
+        locked { _ = _damaged.remove(url.path) }
+        ok = true
         return true
     }
 
     /// L'utente sceglie di ripartire da zero per quel file (l'originale resta in Recupero).
-    static func allowOverwrite(_ url: URL) { damaged.remove(url.path) }
+    static func allowOverwrite(_ url: URL) { locked { _ = _damaged.remove(url.path) } }
 
     static var hasProblems: Bool { return !damaged.isEmpty || !writeFailed.isEmpty }
 
@@ -140,7 +158,7 @@ enum Archivio {
         if !restorable.isEmpty && r == .alertFirstButtonReturn {
             var ok = true
             for p in restorable { ok = restore(URL(fileURLWithPath: p)) && ok }
-            if ok { AppCore.relaunch() } else { AppCore.shared.alert("Ripristino non riuscito: i file originali sono ancora in " + recoveryDir.path) }
+            if ok { AppCore.relaunch() } else { frozen = false; AppCore.shared.alert("Ripristino non riuscito: i file originali sono ancora in " + recoveryDir.path) }
         } else if r == (restorable.isEmpty ? NSApplication.ModalResponse.alertSecondButtonReturn : NSApplication.ModalResponse.alertThirdButtonReturn) {
             try? FileManager.default.createDirectory(at: recoveryDir, withIntermediateDirectories: true)
             NSWorkspace.shared.open(recoveryDir)

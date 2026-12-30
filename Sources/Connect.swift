@@ -157,14 +157,16 @@ final class Connect: NSObject, URLSessionDelegate {
     }
 
     static func sha256(file url: URL) -> Data? {
-        guard let h = try? FileHandle(forReadingFrom: url) else { return nil }
-        defer { h.closeFile() }
-        var ctx = CC_SHA256_CTX()
+        let fd = open(url.path, O_RDONLY)   // non FileHandle: un disco che cade durante la lettura chiudeva l'app
+        guard fd >= 0 else { return nil }
+        defer { close(fd) }
+        var ctx = CC_SHA256_CTX(), at: Int64 = 0
         CC_SHA256_Init(&ctx)
         while true {
-            let chunk = h.readData(ofLength: 1 << 20)
+            guard let chunk = PeerService.readChunk(fd, at: at, max: 1 << 20) else { return nil }
             if chunk.isEmpty { break }
             chunk.withUnsafeBytes { p in _ = CC_SHA256_Update(&ctx, p.baseAddress, CC_LONG(chunk.count)) }
+            at += Int64(chunk.count)
         }
         var out = [UInt8](repeating: 0, count: Int(CC_SHA256_DIGEST_LENGTH))
         CC_SHA256_Final(&out, &ctx)
@@ -309,10 +311,18 @@ final class Connect: NSObject, URLSessionDelegate {
             if st == 200, let evs = js["events"] as? [[String: Any]] {
                 self.status = "collegato"
                 self.backoff = 5
-                if let last = evs.last, let c = (last["cursor"] as? NSNumber)?.int64Value { self.cursor = c }
-                if !evs.isEmpty { DispatchQueue.main.async { evs.forEach { self.handle($0) } } }
-                if let qs = js["asks"] as? [[String: Any]] { DispatchQueue.main.async { qs.forEach { self.question($0) } } }
-                self.inboxLoop(g)
+                let next = (evs.last?["cursor"] as? NSNumber)?.int64Value
+                let qs = js["asks"] as? [[String: Any]] ?? []
+                // il cursore avanza dopo: chiudendo l'app a metà, il NAS rimanda gli eventi (testi e file si riconoscono dall'id)
+                DispatchQueue.main.async {
+                    evs.forEach { self.handle($0) }
+                    qs.forEach { self.question($0) }
+                    self.q.async {
+                        guard self.running, g == self.generation else { return }
+                        if let c = next { self.cursor = c }
+                        self.inboxLoop(g)
+                    }
+                }
             } else {
                 self.status = st == 0 ? "Hub non raggiungibile" : "errore del Hub (\(st))"
                 self.q.asyncAfter(deadline: .now() + self.backoff) { self.inboxLoop(g) }
@@ -351,7 +361,8 @@ final class Connect: NSObject, URLSessionDelegate {
     private func handle(_ e: [String: Any]) {
         switch e["type"] as? String {
         case "pair":
-            if let p = e["pair"] as? [String: Any] { confirmPhone(p) }
+            // la finestra di conferma aspetta una persona: gli altri eventi non devono aspettare lei
+            if let p = e["pair"] as? [String: Any] { DispatchQueue.main.async { self.confirmPhone(p) } }
         case "message":
             if let m = e["message"] as? [String: Any] { incoming(m) }
         case "read":

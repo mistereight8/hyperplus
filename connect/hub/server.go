@@ -723,8 +723,11 @@ func (h *Hub) macFile(w http.ResponseWriter, r *http.Request, d *Device, _ []byt
 	}
 	conv, seq := splitRef(ref)
 	h.store.mu.Lock()
-	m := h.store.msgs[conv][seq-1]
+	m, found := h.store.atLocked(conv, seq)
 	h.store.mu.Unlock()
+	if !found {
+		return httpErr{404, "messaggio sconosciuto"}
+	}
 	if m.From != d.Owner || m.Kind != KindFile || m.File == nil {
 		return httpErr{403, "allegato non tuo"}
 	}
@@ -741,8 +744,10 @@ func (h *Hub) macFile(w http.ResponseWriter, r *http.Request, d *Device, _ []byt
 		return httpErr{400, "contenuto non corrispondente all'hash firmato"}
 	}
 	h.store.mu.Lock()
-	h.store.msgs[conv][seq-1].File.Stored = true
-	h.store.msgs[conv][seq-1].File.Size = size
+	if x, ok := h.store.atLocked(conv, seq); ok && x.File != nil {
+		x.File.Stored = true
+		x.File.Size = size
+	}
 	h.store.mu.Unlock()
 	h.fmu.Lock()
 	delete(h.fileReq, id)
@@ -1084,7 +1089,7 @@ func (h *Hub) file(w http.ResponseWriter, r *http.Request, d *Device, body []byt
 	var m Message
 	if found {
 		c, s := splitRef(ref)
-		m = h.store.msgs[c][s-1]
+		m, found = h.store.atLocked(c, s)
 		if !isMember(h.store.membersLocked(c), d.Owner) {
 			found = false
 		}
@@ -1142,7 +1147,9 @@ func (h *Hub) macGotFile(id, person string) {
 	os.Remove(filePath(h.store.dir, id))
 	if ref, ok := h.store.st.Seen[id]; ok {
 		c, s := splitRef(ref)
-		h.store.msgs[c][s-1].File.Stored = false
+		if x, ok := h.store.atLocked(c, s); ok && x.File != nil {
+			x.File.Stored = false
+		}
 	}
 	h.store.saveLocked()
 }
@@ -1411,6 +1418,14 @@ func (s *Store) checkUpdateLocked(m Message) error {
 		return httpErr{400, "testo vuoto"}
 	}
 	return nil
+}
+
+// atLocked: il messaggio con quella sequenza, senza fidarsi dell'indice.
+func (s *Store) atLocked(conv string, seq int) (Message, bool) {
+	if l := s.msgs[conv]; seq >= 1 && seq <= len(l) {
+		return l[seq-1], true
+	}
+	return Message{}, false
 }
 
 func splitRef(ref string) (string, int) {

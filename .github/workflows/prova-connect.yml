@@ -3,7 +3,7 @@ name: Prova Connect
 on:
   push:
     branches: [connect-spike]
-    paths: ['Sources/Connect*.swift', 'tools/connect/**', 'connect/hub/*.go', '.github/workflows/prova-connect.yml']
+    paths: ['Sources/**', 'tools/connect/**', 'connect/hub/*.go', '.github/workflows/prova-connect.yml']
   workflow_dispatch:
 
 permissions:

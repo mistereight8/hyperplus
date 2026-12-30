@@ -21,11 +21,42 @@ enum Anteprime {
 
     /// Anteprima pronta, oppure nil (in quel caso la genera e chiama `ready` sul main thread quando c'è).
     static func thumbnail(for path: String, ready: @escaping () -> Void) -> NSImage? {
+        if path.hasPrefix("/Volumes/") { return remote(path, ready: ready) }
+        guard let k = key(path) else { return nil }
+        return cached(k, path, ready)
+    }
+
+    /// Un server che non risponde fermava tutta l'app: qui il disco si interroga in secondo piano e intanto si mostra l'ultima anteprima nota.
+    private static var remoteKeys: [String: (key: String, at: Date)] = [:]
+    private static var remoteAsking = Set<String>()
+    private static let remoteQueue = DispatchQueue(label: "hyperplus.anteprime.server", qos: .utility)
+    private static func remote(_ path: String, ready: @escaping () -> Void) -> NSImage? {
+        let known = remoteKeys[path]
+        if known.map({ Date().timeIntervalSince($0.at) > 60 }) ?? true, remoteAsking.insert(path).inserted {
+            remoteQueue.async {
+                let k = key(path)
+                DispatchQueue.main.async {
+                    remoteAsking.remove(path)
+                    if remoteKeys.count > 2000 { remoteKeys.removeAll() }
+                    remoteKeys[path] = (k ?? "", Date())
+                    if let k = k, k != known?.key { if cached(k, path, ready) != nil { ready() } }
+                }
+            }
+        }
+        guard let k = known?.key, !k.isEmpty else { return nil }
+        return cached(k, path, ready)
+    }
+
+    /// Percorso e data di modifica; nil se non è un file mostrabile.
+    private static func key(_ path: String) -> String? {
         guard let attrs = try? FileManager.default.attributesOfItem(atPath: path),
               (attrs[.type] as? FileAttributeType) == .typeRegular,
               let size = (attrs[.size] as? NSNumber)?.int64Value, size > 0, size < 400_000_000,
               let mod = attrs[.modificationDate] as? Date else { return nil }
-        let key = path + "|" + String(mod.timeIntervalSince1970)
+        return path + "|" + String(mod.timeIntervalSince1970)
+    }
+
+    private static func cached(_ key: String, _ path: String, _ ready: @escaping () -> Void) -> NSImage? {
         if let img = cache[key] { touch(key); return img.size.width > 0 ? img : nil }
         if pending.contains(key) { return nil }
         pending.insert(key)

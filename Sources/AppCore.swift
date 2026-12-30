@@ -526,6 +526,7 @@ final class AppCore {
         p.arguments = ["-c", "sleep 2; /usr/bin/open \"$0\"", Bundle.main.bundlePath]
         try? p.run()
         StartGuard.clear()
+        if !Archivio.frozen { Store.shared.flushNow() }   // non dopo un ripristino o un reset: scriverebbe sopra i file appena sistemati
         exit(0)
     }
 
@@ -556,7 +557,7 @@ final class AppCore {
                 exit(0)
             } else if r == (canRestore ? .alertSecondButtonReturn : .alertFirstButtonReturn) {
                 Archivio.allowOverwrite(store.dir.appendingPathComponent("settings.json"))
-                store.save()
+                store.saveAll()
             } else {
                 StartGuard.clear()
                 exit(0)
@@ -575,8 +576,10 @@ final class AppCore {
             // ogni 10 minuti riallinea tutto con i Mac in rete (copre eventuali invii persi)
             guard let self = self else { return }
             SharedDB.shared.retryUnsaved()
-            // un archivio illeggibile non si propaga: si aspetta il ripristino (punto 55)
-            if !SharedDB.shared.loadFailed { for id in self.net.onlineIds { self.sendDB(to: id, SharedDB.shared.all) } }
+            // le modifiche partono subito e chi si ricollega riceve tutto col saluto: il riallineamento completo basta una volta all'ora,
+            // sfasato tra i Mac. Un archivio illeggibile non si propaga: si aspetta il ripristino (punto 55)
+            self.alignTick += 1
+            if self.alignTick % 6 == 0, !SharedDB.shared.loadFailed { for id in self.net.onlineIds { self.sendDB(to: id, SharedDB.shared.all) } }
             self.sendPunchesToAdmins()   // timbrature non ancora arrivate (Mac abilitato spento, rete caduta)
             self.sendAbsencesToAdmins()
         })
@@ -585,6 +588,7 @@ final class AppCore {
             self?.checkDeadlines()
             self?.dailyBackup()
             self?.checkBirthdays()
+            self?.dailyCleaning()
         })
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
             StartGuard.run("controllo accessi") { self?.checkMissingPunches() }
@@ -638,6 +642,18 @@ final class AppCore {
     func changed(save: Bool = true) {
         if save { store.save() }
         NotificationCenter.default.post(name: .pfChanged, object: nil)
+    }
+
+    private var changedPending = false
+    /// Per ciò che arriva dalla rete: conferme e letture arrivano a raffica, si ridisegna una volta sola.
+    private func changedSoon() {
+        store.save()
+        guard !changedPending else { return }
+        changedPending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+            self?.changedPending = false
+            NotificationCenter.default.post(name: .pfChanged, object: nil)
+        }
     }
 
     // MARK: - Nomi
@@ -697,7 +713,11 @@ final class AppCore {
 
     // MARK: - Computer trovati
 
+    private var alignTick = Int.random(in: 0..<6)
+    private var lastFullDB: [String: Date] = [:]
+
     private func peerFound(_ id: String) {
+        lastFullDB[id] = nil
         if store.peers[id] == nil {
             store.peers[id] = Peer(id: id, name: "Mac (in collegamento…)")
         }
@@ -1210,6 +1230,24 @@ final class AppCore {
         UNUserNotificationCenter.current().add(req, withCompletionHandler: nil)
     }
 
+    /// Una volta al giorno: pacchetti già consegnati, e un avviso per i Mac che non si vedono più da due mesi.
+    private func dailyCleaning() {
+        let ud = UserDefaults.standard, today = DateText.iso.string(from: Date())
+        guard ud.string(forKey: "hp.cleaning.day") != today else { return }
+        ud.set(today, forKey: "hp.cleaning.day")
+        store.cleanOutbox()
+        var told = ud.dictionary(forKey: "hp.gone.told") as? [String: Double] ?? [:]
+        for p in store.peers.values {
+            guard let seen = p.lastSeen, Date().timeIntervalSince(seen) > 60 * 86400,
+                  Date().timeIntervalSince1970 - (told[p.id] ?? 0) > 30 * 86400 else { continue }
+            told[p.id] = Date().timeIntervalSince1970
+            let n = store.queue.filter { $0.peerId == p.id }.count
+            notifySimple(title: p.name + " non si vede da due mesi",
+                         body: "Se quel Mac non c'è più, dimenticalo dall'elenco delle persone" + (n > 0 ? ": ha \(n) messaggi in attesa." : "."))
+        }
+        ud.set(told, forKey: "hp.gone.told")
+    }
+
     /// Copia di sicurezza giornaliera in ~/Library/Application Support/Hyperplus/Backup (ultime 30).
     func dailyBackup() {
         let fm = FileManager.default
@@ -1486,6 +1524,7 @@ final class AppCore {
         }
         // 2. da qui niente più aggiornamenti in arrivo, poi le operazioni irreversibili
         resetting = true
+        Archivio.frozen = true   // e niente più salvataggi: i dati personali non devono ricomparire
         for id in net.onlineIds {
             let h = WireHeader(type: "bye", fromId: myId, fromName: myName)
             net.send(to: id, header: h, fileURL: nil, label: "") { _ in }
@@ -1500,6 +1539,7 @@ final class AppCore {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
             guard let self = self else { return }
             let dir = self.store.dir
+            self.store.drain()
             for f in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] {
                 try? fm.removeItem(at: dir.appendingPathComponent(f))
             }
@@ -1535,6 +1575,7 @@ final class AppCore {
         item.quoteOf = quoteOf
         if rocket { item.rocket = true }
         append(item, to: c)
+        var out: [QueuedSend] = []
         for p in rcpts {
             var h = WireHeader(type: "text", fromId: myId, fromName: myName)
             if rocket { h.rocket = true }
@@ -1546,8 +1587,9 @@ final class AppCore {
             h.quote = quote
             h.quoteOf = quoteOf
             if c.kind == .group { h.group = store.groups[c.id] }
-            deliver(QueuedSend(id: UUID().uuidString, peerId: p, header: h, filePath: nil, convKey: c.key, itemId: msgId))
+            out.append(QueuedSend(id: UUID().uuidString, peerId: p, header: h, filePath: nil, convKey: c.key, itemId: msgId))
         }
+        deliverAll(out)
         Connect.shared.forward(c, id: msgId, kind: "text", text: t, date: now, replyTo: replyTo, quote: quote, quoteOf: quoteOf)   // solo se qualcuno ha un telefono collegato
         if c.kind == .all { Onda.shared.messageToAll(from: myId, sentAt: now) }
         changed()
@@ -1973,6 +2015,7 @@ final class AppCore {
         item.quoteOf = quoteOf
         item.replyTo = replyTo
         append(item, to: c)
+        var out: [QueuedSend] = []
         for p in rcpts {
             var h = WireHeader(type: "file", fromId: myId, fromName: myName)
             h.replyTo = replyTo
@@ -1984,8 +2027,9 @@ final class AppCore {
             h.quote = quote
             h.quoteOf = quoteOf
             if c.kind == .group { h.group = store.groups[c.id] }
-            deliver(QueuedSend(id: UUID().uuidString, peerId: p, header: h, filePath: url.path, convKey: c.key, itemId: msgId))
+            out.append(QueuedSend(id: UUID().uuidString, peerId: p, header: h, filePath: url.path, convKey: c.key, itemId: msgId))
         }
+        deliverAll(out)
         // al Hub solo nome e dimensione: il file resta qui e sale solo se un telefono lo chiede
         if !spoiler { Connect.shared.forward(c, id: msgId, kind: "file", fileName: url.lastPathComponent, fileSize: size, date: now,
                                              replyTo: replyTo, quote: quote, quoteOf: quoteOf) }
@@ -2014,6 +2058,27 @@ final class AppCore {
         }
     }
 
+    /// Il file sta su un disco di rete o esterno che in questo momento non è collegato: non è "sparito", si aspetta.
+    static func volumeMissing(_ path: String) -> Bool {
+        let c = path.split(separator: "/", maxSplits: 2).map(String.init)
+        guard path.hasPrefix("/Volumes/"), c.count >= 2 else { return false }
+        let vols = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: []) ?? []
+        return !vols.contains { $0.standardizedFileURL.path == "/Volumes/" + c[1] }
+    }
+
+    /// Più destinatari insieme: la coda si scrive su disco una volta sola, prima del primo tentativo.
+    private func deliverAll(_ list: [QueuedSend]) {
+        guard var first = list.first else { return }
+        if let path = first.filePath, let at = try? FileManager.default.attributesOfItem(atPath: path) {
+            first.srcSize = (at[.size] as? NSNumber)?.int64Value ?? -1
+            first.srcMtime = (at[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+        }
+        let ready = list.map { q -> QueuedSend in var x = q; x.srcSize = first.srcSize; x.srcMtime = first.srcMtime; return x }
+        store.queue.append(contentsOf: ready)
+        store.saveQueue()
+        ready.forEach { deliver($0) }
+    }
+
     /// Invia subito se il destinatario è in rete, altrimenti mette in coda.
     private func deliver(_ q0: QueuedSend) {
         var q = q0
@@ -2024,7 +2089,7 @@ final class AppCore {
             if q.srcSize == nil {
                 q.srcSize = size; q.srcMtime = mt
                 if let i = store.queue.firstIndex(where: { $0.id == q.id }) { store.queue[i] = q; store.saveQueue() }
-            } else if q.srcSize != size || abs((q.srcMtime ?? 0) - mt) > 0.001 {
+            } else if q.srcSize != size || abs((q.srcMtime ?? 0) - mt) > (path.hasPrefix("/Volumes/") ? 2 : 0.001) {   // i dischi di rete arrotondano l'ora
                 store.queue.removeAll { $0.id == q.id }
                 store.saveQueue()
                 updateItem(q.convKey, q.itemId) { $0.lost = ($0.lost ?? 0) + 1 }
@@ -2036,10 +2101,18 @@ final class AppCore {
             }
         }
         if let path = q.filePath, !FileManager.default.fileExists(atPath: path) {
-            // file originale spostato o cancellato: l'invio non è più possibile, lo si segna nella chat
+            // disco del server non collegato: l'invio resta in coda e riparte quando il disco torna (al massimo 30 giorni)
+            if AppCore.volumeMissing(path), (q.header.date ?? Date()) > Date().addingTimeInterval(-30 * 86400) {
+                enqueue(q)
+                return
+            }
+            // file originale spostato o cancellato: l'invio non è più possibile, lo si segna nella chat e lo si dice una volta
             store.queue.removeAll { $0.id == q.id }
             updateItem(q.convKey, q.itemId) { $0.lost = ($0.lost ?? 0) + 1 }
-            changed()
+            if !q.itemId.isEmpty, lostNoted.insert(q.itemId).inserted {
+                notifySimple(title: "Invio non eseguito", body: (q.header.fileName ?? "Il file") + " è stato spostato o cancellato prima della consegna.")
+            }
+            changedSoon()
             return
         }
         guard net.isOnline(q.peerId) else {
@@ -2073,13 +2146,16 @@ final class AppCore {
             }
             // se è fallito la voce resta in coda così com'è ORA (aggiornata da una modifica, o tolta da un'eliminazione):
             // non si rimette la copia vecchia (punto 17)
-            self.changed()
+            self.changedSoon()
         }
     }
+
+    private var lostNoted = Set<String>()
 
     private func enqueue(_ q: QueuedSend) {
         if !store.queue.contains(where: { $0.id == q.id }) {
             store.queue.append(q)
+            store.save()   // chi ha chiamato può non salvare (segni, voti, Pinboard): senza, si perderebbero a una chiusura improvvisa
         }
     }
 
@@ -2094,7 +2170,16 @@ final class AppCore {
     private func append(_ item: ChatItem, to c: ConvRef) {
         var list = store.history[c.key] ?? []
         list.append(item)
-        if list.count > 2000 { list.removeFirst(list.count - 2000) }
+        // oltre il limite si toglie dalla chat il blocco più vecchio, dopo averlo scritto in "storico"; restano i fissati
+        // e i messaggi che hanno ancora risposte recenti
+        if list.count > 2200 {
+            let recent = Set(list.suffix(2000).compactMap { $0.replyTo })
+            let cut = list.count - 2000
+            let old = list[..<cut].filter { $0.pinned != true && !recent.contains($0.id) }
+            let gone = Set(old.map { $0.id })
+            store.archive(old, convKey: c.key)
+            list = list[..<cut].filter { !gone.contains($0.id) } + list[cut...]
+        }
         store.history[c.key] = list
     }
 
@@ -2128,6 +2213,7 @@ final class AppCore {
 
     private func touchPeer(_ h: WireHeader) {
         guard h.fromId != myId else { return }
+        if h.type != "hello", let p = store.peers[h.fromId], p.name == h.fromName { return }   // niente di nuovo da scrivere
         var p = store.peers[h.fromId] ?? Peer(id: h.fromId, name: h.fromName)
         p.name = h.fromName
         if h.type == "hello" {
@@ -2140,6 +2226,7 @@ final class AppCore {
             p.caps = h.caps
             p.short = h.short
             p.sala = h.sala
+            p.lastSeen = Date()
             if let v = h.ver { checkNewer(v, from: h.fromName) }
             applyAvatar(h, to: &p)
         }
@@ -2148,7 +2235,9 @@ final class AppCore {
 
     private func handle(_ h: WireHeader) {
         if resetting { return }
+        let known = store.peers[h.fromId] != nil, teamsBefore = peerTeams(h.fromId)
         touchPeer(h)
+        let teamsChanged = peerTeams(h.fromId) != teamsBefore
         if h.type == "typing" { Typing.shared.receive(h); return }
         if h.type == "announce" { Interfono.shared.receiveAnnounce(h); return }   // annuncio registrato: niente storico
         if h.type == "waveloop" { Onda.shared.receiveLoop(h); return }            // inaugurazione
@@ -2159,7 +2248,11 @@ final class AppCore {
         case "hello":
             flushQueue(for: h.fromId)
             DispatchQueue.main.async { [weak self] in self?.checkBirthdays() }
-            sendDB(to: h.fromId, SharedDB.shared.all)   // riallinea pratiche e "Da fare"
+            // riallinea pratiche e "Da fare"; un nuovo saluto per un cambio di colore o di foto non rimanda tutto l'archivio
+            if lastFullDB[h.fromId].map({ Date().timeIntervalSince($0) > 300 }) ?? true || teamsChanged {
+                lastFullDB[h.fromId] = Date()
+                sendDB(to: h.fromId, SharedDB.shared.all)
+            }
             if h.admin == true {
                 sendPunches(to: h.fromId, everything: true)
                 sendAbsences(to: h.fromId, everything: true)
@@ -2169,6 +2262,7 @@ final class AppCore {
             _ = PaperPlanes.shared   // avvia il controllo degli aeroplanini fermi
         case "db":
             if let recs = h.db { receiveDB(recs) }
+            if known { return }   // merge salva e avvisa da sé quando qualcosa cambia: un riallineamento a vuoto non ridisegna niente
         case "text":
             let c = conv(for: h)
             if alreadyReceived(h, in: c) { break }   // stesso messaggio ritentato dopo una conferma persa
@@ -2208,7 +2302,10 @@ final class AppCore {
                 if !w.contains(h.fromId) { w.append(h.fromId) }
                 it.editSeenBy = w
             } }
-        case "knock", "five", "token", "tokstat":
+        case "tokstat":
+            Gesti.shared.receive(h)
+            if known { return }
+        case "knock", "five", "token":
             Gesti.shared.receive(h)
         case "nudge":
             receiveNudge(h)
@@ -2231,6 +2328,7 @@ final class AppCore {
             }
         case "pack":
             if let r = h.msgId, let w = ackWaiters.removeValue(forKey: r) { w(Set(h.ids ?? [])) }
+            if known { return }
         case "punchfix":
             receivePunchFix(h)
         case "absreq":
@@ -2251,7 +2349,7 @@ final class AppCore {
         default:
             break
         }
-        changed()
+        changedSoon()
     }
 
     private func handleFile(_ h: WireHeader, _ url: URL) {
@@ -2886,12 +2984,9 @@ extension AppCore {
         fmt.locale = Locale(identifier: "it_IT")
         fmt.dateFormat = "d MMM yyyy HH:mm"
         let line = Data((fmt.string(from: date) + "  " + text + "\n").utf8)
-        if let h = try? FileHandle(forWritingTo: f) {
-            h.seekToEndOfFile()
-            h.write(line)
-            h.closeFile()
-        } else {
-            try? line.write(to: f)
-        }
+        let fd = open(f.path, O_WRONLY | O_CREAT | O_APPEND, 0o644)
+        guard fd >= 0 else { return }
+        _ = PeerService.writeAll(fd, line)
+        close(fd)
     }
 }

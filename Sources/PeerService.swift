@@ -18,6 +18,8 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
     private static let chunkSize = 1 << 20   // 1 MB
 
     private let q = DispatchQueue(label: "hyperplus.net")
+    /// Letture dei file da mandare: un server lento ferma solo il suo invio, non la ricezione, le conferme e l'interfono.
+    private let disk = DispatchQueue(label: "hyperplus.net.disco", qos: .userInitiated, attributes: .concurrent)
     private var listener: NWListener?
     private var browser: NetServiceBrowser?
     private var seen: [String: Int] = [:]          // id -> numero di interfacce su cui è visibile (solo main)
@@ -210,20 +212,20 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
 
     private func transmit(_ conn: NWConnection, header: WireHeader, fileURL: URL?, key: String, label: String,
                           wd: Watchdog, finish: @escaping (Bool) -> Void) {
-        var h = header
-        var handle: Int32? = nil
-        var total: Int64 = 0
-        if let f = fileURL {
+        guard let f = fileURL else {
+            transmit(conn, header: header, handle: nil, total: 0, key: key, label: label, wd: wd, finish: finish)
+            return
+        }
+        disk.async {
+            var h = header
             let fd = open(f.path, O_RDONLY)
-            guard fd >= 0 else { finish(false); return }
+            guard fd >= 0 else { self.q.async { finish(false) }; return }
             guard let attrs = try? FileManager.default.attributesOfItem(atPath: f.path),
                   let size = (attrs[.size] as? NSNumber)?.int64Value else {
                 close(fd)
-                finish(false)
+                self.q.async { finish(false) }
                 return
             }
-            handle = fd
-            total = size
             h.fileSize = size
             let mod = (attrs[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
             h.fmod = mod
@@ -232,7 +234,13 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
             // con stessa dimensione e stesso secondo non viene completato con la nuova (punto 25)
             let ino = (attrs[.systemFileNumber] as? NSNumber)?.int64Value ?? 0
             if h.resume == true { h.xfer = (h.xfer ?? key) + "-" + String(size) + "-" + String(Int64(mod * 1000)) + "-" + String(ino) }
+            let ready = h
+            self.q.async { self.transmit(conn, header: ready, handle: fd, total: size, key: key, label: label, wd: wd, finish: finish) }
         }
+    }
+
+    private func transmit(_ conn: NWConnection, header h: WireHeader, handle: Int32?, total: Int64, key: String, label: String,
+                          wd: Watchdog, finish: @escaping (Bool) -> Void) {
         guard let head = PeerService.frame(h) else {
             if let fd = handle { close(fd) }
             finish(false)
@@ -275,21 +283,20 @@ final class PeerService: NSObject, NetServiceBrowserDelegate {
                           wd: Watchdog, done: @escaping (Bool) -> Void) {
         // lettura con pread: un errore (file su disco staccato, permessi) torna come fallimento
         // invece di far chiudere l'app come le vecchie funzioni di FileHandle
-        guard let chunk = PeerService.readChunk(fd, at: sent, max: PeerService.chunkSize) else {
-            done(false)
-            return
+        disk.async {
+            let read = PeerService.readChunk(fd, at: sent, max: PeerService.chunkSize)
+            self.q.async {   // connessione, conferme e chiusura del file restano sulla coda di rete, una lettura per volta
+                guard let chunk = read else { done(false); return }
+                if chunk.isEmpty { done(sent == total); return }
+                conn.send(content: chunk, completion: .contentProcessed { [weak self] err in
+                    guard let self = self, err == nil else { done(false); return }
+                    wd.touch()
+                    let now = sent + Int64(chunk.count)
+                    DispatchQueue.main.async { self.onProgress?(key, label, now, total, false) }
+                    self.sendBody(conn, fd, sent: now, total: total, key: key, label: label, wd: wd, done: done)
+                })
+            }
         }
-        if chunk.isEmpty {
-            done(sent == total)
-            return
-        }
-        conn.send(content: chunk, completion: .contentProcessed { [weak self] err in
-            guard let self = self, err == nil else { done(false); return }
-            wd.touch()
-            let now = sent + Int64(chunk.count)
-            DispatchQueue.main.async { self.onProgress?(key, label, now, total, false) }
-            self.sendBody(conn, fd, sent: now, total: total, key: key, label: label, wd: wd, done: done)
-        })
     }
 
     private func awaitAck(_ conn: NWConnection, _ done: @escaping (Bool) -> Void) {

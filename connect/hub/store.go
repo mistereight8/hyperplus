@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -108,10 +109,36 @@ func (s *Store) loadConv(conv string) error {
 		return err
 	}
 	defer f.Close()
+	// Ultima riga senza "a capo": lo spegnimento è arrivato a metà scrittura. Si scarta e si chiude con un a capo,
+	// altrimenti il messaggio aggiunto dopo si attaccherebbe a quel pezzo e andrebbe perso anche lui.
+	torn := false
+	if st, err := f.Stat(); err == nil && st.Size() > 0 {
+		b := make([]byte, 1)
+		if _, err := f.ReadAt(b, st.Size()-1); err == nil && b[0] != '\n' {
+			torn = true
+		}
+	}
+	var lines [][]byte
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 1<<20), 1<<24)
 	for sc.Scan() {
-		line := bytes.TrimSpace(sc.Bytes())
+		lines = append(lines, append([]byte{}, sc.Bytes()...))
+	}
+	if err := sc.Err(); err != nil {
+		return err
+	}
+	if torn {
+		log.Printf("conversazione con l'ultima riga incompleta: scartata")
+		lines = lines[:len(lines)-1]
+		if a, err := os.OpenFile(convFile(s.dir, conv), os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
+			a.WriteString("\n")
+			a.Sync()
+			a.Close()
+		}
+	}
+	var list []Message
+	for _, line := range lines {
+		line = bytes.TrimSpace(line)
 		if len(line) == 0 {
 			continue
 		}
@@ -121,7 +148,9 @@ func (s *Store) loadConv(conv string) error {
 		}
 		plain, err := s.seal.Open(raw, "msg:"+conv)
 		if err != nil {
-			return fmt.Errorf("conversazione %q illeggibile", conv)
+			// la chiave è giusta (lo stato si è aperto): è rovinata solo questa riga, il resto deve funzionare
+			log.Printf("riga illeggibile in una conversazione: scartata")
+			continue
 		}
 		var m Message
 		if json.Unmarshal(plain, &m) == nil {
@@ -129,10 +158,52 @@ func (s *Store) loadConv(conv string) error {
 				_, err := os.Stat(filePath(s.dir, m.ID))
 				m.File.Stored = err == nil
 			}
-			s.msgs[conv] = append(s.msgs[conv], m)
+			list = append(list, m)
 		}
 	}
-	return sc.Err()
+	s.msgs[conv] = s.place(conv, list)
+	return nil
+}
+
+// place rimette ogni messaggio al posto della sua sequenza (posizione = sequenza - 1): è ciò su cui si basano letture,
+// aggiornamenti e telefoni. I buchi lasciati da una riga persa si riempiono con un aggiornamento vuoto, che i client ignorano;
+// lo stato rimasto indietro (spegnimento tra il messaggio e il salvataggio dello stato) si riallinea.
+func (s *Store) place(conv string, list []Message) []Message {
+	c := s.st.Convs[conv]
+	last := int64(0)
+	if c != nil {
+		last = c.LastSeq
+	}
+	const maxGap = 100000
+	for _, m := range list {
+		if m.Seq > last && m.Seq < last+maxGap {
+			last = m.Seq
+		}
+	}
+	out := make([]Message, last)
+	var extra []Message
+	for _, m := range list {
+		if m.Seq < 1 || m.Seq > last || out[m.Seq-1].ID != "" {
+			extra = append(extra, m)
+			continue
+		}
+		out[m.Seq-1] = m
+	}
+	for _, m := range extra {
+		m.Seq = int64(len(out)) + 1
+		out = append(out, m)
+	}
+	for i := range out {
+		if out[i].ID == "" {
+			out[i] = Message{Seq: int64(i) + 1, Conv: conv, Kind: KindUpdate, Op: "vuoto"}
+			continue
+		}
+		s.st.Seen[out[i].ID] = conv + "\x00" + fmt.Sprint(out[i].Seq)
+	}
+	if c != nil {
+		c.LastSeq = int64(len(out))
+	}
+	return out
 }
 
 // saveLocked scrive lo stato in modo atomico (file temporaneo + rinomina).
@@ -142,7 +213,17 @@ func (s *Store) saveLocked() error {
 		return err
 	}
 	tmp := filepath.Join(s.dir, "state.enc.tmp")
-	if err := os.WriteFile(tmp, s.seal.Seal(plain, "state"), 0o600); err != nil {
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err = f.Write(s.seal.Seal(plain, "state")); err == nil {
+		err = f.Sync() // prima sul disco, poi il nome: uno spegnimento non lascia uno stato vuoto
+	}
+	if e := f.Close(); err == nil {
+		err = e
+	}
+	if err != nil {
 		return err
 	}
 	return os.Rename(tmp, filepath.Join(s.dir, "state.enc"))

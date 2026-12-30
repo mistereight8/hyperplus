@@ -558,8 +558,16 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         core.markRead(current)
     }
 
+    /// A finestra chiusa o nel Dock non si ridisegna niente: si rifà tutto quando torna in vista.
+    private var stale = false
+
     @objc private func changed() {
+        guard window.isVisible else { stale = true; return }
         reload()
+    }
+
+    func windowDidDeminiaturize(_ notification: Notification) {
+        if stale { reload() }
     }
 
     /// Votazioni, revisioni e decisioni possono cambiare a raffica (un segno alla volta): un solo ridisegno ogni 0,3 s.
@@ -574,6 +582,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     }
 
     private func reload() {
+        stale = false
         if !exists(current) { current = .all }
         if window.isKeyWindow {
             core.visibleConvKey = current.key
@@ -729,6 +738,8 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     private var printPlusOK = false
 
     private var lastRenderedView = ""
+    private var repliesOf: [String: [ChatItem]] = [:]
+    private var queuedOf: [String: Int] = [:]
 
     private func render() {
         // chi sta rileggendo più in alto non viene riportato in fondo a ogni aggiornamento (punto 49)
@@ -763,6 +774,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         input.placeholderAttributedString = Style.label(placeholderText(), size: 13.5, color: Style.faint, spacing: 0)
 
         let all = core.store.history[current.key] ?? []
+        // una passata sola su storico e coda, invece di una per ogni messaggio mostrato
+        repliesOf = Dictionary(grouping: all.filter { $0.replyTo != nil }, by: { $0.replyTo! })
+        queuedOf = core.store.queue.reduce(into: [:]) { $0[$1.itemId, default: 0] += 1 }
         if let r = threadRoot, !all.contains(where: { $0.id == r }) { threadRoot = nil }
         var items = all
         let q = query.lowercased()
@@ -822,7 +836,10 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         }
         appendScheduled(to: out)
         if !q.isEmpty { highlight(q, in: out) }
+        // il testo selezionato resta selezionato se il ridisegno non lo ha spostato
+        let sel = transcript.selectedRange(), picked = sel.length > 0 ? (transcript.string as NSString).substring(with: sel) : ""
         transcript.textStorage?.setAttributedString(out)
+        if !picked.isEmpty, NSMaxRange(sel) <= out.length, (out.string as NSString).substring(with: sel) == picked { transcript.setSelectedRange(sel) }
         if let y = keepY, let ts = transcriptScroll {
             transcript.layoutManager?.ensureLayout(for: transcript.textContainer!)
             ts.contentView.scroll(to: NSPoint(x: 0, y: y))
@@ -1407,7 +1424,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
         // risposte in thread (nella chat principale)
         if threadRoot == nil && query.isEmpty && it.replyTo == nil {
-            let reps = core.replies(to: it.id, in: current.key)
+            let reps = repliesOf[it.id] ?? []
             if let last = reps.last {
                 let tp = body.mutableCopy() as! NSMutableParagraphStyle
                 tp.paragraphSpacingBefore = 4
@@ -1423,7 +1440,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             let p = NSMutableParagraphStyle()
             p.alignment = .right
             p.paragraphSpacingBefore = 4
-            let queued = core.store.queue.filter { $0.itemId == it.id }.count
+            let queued = queuedOf[it.id] ?? 0
             let s = NSMutableAttributedString()
             // chiamate, righe di servizio ed eliminati: niente solleciti
             let nudgeable = it.deleted != true && it.system != true && !(it.text?.hasPrefix("🔔") ?? false)
@@ -1943,7 +1960,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     private func pollThumb(_ p: Poll, _ i: Int) -> NSImage? {
         let k = p.id + "#\(i)"
         if let t = pollThumbs[k] { return t }
-        guard let img = Votazioni.shared.image(p, i), img.size.width > 0, img.size.height > 0 else { return nil }
+        // miniatura già ridotta, preparata in secondo piano: i render originali pesano decine di MB
+        guard let f = p.files[safe: i], let img = Anteprime.thumbnail(for: Votazioni.shared.folder(p.id).appendingPathComponent(f).path, ready: { [weak self] in self?.scheduleRender() }),
+              img.size.width > 0, img.size.height > 0 else { return nil }
         let s: CGFloat = 64
         let t = NSImage(size: NSSize(width: s, height: s))
         t.lockFocus()
@@ -2595,6 +2614,13 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     /// Parti di testo scritte tra ||…|| (spoiler).
     static let spoilerKey = NSAttributedString.Key("hpSpoiler")
 
+    // si preparano una volta sola: ricrearle per ognuno dei 400 messaggi era il grosso del tempo di ogni ridisegno
+    private static let reCode = try? NSRegularExpression(pattern: "`([^`\n]+)`")
+    private static let reBold = try? NSRegularExpression(pattern: "(?<![\\w*])\\*([^*\n]+)\\*(?![\\w*])")
+    private static let reItalic = try? NSRegularExpression(pattern: "(?<![\\w_])_([^_\n]+)_(?![\\w_])")
+    private static let reSpoiler = try? NSRegularExpression(pattern: "\\|\\|([^|\n]+?)\\|\\|")
+    private static let linkDetector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+
     static func formatted(_ text: String, body: NSParagraphStyle) -> NSMutableAttributedString {
         let base: [NSAttributedString.Key: Any] = [.font: Style.font(13.5), .foregroundColor: Style.ink, .paragraphStyle: body]
         // elenchi: "- " o "* " a inizio riga diventano "•  "
@@ -2603,8 +2629,9 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             return l
         }
         let s = NSMutableAttributedString(string: lines.joined(separator: "\n"), attributes: base)
-        func apply(_ pattern: String, _ attrs: [NSAttributedString.Key: Any]) {
-            guard let re = try? NSRegularExpression(pattern: pattern, options: []) else { return }
+        func apply(_ re: NSRegularExpression?, _ mark: Character, _ attrs: @autoclosure () -> [NSAttributedString.Key: Any]) {
+            guard let re = re, text.contains(mark) else { return }
+            let attrs = attrs()
             while let m = re.firstMatch(in: s.string, options: [], range: NSRange(location: 0, length: s.length)) {
                 let inner = m.range(at: 1)
                 let content = s.attributedSubstring(from: inner).mutableCopy() as! NSMutableAttributedString
@@ -2612,13 +2639,13 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
                 s.replaceCharacters(in: m.range, with: content)
             }
         }
-        apply("`([^`\n]+)`", [.font: NSFont.userFixedPitchFont(ofSize: 12.5) ?? Style.font(12.5),
+        apply(ChatWindowController.reCode, "`", [.font: NSFont.userFixedPitchFont(ofSize: 12.5) ?? Style.font(12.5),
                                .backgroundColor: Style.accent.withAlphaComponent(0.08)])
-        apply("(?<![\\w*])\\*([^*\n]+)\\*(?![\\w*])", [.font: Style.font(13.5, medium: true)])
-        apply("(?<![\\w_])_([^_\n]+)_(?![\\w_])", [.font: NSFontManager.shared.convert(Style.font(13.5), toHaveTrait: .italicFontMask)])
-        apply("\\|\\|([^|\n]+?)\\|\\|", [ChatWindowController.spoilerKey: true])
+        apply(ChatWindowController.reBold, "*", [.font: Style.font(13.5, medium: true)])
+        apply(ChatWindowController.reItalic, "_", [.font: NSFontManager.shared.convert(Style.font(13.5), toHaveTrait: .italicFontMask)])
+        apply(ChatWindowController.reSpoiler, "|", [ChatWindowController.spoilerKey: true])
         // link cliccabili
-        if let det = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) {
+        if text.contains("."), let det = ChatWindowController.linkDetector {
             for m in det.matches(in: s.string, options: [], range: NSRange(location: 0, length: s.length)) {
                 if let u = m.url { s.addAttributes([.link: u, .underlineStyle: NSUnderlineStyle.single.rawValue], range: m.range) }
             }
