@@ -3,7 +3,7 @@
   "use strict";
   function caso(n) { var x = Math.sin(n * 91.17 + 4.7) * 43758.5453; return x - Math.floor(x); }
   function cl(x) { return Math.max(0, Math.min(1, x)); }
-  var scaldata = "";
+  var scaldata = "", lasciata = "", CONTI = ["SFONDÀ!", "SFONDÀ!", "E DO!", "E TRE!", "E QUATRO!", "E SINQUE!"];
   N.sfonda = function (c, s) {
     // la prossima arena si prepara prima: al momento buono non deve esserci lo scatto
     if (s.crepa && scaldata !== s.partita + s.crepa.a) {
@@ -15,6 +15,8 @@
       } catch (x) { /* si prepara al volo */ }
     }
     var p = s.sfonda; if (!p) return;
+    // muro dopo muro: in memoria restano solo l'arena dove si e' arrivati e quella di prima
+    if (p.t > 70 && N.liberaArene && lasciata !== s.partita + "-" + s.sfondi) { lasciata = s.partita + "-" + s.sfondi; N.liberaArene(s.scena, p.da); }
     var t = p.t, d = p.dir, bordo = d > 0 ? 1920 : 0, i, q, e;
     c.save();
     if (t < 40) {
@@ -64,8 +66,8 @@
       var en = cl((t - 9) / 7), us = cl((t - 52) / 8), sc = 1 + 1.5 * Math.pow(1 - en, 3);
       c.save(); c.globalAlpha = en * (1 - us); c.translate(960 + d * 700 * us * us, 500); c.rotate(-0.07); c.scale(sc, sc);
       c.font = "italic 900 250px " + (N.CARATTERE || "Impact, Arial Black, Arial"); c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round";
-      c.lineWidth = 34; c.strokeStyle = "#120b1c"; c.strokeText("SFONDÀ!", 0, 0);
-      var gd = c.createLinearGradient(0, -110, 0, 110); gd.addColorStop(0, "#fff7c9"); gd.addColorStop(0.5, "#ffc93c"); gd.addColorStop(1, "#ff5a26"); c.fillStyle = gd; c.fillText("SFONDÀ!", 0, 0);
+      c.lineWidth = 34; c.strokeStyle = "#120b1c"; var detto = CONTI[s.sfondi || 1] || "ANCORA!"; c.strokeText(detto, 0, 0);
+      var gd = c.createLinearGradient(0, -110, 0, 110); gd.addColorStop(0, "#fff7c9"); gd.addColorStop(0.5, "#ffc93c"); gd.addColorStop(1, "#ff5a26"); c.fillStyle = gd; c.fillText(detto, 0, 0);
       c.restore();
     }
     c.restore();

@@ -1,4 +1,4 @@
-/* La nonna si affaccia dall'angolo e tira in campo un salame o una ciabatta. Solo disegno: lo stato lo muove motore.js. */
+/* La nonna si affaccia dall'angolo e tira in campo un salame, una ciabatta o un porco intero. Solo disegno: lo stato lo muove motore.js. */
 (function (N) {
   "use strict";
   function cl(x) { return Math.max(0, Math.min(1, x)); }
@@ -17,10 +17,17 @@
     c.beginPath(); c.moveTo(6, 6); c.bezierCurveTo(4, -44, 52, -46, 82, -4); c.bezierCurveTo(88, 8, 60, 12, 40, 10); c.closePath(); var g = c.createLinearGradient(0, -40, 0, 12); g.addColorStop(0, "#7fa7e0"); g.addColorStop(1, "#34549a"); c.fillStyle = g; c.fill(); c.stroke();
     c.fillStyle = "#fff"; [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (p) { c.beginPath(); c.arc(46 + p[0] * 8, -18 + p[1] * 8, 7, 0, 7); c.fill(); }); c.fillStyle = "#ffd23c"; c.beginPath(); c.arc(46, -18, 6, 0, 7); c.fill();
   }
+  // il porco e' quello di Dio Porco del Can, che corre verso destra. a = passo del galoppo
+  function porco(c, a, w) {
+    var q = N.nuovi && N.nuovi.disegno && N.nuovi.disegno("nfc216-c"); if (!q || !q.cv) return;
+    var u = Math.sin(a), h = w * q.cv.height / q.cv.width;
+    c.save(); c.rotate(0.06 * Math.cos(a)); c.scale(1 + 0.07 * u, 1 - 0.06 * u); c.drawImage(q.cv, -w / 2, -h / 2, w, h); c.restore();
+  }
   function grida(c, testo, x, y, px, col, a) {
     c.save(); c.globalAlpha = a; c.translate(x, y); c.rotate(-0.05); c.font = "italic 900 " + px + "px " + (N.CARATTERE || "Impact, Arial"); c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round"; c.lineWidth = px * 0.24; c.strokeStyle = "#17102a"; c.strokeText(testo, 0, 0, 900); c.fillStyle = col; c.fillText(testo, 0, 0, 900); c.restore();
   }
   N.nonna = function (c, s) {
+    if ((s.partita >>> 3) % 3 === 2 && N.nuovi && N.nuovi.disegno) N.nuovi.disegno("nfc216-c");      // si apre prima: al lancio deve esserci gia'
     var n = s.nonna; if (!n || s.fase !== "lotta" && s.fase !== "esito") return;
     var t = n.t, im = N.immagini && N.immagini[n.id], x0 = n.dir > 0 ? 0 : 1920;
     // lei: si affaccia, carica il braccio, tira e torna via
@@ -28,14 +35,23 @@
       var e = cl(t / 9), u = 1 - Math.pow(1 - e, 3) - Math.pow(cl((t - 60) / 13), 2), sw = t < 34 ? -0.16 * cl((t - 20) / 14) : t < 48 ? -0.16 + 0.44 * cl((t - 38) / 6) : 0.28 * (1 - cl((t - 48) / 10));
       c.save(); c.translate(x0 + n.dir * (-150 + 330 * u), 1010); c.scale(n.dir, 1); c.rotate(0.1 + sw);
       c.drawImage(im.parti[1], -250, -500, 500, 468);
-      if (t < 44) { c.save(); c.translate(150, -300 - 60 * cl((t - 20) / 14)); c.rotate(-0.9 - 0.5 * cl((t - 20) / 14)); c.scale(1.25, 1.25); (n.k ? ciabatta : salame)(c); c.restore(); }
+      if (t < 44) { c.save(); c.translate(150, -300 - 60 * cl((t - 20) / 14)); c.rotate(-0.9 - 0.5 * cl((t - 20) / 14)); if (n.k === 2) { c.rotate(0.8); c.translate(10, -50); porco(c, t * 0.5, 330); } else { c.scale(1.25, 1.25); (n.k ? ciabatta : salame)(c); } c.restore(); }
       c.restore();
-      if (t > 8) grida(c, n.k ? "CIAPA A SAVATA!" : "MAGNA, CHE TE SI SECO!", x0 + n.dir * 560, 760, 84, n.k ? "#ff7a5a" : "#ffe25a", cl((t - 8) / 6) * cl((72 - t) / 8));
+      if (t > 8) grida(c, n.k === 2 ? "TE TIRO UN PORCO!" : n.k ? "CIAPA A SAVATA!" : "MAGNA, CHE TE SI SECO!", x0 + n.dir * 560, 760, 84, n.k ? "#ff7a5a" : "#ffe25a", cl((t - 8) / 6) * cl((72 - t) / 8));
     }
     if (t < 44) return;
     c.save();
     if (N.regia && N.regia.inquadra) N.regia.inquadra(c);
     var y = N.terra - n.y, k = n.preso;
+    if (n.k === 2) {                                     // il porco non si ferma su nessuno: tira dritto
+      var vola = t < 74, alto = Math.max(0.35, 1 - n.y / 500);
+      c.fillStyle = "rgba(10,6,20,.35)"; c.beginPath(); c.ellipse(n.x, N.terra + 4, 120 * alto, 14 * alto, 0, 0, 7); c.fill();
+      if (!vola) for (var j = 0; j < 4; j++) { var v = (t * 3 + j * 23) % 92; c.fillStyle = "rgba(226,206,180," + 0.4 * (1 - v / 92) + ")"; c.beginPath(); c.arc(n.x - n.dir * (110 + v * 1.6), N.terra - 6 - v * 0.35, 12 + v * 0.3, 0, 7); c.fill(); }
+      c.save(); c.translate(n.x, y - 88); c.scale(n.dir, 1); if (vola) c.rotate((t - 74) * 0.21); porco(c, t * 0.45, 400); c.restore();
+      if (n.c) grida(c, n.a === 1 ? "PARÀ!" : "PORCO!", Math.max(300, Math.min(1620, n.x)), y - 290, 84, n.a === 1 ? "#8fe8ff" : "#ff9aa6", 1);
+      else if (!vola && t % 44 < 26) grida(c, "SGNEEK!", Math.max(260, Math.min(1660, n.x)), y - 270, 58, "#ffd0cd", 1);
+      c.restore(); return;
+    }
     if (!k) {
       if (!n.k && t > 84) {                             // il salame per terra brilla e poi lampeggia prima di sparire
         var b = 0.5 + 0.5 * Math.sin(t * 0.12), q = c.createRadialGradient(n.x, y - 34, 4, n.x, y - 34, 150); q.addColorStop(0, "rgba(255,226,90," + (0.5 + 0.25 * b) + ")"); q.addColorStop(1, "rgba(255,226,90,0)"); c.fillStyle = q; c.fillRect(n.x - 150, y - 184, 300, 300);

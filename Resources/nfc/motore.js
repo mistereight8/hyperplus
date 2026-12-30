@@ -144,7 +144,9 @@
       suoni: [],
       danni: { p1: 0, p2: 0 },
       spareggio: 0,
-      sfondato: 0,                                   // una volta sola per incontro
+      sfondato: 0,                                   // 1 = qui non si sfonda (livelli bonus)
+      sfondi: 0,                                     // quanti muri sono venuti giu'
+      tregua: 0,                                     // fino a questo passo il muro tiene
       risultato: null
     };
     if (
@@ -319,18 +321,18 @@
       if (b.vita<420) incrina(1-p.i,d);
     }
     // ---------------------------------------------------- si sfonda l'arena
-    // Spalle all'angolo e una botta grossa: il bordo cede e si vola nell'arena accanto. Una volta sola per incontro.
+    // Spalle all'angolo e una botta grossa: il bordo cede e si vola nell'arena accanto, e da li' in un'altra ancora. Fra un muro e l'altro passano almeno quattro secondi.
     function incrina(i, dir) {
       const b = s.giocatori[i];
-      if (allenamento || s.dio || s.sfondato || s.crepa || !b.vita || (dir > 0 ? b.x < 1700 : b.x > 220)) return;
+      if (allenamento || s.dio || s.sfondato || s.tick < s.tregua || s.crepa || !b.vita || (dir > 0 ? b.x < 1700 : b.x > 220)) return;
       s.crepa = { i, dir, t: 0, a: accanto() };
     }
     function accanto() {
       const l = ["01-restera", "02-notte", "03-tempesta"];
-      if (s.scena === "c52" || s.scena === "c53") return s.scena === "c52" ? "c53" : "c52";   // l'ufficio e il suo prato: si sfonda la vetrata
+      if (!s.sfondi && (s.scena === "c52" || s.scena === "c53")) return s.scena === "c52" ? "c53" : "c52";   // l'ufficio e il suo prato: si sfonda la vetrata
       for (let i = 0; i < 91; i++) l.push("c" + i);                      // c91 e c92 (case dei cyborg) no: di li' non si passa
       for (let i = 0; i < 6; i++) l.push("tv" + i);
-      let k = s.partita % l.length;
+      let k = (s.partita + s.sfondi * 41) % l.length;                    // sono cento: a passi di 41 non si ripassa mai per la stessa
       if (l[k] === s.scena) k = (k + 7) % l.length;
       return l[k];
     }
@@ -343,7 +345,7 @@
       const f = a.azione >= 2 && mosse[a.id][a.azione].attive, finito = !f || a.t >= f[f.length - 1][1];
       if (++p.t < 45 && (!finito || s.proiettili.some((q) => q.da === 1 - p.i))) return;
       s.crepa = null;
-      s.sfondato = 1;
+      s.sfondi++;
       s.sfonda = { i: p.i, dir: p.dir, t: 0, da: s.scena, a: p.a, x: a.x };
       s.proiettili = [];
       s.nonna = null;
@@ -399,20 +401,21 @@
         if (t === 84) { a.atterra = 6; s.suoni.push("terra"); effetto("polvere", a.x, 0, 1, 19); }
       }
       if (t < 92) return;
-      a.super = Math.floor((Math.min(7, Math.floor((a.super * 7 + 50) / 100) + 3) * 100) / 7);     // il premio: tre tacche
+      a.super = Math.floor((Math.min(7, Math.floor((a.super * 7 + 50) / 100) + (s.sfondi > 1 ? 1 : 3)) * 100) / 7);     // il premio: tre tacche al primo muro, poi una
       b.stordito = 14;
       b.inv = 24;
+      s.tregua = s.tick + 240;
       s.sfonda = null;
     }
     // ---------------------------------------------------- la nonna tira roba in campo
-    // Una volta per incontro: un salame, che ridà vita a chi lo prende, o una ciabatta, che va a chi sta vincendo.
+    // Una volta per incontro: un salame, che ridà vita a chi lo prende, una ciabatta, che va a chi sta vincendo, o un porco (k = 2), che corre per tutto il campo e travolge chi non salta.
     function chiamaNonna() {
       if (s.modo !== "partita" || s.spareggio || s.nonna || s.crepa || s.round.length !== s.partita % 2) return;
       if (durata - s.tempo !== 480 + (s.partita % 1009) % 840) return;
       const id = ["nfc21", "nfc23"].filter((k) => !s.giocatori.some((g) => g.id === k))[0];
       if (!id) return;
-      const a = s.giocatori[0], b = s.giocatori[1], avanti = a.vita === b.vita ? s.partita % 2 : a.vita > b.vita ? 0 : 1, k = (s.partita >>> 3) % 2, primo = s.giocatori[k ? avanti : 1 - avanti], altro = s.giocatori[k ? 1 - avanti : avanti];
-      s.nonna = { id, k, t: 0, dir: (primo.x < altro.x) === !!k ? 1 : -1, x: 0, y: 0, a: 0, preso: 0 };      // la ciabatta arriva dalle spalle di chi vince, il salame passa sopra a tutti e due
+      const a = s.giocatori[0], b = s.giocatori[1], avanti = a.vita === b.vita ? s.partita % 2 : a.vita > b.vita ? 0 : 1, k = (s.partita >>> 3) % 3, primo = s.giocatori[k ? avanti : 1 - avanti], altro = s.giocatori[k ? 1 - avanti : avanti];
+      s.nonna = { id, k, t: 0, dir: (primo.x < altro.x) === !!k ? 1 : -1, x: 0, y: 0, a: 0, preso: 0, c: 0 };      // la ciabatta arriva dalle spalle di chi vince, il salame passa sopra a tutti e due
     }
     function passaNonna() {
       const n = s.nonna, t = ++n.t;
@@ -421,11 +424,35 @@
         n.x = n.dir > 0 ? 150 : 1770;
         n.y = 330;
         n.a = n.k ? 0 : limite(s.giocatori[s.giocatori[0].vita < s.giocatori[1].vita || (s.giocatori[0].vita === s.giocatori[1].vita && !(s.partita % 2)) ? 0 : 1].x + 250 * n.dir, 260, 1660);
-        s.suoni.push("fendente");
+        s.suoni.push(n.k === 2 ? "porco" : "fendente");
         return;
       }
       const u = t - 44;
       if (n.preso) { if (++n.preso > 40) s.nonna = null; return; }
+      if (n.k === 2) {                                 // vola, casca e corre fuori dall'altra parte
+        n.x += (u < 30 ? 13 : 17) * n.dir;
+        const z = (u - 30) % 14;
+        n.y = u < 30 ? Math.max(0, 330 + 9 * u - Math.floor(u * u * 2 / 3)) : Math.floor(z * (14 - z) / 2);
+        if (u === 30) { s.suoni.push("terra"); s.scossa = Math.max(s.scossa, 8); effetto("polvere", n.x, 0, 1, 19); }
+        s.giocatori.forEach((g, i) => {
+          if ((n.c >> i) & 1 || s.lancio || g.inv || !g.vita || Math.abs(g.x - n.x) > 104 || g.y > n.y + 70 || n.y > g.y + (g.basso ? 231 : 438)) return;
+          const para = g.difesa > 0 && !g.stordito;
+          n.c |= 1 << i;
+          n.a = para ? 1 : 2;
+          n.preso = 0;
+          if (para) { g.difesa = 9; g.x = limite(g.x + 30 * n.dir, 210, 1710); s.suoni.push("parata"); }
+          else {
+            g.vita = Math.max(1, g.vita - N.botta(80, null, g, s));
+            g.azione = -1; g.t = g.difesa = g.scatto = g.corsa = 0; g.connesso = null; g.basso = false;
+            g.stordito = Math.max(g.stordito, 26); g.colpito = 11;
+            g.x = limite(g.x + 70 * n.dir, 210, 1710);
+            s.gelo = Math.max(s.gelo, 7); s.scossa = Math.max(s.scossa, 12); s.suoni.push("colpo", "porco");
+          }
+          effetto(para ? "blocco" : "colpo", g.x, 120, n.dir, 16);
+        });
+        if (n.x < -200 || n.x > 2120) s.nonna = null;
+        return;
+      }
       if (n.k) {
         n.x += 27 * n.dir;
         n.y = 330 - Math.floor(u * 2);

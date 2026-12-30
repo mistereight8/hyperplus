@@ -125,11 +125,13 @@ window.NFC.illustrate = [
     }
     return im;
   };
+  // le misure si sanno gia' a meta' caricamento: copiata allora, l'arena resterebbe nera per tutto l'incontro
+  const arrivata = (im) => im.complete && im.naturalWidth > 0;
   // chiede lo sfondo (se manca parte il caricamento) e dice se si puo' gia' disegnare
   N.sfondoPronto = (id) => {
     if (pronte.some((p) => p.id === id)) return true;  // gia' preparato: l'originale non si riapre
     const im = N.arenaGrande(id);
-    return !im || im.naturalWidth > 0;
+    return !im || arrivata(im);
   };
   const water = ["c0", "c10", "c14", "c31", "c32", "c34", "c45", "c48", "c53", "c56", "c57", "01-restera", "02-notte", "03-tempesta"];
   const vento = [
@@ -224,14 +226,14 @@ window.NFC.illustrate = [
   }
   function scorda(p) { if (p.cv.getContext) p.cv.width = p.cv.height = 0; else p.cv.removeAttribute("src"); }
   // inizio incontro: resta solo l'arena scelta
-  N.liberaArene = (id) => {
-    pronte = pronte.filter((p) => p.id === id || void scorda(p));
-    usate.filter((k) => k !== id).forEach(lascia);
+  N.liberaArene = (id, prima) => {
+    pronte = pronte.filter((p) => p.id === id || p.id === prima || void scorda(p));
+    usate.filter((k) => k !== id && k !== prima).forEach(lascia);
   };
   let velo = null;
   N.fondale = function (c, s, p) {
     const id = s.scena, gia = pronte.some((p) => p.id === id), im = gia ? null : N.arenaGrande(id);
-    if (im && !im.naturalWidth) {
+    if (im && !arrivata(im)) {
       c.fillStyle = "#0c0a18"; // sta arrivando: un attimo di buio
       return void c.fillRect(-200, -200, 2320, 1480);
     }

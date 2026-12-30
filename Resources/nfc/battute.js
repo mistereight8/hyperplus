@@ -222,7 +222,7 @@
     voci.forEach(function (v, i) {
       var lunga = v.testo.length > 70; c.save(); c.font = lunga ? FONT.replace("60px", "50px") : FONT; c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round";
       var r = righe(c, v.testo, lunga ? 760 : 640), w = 72 + Math.max.apply(null, r.map(function (x) { return c.measureText(x).width; })), h = 46 + r.length * 62, y = y0 + h / 2;
-      y0 += h + 34;
+      y0 += h + 44;
       var e = t - i * SECONDA, p0 = pos[v.chi], p = { x: p0.x, y: Math.max(p0.y, y - h / 2 - 26) }, lato = v.chi ? 1 : -1, x = Math.max(w / 2 + 30, Math.min(1890 - w / 2, 960 + lato * 50));
       if (e >= 0) {
         var u = Math.min(1, e / 13), k = 1 + 2.7 * Math.pow(u - 1, 3) + 1.7 * Math.pow(u - 1, 2), via = Math.min(1, Math.max(0, (t - DURATA + 26) / 12));
@@ -239,8 +239,9 @@
           if (!v.chi) { c.lineTo(b + dx, cy + 24 + dy); c.quadraticCurveTo(b - 20 + dx, cy + 26 + dy, p.x + dx, p.y + dy); c.quadraticCurveTo(b - 36 + dx, cy - 8 + dy, b + dx, cy - 20 + dy); }
           c.arcTo(L + dx, S + dy, R + dx, S + dy, a); c.closePath();
         };
-        forma(12, 14); c.fillStyle = COL[v.chi]; c.fill(); c.lineWidth = 9; c.strokeStyle = "#120a18"; c.stroke();
-        forma(0, 0); c.fillStyle = "#fffaf0"; c.fill(); c.stroke();
+        // il colore di chi parla e' un filo tutto attorno: spostato di lato sembrava un secondo fumetto sotto al primo
+        forma(0, 0); c.lineWidth = 27; c.strokeStyle = "#120a18"; c.stroke(); c.lineWidth = 19; c.strokeStyle = COL[v.chi]; c.stroke(); c.lineWidth = 7; c.strokeStyle = "#120a18"; c.stroke();
+        c.fillStyle = "#fffaf0"; c.fill();
         c.fillStyle = "#1c1230";
         r.forEach(function (x1, j) { c.fillText(x1, x, y + (j - (r.length - 1) / 2) * 62 + 2, lunga ? 780 : 660); });
       }

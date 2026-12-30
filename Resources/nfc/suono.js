@@ -451,6 +451,13 @@
       yield* fia(S, { t: 0.165, d: 0.4, v: 0.3, n: [57, 64, 69], co: 0.8 });
       yield* rum(S, { t: 0.165, d: 0.6, v: 0.08, f: 9000, b: "hp", q: 0.7 });
     }],
+    porco: [0.75, 3, 0.5, 1, 0.12, function* (S) {   // il porco della nonna: un grugnito e lo strillo
+      for (const q of [[0, 0.1], [0.12, 0.09]]) { yield* ton(S, { t: q[0], d: q[1], v: 0.6, f: 130 * S.giu(), g: 88, o: "saw", h: 0.03, tr: [31, 0.8] }); yield* rum(S, { t: q[0], d: q[1], v: 0.8, f: 700, g: 380, q: 1.4 }); }
+      yield* ton(S, { t: 0.24, d: 0.42, v: 0.55, f: 1250 * S.giu(0.1), g: 620, o: "saw", h: 0.18, p: 0.5, tr: [23, 0.45] });
+      yield* ton(S, { t: 0.24, d: 0.42, v: 0.3, f: 1880 * S.giu(0.1), g: 930, o: "sq", h: 0.18, p: 0.5, tr: [23, 0.45] });
+      yield* rum(S, { t: 0.24, d: 0.4, v: 0.5, f: 3200, g: 1500, q: 1.6 });
+      yield* sat(S, 1.6);
+    }],
     nastro: [1.1, 1, 0.42, 1, 0.15, function* (S) {   // il giradischi che si ferma
       yield* ton(S, { d: 1, v: 0.5, f: 420, g: 26, o: "saw", h: 0.3, e: "piano", p: 0.6 });
       yield* ton(S, { d: 1, v: 0.4, f: 636, g: 39, o: "sq", h: 0.3, e: "piano", p: 0.6 });

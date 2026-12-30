@@ -159,3 +159,9 @@ Il titolo «Nutria Fight Club» e' detto dentro all'audio di `demo/Sile.mp4` (NU
 ## Sul telefono, dentro Hyper+ Connect
 
 `python3 tools/nfc/telefono/prepara.py` scrive `connect/hub/nfc` (fuori da git): il gioco com'e' in `Resources/nfc`, piu' la pagina coi comandi a schermo (`telefono/`) e la preparazione della partita di `solo/solo.js`. Il Hub la serve su `/nfc/`. Si gioca solo contro il computer; gli sblocchi stanno nel telefono. Se cambia il gioco: rifare la cartella e l'immagine del Hub.
+
+## Muri a catena, porco e fumetti (30 dicembre 2026, sera)
+- Si sfonda quante volte si vuole: `s.sfondi` conta i muri, `s.tregua` e' il passo prima del quale il muro tiene (quattro secondi dopo l'arrivo). `s.sfondato = 1` ormai vuol dire solo "qui non si sfonda" (livelli bonus). Arene a passi di 41 su cento, mai la stessa. Premio: tre tacche al primo muro, poi una. In `sfonda.js` le scritte col conto (`CONTI`); in memoria restano l'arena di adesso e quella di prima (`N.liberaArene(id, prima)`).
+- Nonna: `k` = 0 salame, 1 savata, 2 porco. Il porco e' il ritaglio `nfc216-c`, corre per tutto il campo, prende ognuno una volta sola (`c` = chi ha gia' preso), si para e si salta, non manda al tappeto. Suono `porco`. Nella versione per bambini diventa "porselo".
+- `fondali.js`, `arrivata`: un'arena si copia solo a caricamento finito (`complete`), altrimenti ogni tanto restava nera per tutto l'incontro.
+- Fumetti: il colore di chi parla e' un filo attorno, non piu' una sagoma spostata (sembrava un secondo fumetto).

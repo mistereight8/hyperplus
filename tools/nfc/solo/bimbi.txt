@@ -405,6 +405,8 @@ Fontana delle Tette => Fontana di Treviso
  porco =>  porselo
 Porco che svoea => Porselo che svoea
 Porco sora, => Porselo sora,
+TE TIRO UN PORCO! => TE TIRO UN PORSELO!
+"PORCO!" => "SGNEEK!"
 
 # cronista, pubblico e arene
 Te ga el cueo che siga! => Te ga a pansa che siga!
