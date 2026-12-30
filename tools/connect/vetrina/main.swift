@@ -44,13 +44,17 @@ for (l, a, i, e) in [("Relazione paesaggistica", "Anna Bianchi", "a", 1), ("Rend
     let id = db.create("todo", team: "signorotto"); db.set(id, col: "todo", ["lavoro": l, "assegnato": a, "assegnatoId": i, "entro": day(e), "progetto": "Casa sul Sile"])
 }
 let status = StatusController()
+func posizione(_ name: String) {
+    func scrolls(_ v: NSView) { if let s = v as? NSScrollView, s.documentView is NSTextView { print("\(name): scorrimento \(Int(s.contentView.bounds.minY))-\(Int(s.contentView.bounds.maxY)) su \(Int(s.documentView!.frame.height))") }; v.subviews.forEach(scrolls) }
+    for w in app.windows where w.isVisible { if let c = w.contentView { scrolls(c) } }
+}
 func shot(_ name: String, _ size: NSSize? = nil, _ open: () -> Void) {
     let before = Set(app.windows.filter { $0.isVisible }.map { $0.windowNumber })
-    open(); spin(1.2)
+    open()
+    if name.hasPrefix("chat") { for _ in 0..<6 { posizione(name + " apertura"); spin(0.2) } } else { spin(1.2) }
     guard let w = app.windows.filter({ $0.isVisible && !before.contains($0.windowNumber) && $0.frame.width > 150 }).max(by: { $0.frame.width < $1.frame.width }) else { print("nessuna finestra: \(name)"); return }
-    if let s = size { _ = w.delegate?.windowWillResize?(w, to: s); w.setContentSize(s); spin(0.6) }
-    func scrolls(_ v: NSView) { if let s = v as? NSScrollView, s.documentView is NSTextView { print("\(name): scorrimento \(Int(s.contentView.bounds.maxY)) su \(Int(s.documentView!.frame.height))") }; v.subviews.forEach(scrolls) }
-    if name.hasPrefix("chat"), let c = w.contentView { scrolls(c) }
+    if let s = size { _ = w.delegate?.windowWillResize?(w, to: s); w.setContentSize(s); if name.hasPrefix("chat") { posizione(name + " allargata") }; spin(0.6) }
+    if name.hasPrefix("chat") { posizione(name + " misurata") }
     guard let v = w.contentView?.superview ?? w.contentView, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
     v.cacheDisplay(in: v.bounds, to: r)
     let bg = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: r.pixelsWide, pixelsHigh: r.pixelsHigh, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!

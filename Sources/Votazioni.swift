@@ -967,7 +967,7 @@ final class PollWindowController: NSObject, NSWindowDelegate {
         label("Proposto da " + who + "  ·  " + vz.statusText(p) + (p.blind ? "  ·  voto al buio: risultati alla chiusura o quando hanno votato tutti" : ""), 11.5, color: Style.muted,
               frame: NSRect(x: 24, y: H - 66, width: W - sideW - 60, height: 16))
 
-        let main = NSRect(x: 24, y: 64, width: W - sideW - 60, height: H - 64 - 80)
+        let main = NSRect(x: 24, y: 64, width: W - sideW - 60, height: H - 64 - 104)
         if p.kind == "match" { buildMatch(p, main, rev) } else { buildConfronto(p, main) }
 
         // colonna destra: risultati e commenti

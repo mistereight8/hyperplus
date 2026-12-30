@@ -135,6 +135,8 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         super.init()
         build()
         NotificationCenter.default.addObserver(self, selector: #selector(changed), name: .pfChanged, object: nil)
+        transcript.postsFrameChangedNotifications = true
+        NotificationCenter.default.addObserver(self, selector: #selector(pageGrew), name: NSView.frameDidChangeNotification, object: transcript)
         NotificationCenter.default.addObserver(self, selector: #selector(festaChanged), name: .festaChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(transfersChanged), name: .transfersChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(changedSoon), name: .decisioniChanged, object: nil)
@@ -744,9 +746,19 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
     private var lastRenderedView = ""
     private var endY: CGFloat = -1
+    private var movingToEnd = false
+
+    /// La pagina ha cambiato misura (immagini, testo impaginato dopo, finestra): chi era in fondo ci resta.
+    @objc private func pageGrew() {
+        guard let ts = transcriptScroll, ts.contentView.bounds.origin.y == endY else { return }
+        toEnd()
+    }
 
     /// Porta all'ultimo messaggio, con la pagina già misurata tutta (altrimenti ci si ferma a metà).
     private func toEnd() {
+        guard !movingToEnd else { return }
+        movingToEnd = true
+        defer { movingToEnd = false }
         if let c = transcript.textContainer { transcript.layoutManager?.ensureLayout(for: c) }
         transcript.sizeToFit()
         guard let ts = transcriptScroll else { return }
