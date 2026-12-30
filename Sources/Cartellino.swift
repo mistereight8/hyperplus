@@ -1,7 +1,7 @@
 import Foundation
 
 // Il calcolo delle presenze: orario di ciascuno, festività, ore previste e fatte, giorni da chiarire, convalida del mese.
-// Qui non si disegna niente: le finestre sono in PresenzeWindow.swift e OrariWindow.swift. Le prove in tools/connect/vetrina/presenze.swift.
+// Qui non si disegna niente: le finestre sono in PresenzeWindow.swift e OrariWindow.swift. Le prove in tools/connect/vetrina/ProvePresenze.swift.
 
 // MARK: - Orario di un giorno
 
