@@ -70,8 +70,8 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         c.addSubview(passo)
 
         let scroll = NSScrollView(frame: NSRect(x: 18, y: 56, width: W - 18, height: H - 56 - 130))
-        Style.tavola(table, in: scroll, [("nome", "Persona", 140), ("societa", "Società", 160), ("0", "Lunedì", 112), ("1", "Martedì", 112), ("2", "Mercoledì", 112), ("3", "Giovedì", 112), ("4", "Venerdì", 112),
-                                        ("5", "Sabato", 50), ("6", "Domenica", 56), ("pausa", "Pausa", 68), ("toll", "Tolleranza", 60), ("buono", "Buono da", 54), ("ore", "Ore", 38), ("dal", "Vale dal", 76)], riga: 38)
+        Style.tavola(table, in: scroll, [("nome", "Persona", 140), ("societa", "Società", 160), ("0", "Lunedì", 110), ("1", "Martedì", 110), ("2", "Mercoledì", 110), ("3", "Giovedì", 110), ("4", "Venerdì", 110),
+                                        ("5", "Sabato", 50), ("6", "Domenica", 56), ("pausa", "Pausa", 78), ("toll", "Tolleranza", 60), ("buono", "Buono da", 54), ("ore", "Ore", 38), ("dal", "Vale dal", 76)], riga: 38)
         table.dataSource = self
         table.delegate = self
         c.addSubview(scroll)
@@ -440,7 +440,7 @@ final class CampoOrario: NSTextField {
         isBordered = false
         drawsBackground = false
         focusRingType = .none
-        font = Style.font(s.count > 18 ? 10 : 12.5)   // "8:30-12:30 13:30-17:30" deve starci tutto
+        font = Style.font(s.count > 18 ? 10 : (colonna == "pausa" && s.count > 8 ? 11.5 : 12.5))   // "8:30-12:30 13:30-17:30" deve starci tutto
         textColor = colore
         usesSingleLineMode = true
         lineBreakMode = .byTruncatingTail
