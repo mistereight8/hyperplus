@@ -99,6 +99,8 @@ func provePresenze() {
 
     let misto = Cartellino.totali(mese(t("p", "2026-11-02", "09:00", "19:00") + t("p", "2026-11-03", "08:00", "17:00"), [a("p", "smart", "2026-11-03", "2026-11-03")], "2026-11", [o("*", piena)]))
     eq(misto.fatte - misto.previste, misto.saldo, "fatte meno previste fa il saldo, anche con lo smart working"); eq(misto.saldo, 60, "saldo del mese")
+    let sep = Cartellino.totali(mese(t("p", "2026-11-02", "09:00", "19:00") + t("p", "2026-11-03", "09:00", "17:40"), [], "2026-11", [o("*", piena)]).filter { $0.day < "2026-11-04" })
+    eq(sep.piu, 60, "ore in più a parte"); eq(sep.mancano, 20, "non coprono quelle che mancano")
 
     // società, buoni pasto, sigle del cedolino
     var con = o("p", ["9-13 14-16", "9-13 14-16", "9-13 14-16", "9-13 14-16", "9-13 14-16", "", ""], dal: "2026-11-01"); con.societa = "superconnective"; con.buono = 240

@@ -578,14 +578,14 @@ enum Cartellino {
     }
 
     /// Totali di un gruppo di righe (una persona, o tutti i dipendenti).
-    struct Totali { var fatte = 0, previste = 0, saldo = 0, ritardi = 0, anticipate = 0, daChiarire = 0, smart = 0, buoni = 0, buoniSmart = 0 }
+    struct Totali { var fatte = 0, previste = 0, saldo = 0, piu = 0, mancano = 0, ritardi = 0, anticipate = 0, daChiarire = 0, smart = 0, buoni = 0, buoniSmart = 0 }
     static func totali(_ rows: [RigaAccessi]) -> Totali {
         var t = Totali()
         for r in rows where !r.vuoto {
             t.fatte += r.minutes ?? 0
             t.ritardi += r.ritardo ?? 0
             t.anticipate += r.anticipata ?? 0
-            if let s = r.saldo { t.saldo += s; t.previste += r.previste ?? 0 }
+            if let s = r.saldo { t.saldo += s; if s > 0 { t.piu += s } else { t.mancano -= s }; t.previste += r.previste ?? 0 }
             if r.smart { t.previste += r.minutes ?? 0 }   // lo smart working è in pari: così fatte − previste torna col saldo
             if r.daChiarire { t.daChiarire += 1 }
             if r.smart { t.smart += 1 }
@@ -695,7 +695,7 @@ enum Foglio {
             out.append("")
         }
         out.append(esc(legenda))
-        out.append(esc("Le ore in più non sono straordinari o supplementari finché non sono autorizzate. MA, SW, CH, PE e AS sono sigle di Hyper+, da confermare col consulente."))
+        out.append(esc("Le ore in più sono indicate a parte: non compensano quelle che mancano. MA, SW, CH, PE e AS sono sigle di Hyper+, da confermare col consulente."))
         return "\u{FEFF}" + out.joined(separator: "\r\n") + "\r\n"
     }
 }

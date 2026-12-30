@@ -366,12 +366,15 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
             sotto.stringValue = s.descrizione + ", " + Cartellino.oreTonde(s.minutiSettimana) + " ore a settimana" + (regole.propria(p.id, max(g, pre + "-01")) == nil ? " (orario di tutti)" : "")
                 + (t.buoni > 0 ? ". Buoni pasto: \(t.buoni)" + (t.buoniSmart > 0 ? ", \(t.buoniSmart) in smart working" : "") : "")
             var c = [Cifra(valore: Cartellino.ore(t.fatte), sotto: "ore fatte\nsu " + Cartellino.ore(t.previste)),
-                     Cifra(valore: Cartellino.segno(t.saldo), sotto: "saldo\ndel mese", viva: t.saldo < 0)]
+                     Cifra(valore: Cartellino.ore(t.mancano), sotto: "ore che\nmancano", viva: t.mancano > 0)]
+            if t.piu > 0 { c.append(Cifra(valore: Cartellino.ore(t.piu), sotto: "ore in più,\na parte")) }
             if t.ritardi + t.anticipate > 0 { c.append(Cifra(valore: String(t.ritardi + t.anticipate), sotto: "minuti da\ngiustificare", viva: true)) }
             if t.daChiarire > 0 { c.append(Cifra(valore: String(t.daChiarire), sotto: t.daChiarire == 1 ? "giorno da\nchiarire" : "giorni da\nchiarire", viva: true)) }
+            cifre.size = c.count > 4 ? 34 : 46
             cifre.cifre = c
         } else {
             sotto.stringValue = io == nil ? "" : "Collaboratore esterno: solo le ore, niente orario né ritardi"
+            cifre.size = 46
             cifre.cifre = io == nil ? [] : [Cifra(valore: String(rows.count), sotto: rows.count == 1 ? "giorno\nin studio" : "giorni\nin studio"),
                                             Cifra(valore: Cartellino.ore(t.fatte), sotto: "ore\nin studio")]
         }
@@ -722,7 +725,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
             ? "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : s
     }
 
-    /// Le colonne di prima restano al loro posto; quelquelle nuove (previste, saldo, orario, buono pasto) sono in fondo.
+    /// Le colonne di prima restano al loro posto; quelle nuove (previste, mancano, in più, orario, buono pasto) sono in fondo.
     static func csv(_ rows: [Row], mese: String, regole: Regole, convalide: [String: Convalida], societa: String? = nil, intero: [Row]? = nil) -> String {
         func n(_ v: Int?) -> String { return (v ?? 0) > 0 ? String(v ?? 0) : "" }
         let g = regole.diTutti(mese + "-28"), passo = regole.passo(mese + "-28")
@@ -736,7 +739,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
             var order: [String] = []
             var byId: [String: [Row]] = [:]
             for r in list0 { if byId[r.persona] == nil { order.append(r.persona) }; byId[r.persona, default: []].append(r) }
-            out.append(ritardi ? "Società;Persona;Giorno;Entrata;Uscita;Ore;Minuti;Ritardo (min);Uscita anticipata (min);Da giustificare (min);Assenza;Permesso (min);Note;Previste (min);Saldo (min);Orario;Buono pasto;Codice fiscale"
+            out.append(ritardi ? "Società;Persona;Giorno;Entrata;Uscita;Ore;Minuti;Ritardo (min);Uscita anticipata (min);Da giustificare (min);Assenza;Permesso (min);Note;Previste (min);Mancano (min);In più, a parte (min);Orario;Buono pasto;Codice fiscale"
                                : "Persona;Giorno;Entrata;Uscita;Ore;Minuti;Assenza;Note")
             for id in order {
                 let list = (byId[id] ?? []).sorted { $0.day < $1.day }
@@ -751,7 +754,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
                         let nota = r.daChiarire ? "DA CHIARIRE" + (r.note.isEmpty ? "" : ": " + r.note) : r.note
                         out.append([esc(r.team), esc(r.nome), DateText.display(r.day), r.entrata, r.uscita, h, m,
                                     n(r.ritardo), n(r.anticipata), g > 0 ? String(g) : "", esc(r.assenza), n(r.permesso), esc(nota),
-                                    r.previste.map { String($0) } ?? "", r.saldo.map { String($0) } ?? "", r.orario?.breve ?? "", r.buono ? "1" : "", regole.codiceFiscale(r.persona)].joined(separator: ";"))
+                                    r.previste.map { String($0) } ?? "", n(r.saldo.map { -$0 }), n(r.saldo), r.orario?.breve ?? "", r.buono ? "1" : "", regole.codiceFiscale(r.persona)].joined(separator: ";"))
                     } else {
                         out.append([esc(r.nome), DateText.display(r.day), r.entrata, r.uscita, h, m, esc(r.assenza), esc(r.note)].joined(separator: ";"))
                     }
@@ -765,7 +768,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
                     : "non convalidato" + (t.daChiarire > 0 ? ", \(t.daChiarire) da chiarire" : "")
                 if ritardi {
                     out.append(";" + esc("Totale " + nome) + ";;;;" + hm(t.fatte) + ";\(t.fatte);\(t.ritardi);\(t.anticipate);\(t.ritardi + t.anticipate);"
-                               + esc(days) + ";" + n(sumP) + ";" + esc(nota) + ";\(t.previste);\(t.saldo);;" + (t.buoni > 0 ? String(t.buoni) : "") + ";" + regole.codiceFiscale(id))
+                               + esc(days) + ";" + n(sumP) + ";" + esc(nota) + ";\(t.previste);" + n(t.mancano) + ";" + n(t.piu) + ";;" + (t.buoni > 0 ? String(t.buoni) : "") + ";" + regole.codiceFiscale(id))
                 } else {
                     out.append(esc("Totale " + nome) + ";;;;" + hm(t.fatte) + ";\(t.fatte);" + esc(days) + ";")
                 }
