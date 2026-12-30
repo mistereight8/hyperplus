@@ -202,13 +202,16 @@ final class TestaView: NSTableHeaderView {
 }
 
 /// Tabella con i fili solo sotto le righe scritte.
+/// Dentro una NSTableView il nome "Style" è quello di sistema.
+typealias HPStyle = Style
+
 class PaperTable: NSTableView {
     override func highlightSelection(inClipRect clip: NSRect) {
         for i in selectedRowIndexes {
             let r = rect(ofRow: i)
             guard r.intersects(clip) else { continue }
-            Style.tint.setFill(); NSBezierPath.fill(r)
-            Style.accent.setFill(); NSBezierPath.fill(NSRect(x: r.minX, y: r.minY, width: 3, height: r.height))
+            HPStyle.tint.setFill(); NSBezierPath.fill(r)
+            HPStyle.accent.setFill(); NSBezierPath.fill(NSRect(x: r.minX, y: r.minY, width: 3, height: r.height))
         }
     }
     override func drawGrid(inClipRect r: NSRect) { drawRowGrid(r) { super.drawGrid(inClipRect: $0) } }
