@@ -759,11 +759,13 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         guard !movingToEnd else { return }
         movingToEnd = true
         defer { movingToEnd = false }
-        if let c = transcript.textContainer { transcript.layoutManager?.ensureLayout(for: c) }
-        transcript.sizeToFit()
-        guard let ts = transcriptScroll else { return }
+        guard let ts = transcriptScroll, let c = transcript.textContainer, let lm = transcript.layoutManager else { return }
+        // l'altezza della vista arriva in ritardo sul testo: si misura il testo impaginato e la si mette a posto prima di scorrere
+        lm.ensureLayout(for: c)
+        let page = max(ts.contentView.bounds.height, ceil(lm.usedRect(for: c).maxY + transcript.textContainerInset.height * 2))
+        if abs(transcript.frame.height - page) > 0.5 { transcript.setFrameSize(NSSize(width: transcript.frame.width, height: page)) }
         // non scrollToEndOfDocument: sui macOS recenti è animato e un ridisegno subito dopo lo fermava a metà strada
-        ts.contentView.scroll(to: NSPoint(x: 0, y: max(0, transcript.frame.height - ts.contentView.bounds.height)))
+        ts.contentView.scroll(to: NSPoint(x: 0, y: max(0, page - ts.contentView.bounds.height)))
         ts.reflectScrolledClipView(ts.contentView)
         endY = ts.contentView.bounds.origin.y
     }

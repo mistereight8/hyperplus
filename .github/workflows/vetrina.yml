@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   mac:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -20,7 +20,7 @@ jobs:
         run: |
           X=$(ls -d /Applications/Xcode_26*.app /Applications/Xcode_16*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
           sudo xcode-select -s "$X/Contents/Developer"
-          K="$(xcrun --sdk macosx --show-sdk-path)"; T=arm64-apple-macos11.0
+          K="$(xcrun --sdk macosx --show-sdk-path)"; T=x86_64-apple-macos10.14
           xcrun clang -c -fobjc-arc -isysroot "$K" -target $T Sources/HPTry.m -o /tmp/HPTry.o
           A=/tmp/vetrina.app/Contents; mkdir -p $A/MacOS $A/Resources
           cp Resources/Info.plist $A/; plutil -replace CFBundleIdentifier -string it.signorottoandpartners.vetrina $A/Info.plist; plutil -replace CFBundleExecutable -string vetrina $A/Info.plist
