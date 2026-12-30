@@ -392,7 +392,7 @@ final class CellaView: NSTableCellView {
         t.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         addSubview(t)
         textField = t
-        NSLayoutConstraint.activate([t.leadingAnchor.constraint(equalTo: leadingAnchor), t.trailingAnchor.constraint(equalTo: trailingAnchor),
+        NSLayoutConstraint.activate([t.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2), t.trailingAnchor.constraint(equalTo: trailingAnchor),
                                      t.centerYAnchor.constraint(equalTo: centerYAnchor)])
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) non usato") }
@@ -531,11 +531,19 @@ final class Schede: NSControl {
     override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
 }
 
+/// Cella del campo di ricerca: tiene le misure di quella con la cornice (la lente non finisce sul testo quando si scrive) ma la cornice non la disegna.
+final class CercaCell: NSSearchFieldCell {
+    override func draw(withFrame f: NSRect, in v: NSView) { drawInterior(withFrame: f, in: v) }
+}
 extension NSSearchField {
-    /// Cerca: senza cornice, con un filo d'inchiostro sotto (lo mette chi lo dispone).
+    /// Cerca: senza cornice, con un filo d'inchiostro sotto (lo mette chi lo dispone). Va chiamata prima di bersaglio e azione.
     func plain() {
-        (cell as? NSSearchFieldCell)?.isBezeled = false
-        (cell as? NSSearchFieldCell)?.isBordered = false
+        let c = CercaCell(textCell: "")
+        c.placeholderString = placeholderString
+        c.isEditable = true; c.isSelectable = true; c.isScrollable = true
+        c.isBezeled = true
+        c.focusRingType = .none
+        cell = c
         drawsBackground = false
         focusRingType = .none
         font = Style.font(13)
