@@ -117,7 +117,7 @@ func provePresenze() {
     eq(mese(ott, [], "2026-10", [o("*", piena), con, pre], oggi: "2026-10-31").first?.societa ?? "", "Signorotto + Partners", "prima della data vale quella di prima")
     let f1 = Foglio.csv(cal, mese: "2026-11", regole: Regole([o("*", piena), con, pre]), convalide: [:], societa: "Super Connective"), rf = f1.components(separatedBy: "\r\n")
     ok(rf.contains { $0.hasPrefix(";Giustificativi;R F;;RO 0,35;EO 2,00;") }, "foglio: sigle come nel cedolino")
-    ok(rf.contains { $0.hasPrefix("p;Ore lavorate;;6,00;5,65;4,00;3,50;6,00;;") }, "foglio: ore in centesimi"); ok(rf.contains { $0.hasPrefix(";Ore in più;;;;;;1,00;4,00;") }, "foglio: ore in più a parte")
+    ok(rf.contains { $0.hasPrefix("p;Ore lavorate;;6,00;5,65;4,00;3,50;6,00;;") }, "foglio: ore in centesimi"); ok(rf.contains { $0.hasPrefix(";Ore in più;;;;;;1,00;5,00;") }, "foglio: ore in più a parte")
     ok(rf.contains { $0.hasPrefix(";Buoni pasto;") && $0.hasSuffix(";5 (di cui 1 in smart working)") }, "foglio: buoni pasto")
     ok(rf.filter { $0.hasPrefix(";") || $0.hasPrefix("p;") }.filter { !$0.contains("onvalidato") }.allSatisfy { $0.components(separatedBy: ";").count == 33 }, "foglio: una colonna per giorno")
     ok(!Foglio.csv(cal, mese: "2026-11", regole: Regole([o("*", piena), con, pre]), convalide: [:], societa: "Altro").contains("Ore lavorate"), "foglio di un'altra società: non c'è")
