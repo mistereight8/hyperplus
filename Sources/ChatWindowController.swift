@@ -622,6 +622,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         }
         sideDoc.subviews.forEach { $0.removeFromSuperview() }
         let width = sideScroll.contentSize.width
+        sideDoc.setFrameSize(NSSize(width: width, height: sideDoc.frame.height))   // prima delle righe, che si allargano con lui
         var y: CGFloat = 0
 
         func section(_ s: String) {
@@ -674,6 +675,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             }
         }
         sideDoc.frame = NSRect(x: 0, y: 0, width: width, height: max(y + 8, sideScroll.contentSize.height))
+        if sideScroll.contentSize.width != width { sideDoc.setFrameSize(NSSize(width: sideScroll.contentSize.width, height: sideDoc.frame.height)) }   // barra comparsa o sparita
     }
 
     private func select(_ c: ConvRef) {
@@ -741,6 +743,16 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     private var printPlusOK = false
 
     private var lastRenderedView = ""
+    private var endY: CGFloat = -1
+
+    /// Porta all'ultimo messaggio, con la pagina già misurata tutta (altrimenti ci si ferma a metà).
+    private func toEnd() {
+        if let c = transcript.textContainer { transcript.layoutManager?.ensureLayout(for: c) }
+        transcript.sizeToFit()
+        transcript.scrollToEndOfDocument(nil)
+        endY = transcriptScroll?.contentView.bounds.origin.y ?? -1
+    }
+
     private var repliesOf: [String: [ChatItem]] = [:]
     private var queuedOf: [String: Int] = [:]
 
@@ -751,7 +763,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         if viewKey == lastRenderedView, let ts = transcriptScroll, let doc = ts.documentView {
             let y = ts.contentView.bounds.origin.y
             let bottom = doc.frame.height - ts.contentView.bounds.height
-            if bottom - y > 40 { keepY = y }
+            if bottom - y > 40, y != endY { keepY = y }   // se la posizione è ancora quella messa da noi in fondo, si segue il fondo (le immagini caricate dopo allungano la pagina)
         }
         lastRenderedView = viewKey
         printPlusOK = PrintPlusLink.isInstalled
@@ -849,7 +861,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
             ts.contentView.scroll(to: NSPoint(x: 0, y: y))
             ts.reflectScrolledClipView(ts.contentView)
         } else {
-            transcript.scrollToEndOfDocument(nil)
+            toEnd()
         }
         updatePinBar()
         rareEffects(items)
@@ -2765,12 +2777,12 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
     /// Chi sta leggendo l'ultimo messaggio lo tiene sott'occhio anche mentre cambia le misure della finestra.
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
-        if let ts = transcriptScroll, let doc = ts.documentView { atEnd = doc.frame.height - ts.contentView.bounds.maxY <= 40 }
+        if let ts = transcriptScroll, let doc = ts.documentView { atEnd = ts.contentView.bounds.origin.y == endY || doc.frame.height - ts.contentView.bounds.maxY <= 40 }
         return frameSize
     }
 
     func windowDidResize(_ notification: Notification) {
         buildSidebar()
-        if atEnd { transcript.scrollToEndOfDocument(nil) }
+        if atEnd { toEnd() }
     }
 }

@@ -11,7 +11,7 @@
   const inDays = (n) => (n === 0 ? "oggi" : n === 1 ? "domani" : n > 1 ? "tra " + n + " giorni" : n === -1 ? "scaduto ieri" : "scaduto da " + -n + " giorni");
   let page = "", token = 0;
   const ui = { mine: true, team: "", closed: false, all: false };
-  const PAGES = { lavori: ["Da fare", "todo", works], pratiche: ["Pratiche", "pratiche", practices], votazioni: ["Votazioni", "scales", polls], decisioni: ["Decisioni", "handoff", decisions], stampa: ["Stampa", "print", printing] };
+  const PAGES = { lavori: ["Da fare", "todo", works], pratiche: ["Pratiche", "pratiche", practices], votazioni: ["Votazioni", "star", polls], decisioni: ["Decisioni", "scales", decisions], stampa: ["Stampa", "print", printing] };
 
   function open(p) {
     S.open = null; clearInterval(S.timer);

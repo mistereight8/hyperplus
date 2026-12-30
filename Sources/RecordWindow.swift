@@ -53,6 +53,7 @@ final class FlatPaperView: NSView {
 
 final class RecordTable: NSTableView {
     var onDelete: (() -> Void)?
+    override func drawGrid(inClipRect r: NSRect) { drawRowGrid(r) { super.drawGrid(inClipRect: $0) } }
     override func keyDown(with event: NSEvent) {
         if event.keyCode == 51 || event.keyCode == 117 {   // Backspace / Canc
             onDelete?()

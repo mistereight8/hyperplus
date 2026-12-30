@@ -550,6 +550,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         let v = NSTableCellView()
         let t = NSTextField(labelWithString: "")
         t.lineBreakMode = .byTruncatingTail
+        let cut = NSMutableParagraphStyle(); cut.lineBreakMode = .byTruncatingTail
         switch entries[row] {
         case .header(let h):
             t.attributedStringValue = Style.label(h, size: 9.5, color: Style.muted, spacing: 1.2, medium: true)
@@ -560,7 +561,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
             icon.image = HTIcons.image(m, selected: sel)
             icon.imageScaling = .scaleNone
             v.addSubview(icon)
-            let s = NSMutableAttributedString(attributedString: Style.label(m.title, size: 13, color: sel ? Style.accent : Style.ink, spacing: 0, medium: sel))
+            let s = NSMutableAttributedString(attributedString: Style.label(m.title, size: 13, color: sel ? Style.accent : Style.ink, spacing: 0, medium: sel, paragraph: cut))
             if favorites.contains(m.id) { s.append(Style.label("  ★", size: 9, color: Style.accent, spacing: 0)) }
             t.attributedStringValue = s
             t.toolTip = m.title

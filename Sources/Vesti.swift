@@ -126,3 +126,17 @@ final class MiddleCell: NSTextFieldCell {
         super.select(withFrame: middle(f), in: v, editor: editor, delegate: delegate, start: start, length: length)
     }
 }
+
+extension NSTableView {
+    /// Fili solo sotto le righe scritte: sul vuoto un elenco sembrerebbe da riempire.
+    func drawRowGrid(_ clip: NSRect, _ draw: (NSRect) -> Void) {
+        guard numberOfRows > 0 else { return }
+        let r = clip.intersection(NSRect(x: bounds.minX, y: 0, width: bounds.width, height: rect(ofRow: numberOfRows - 1).maxY))
+        if !r.isEmpty { draw(r) }
+    }
+}
+
+/// Tabella con i fili solo sotto le righe scritte.
+final class PaperTable: NSTableView {
+    override func drawGrid(inClipRect r: NSRect) { drawRowGrid(r) { super.drawGrid(inClipRect: $0) } }
+}

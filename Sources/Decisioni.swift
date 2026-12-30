@@ -235,7 +235,7 @@ final class Decisioni {
 final class DecisioniWindowController: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSWindowDelegate {
     static let shared = DecisioniWindowController()
     private var window: NSWindow!
-    private let table = NSTableView()
+    private let table = PaperTable()
     private var rows: [Decision] = []
     private var convKey = ConvRef.all.key
     private let history = NSButton(checkboxWithTitle: "Mostra lo storico", target: nil, action: nil)
