@@ -48,14 +48,6 @@ func posizione(_ name: String) {
     func scrolls(_ v: NSView) { if let s = v as? NSScrollView, s.documentView is NSTextView { print("\(name): scorrimento \(Int(s.contentView.bounds.minY))-\(Int(s.contentView.bounds.maxY)) su \(Int(s.documentView!.frame.height))") }; v.subviews.forEach(scrolls) }
     for w in app.windows where w.isVisible { if let c = w.contentView { scrolls(c) } }
 }
-// chi sposta la chat? (solo per indagare)
-var spie = 0
-NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification, object: nil, queue: nil) { n in
-    guard spie < 14, let c = n.object as? NSClipView, c.documentView is NSTextView, c.bounds.height > 300 else { return }
-    spie += 1
-    print("SPIA y \(Int(c.bounds.minY)) h \(Int(c.bounds.height)) doc \(Int(c.documentView!.frame.height))")
-    Thread.callStackSymbols.dropFirst(3).filter { !$0.contains("CoreFoundation") }.prefix(16).forEach { print("SPIA    ", $0.dropFirst(4).prefix(130)) }
-}
 func shot(_ name: String, _ size: NSSize? = nil, _ open: () -> Void) {
     let before = Set(app.windows.filter { $0.isVisible }.map { $0.windowNumber })
     open()

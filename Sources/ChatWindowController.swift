@@ -79,7 +79,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     private var talkButton: HoldTextButton?
     private var addButton: IconTextButton?
     private var decButton: IconTextButton?
-    private var atEnd = true
+    private var atEnd = true, midY: CGFloat = 0
     private let search = NSSearchField()
     private var query = ""
     private let titleLabel = NSTextField(labelWithString: "")
@@ -750,7 +750,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
     /// La pagina ha cambiato misura (immagini, testo impaginato dopo, finestra): chi era in fondo ci resta.
     @objc private func pageGrew() {
-        guard let ts = transcriptScroll, ts.contentView.bounds.origin.y == endY else { return }
+        guard let ts = transcriptScroll, endY >= 0, ts.contentView.bounds.origin.y >= endY - 40 else { return }
         toEnd()
     }
 
@@ -762,6 +762,8 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         guard let ts = transcriptScroll, let c = transcript.textContainer, let lm = transcript.layoutManager else { return }
         // l'altezza della vista arriva in ritardo sul testo: si misura il testo impaginato e la si mette a posto prima di scorrere
         lm.ensureLayout(for: c)
+        // la vista di testo, quando cambia misura, torna da sé dove c'è il cursore: se non è selezionato niente lo si tiene in fondo
+        if transcript.selectedRange().length == 0 { transcript.setSelectedRange(NSRange(location: transcript.string.utf16.count, length: 0)) }
         let page = max(ts.contentView.bounds.height, ceil(lm.usedRect(for: c).maxY + transcript.textContainerInset.height * 2))
         if abs(transcript.frame.height - page) > 0.5 { transcript.setFrameSize(NSSize(width: transcript.frame.width, height: page)) }
         // non scrollToEndOfDocument: sui macOS recenti è animato e un ridisegno subito dopo lo fermava a metà strada
@@ -780,7 +782,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         if viewKey == lastRenderedView, let ts = transcriptScroll, let doc = ts.documentView {
             let y = ts.contentView.bounds.origin.y
             let bottom = doc.frame.height - ts.contentView.bounds.height
-            if bottom - y > 40, y != endY { keepY = y }   // se la posizione è ancora quella messa da noi in fondo, si segue il fondo (le immagini caricate dopo allungano la pagina)
+            if endY >= 0, bottom - y > 40, y < endY - 40 { keepY = y }   // se si è ancora dove finiva la pagina prima, si segue il fondo (le immagini caricate dopo la allungano)
         }
         lastRenderedView = viewKey
         printPlusOK = PrintPlusLink.isInstalled
@@ -2794,12 +2796,15 @@ final class ChatWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
 
     /// Chi sta leggendo l'ultimo messaggio lo tiene sott'occhio anche mentre cambia le misure della finestra.
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
-        if let ts = transcriptScroll, let doc = ts.documentView { atEnd = ts.contentView.bounds.origin.y == endY || doc.frame.height - ts.contentView.bounds.maxY <= 40 }
+        if let ts = transcriptScroll, let doc = ts.documentView { 
+            midY = ts.contentView.bounds.origin.y
+            atEnd = (endY >= 0 && midY >= endY - 40) || doc.frame.height - ts.contentView.bounds.maxY <= 40
+        }
         return frameSize
     }
 
     func windowDidResize(_ notification: Notification) {
         buildSidebar()
-        if atEnd { toEnd() }
+        if atEnd { toEnd() } else if let ts = transcriptScroll { ts.contentView.scroll(to: NSPoint(x: 0, y: midY)); ts.reflectScrolledClipView(ts.contentView) }
     }
 }
