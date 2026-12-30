@@ -64,7 +64,7 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         Style.flat(passo)
         passo.frame = NSRect(x: W - 28 - 210, y: H - 123, width: 210, height: 26)
         passo.autoresizingMask = [.minXMargin, .minYMargin]
-        passo.toolTip = "I quarti d'ora e le mezz'ore solo se li prevede il CCNL"
+        passo.toolTip = "Il CCNL Studi professionali 2024 (art. 155) conta il ritardo effettivo: quarti d'ora e mezz'ore solo se lo prevede il contratto applicato"
         passo.target = self
         passo.action = #selector(passoScelto)
         c.addSubview(passo)
@@ -333,7 +333,7 @@ final class CampoOrario: NSTextField {
         isBordered = false
         drawsBackground = false
         focusRingType = .none
-        font = Style.font(12.5)
+        font = Style.font(s.count > 18 ? 11 : 12.5)   // "8:30-12:30 13:30-17:30" deve starci tutto
         textColor = colore
         usesSingleLineMode = true
         lineBreakMode = .byTruncatingTail
