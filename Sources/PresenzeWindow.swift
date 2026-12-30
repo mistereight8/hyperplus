@@ -55,17 +55,9 @@ final class PresenzeWindowController: NSObject, NSWindowDelegate {
         c.addSubview(cifre)
 
         // solo il mese corrente: niente frecce per i mesi passati
-        mese.frame = NSRect(x: 28, y: 50, width: W - 56, height: H - 50 - 176)
+        mese.frame = NSRect(x: 28, y: 24, width: W - 56, height: H - 24 - 176)
         mese.autoresizingMask = [.width, .height]
         c.addSubview(mese)
-
-        let nota = NSTextField(labelWithString: "Le due barrette sono entrata e uscita: piena se c'è, vuota se manca.")
-        nota.font = Style.font(12)
-        nota.textColor = Style.muted
-        nota.lineBreakMode = .byTruncatingTail
-        nota.frame = NSRect(x: 26, y: 18, width: W - 52, height: 17)
-        nota.autoresizingMask = [.width, .maxYMargin]
-        c.addSubview(nota)
         w.restoreFrame("HyperplusPresenze")   // dopo i contenuti: così si ridimensionano con la finestra
     }
 

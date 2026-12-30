@@ -205,11 +205,16 @@ final class MeseView: NSView {
             let num = Style.label(String(g), size: 14, color: x != nil || g == oggi ? Style.ink : (col > 4 || (oggi > 0 && g > oggi) ? Style.faint : Style.muted), spacing: 0, medium: x != nil || g == oggi)
             num.draw(at: NSPoint(x: c.minX + 8, y: c.minY + 6))
             guard let d = x, h > 34 else { continue }
-            let bw = max(6, (c.width - 16 - 3) / 2), by = c.maxY - 14
+            let lettere = h >= 52
+            let bw = max(6, (c.width - 16 - 3) / 2), by = c.maxY - (lettere ? 26 : 14)
             for (i, si) in [d.entrata, d.uscita].enumerated() {
                 let b = NSRect(x: c.minX + 8 + CGFloat(i) * (bw + 3), y: by, width: bw, height: 6)
+                let manca = g == oggi ? Style.faint : Style.accent   // oggi l'uscita può ancora arrivare
+                if lettere {
+                    Style.label(i == 0 ? "E" : "U", size: 10, color: si ? Style.muted : manca, spacing: 0, medium: !si && g != oggi).draw(at: NSPoint(x: b.minX, y: b.maxY + 2))
+                }
                 if si { Style.ink.setFill(); NSBezierPath.fill(b); continue }
-                (g == oggi ? Style.faint : Style.accent).setStroke()   // oggi l'uscita può ancora arrivare
+                manca.setStroke()
                 let p = NSBezierPath(rect: b.insetBy(dx: 0.5, dy: 0.5)); p.lineWidth = 1; p.stroke()
             }
         }
