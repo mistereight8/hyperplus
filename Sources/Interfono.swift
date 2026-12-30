@@ -133,14 +133,18 @@ final class Interfono: NSObject, NSSpeechSynthesizerDelegate {
             h.date = talkStart
             senders = to.compactMap { core.net.openVoice(to: $0, header: h) }
         }
-        input.installTap(onBus: 0, bufferSize: 1024, format: inFmt) { [weak self] buf, _ in self?.captured(buf) }
-        e.prepare()
-        do { try e.start() } catch {
-            input.removeTap(onBus: 0)
+        var failed: String?
+        let problem = HPTry {
+            input.installTap(onBus: 0, bufferSize: 1024, format: inFmt) { [weak self] buf, _ in self?.captured(buf) }
+            e.prepare()
+            do { try e.start() } catch { failed = error.localizedDescription }
+        }
+        if let why = failed ?? problem {   // cuffie staccate proprio adesso, microfono occupato: si dice, non si chiude tutto
+            _ = HPTry { input.removeTap(onBus: 0) }
             talking = nil
             senders.forEach { $0.close() }
             senders = []
-            core.alert("Il microfono non si avvia: " + error.localizedDescription)
+            core.alert("Il microfono non si avvia: " + why)
             return
         }
         engine = e
@@ -155,8 +159,7 @@ final class Interfono: NSObject, NSSpeechSynthesizerDelegate {
         talking = nil
         limitTimer?.invalidate()
         limitTimer = nil
-        engine?.inputNode.removeTap(onBus: 0)
-        engine?.stop()
+        _ = HPTry { self.engine?.inputNode.removeTap(onBus: 0); self.engine?.stop() }
         engine = nil
         onLevel?(0)
         aq.async { [weak self] in
@@ -325,16 +328,21 @@ final class Interfono: NSObject, NSSpeechSynthesizerDelegate {
         eq2.bands[0].filterType = .highPass
         eq2.bands[0].frequency = 120
         eq2.bands[0].bypass = false
-        for n in [announcePlayer, eq, dist, rev, dryPlayer, eq2] as [AVAudioNode] { e.attach(n) }
-        e.connect(announcePlayer, to: eq, format: flt)
-        e.connect(eq, to: dist, format: flt)
-        e.connect(dist, to: rev, format: flt)
-        e.connect(rev, to: e.mainMixerNode, format: nil)
-        e.connect(dryPlayer, to: eq2, format: flt)
-        e.connect(eq2, to: e.mainMixerNode, format: nil)
-        e.mainMixerNode.outputVolume = 0.85
-        e.prepare()
-        do { try e.start() } catch { return nil }
+        var running = false
+        let ann = announcePlayer, dry = dryPlayer
+        _ = HPTry {   // senza un'uscita audio valida queste chiamate sollevano un'eccezione invece di dare errore
+            for n in [ann, eq, dist, rev, dry, eq2] as [AVAudioNode] { e.attach(n) }
+            e.connect(ann, to: eq, format: self.flt)
+            e.connect(eq, to: dist, format: self.flt)
+            e.connect(dist, to: rev, format: self.flt)
+            e.connect(rev, to: e.mainMixerNode, format: nil)
+            e.connect(dry, to: eq2, format: self.flt)
+            e.connect(eq2, to: e.mainMixerNode, format: nil)
+            e.mainMixerNode.outputVolume = 0.85
+            e.prepare()
+            running = (try? e.start()) != nil
+        }
+        guard running else { return nil }
         playEngine = e
         return e
     }
@@ -425,7 +433,7 @@ final class Interfono: NSObject, NSSpeechSynthesizerDelegate {
                 if let c = chime(up: false) { p.scheduleBuffer(c, completionHandler: nil) }
             }
             let when = min(h.date ?? Date(), Date().addingTimeInterval(3))   // orari strani: al massimo 3 secondi di attesa
-            p.play(at: hostTime(at: when))
+            _ = HPTry { p.play(at: self.hostTime(at: when)) }
             stopWhenIdle(after: 12 + Double(clip.count) / 2 / Interfono.rate)
         }
         announceCard(h, played: decision.play && !decision.chimeOnly)
@@ -448,7 +456,7 @@ final class Interfono: NSObject, NSSpeechSynthesizerDelegate {
         p.stop()
         if let c = chime(up: true) { p.scheduleBuffer(c, completionHandler: nil) }
         p.scheduleBuffer(v, completionHandler: nil)
-        p.play()
+        _ = HPTry { p.play() }
         stopWhenIdle(after: 8 + Double(clip.count) / 2 / Interfono.rate)
     }
 
@@ -517,7 +525,7 @@ final class Interfono: NSObject, NSSpeechSynthesizerDelegate {
             if st.play, let e = ensureEngine(), e.isRunning, let c = chime(up: true) {
                 announcePlayer.stop()
                 announcePlayer.scheduleBuffer(c, completionHandler: nil)
-                announcePlayer.play()
+                _ = HPTry { self.announcePlayer.play() }
             }
             st.started = true
             let card = GestureCard(image: img, title: st.name + " · annuncio", subtitle: "parla a tutto lo studio", seconds: Interfono.maxLive + 5)
@@ -557,7 +565,7 @@ final class Interfono: NSObject, NSSpeechSynthesizerDelegate {
         guard let clip = lastClip[id], let e = ensureEngine(), e.isRunning, let v = floats(clip) else { return }
         dryPlayer.stop()
         dryPlayer.scheduleBuffer(v, completionHandler: nil)
-        dryPlayer.play()
+        _ = HPTry { self.dryPlayer.play() }
         stopWhenIdle(after: 8 + Double(clip.count) / 2 / Interfono.rate)
     }
 }

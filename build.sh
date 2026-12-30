@@ -12,17 +12,20 @@ mkdir -p "$OUT"
 
 SDK=$(xcrun --sdk macosx --show-sdk-path)
 SRC=(Sources/*.swift)
+# HPTry.m: intercetta le eccezioni di sistema che Swift non vede
+xcrun clang -c -O2 -fobjc-arc -isysroot "$SDK" -target x86_64-apple-macos10.14 Sources/HPTry.m -o "$OUT/HPTry-x86_64.o"
+xcrun clang -c -O2 -fobjc-arc -isysroot "$SDK" -target arm64-apple-macos11.0 Sources/HPTry.m -o "$OUT/HPTry-arm64.o"
 
 echo "== Xcode in uso =="
 xcodebuild -version || true
 
 echo "== Compilo Intel (x86_64, macOS 10.14) =="
 xcrun swiftc -O -swift-version 5 -sdk "$SDK" -target x86_64-apple-macos10.14 \
-  -o "$OUT/$APP-x86_64" "${SRC[@]}"
+  -import-objc-header Sources/HPTry.h -o "$OUT/$APP-x86_64" "${SRC[@]}" "$OUT/HPTry-x86_64.o"
 
 echo "== Compilo Apple Silicon (arm64, macOS 11) =="
 xcrun swiftc -O -swift-version 5 -sdk "$SDK" -target arm64-apple-macos11.0 \
-  -o "$OUT/$APP-arm64" "${SRC[@]}"
+  -import-objc-header Sources/HPTry.h -o "$OUT/$APP-arm64" "${SRC[@]}" "$OUT/HPTry-arm64.o"
 
 APPDIR="$OUT/$BUNDLE.app"
 mkdir -p "$APPDIR/Contents/MacOS" "$APPDIR/Contents/Resources"

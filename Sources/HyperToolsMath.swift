@@ -1,5 +1,12 @@
 import Foundation
 
+// Int(x) di Swift chiude l'app se x è infinito, non è un numero o è troppo grande (PDF con misure assurde, un campo riempito per sbaglio).
+// Queste due versioni, valide in tutto Hyper+, si fermano a un limite invece di chiudere tutto.
+extension Int {
+    init(_ v: Double) { self = v.isNaN ? 0 : Int(exactly: Swift.max(-9e15, Swift.min(9e15, v)).rounded(.towardZero)) ?? 0 }
+    init(_ v: CGFloat) { self.init(Double(v)) }
+}
+
 // HYPER+ TOOLS · motore di calcolo puro (solo Foundation, nessuna interfaccia).
 // Unità interne SI: metri, radianti, metri quadri/cubi. Gli arrotondamenti si fanno solo nel testo mostrato,
 // tranne i conteggi interi (alzate, tratte, pixel, confezioni) dove il criterio è dichiarato.

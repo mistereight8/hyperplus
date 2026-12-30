@@ -11,7 +11,7 @@ import WebKit
 // → 3 Finiture (boss committente che vuole l'agibilità). Segreti: "As built" (porta nascosta nel
 // livello 1) e "Impianto fognario" (tombino nascosto dentro l'As built).
 
-final class GameWindowController: NSObject, NSWindowDelegate {
+final class GameWindowController: NSObject, NSWindowDelegate, WKNavigationDelegate {
     private static var current: GameWindowController?
 
     private let window: NSWindow
@@ -36,6 +36,7 @@ final class GameWindowController: NSObject, NSWindowDelegate {
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
         super.init()
+        web.navigationDelegate = self
         window.title = "Cantiere"
         window.backgroundColor = NSColor(calibratedRed: 0.106, green: 0.29, blue: 0.53, alpha: 1)
         window.contentView = web
@@ -68,6 +69,9 @@ final class GameWindowController: NSObject, NSWindowDelegate {
               let s = String(data: data, encoding: .utf8) else { return "{}" }
         return s
     }
+
+    /// Il gioco gira in un processo a parte: se cade, si chiude solo la sua finestra.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { window.close() }
 
     private func show() {
         NSApp.activate(ignoringOtherApps: true)

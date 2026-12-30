@@ -1,0 +1,82 @@
+name: Prova urti
+
+# Cerca di far chiudere Hyper+ (messaggi senza senso, file rovinati, numeri assurdi, gioco ucciso) e controlla che, se si chiude, si riapra.
+on:
+  push:
+    branches: [connect-spike]
+    paths: ['Sources/**', 'tools/connect/urti/**', '.github/workflows/prova-urti.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-15-intel
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compila
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app /Applications/Xcode_16*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$X/Contents/Developer"
+          K="$(xcrun --sdk macosx --show-sdk-path)"; T=x86_64-apple-macos10.14
+          xcrun clang -c -fobjc-arc -isysroot "$K" -target $T Sources/HPTry.m -o /tmp/HPTry.o
+          SRC=$(ls Sources/*.swift | grep -v '/main.swift')
+          fai() {  # nome, main.swift
+            A=/tmp/$1.app/Contents; mkdir -p $A/MacOS $A/Resources
+            cp Resources/Info.plist $A/Info.plist
+            plutil -replace CFBundleIdentifier -string it.signorottoandpartners.$1 $A/Info.plist
+            plutil -replace CFBundleExecutable -string $1 $A/Info.plist
+            cp -R Resources/nfc $A/Resources/nfc; cp Resources/cantiere.html Resources/Logo-* $A/Resources/ 2>/dev/null || true
+            xcrun swiftc -g -swift-version 5 -sdk "$K" -target $T -import-objc-header Sources/HPTry.h -o $A/MacOS/$1 /tmp/HPTry.o $SRC $2
+            codesign --force --sign - /tmp/$1.app
+          }
+          fai urti tools/connect/urti/main.swift
+          fai guardiaprova Sources/main.swift
+      - name: Prove
+        run: |
+          mkdir -p /tmp/u; E=0
+          cat > /tmp/stato.py <<'P'
+          import json, glob, os, sys
+          for f in sorted(glob.glob(os.path.expanduser('~/Library/Logs/DiagnosticReports/%s*.ips' % sys.argv[1])), key=os.path.getmtime)[-1:]:
+              t = open(f).read().split('\n', 1)[1]
+              d = json.loads(t)
+              print('   ', d.get('exception', {}).get('type'), d.get('termination', {}).get('indicator'), str(d.get('asi', ''))[:600])
+              th = d['threads'][d.get('faultingThread', 0)]
+              for fr in (d.get('lastExceptionBacktrace') or [])[:14] + th['frames'][:22]:
+                  print('      ', fr.get('symbol', '?')[:150], os.path.basename(fr.get('sourceFile', '')), fr.get('sourceLine', ''))
+          P
+          prova() {
+            W=/tmp/u/$1-$2; mkdir -p $W
+            HOME_BK=$HOME
+            perl -e 'alarm shift; exec @ARGV' $3 /tmp/urti.app/Contents/MacOS/urti $1 $2 $W > $W/log.txt 2>&1; C=$?
+            grep -a "^ok \|^FAIL" $W/log.txt | cut -c1-300 || true
+            if [ $C -ne 0 ]; then
+              E=1; echo "FAIL $1 seme $2: uscito con $C"; echo "   ultimo passo: $(head -c 1500 $W/ultimo.txt | tr '\n' ' ')"; tail -5 $W/log.txt | cut -c1-600; sleep 12; python3 /tmp/stato.py urti
+            fi
+            grep -aq "^FAIL" $W/log.txt && E=1 || true
+          }
+          set +e
+          prova strumenti 1 300; prova strumenti 2 300
+          prova file 1 400; prova file 2 400
+          for s in 1 2 3 4 5 6 7 8; do prova rete $s 200; done
+          prova audio 1 120
+          prova gioco 1 120
+          exit $E
+      - name: Si riapre da solo
+        if: always()
+        run: |
+          set +e
+          vivi() { pgrep -f "guardiaprova.app/Contents/MacOS/guardiaprova" | while read p; do ps -o args= -p $p | grep -q -- --guardia || echo $p; done; }
+          open /tmp/guardiaprova.app; sleep 15
+          A=$(vivi); echo "aperto: $A"; [ -n "$A" ] || { echo "FAIL non si apre"; python3 /tmp/stato.py guardiaprova; exit 1; }
+          E=0
+          for g in 1 2 3; do kill -SEGV $A; sleep 25; B=$(vivi); if [ -n "$B" ] && [ "$B" != "$A" ]; then echo "ok   chiusura $g: riaperto ($A -> $B)"; else echo "FAIL chiusura $g: non riaperto ($B)"; E=1; fi; A=$B; done
+          kill -SEGV $A; sleep 20; B=$(vivi); [ -z "$B" ] && echo "ok   alla quarta in dieci minuti non insiste" || { echo "FAIL insiste ($B)"; E=1; }
+          D="$HOME/Library/Application Support/Hyperplus"; ls "$D" "$D/Chiusure" 2>/dev/null | head -40
+          rm -f "$D/chiusure-inattese.json"; open /tmp/guardiaprova.app; sleep 12; A=$(vivi)
+          osascript -e 'tell application id "it.signorottoandpartners.guardiaprova" to quit' ; sleep 12; B=$(vivi)
+          [ -z "$B" ] && echo "ok   uscita voluta: resta chiuso" || { echo "FAIL dopo Esci si e' riaperto ($A -> $B)"; E=1; }
+          pgrep -f -- "--guardia" && { echo "FAIL resta una guardia accesa"; E=1; } || echo "ok   nessuna guardia rimasta"
+          exit $E

@@ -107,7 +107,7 @@ private final class NFCMessageProxy: NSObject, WKScriptMessageHandler {
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) { target?.received(m.body) }
 }
 
-final class NFCWindowController: NSObject, NSWindowDelegate {
+final class NFCWindowController: NSObject, NSWindowDelegate, WKNavigationDelegate {
     let window: NSWindow
     private let web: WKWebView
     private let proxy: NFCMessageProxy
@@ -131,6 +131,7 @@ final class NFCWindowController: NSObject, NSWindowDelegate {
         window = NSWindow(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         super.init()
         proxy.target = self
+        web.navigationDelegate = self
         window.title = title
         window.backgroundColor = .black
         window.contentView = web
@@ -162,6 +163,13 @@ final class NFCWindowController: NSObject, NSWindowDelegate {
     }
 
     func close() { window.close() }
+
+    /// La pagina del gioco vive in un processo separato: se finisce la memoria o si blocca la scheda video cade solo quello.
+    /// Hyper+ resta aperto; la finestra si chiude come se la si fosse chiusa a mano (l'avversario viene avvisato).
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        window.close()
+        AppCore.shared.notifySimple(title: "Nutria Fight Club si è fermato", body: "Il gioco è stato chiuso. Hyper+ continua a funzionare: puoi riaprirlo quando vuoi.")
+    }
 
     func windowWillClose(_ notification: Notification) {
         withExtendedLifetime(self) {
@@ -822,7 +830,7 @@ private final class NFCInviteProxy: NSObject, WKScriptMessageHandler {
 /// Compare mentre si lavora: non prende mai la tastiera da solo, altrimenti un Invio scritto in un altro programma
 /// accetterebbe la sfida.
 /// onButton(0) = accetta (o annulla, in attesa), onButton(1) = rifiuta; onTimeout allo scadere.
-final class NFCRetroPanel: NSObject {
+final class NFCRetroPanel: NSObject, WKNavigationDelegate {
     private let panel: NFCKeyPanel
     private let web: WKWebView
     private let proxy = NFCInviteProxy()
@@ -844,6 +852,7 @@ final class NFCRetroPanel: NSObject {
         super.init()
         proxy.target = self
         conf.userContentController.add(proxy, name: "nfcInvito")
+        web.navigationDelegate = self
         panel.level = .floating
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
@@ -869,6 +878,13 @@ final class NFCRetroPanel: NSObject {
     private func tick() {
         left -= 1
         if left <= 0 && !done { done = true; close(); onTimeout?() }
+    }
+    /// Invito rimasto senza pagina: vale come scaduto.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        guard !done else { return }
+        done = true
+        close()
+        onTimeout?()
     }
     fileprivate func received(_ body: Any) {
         guard !done, let o = body as? [String: Any] else { return }

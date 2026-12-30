@@ -110,7 +110,7 @@ enum Anteprime {
         guard let doc = CGPDFDocument(url as CFURL), let page = doc.page(at: 1) else { return nil }
         var box = page.getBoxRect(.cropBox)
         if page.rotationAngle % 180 != 0 { box = CGRect(x: 0, y: 0, width: box.height, height: box.width) }
-        guard box.width > 0, box.height > 0 else { return nil }
+        guard box.width >= 1, box.height >= 1, box.width < 1e6, box.height < 1e6 else { return nil }
         let k = min(px / box.width, px / box.height)
         let w = max(1, Int(box.width * k)), h = max(1, Int(box.height * k))
         guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,

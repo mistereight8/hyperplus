@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let crashedAt = StartGuard.begin()
+        Guardia.start()
         buildMainMenu()
         StartGuard.run("avvio") { AppCore.shared.start() }
         StartGuard.run("icona") { status = StatusController() }
@@ -43,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     func applicationWillTerminate(_ notification: Notification) {
         AppCore.shared.store.flushNow()
+        Guardia.leaving()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -111,6 +113,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         NSApp.mainMenu = main
     }
 }
+
+Guardia.runIfAsked()
 
 let app = NSApplication.shared
 let appDelegate = AppDelegate()

@@ -351,6 +351,7 @@ final class DecisioniWindowController: NSObject, NSTableViewDataSource, NSTableV
     func numberOfRows(in tableView: NSTableView) -> Int { return rows.count }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        guard row < rows.count else { return nil }   // la tabella può chiedere una riga appena tolta
         let d = rows[row]
         let id = tableColumn?.identifier.rawValue ?? ""
         let st = Decisioni.shared.stato(d)

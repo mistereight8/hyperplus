@@ -33,7 +33,9 @@ jobs:
           plutil -replace CFBundleExecutable -string prova $A/Info.plist
           plutil -replace NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true,"NSAllowsArbitraryLoads":true}' $A/Info.plist
           SRC=$(ls Sources/*.swift | grep -v '/main.swift')
-          xcrun swiftc -swift-version 5 -sdk "$(xcrun --sdk macosx --show-sdk-path)" -target x86_64-apple-macos10.14 -o $A/MacOS/prova $SRC tools/connect/prova/main.swift
+          K="$(xcrun --sdk macosx --show-sdk-path)"
+          xcrun clang -c -fobjc-arc -isysroot "$K" -target x86_64-apple-macos10.14 Sources/HPTry.m -o /tmp/HPTry.o
+          xcrun swiftc -swift-version 5 -sdk "$K" -target x86_64-apple-macos10.14 -import-objc-header Sources/HPTry.h -o $A/MacOS/prova /tmp/HPTry.o $SRC tools/connect/prova/main.swift
           codesign --force --sign - /tmp/Prova.app
       - name: Telefono, Hub e Mac insieme
         run: |

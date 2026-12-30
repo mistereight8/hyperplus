@@ -1173,7 +1173,8 @@ private final class LoopView: NSView {
             if permCache.count > 3 { permCache = [:] }
             permCache[s] = p
         }
-        return permCache[s]![((slot % n) + n) % n]
+        let p = permCache[s] ?? [0]
+        return p[(((slot % n) + n) % n) % p.count]
     }
 
     private func drawPhotos(_ b: NSRect, _ g: CGContext, _ el: Double) {

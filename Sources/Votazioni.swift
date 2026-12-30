@@ -489,6 +489,7 @@ final class Votazioni {
     static func imageFile(_ u: URL) -> URL {
         guard u.pathExtension.lowercased() == "pdf", let doc = CGPDFDocument(u as CFURL), let page = doc.page(at: 1) else { return u }
         let box = page.getBoxRect(.cropBox)
+        guard box.width >= 1, box.height >= 1, box.width < 1e6, box.height < 1e6 else { return u }
         let scale = min(3000 / max(box.width, box.height), 4)
         let w = Int(box.width * scale), h = Int(box.height * scale)
         guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
