@@ -328,15 +328,14 @@ struct RigaAccessi {
 
     /// Ritardo e uscita anticipata non giustificati: si contano come ore di permesso (ROL o ex festività), al minuto.
     var aPermesso: Int { return collab || smart ? 0 : (ritardo ?? 0) + (anticipata ?? 0) }
-    /// Le ore che si contano: mai oltre l'orario previsto, e chi resta di più non recupera un ritardo.
-    /// Entrata e uscita restano quelle vere. Agli esterni si contano tutte.
+    /// Le ore che si contano: quelle previste meno ritardi e uscite anticipate. I minuti dentro la tolleranza non pesano,
+    /// chi resta di più non accumula ore e non recupera un ritardo. Entrata e uscita restano quelle vere. Agli esterni si contano tutte.
     var contate: Int? {
         guard let m = minutes else { return nil }
         if collab { return m }
-        return max(0, min(m, smart ? (orario?.previste() ?? 0) : (previste ?? 0) - aPermesso))
+        if smart { return min(m, orario?.previste() ?? 0) }
+        return max(0, (previste ?? 0) - aPermesso)
     }
-    /// Quello che manca e non è già contato come permesso (di solito i minuti dentro la tolleranza).
-    var mancano: Int { return saldo == nil ? 0 : max(0, (previste ?? 0) - (contate ?? 0) - aPermesso) }
     /// Lavoro in un giorno in cui non era tenuto a esserci: si segna tutto, in un conto separato da quello delle ore dovute.
     var fuori: Int { return !collab && !smart && previste == 0 ? (minutes ?? 0) : 0 }
     /// Festività, patrono o domenica. Il resto è sabato, giorno libero, ferie o chiusura.
@@ -468,6 +467,14 @@ enum Cartellino {
                     }
                 }
                 if !smart {
+                    // orario senza pausa scritta ("9-18"): chi fa mezza giornata non perde come assenza anche la pausa che non ha fatto
+                    if let o = g, !libero, o.pDa == nil, let x = inP.flatMap({ Orario.minuteOfDay($0.ts) }), let y = outP.flatMap({ Orario.minuteOfDay($0.ts) }), y > x {
+                        let da = rit == 0 ? o.da : max(x, o.da), a = ant == 0 ? o.a : min(y, o.a), p = max(1, regole.passo(day))
+                        let manca = max(0, o.previste(permessi: perm) - o.lavoro(da, a, permessi: perm))
+                        var troppo = (rit ?? 0) + (ant ?? 0) - (manca + p - 1) / p * p
+                        if troppo > 0, let v = ant { let t = min(v, troppo); ant = v - t; troppo -= t }
+                        if troppo > 0, let v = rit { rit = max(0, v - troppo) }
+                    }
                     previste = libero ? 0 : (g?.previste(permessi: perm) ?? 0)
                     if let m = mins { saldo = m - (previste ?? 0) }
                 }
@@ -607,18 +614,17 @@ enum Cartellino {
     }
 
     /// Totali di un gruppo di righe (una persona, o tutti i dipendenti).
-    struct Totali { var fatte = 0, previste = 0, fuori = 0, festivo = 0, mancano = 0, ritardi = 0, anticipate = 0, daChiarire = 0, smart = 0, buoni = 0, buoniSmart = 0 }
+    struct Totali { var fatte = 0, previste = 0, fuori = 0, festivo = 0, ritardi = 0, anticipate = 0, daChiarire = 0, smart = 0, buoni = 0, buoniSmart = 0 }
     static func totali(_ rows: [RigaAccessi]) -> Totali {
         var t = Totali()
         for r in rows where !r.vuoto {
             t.fatte += r.contate ?? 0
             t.fuori += r.fuori
             t.festivo += r.festivo
-            t.mancano += r.mancano
             t.ritardi += r.ritardo ?? 0
             t.anticipate += r.anticipata ?? 0
             if r.saldo != nil { t.previste += r.previste ?? 0 }
-            if r.smart { t.previste += r.contate ?? 0 }   // lo smart working è in pari: così previste − fatte torna con quelle che mancano
+            if r.smart { t.previste += r.contate ?? 0 }   // lo smart working è in pari: così previste − fatte fa i minuti a permesso
             if r.daChiarire { t.daChiarire += 1 }
             if r.smart { t.smart += 1 }
             if r.buono { t.buoni += 1; if r.smart { t.buoniSmart += 1 } }
@@ -672,14 +678,13 @@ enum Foglio {
     /// 21 minuti = "0,35", come nei cedolini.
     static func cento(_ m: Int) -> String { return String(format: "%.2f", Double(m) / 60).replacingOccurrences(of: ".", with: ",") }
 
-    struct Giorno { var ore = 0, sigle = "", festivo = 0, altri = 0, meno = 0, buono = false }
+    struct Giorno { var ore = 0, sigle = "", festivo = 0, altri = 0, buono = false }
     static func giorno(_ r: RigaAccessi) -> Giorno {
         var g = Giorno()
         let dom = Regole.indice(r.day) == 6
         g.ore = r.contate ?? 0
         g.festivo = r.festivo
         g.altri = r.fuori - r.festivo
-        g.meno = r.mancano
         var v = r.voci.map { $0.1 > 0 ? $0.0 + " " + cento($0.1) : $0.0 }
         if Feste.nome(r.day) != nil, !v.contains("F") { v.append("F") }
         if r.smart { v.insert("SW", at: 0) }
@@ -718,14 +723,13 @@ enum Foglio {
             out.append(riga(regole.codiceFiscale(id), "Giustificativi", g.map { $0.sigle }, tot.map { $0.0 + " " + cento($0.1) }.joined(separator: " ")))
             if g.contains(where: { $0.festivo > 0 }) { out.append(riga("", "Lavoro festivo", celle { $0.festivo }, somma { $0.festivo })) }
             if g.contains(where: { $0.altri > 0 }) { out.append(riga("", "Lavoro in altri giorni non previsti", celle { $0.altri }, somma { $0.altri })) }
-            out.append(riga("", "Ore che mancano", celle { $0.meno }, somma { $0.meno }))
             let b = g.filter { $0.buono }.count, bs = zip(g, intero).filter { $0.0.buono && $0.1.smart }.count
             if b > 0 { out.append(riga("", "Buoni pasto", g.map { $0.buono ? "1" : "" }, String(b) + (bs > 0 ? " (di cui \(bs) in smart working)" : ""))) }
             out.append(riga("", vale ? "Convalidato da " + (v?.by ?? "") : "Non convalidato", [], ""))
             out.append("")
         }
         out.append(esc(legenda))
-        out.append(esc("Le ore sono contate entro l'orario previsto: entrate e uscite effettive sono nel file Accessi. RO (o EO, per chi non ha ancora ROL) comprende ritardi e uscite anticipate, al minuto. MA, SW, CH, PE e AS sono sigle di Hyper+, da confermare col consulente."))
+        out.append(esc("Le ore sono contate entro l'orario previsto, con i minuti in tolleranza: entrate e uscite effettive sono nel file Accessi. RO (o EO, per chi non ha ancora ROL) comprende ritardi e uscite anticipate, al minuto. MA, SW, CH, PE e AS sono sigle di Hyper+, da confermare col consulente."))
         return "\u{FEFF}" + out.joined(separator: "\r\n") + "\r\n"
     }
 }

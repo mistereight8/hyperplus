@@ -98,12 +98,12 @@ func provePresenze() {
     eq(Cartellino.impronta(intero), Cartellino.impronta(dic), "le righe vuote non cambiano l'impronta")
 
     let misto = Cartellino.totali(mese(t("p", "2026-11-02", "09:00", "19:00") + t("p", "2026-11-03", "08:00", "17:00"), [a("p", "smart", "2026-11-03", "2026-11-03")], "2026-11", [o("*", piena)]))
-    eq(misto.previste - misto.fatte, misto.mancano, "previste meno fatte sono quelle che mancano, anche con lo smart working"); eq(misto.fatte, 960, "oltre l'orario non si conta"); eq(misto.fuori, 0, "e non compare")
+    eq(misto.previste - misto.fatte, misto.ritardi + misto.anticipate, "previste meno fatte sono i minuti a permesso, anche con lo smart working"); eq(misto.fatte, 960, "oltre l'orario non si conta"); eq(misto.fuori, 0, "e non compare")
     let sep = Cartellino.totali(mese(t("p", "2026-11-02", "09:00", "19:00") + t("p", "2026-11-03", "09:00", "17:40"), [], "2026-11", [o("*", piena)]).filter { $0.day < "2026-11-04" })
     eq(sep.fatte, 940, "ore contate"); eq(sep.anticipate, 20, "le ore oltre l'orario non coprono quelle che mancano")
     r = giorno("09:20", "18:50")
-    eq(r?.ritardo, 20, "ritardo di 20"); eq(r?.contate, 460, "chi si ferma mezz'ora non recupera il ritardo"); eq(r?.mancano, 0, "i 20 minuti non sono contati due volte"); eq(giorno("09:10", "17:50", toll: 15)?.mancano, 20, "dentro la tolleranza restano ore mancanti"); ok(r?.voci.first.map { $0.0 == "RO" && $0.1 == 20 } == true, "contati come permesso")
-    r = giorno("09:00", "18:30"); eq(r?.contate, 480, "la mezz'ora in più non si conta"); eq(r?.mancano, 0, "in pari"); eq(r?.voci.isEmpty, true, "e non compare")
+    eq(r?.ritardo, 20, "ritardo di 20"); eq(r?.contate, 460, "chi si ferma mezz'ora non recupera il ritardo"); eq(giorno("09:10", "17:50", toll: 15)?.contate, 480, "dentro la tolleranza la giornata è piena"); ok(r?.voci.first.map { $0.0 == "RO" && $0.1 == 20 } == true, "contati come permesso")
+    r = giorno("09:00", "18:30"); eq(r?.contate, 480, "la mezz'ora in più non si conta"); eq(r?.voci.isEmpty, true, "e non compare")
     eq(giorno("09:00", "13:00", d: "2026-11-07")?.fuori, 240, "il sabato si segna"); eq(giorno("09:00", "13:00", d: "2026-11-07")?.festivo, 0, "ma non è festivo"); eq(giorno("09:00", "13:00", d: "2026-11-07")?.contate, 0, "e non copre le ore dovute")
     eq(giorno("09:00", "18:00", d: "2026-12-08")?.festivo, 480, "festività lavorata: 8 ore di festivo"); eq(giorno("09:00", "18:00", d: "2026-11-08")?.festivo, 480, "domenica lavorata"); eq(giorno("09:00", "18:30", d: "2026-04-27")?.festivo, 510, "patrono: conta tutto")
 
@@ -134,6 +134,10 @@ func provePresenze() {
     // codice fiscale (inventato: è quello d'esempio di Mario Rossi)
     eq(CodiceFiscale.valido("RSSMRA80A01H501U"), true, "codice fiscale giusto"); eq(CodiceFiscale.valido("RSSMRA80A01H501X"), false, "lettera di controllo sbagliata")
     eq(CodiceFiscale.valido(CodiceFiscale.pulito(" rssmra80a01 h501u ")), true, "minuscole e spazi"); eq(CodiceFiscale.valido("RSSMRA80A01"), false, "troppo corto"); eq(CodiceFiscale.valido("àààààà80A01H501U"), false, "lettere accentate")
+    let unico = ["9-18", "9-18", "9-18", "9-18", "9-18", "", ""]
+    r = giorno("09:00", "14:00", unico); eq(r?.contate, 300, "orario senza pausa scritta: 5 ore fatte sono 5 ore"); eq(r?.aPermesso, 180, "ne mancano 3, la pausa non è assenza")
+    r = giorno("14:00", "18:00", unico); eq(r?.contate, 240, "solo pomeriggio: 4 ore"); eq(r?.aPermesso, 240, "ne mancano 4")
+    r = giorno("09:10", "18:30", unico); eq(r?.contate, 470, "con dieci minuti di ritardo"); eq(r?.aPermesso, 10, "dieci minuti a permesso")
     var senzaRol = o("p", piena); senzaRol.ritardi = "exfest"
     let eo = mese(t("p", "2026-11-02", "09:15", "18:00"), [], "2026-11", [o("*", piena), senzaRol]).first { $0.day == "2026-11-02" }
     eq(eo?.voci.first?.0 ?? "", "EO", "chi non ha ROL: il ritardo va sulle ex festività"); eq(eo?.voci.first?.1, 15, "15 minuti")

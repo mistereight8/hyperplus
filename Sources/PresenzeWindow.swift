@@ -259,8 +259,8 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
 
         let scroll = NSScrollView(frame: NSRect(x: L + 18, y: 56, width: W - L - 18, height: H - 56 - 146))
         Style.tavola(table, in: scroll, [("day", "Giorno", 60), ("giornata", "Giornata", 218), ("in", "Entrata", 50), ("out", "Uscita", 50),
-                                        ("prev", "Previste", 54), ("h", "Fatte", 48), ("saldo", "Mancano", 56), ("rit", "Ritardo", 52), ("ant", "Usc. ant.", 54),
-                                        ("ass", "Giustificativo", 130), ("note", "Note", 96)], riga: 32)
+                                        ("prev", "Previste", 54), ("h", "Fatte", 48), ("rit", "Ritardo", 52), ("ant", "Usc. ant.", 54),
+                                        ("ass", "Giustificativo", 170), ("note", "Note", 114)], riga: 32)
         table.allowsMultipleSelection = true
         table.dataSource = self
         table.delegate = self
@@ -366,7 +366,6 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
             sotto.stringValue = s.descrizione + ", " + Cartellino.oreTonde(s.minutiSettimana) + " ore a settimana" + (regole.propria(p.id, max(g, pre + "-01")) == nil ? " (orario di tutti)" : "")
                 + (t.buoni > 0 ? ". Buoni pasto: \(t.buoni)" + (t.buoniSmart > 0 ? ", \(t.buoniSmart) in smart working" : "") : "")
             var c = [Cifra(valore: Cartellino.ore(t.fatte), sotto: "ore fatte\nsu " + Cartellino.ore(t.previste))]
-            if t.mancano > 0 { c.append(Cifra(valore: Cartellino.ore(t.mancano), sotto: "ore che\nmancano", viva: true)) }
             if t.fuori > 0 { c.append(Cifra(valore: Cartellino.ore(t.fuori), sotto: t.fuori == t.festivo ? "lavoro\nfestivo" : "in festivi o\ngiorni liberi")) }
             if t.ritardi + t.anticipate > 0 { c.append(Cifra(valore: String(t.ritardi + t.anticipate), sotto: "minuti a\npermesso", viva: true)) }
             if t.daChiarire > 0, c.count < 4 { c.append(Cifra(valore: String(t.daChiarire), sotto: t.daChiarire == 1 ? "giorno da\nchiarire" : "giorni da\nchiarire", viva: true)) }
@@ -496,9 +495,6 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
             if let p = r.previste, p > 0 { text = Cartellino.ore(p) } else if r.vuoto, !libero, let g = r.orario { text = Cartellino.ore(g.previste()) }
             color = Style.muted
         case "h": text = r.fuori > 0 ? Cartellino.ore(r.fuori) : (r.contate.map { Cartellino.ore($0) } ?? ""); medium = true
-        case "saldo":
-            text = r.mancano > 0 ? Cartellino.ore(r.mancano) : ""
-            color = Style.accent
         case "rit": text = (r.ritardo ?? 0) > 0 ? "\(r.ritardo ?? 0) min" : ""; color = Style.accent; medium = true
         case "ant": text = (r.anticipata ?? 0) > 0 ? "\(r.anticipata ?? 0) min" : ""; color = Style.accent; medium = true
         case "ass":
@@ -702,7 +698,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
             ? "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : s
     }
 
-    /// Le colonne di prima restano al loro posto; quelle nuove (previste, mancano, lavoro festivo e in altri giorni non previsti, orario, buono pasto) sono in fondo.
+    /// Le colonne di prima restano al loro posto; quelle nuove (previste, lavoro festivo e in altri giorni non previsti, orario, buono pasto) sono in fondo.
     static func csv(_ rows: [Row], mese: String, regole: Regole, convalide: [String: Convalida], societa: String? = nil, intero: [Row]? = nil) -> String {
         func n(_ v: Int?) -> String { return (v ?? 0) > 0 ? String(v ?? 0) : "" }
         let g = regole.diTutti(mese + "-28"), passo = regole.passo(mese + "-28")
@@ -716,7 +712,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
             var order: [String] = []
             var byId: [String: [Row]] = [:]
             for r in list0 { if byId[r.persona] == nil { order.append(r.persona) }; byId[r.persona, default: []].append(r) }
-            out.append(ritardi ? "Società;Persona;Giorno;Entrata;Uscita;Ore;Minuti;Ritardo (min);Uscita anticipata (min);A permesso, ROL o ex festività (min);Assenza;Permesso (min);Note;Previste (min);Mancano (min);Lavoro festivo (min);Lavoro in altri giorni non previsti (min);Orario;Buono pasto;Codice fiscale"
+            out.append(ritardi ? "Società;Persona;Giorno;Entrata;Uscita;Ore;Minuti;Ritardo (min);Uscita anticipata (min);A permesso, ROL o ex festività (min);Assenza;Permesso (min);Note;Previste (min);Lavoro festivo (min);Lavoro in altri giorni non previsti (min);Orario;Buono pasto;Codice fiscale"
                                : "Persona;Giorno;Entrata;Uscita;Ore;Minuti;Assenza;Note")
             for id in order {
                 let list = (byId[id] ?? []).sorted { $0.day < $1.day }
@@ -731,7 +727,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
                         let nota = r.daChiarire ? "DA CHIARIRE" + (r.note.isEmpty ? "" : ": " + r.note) : r.note
                         var riga: [String] = [esc(r.team), esc(r.nome), DateText.display(r.day), r.entrata, r.uscita, h, m]
                         riga += [n(r.ritardo), n(r.anticipata), g > 0 ? String(g) : "", esc(r.assenza), n(r.permesso), esc(nota)]
-                        riga += [r.previste.map { String($0) } ?? "", n(r.mancano), n(r.festivo), n(r.fuori - r.festivo)]
+                        riga += [r.previste.map { String($0) } ?? "", n(r.festivo), n(r.fuori - r.festivo)]
                         riga += [r.orario?.breve ?? "", r.buono ? "1" : "", regole.codiceFiscale(r.persona)]
                         out.append(riga.joined(separator: ";"))
                     } else {
@@ -748,7 +744,7 @@ final class ResocontoWindowController: NSObject, NSWindowDelegate, NSTableViewDa
                 if ritardi {
                     var riga: [String] = ["", esc("Totale " + nome), "", "", "", hm(t.fatte), String(t.fatte)]
                     riga += [String(t.ritardi), String(t.anticipate), String(t.ritardi + t.anticipate), esc(days), n(sumP), esc(nota)]
-                    riga += [String(t.previste), n(t.mancano), n(t.festivo), n(t.fuori - t.festivo), "", n(t.buoni), regole.codiceFiscale(id)]
+                    riga += [String(t.previste), n(t.festivo), n(t.fuori - t.festivo), "", n(t.buoni), regole.codiceFiscale(id)]
                     out.append(riga.joined(separator: ";"))
                 } else {
                     out.append(esc("Totale " + nome) + ";;;;" + hm(t.fatte) + ";\(t.fatte);" + esc(days) + ";")
