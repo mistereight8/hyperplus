@@ -60,7 +60,7 @@ jobs:
           set +e
           prova strumenti 1 300; prova strumenti 2 300
           prova file 1 400; prova file 2 400
-          for s in 1 2 3 4 5 6 7 8; do prova rete $s 200; done
+          B=$((GITHUB_RUN_NUMBER * 10)); for s in 1 2 3 4 5 6 7 8; do prova rete $((B + s)) 200; done   # semi nuovi a ogni giro
           prova audio 1 120
           prova gioco 1 120
           exit $E

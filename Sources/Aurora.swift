@@ -98,6 +98,7 @@ final class AuroraView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         guard level > 0.01, !colors.isEmpty else { return }
         let w = bounds.width, h = bounds.height
+        guard w > 1, h > 1 else { return }   // finestra stretta al minimo: con misura zero il disegno chiudeva l'app
         for (i, c) in colors.enumerated() {
             let p = phase + CGFloat(i) * 1.7
             let path = NSBezierPath()

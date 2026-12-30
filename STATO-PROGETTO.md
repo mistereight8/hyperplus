@@ -133,3 +133,13 @@ Release e asset: `gh api repos/mistereight8/hyperplus/releases` (GraphQL è bloc
 - Lavagna e contagocce (`Lavagna.swift`): annotazioni su immagini/PDF, rinvio collegato, HEX/RGB/HSL/CMYK.
 - Tutte le funzioni nuove usano messaggi nuovi: i Mac con versioni precedenti li ignorano. Vanno aggiornati tutti.
 - Non provate su un Mac reale al momento del rilascio (compilazione verificata in CI).
+
+## Solidità e stile comune (ramo `connect-spike`, 30 dicembre 2026)
+
+- Archivi (`Archivi.swift`, `Model.swift`): si scrive solo ciò che è cambiato, in secondo piano; coda degli invii sempre su disco subito.
+- `Guardia.swift` (riapertura dopo una chiusura inattesa, rapporti, blocchi), `HPTry.m` (eccezioni di sistema dell'audio).
+  Unico file non Swift: `build.sh` lo compila per i due processori.
+- `HyperToolsMath.swift`: `Int(…)` e `Int64(…)` da un numero con la virgola si fermano a un limite, in tutto il modulo.
+- `Vesti.swift`: titoli, pulsanti (`PaperButton`), menu a comparsa, elenchi vuoti (`EmptyNote`), tabelle. Le finestre nuove usano questi.
+- Prove su un Mac vero di GitHub: `prova-urti.yml` (messaggi senza senso, file rovinati, numeri assurdi, gioco ucciso, riapertura),
+  `prova-connect.yml` (telefono, Hub, Mac), `vetrina.yml` (fotografie delle finestre, chiaro e scuro; le immagini escono nel registro).

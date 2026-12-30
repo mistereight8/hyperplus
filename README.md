@@ -304,6 +304,15 @@ una volta su cento il pulsante di invio diventa un pulsante rosso meccanico fino
 - **Il mio compleanno…** (menu "+"): giorno e mese. Quel giorno gli altri ricevono un avviso (clic per scrivere gli auguri)
   e al festeggiato l'app suona, dice "Tanti auguri" e mostra un messaggio.
 
+## Se Hyper+ si chiude da solo
+
+- All'avvio parte una piccola guardia che dorme finché Hyper+ è aperto. Se il programma si chiude senza che nessuno l'abbia chiesto,
+  lo riapre in pochi secondi; dopo tre chiusure in dieci minuti non insiste. «Esci», riavvio e spegnimento non contano.
+- I rapporti finiscono in `~/Library/Application Support/Hyperplus/Chiusure` (gli ultimi 10). Se ce ne sono, nel menu compare
+  «Chiusure inattese (n)…», che apre la cartella. Se il programma resta bloccato per 25 secondi si salva una fotografia di cosa faceva.
+- Nutria Fight Club e Cantiere girano in un processo separato: se si bloccano o si chiudono, sparisce solo la loro finestra.
+- Le conversazioni oltre i 2.000 messaggi (i fissati restano) passano in `storico/*.jsonl`, un file per conversazione: non si perde niente.
+
 ## Easter egg "Cantiere"
 
 Scrivi `cantiere di merda` in una chat. Il gioco è `Resources/cantiere.html` (un'unica pagina con motore e livelli) e
