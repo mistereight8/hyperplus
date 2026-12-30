@@ -23,6 +23,11 @@ db.set(UUID().uuidString, col: "todo", ["_del": "0", "_team": "signorotto", "lav
 db.set(UUID().uuidString, col: "todo", ["_del": "0", "_team": "eight", "lavoro": "Di un altro reparto"])
 let pr = UUID().uuidString
 db.set(pr, col: "pratiche", ["_del": "0", "nome": "Pratica di prova", "progetto": "Casa di prova", "tipo": "PdC", "stato": "Rilasciata", "approvazione": iso(-360)])
+let ig = UUID().uuidString, ig2 = UUID().uuidString, cs = UUID().uuidString
+db.set(ig, col: "pratiche", ["_del": "0", "nome": "Con integrazioni", "stato": "Integrazione richiesta", "integraEntro": iso(5)])
+db.set(ig2, col: "pratiche", ["_del": "0", "nome": "Integrazioni consegnate", "stato": "Depositata", "integraEntro": iso(2)])
+db.set(cs, col: "todo", ["_del": "0", "_team": "signorotto", "lavoro": "Tavole esecutive", "fatto": "0", "consegna": iso(1), "oraConsegna": "12:00", "elaborati": "14/18", "assegnatoId": core.myId, "assegnato": "Prova Mac"])
+say(Pratica.conTermine(Rec(id: "x", col: "pratiche", f: [:]), iso(3)) == ["stato": "Integrazione richiesta"] && Pratica.conTermine(db.recs[ig]!, iso(3)).isEmpty ? "ok   il termine porta la pratica in attesa di integrazioni" : "FAIL stato dal termine")
 Decisioni.shared.register(convKey: "all:all", voce: "Rivestimento", testo: "Legno", msgId: nil, pratica: nil)
 Decisioni.shared.register(convKey: "all:all", voce: "rivestimento", testo: "Intonaco", msgId: nil, pratica: "Pratica di prova")
 var imgs: [URL] = []
@@ -62,7 +67,8 @@ Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
     if Connect.shared.status != last { last = Connect.shared.status; say("Connect: " + last) }
     if Connect.shared.linked && !asked { asked = true; DispatchQueue.main.async { Connect.shared.startPhonePairing() } }
     let f = work.appendingPathComponent("scadenze")
-    if FileManager.default.fileExists(atPath: f.path) { try? FileManager.default.removeItem(at: f); core.checkDeadlines() }
+    if FileManager.default.fileExists(atPath: f.path) { try? FileManager.default.removeItem(at: f); core.checkDeadlines(); core.checkDeadlines()
+        try? JSONEncoder().encode((core.store.settings.alertsFired ?? []).map { $0.replacingOccurrences(of: ig, with: "IG").replacingOccurrences(of: ig2, with: "IG2").replacingOccurrences(of: cs, with: "CS") }).write(to: work.appendingPathComponent("avvisi.json")) }
     if FileManager.default.fileExists(atPath: work.appendingPathComponent("basta").path) { exit(0) }
 }
 say("PRONTO")

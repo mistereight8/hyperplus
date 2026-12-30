@@ -1114,7 +1114,9 @@ final class AppCore {
         SharedDB.shared.merge(accepted)
     }
 
-    /// Avvisi a tutti: pratiche a 30, 7, 1 giorno e il giorno stesso; "Da fare" il giorno prima e il giorno stesso.
+    /// Avvisi a tutti: pratiche a 30, 7, 1 giorno e il giorno stesso; "Da fare" il giorno prima e il giorno stesso;
+    /// integrazioni a 15, 7, 3, 1 giorno, il giorno stesso e una volta se il termine è passato; consegne a 3, 1 giorno, il giorno stesso
+    /// e nelle ultime tre ore (se l'ora è indicata).
     func checkDeadlines() {
         var fired = Set(store.settings.alertsFired ?? [])
         let before = fired.count
@@ -1126,27 +1128,66 @@ final class AppCore {
                 let date = dateKey == "inizioEntro" ? Pratica.inizioEntro(r) : SharedDB.val(r, dateKey)
                 guard let d = DateText.days(date), d >= 0, let t = thresholds.first(where: { d <= $0 }) else { continue }
                 let key = col + "|" + r.id + "|" + date + "|" + String(t)
-                if fired.contains(key) { continue }
-                fired.insert(key)
-                notifyWindow(title: title(d), body: body(r) + "  ·  " + DateText.display(date), window: col)
-                // sul telefono: tutte le pratiche; dei lavori solo i propri e quelli di nessuno
-                let who = SharedDB.val(r, "assegnatoId")
-                if col == "pratiche" || who.isEmpty || who == myId {
-                    Connect.shared.pushAvviso(title: title(d), body: body(r) + "  ·  " + DateText.display(date), view: col == "todo" ? "lavori" : col)
-                }
+                fire(key, col, r, title(d), body(r) + "  ·  " + DateText.display(date))
+            }
+        }
+        func fire(_ key: String, _ col: String, _ r: Rec, _ title: String, _ body: String) {
+            guard fired.insert(key).inserted else { return }
+            notifyWindow(title: title, body: body, window: col)
+            // sul telefono: tutte le pratiche; dei lavori solo i propri e quelli di nessuno
+            let who = SharedDB.val(r, "assegnatoId")
+            if col == "pratiche" || who.isEmpty || who == myId {
+                Connect.shared.pushAvviso(title: title, body: body, view: col == "todo" ? "lavori" : col)
             }
         }
         func when(_ d: Int) -> String { return d == 0 ? "oggi" : d == 1 ? "domani" : "tra \(d) giorni" }
+        let name: (Rec) -> String = { r in
+            [SharedDB.val(r, "nome"), SharedDB.val(r, "progetto")].filter { !$0.isEmpty }.joined(separator: " — ")
+        }
         if isSP {
-            let name: (Rec) -> String = { r in
-                [SharedDB.val(r, "nome"), SharedDB.val(r, "progetto")].filter { !$0.isEmpty }.joined(separator: " — ")
-            }
             check("pratiche", "fine", [0, 1, 7, 30], { "Fine lavori " + when($0) }, name)
             check("pratiche", "inizioEntro", [0, 1, 7, 30], { "Inizio lavori da comunicare entro " + when($0) }, name)
+            for r in db.records("pratiche", deleted: false) where Pratica.attendeIntegrazioni(r) {
+                let date = Pratica.integraEntro(r)
+                guard let d = DateText.days(date) else {
+                    // stato scelto da più di un'ora e termine non scritto: lo si ricorda una volta
+                    if SharedDB.val(r, "stato") == "Integrazione richiesta", let at = r.f["stato"]?.at, Date().timeIntervalSince(at) > 3600 {
+                        fire("pratiche|" + r.id + "|integra|manca", "pratiche", r, "Integrazione richiesta: manca il termine", name(r))
+                    }
+                    continue
+                }
+                guard d >= -30, let t = d < 0 ? -1 : [0, 1, 3, 7, 15].first(where: { d <= $0 }) else { continue }
+                fire("pratiche|" + r.id + "|integra|" + date + "|" + String(t), "pratiche", r,
+                     d < 0 ? "Termine integrazioni passato" : "Integrazioni da consegnare " + when(d), name(r) + "  ·  " + DateText.display(date))
+            }
         }
-        check("todo", "entro", [0, 1], { "Da fare entro " + when($0) }) { r in
+        let lavoro: (Rec) -> String = { r in
             let who = SharedDB.val(r, "assegnato")
             return SharedDB.val(r, "lavoro") + (who.isEmpty ? "" : " (" + who + ")")
+        }
+        check("todo", "entro", [0, 1], { "Da fare entro " + when($0) }, lavoro)
+        // consegne: finora si vedevano solo nel cronometro
+        let hm = DateFormatter()
+        hm.locale = Locale(identifier: "it_IT")
+        hm.dateFormat = "HH:mm"
+        for col in ["pratiche", "todo"] where col == "todo" || isSP {
+            for r in db.records(col, deleted: false) {
+                let over = col == "todo" ? SharedDB.val(r, "fatto") == "1" : Pratica.closed(r)
+                if over { continue }
+                let date = SharedDB.val(r, "consegna")
+                guard let due = Consegne.due(r), let d = DateText.days(date), d >= 0, due > Date() else { continue }
+                let hour = Consegne.time(r) != nil ? " alle " + hm.string(from: due) : ""
+                let key = col + "|" + r.id + "|consegna|" + date + hour + "|"
+                var body = col == "todo" ? lavoro(r) : name(r)
+                if let (a, b) = Consegne.progress(r) { body += "  ·  \(a)/\(b) elaborati" }
+                if !hour.isEmpty, due.timeIntervalSinceNow < 3 * 3600 {
+                    fired.insert(key + "0")
+                    fire(key + "ore", col, r, "Consegna " + when(d) + hour, body)
+                } else if let t = [0, 1, 3].first(where: { d <= $0 }) {
+                    if col == "todo", t < 3, SharedDB.val(r, "entro") == date { continue }   // già avvisato da "Entro"
+                    fire(key + String(t), col, r, "Consegna " + when(d) + hour, body + "  ·  " + DateText.display(date))
+                }
+            }
         }
         if fired.count != before {
             store.settings.alertsFired = Array(fired)

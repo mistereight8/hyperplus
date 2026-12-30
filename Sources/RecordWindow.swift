@@ -72,6 +72,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         ColumnSpec(key: "tipo", title: "Titolo", width: 96, kind: .choice(Pratica.tipi)),
         ColumnSpec(key: "stato", title: "Stato", width: 130, kind: .choice(Pratica.stati)),
         ColumnSpec(key: "deposito", title: "Deposito", width: 86, kind: .date),
+        ColumnSpec(key: "integraEntro", title: "Integrazioni entro", width: 112, kind: .date),
         ColumnSpec(key: "approvazione", title: "Rilascio / approv.", width: 112, kind: .date),
         ColumnSpec(key: "inizioEntro", title: "Inizio entro", width: 92, kind: .computed(Pratica.inizioEntro)),
         ColumnSpec(key: "inizio", title: "Inizio lavori", width: 92, kind: .date),
@@ -353,7 +354,8 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
             guard let d = DateText.days(SharedDB.val(r, "fine")) else { return false }
             return d >= 0 && d <= warnDays
         }.count
-        return "\(active.count) pratiche  ·  \(soon) con fine lavori entro \(warnDays) giorni  ·  doppio clic su una cella per modificarla"
+        let wait = active.filter { Pratica.attendeIntegrazioni($0) }.count
+        return "\(active.count) pratiche  ·  " + (wait > 0 ? "\(wait) in attesa di integrazioni  ·  " : "") + "\(soon) con fine lavori entro \(warnDays) giorni  ·  doppio clic su una cella per modificarla"
     }
 
     private func spec(_ c: NSTableColumn?) -> ColumnSpec? {
@@ -430,6 +432,7 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         }
         var ch = [s.key: v]
         if col == "pratiche" && s.key == "fine" { ch["_fineOrig"] = v.isEmpty ? "" : "manuale"; ch["_fineAuto"] = "" }   // origine esplicita (punto 15)
+        if col == "pratiche" && s.key == "integraEntro" { ch.merge(Pratica.conTermine(r, v)) { a, _ in a } }
         SharedDB.shared.set(r.id, col: col, ch)
         if col == "pratiche" { Pratica.autoFill(r.id) }
     }
@@ -450,6 +453,9 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         let done = doneKey.map { SharedDB.val(r, $0) == "1" } ?? false
         if showDeleted || done {
             color = Style.faint
+        } else if s.key == "integraEntro" {
+            // termine non più attuale (integrazioni consegnate): resta scritto, ma in grigio
+            if !Pratica.attendeIntegrazioni(r) { color = Style.faint } else if let d = DateText.days(SharedDB.val(r, s.key)), d <= 15 { color = Style.accent }
         } else if case .days(let from) = s.kind, let d = DateText.days(SharedDB.val(r, from)), d <= warnDays {
             color = Style.accent
         } else if case .computed(let fn) = s.kind, let d = DateText.days(fn(r)), d <= warnDays {
@@ -476,6 +482,10 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
     func tableView(_ tableView: NSTableView, toolTipFor cell: NSCell, rect: NSRectPointer, tableColumn: NSTableColumn?,
                    row: Int, mouseLocation: NSPoint) -> String {
         guard row < rows.count, let s = spec(tableColumn) else { return "" }
+        if s.key == "integraEntro" {
+            return Pratica.attendeIntegrazioni(rows[row]) ? "Termine scritto nella richiesta di integrazioni. Avvisi a 15, 7, 3, 1 giorno e il giorno stesso."
+                : "Conta solo con lo stato «Integrazione richiesta» o «Sospesa»."
+        }
         if case .computed = s.kind {
             return "Termine massimo: 1 anno dal rilascio del permesso di costruire (art. 15, c. 2, DPR 380/2001). Se il titolo indica un termine più breve, vale quello."
         }
@@ -579,6 +589,21 @@ final class RecordWindowController: NSObject, NSWindowDelegate, NSTableViewDataS
         let k = String(kv[kv.startIndex..<bar]), v = String(kv[kv.index(after: bar)...])
         SharedDB.shared.set(id, col: col, [k: v])
         if col == "pratiche" { Pratica.autoFill(id) }
+        // il termine lo fissa la richiesta del Comune: si chiede subito, altrimenti nessuno lo ricorda
+        if col == "pratiche", k == "stato", v == "Integrazione richiesta", let r = SharedDB.shared.recs[id], SharedDB.val(r, "integraEntro").isEmpty {
+            DispatchQueue.main.async { RecordWindowController.askTermine(id) }
+        }
+    }
+
+    static func askTermine(_ id: String) {
+        guard let r = SharedDB.shared.recs[id] else { return }
+        var typed = "", msg = SharedDB.val(r, "nome") + "\nEntro che giorno vanno consegnate? È la data scritta nella richiesta (es. 15/3/2027). Hyper+ avviserà tutti in tempo."
+        while let t = Dialogs.askTextAllowEmpty(title: "Termine delle integrazioni", message: msg, value: typed, ok: "Salva") {
+            if t.trimmingCharacters(in: .whitespaces).isEmpty { return }
+            if let d = DateText.parse(t), !d.isEmpty { SharedDB.shared.set(id, col: "pratiche", ["integraEntro": d]); return }
+            typed = t
+            msg = "Data non riconosciuta: scrivila come 15/3/2027."
+        }
     }
 
     @objc private func setTeam(_ sender: NSMenuItem) {

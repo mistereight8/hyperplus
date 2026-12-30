@@ -160,9 +160,9 @@ final class RadarWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTa
                                  commessa: t, icon: "✎", open: { ChatWindowController.shared.showMessage(convKey: key, id: msg) }))
         }
         // pratiche e Da fare: chi ha cambiato cosa (le date sono scadenze)
-        let dateKeys: Set<String> = ["deposito", "approvazione", "inizio", "fine", "entro", "consegna", "oraConsegna"]
+        let dateKeys: Set<String> = ["deposito", "approvazione", "inizio", "fine", "entro", "consegna", "oraConsegna", "integraEntro"]
         let labels: [String: String] = ["stato": "stato", "fine": "fine lavori", "inizio": "inizio lavori", "approvazione": "rilascio",
-                                        "deposito": "deposito", "entro": "scadenza", "consegna": "consegna", "elaborati": "elaborati",
+                                        "deposito": "deposito", "integraEntro": "termine integrazioni", "entro": "scadenza", "consegna": "consegna", "elaborati": "elaborati",
                                         "fatto": "fatto", "varianti": "varianti", "note": "note", "assegnato": "assegnazione"]
         for col in ["pratiche", "todo"] where col != "pratiche" || core.isSP {
             for r in SharedDB.shared.records(col, deleted: false) {

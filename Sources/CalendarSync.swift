@@ -172,6 +172,9 @@ final class CalendarSync {
             if let d = DateText.iso.date(from: SharedDB.val(r, "fine")), inWindow(d) {
                 out["pratica/" + r.id + "/fine"] = Wanted(title: "Fine lavori · " + label, date: d, notes: note)
             }
+            if let d = DateText.iso.date(from: Pratica.integraEntro(r)), inWindow(d) {
+                out["pratica/" + r.id + "/integra"] = Wanted(title: "Integrazioni entro · " + label, date: d, notes: note + "\nTermine scritto nella richiesta di integrazioni.")
+            }
             if let d = DateText.iso.date(from: Pratica.inizioEntro(r)), inWindow(d) {
                 out["pratica/" + r.id + "/inizio"] = Wanted(title: "Inizio lavori entro · " + label, date: d,
                                                          notes: note + "\nTermine massimo: 1 anno dal rilascio (art. 15 DPR 380/2001).")
@@ -189,6 +192,7 @@ final class CalendarSync {
         guard p.count == 3, p[0] == "pratica", let r = SharedDB.shared.recs[p[1]] else { return false }
         if SharedDB.shared.isDeleted(r) || Pratica.closed(r) { return true }
         if p[2] == "fine" { return DateText.iso.date(from: SharedDB.val(r, "fine")) == nil }
+        if p[2] == "integra" { return DateText.iso.date(from: Pratica.integraEntro(r)) == nil }
         if p[2] == "inizio" { return DateText.iso.date(from: Pratica.inizioEntro(r)) == nil }
         return false
     }

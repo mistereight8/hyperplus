@@ -129,7 +129,10 @@ installata, oppure con una chiavetta o una cartella condivisa.
 - Doppio clic su una cella per modificarla; date come 3/5/2026 o 03/05/26. Ordinamento cliccando sull'intestazione.
 - Tasto destro: *Storico modifiche…* (chi ha cambiato cosa e quando), *Elimina*. Le righe eliminate restano in *Eliminate*
   e si ripristinano.
-- Avvisi a tutti: fine lavori a 30, 7, 1 giorno e il giorno stesso; "Da fare" il giorno prima e il giorno stesso.
+- Avvisi a tutti: fine lavori a 30, 7, 1 giorno e il giorno stesso; "Da fare" il giorno prima e il giorno stesso; consegne a 3 e 1 giorno,
+  il giorno stesso e nelle ultime tre ore se c'è l'ora.
+- **Integrazioni entro**: scegliendo lo stato *Integrazione richiesta* Hyper+ chiede il termine scritto nella richiesta del Comune e avvisa a 15, 7, 3,
+  1 giorno, il giorno stesso e una volta se è passato (anche nel calendario). Consegnate le integrazioni si rimette *Depositata*: la data resta, in grigio.
 - *Esporta per Excel*: file CSV che Excel apre direttamente.
 - Copia di sicurezza automatica ogni giorno in `~/Library/Application Support/Hyperplus/Backup` (ultimi 30 giorni).
 - Sincronizzazione campo per campo: se due persone modificano campi diversi della stessa riga, restano entrambe le modifiche.
@@ -213,6 +216,15 @@ Dal **+** accanto al campo di scrittura:
 - **Live Message** (+ → *Messaggio grafico*): sopra il campo di scrittura si apre una superficie dove incollare o trascinare
   immagini e aggiungere testi, frecce, quote e campioni; Invio manda un unico messaggio grafico. Sotto, *Modifica e rispondi
   sulla composizione* apre una copia modificabile: la risposta resta collegata all'originale.
+
+## Dal telefono (Hyper+ Connect)
+
+- **Coda**: testi, foto, file e note vocali scritti fuori studio restano sul telefono e partono quando si riapre Hyper+ sul Wi-Fi dello studio.
+- **Sopralluogo**: foto con didascalia e segni (freccia, misura, penna), note, misure e voci, anche senza rete. Sul Mac arrivano nella cartella dei ricevuti,
+  in *Sopralluoghi/data lavoro*, con `Sopralluogo.pdf` e `Note e misure.txt`. Il telefono li dà per consegnati solo quando il Mac conferma.
+- **Studio**: Da fare (si spuntano e si aggiungono), Pratiche e Decisioni in sola lettura, Votazioni (si vota), Stampa (il file si apre in Print+). I dati li dà il
+  proprio Mac al momento, che dev'essere acceso; il NAS fa da passaggio e non ne tiene copia. Codice: `Sources/ConnectDati.swift`, `connect/hub/asks.go`.
+- **Scadenze**: gli avvisi delle pratiche e dei lavori propri arrivano anche sul telefono. Partono dal Mac: se è spento, non partono.
 
 ## Registro decisioni
 

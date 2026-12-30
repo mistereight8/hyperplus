@@ -29,8 +29,8 @@ try {
   const up = async (name, data, conv = "m:" + me) => { const p = "/v1/upload?conv=" + encodeURIComponent(conv) + "&id=" + crypto.randomUUID() + "&name=" + encodeURIComponent(name) + "&date=" + Date.now(); return (await HP.signedUpload(base, id, k, p, new Blob([data]))).status; };
   // da fare e pratiche
   let d = await ask("lavori");
-  check(d.todo && d.todo.length === 1 && d.todo[0].lavoro === "Prospetti di prova" && d.todo[0].chiId === me, "lavori del proprio reparto soltanto", d);
-  check(d.pratiche.length === 1 && d.pratiche[0].inizioEntro.length === 10 && d.sp === true, "pratiche con il termine calcolato", d.pratiche);
+  check(d.todo && d.todo.length === 2 && d.todo.some((q) => q.lavoro === "Prospetti di prova" && q.chiId === me), "lavori del proprio reparto soltanto", d);
+  check(d.pratiche.length === 3 && d.pratiche.find((q) => q.nome === "Pratica di prova").inizioEntro.length === 10 && d.pratiche.find((q) => q.nome === "Con integrazioni").integraEntro.length === 10 && d.pratiche.find((q) => q.nome === "Integrazioni consegnate").integraEntro === "" && d.sp === true, "pratiche con il termine calcolato", d.pratiche);
   check(d.persone.some((p) => p.id === me && p.team.includes("signorotto")), "persone a cui assegnare");
   const nid = crypto.randomUUID().toUpperCase(), nuovo = { id: nid, lavoro: "Chiamare l'impresa", progetto: "Casa", entro: "2027-01-10", chiId: me, team: "signorotto", note: "dal telefono" };
   check((await ask("lavoro.nuovo", nuovo)).ok && (await ask("lavoro.nuovo", nuovo)).ok, "lavoro aggiunto; ripeterlo non lo raddoppia");
@@ -82,6 +82,8 @@ try {
   const http = await import("node:http"); check((await post("/v1/push/subscribe", { endpoint: "https://127.0.0.1:1/p", keys: { p256dh: HP.b64u(new Uint8Array(await crypto.subtle.exportKey("raw", ua.publicKey))), auth: HP.b64u(crypto.getRandomValues(new Uint8Array(16))) } })).st === 200, "telefono iscritto agli avvisi");
   writeFileSync(join(work, "scadenze"), ""); await sleep(3000);
   check(!existsSync(join(work, "scadenze")), "controllo delle scadenze eseguito");
+  const av = JSON.parse(readFileSync(join(work, "avvisi.json"), "utf8"));
+  check(av.filter((q) => /\|IG\|integra\|.*\|7$/.test(q)).length === 1, "integrazioni tra 5 giorni: un avviso solo", av); check(!av.some((q) => q.includes("IG2")), "integrazioni già consegnate: nessun avviso", av); check(av.some((q) => /^todo\|CS\|consegna\|.* alle 12:00\|(1|0|ore)$/.test(q)), "consegna di domani avvisata", av);
   // Mac spento: risposta immediata
   writeFileSync(join(work, "basta"), ""); await sleep(1500); const t1 = Date.now(); let r; for (let i = 0; i < 12; i++) { r = await post("/v1/ask", { id: crypto.randomUUID(), op: "lavori" }); if (r.st === 409) break; await sleep(2000); }
   check(r.st === 409, "Mac chiuso: il telefono lo sa", r);

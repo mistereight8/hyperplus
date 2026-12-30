@@ -129,7 +129,7 @@
   // ---------- Pratiche (sola lettura) ----------
   function next(p) {
     if (p.chiusa) return null;
-    const l = [["Fine lavori", p.fine], ["Inizio lavori entro", p.inizioEntro], ["Consegna", p.consegna]].map(([t, v]) => ({ t, v, d: days(v) })).filter((x) => x.d !== null && (x.d >= 0 || x.t !== "Consegna")).sort((a, b) => a.d - b.d);
+    const l = [["Integrazioni entro", p.integraEntro], ["Fine lavori", p.fine], ["Inizio lavori entro", p.inizioEntro], ["Consegna", p.consegna]].map(([t, v]) => ({ t, v, d: days(v) })).filter((x) => x.d !== null && (x.d >= 0 || x.t !== "Consegna")).sort((a, b) => a.d - b.d);
     return l[0] || null;
   }
   function practices(t) { return live(t, "lavori", fetchWorks, (box, d) => drawPractices(box, d)); }
@@ -148,6 +148,7 @@
         const li = el("li"), cv = el("div", "cv wrap"), n = next(p);
         cv.append(el("b", "", [p.nome, p.progetto].filter(Boolean).join(" · ") || "Senza nome"), el("span", "", [p.tipo, p.stato].filter(Boolean).join(" · ") || "stato non indicato"));
         if (n) cv.appendChild(el("span", n.d <= 7 ? "hot" : "", n.t + " " + itDate(n.v) + " · " + inDays(n.d)));
+        if (p.attende && !p.integraEntro) cv.appendChild(el("span", "hot", "Manca il termine delle integrazioni"));
         li.appendChild(cv); li.onclick = () => one(p); ul.appendChild(li);
       });
       no.hidden = l.length > 0;
@@ -156,7 +157,7 @@
       box.innerHTML = ""; $("title").textContent = p.nome || "Pratica";
       const old = S.onBack; S.onBack = () => { S.onBack = old; $("title").textContent = "Pratiche"; drawPractices(box, d); return true; };
       const dl = el("dl", "sheet-dl");
-      [["Progetto", p.progetto], ["Titolo", p.tipo], ["Stato", p.stato], ["Deposito", itDate(p.deposito)], ["Rilascio / approvazione", itDate(p.approvazione)], ["Inizio lavori entro", itDate(p.inizioEntro)], ["Inizio lavori", itDate(p.inizio)],
+      [["Progetto", p.progetto], ["Titolo", p.tipo], ["Stato", p.stato], ["Deposito", itDate(p.deposito)], ["Integrazioni entro", itDate(p.integraEntro)], ["Rilascio / approvazione", itDate(p.approvazione)], ["Inizio lavori entro", itDate(p.inizioEntro)], ["Inizio lavori", itDate(p.inizio)],
         ["Fine lavori", itDate(p.fine)], ["Varianti successive", p.varianti], ["Consegna", [itDate(p.consegna), p.ora].filter(Boolean).join(" ")], ["Elaborati fatti/totali", p.elaborati], ["Note", p.note]].forEach(([a, b]) => { if (b) dl.append(el("dt", "", a), el("dd", "", b)); });
       box.appendChild(dl); box.appendChild(el("p", "note", "Si modificano dal Mac."));
     };

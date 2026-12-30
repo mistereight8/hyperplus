@@ -37,7 +37,7 @@ enum ConnectDati {
                     "entro": v(r, "entro"), "consegna": v(r, "consegna"), "ora": v(r, "oraConsegna"), "note": v(r, "note"), "team": SharedDB.teamOf(r), "fatto": on]
         }
         let pratiche: [[String: Any]] = !core.isSP ? [] : db.records("pratiche", deleted: false).map { r in
-            var d: [String: Any] = ["id": r.id, "inizioEntro": Pratica.inizioEntro(r), "ora": v(r, "oraConsegna"), "chiusa": Pratica.closed(r)]
+            var d: [String: Any] = ["id": r.id, "inizioEntro": Pratica.inizioEntro(r), "integraEntro": Pratica.integraEntro(r), "attende": Pratica.attendeIntegrazioni(r), "ora": v(r, "oraConsegna"), "chiusa": Pratica.closed(r)]
             for k in ["nome", "progetto", "tipo", "stato", "deposito", "approvazione", "inizio", "varianti", "fine", "consegna", "elaborati", "note"] { d[k] = v(r, k) }
             return d
         }
@@ -279,7 +279,7 @@ enum Sopralluoghi {
                 }
             }
             try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: work.appendingPathComponent("Note e misure.txt"))
-            guard let pdf = SopralluogoPDF(e, dir: dir, title: title, who: who).data() else { return nil }
+            guard let pdf = SopralluogoPDF(e, dir: dir, title: e.title.isEmpty ? title : e.title, who: who).data() else { return nil }
             try pdf.write(to: work.appendingPathComponent("Sopralluogo.pdf"))
             let dest = PeerService.uniqueURL(root.appendingPathComponent(DateText.iso.string(from: start) + " " + title, isDirectory: true))
             try fm.moveItem(at: work, to: dest)

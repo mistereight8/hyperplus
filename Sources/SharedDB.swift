@@ -277,6 +277,20 @@ enum Pratica {
         return s == "Fine lavori" || s == "Archiviata"
     }
 
+    /// Termine per consegnare le integrazioni chieste dal Comune: vale finché la pratica è in attesa di integrazioni o sospesa.
+    /// La data la fissa la richiesta, non si calcola. Rimessa la pratica in "Depositata" (integrazioni consegnate) non conta più.
+    static func attendeIntegrazioni(_ r: Rec) -> Bool {
+        let s = SharedDB.val(r, "stato")
+        return s == "Integrazione richiesta" || s == "Sospesa"
+    }
+    static func integraEntro(_ r: Rec) -> String { return attendeIntegrazioni(r) ? SharedDB.val(r, "integraEntro") : "" }
+
+    /// Stato e termine insieme: chi scrive il termine mentre la pratica risulta solo depositata sta dicendo che è arrivata la richiesta.
+    static func conTermine(_ r: Rec, _ data: String) -> [String: String] {
+        let s = SharedDB.val(r, "stato")
+        return !data.isEmpty && (s.isEmpty || s == "In preparazione" || s == "Depositata") ? ["stato": "Integrazione richiesta"] : [:]
+    }
+
     static func addYears(_ iso: String, _ n: Int) -> String {
         guard let d = DateText.iso.date(from: iso),
               let e = Calendar(identifier: .gregorian).date(byAdding: .year, value: n, to: d) else { return "" }

@@ -131,8 +131,9 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         }
         let db = SharedDB.shared
         let praticheDot = db.records("pratiche", deleted: false).contains { r in
-            guard let d = DateText.days(SharedDB.val(r, "fine")) else { return false }
-            return d >= 0 && d <= 7
+            if let i = DateText.days(Pratica.integraEntro(r)), i <= 7 { return true }   // anche se il termine è passato
+            guard !Pratica.closed(r) else { return false }
+            return ["fine", "consegna"].contains { k in DateText.days(SharedDB.val(r, k)).map { $0 >= 0 && $0 <= (k == "fine" ? 7 : 1) } ?? false }
         }
         let todoHot = db.records("todo", deleted: false).contains { r in
             guard SharedDB.val(r, "fatto") != "1", let d = DateText.days(SharedDB.val(r, "entro")) else { return false }
