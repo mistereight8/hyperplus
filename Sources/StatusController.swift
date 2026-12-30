@@ -743,6 +743,16 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
         }
         colorItem.submenu = colors
         menu.addItem(colorItem)
+        let aspetto = NSMenuItem(title: "Aspetto", action: nil, keyEquivalent: ""), am = NSMenu()
+        am.autoenablesItems = false
+        for a in Aspetto.allCases {
+            let it = action(a.titolo, #selector(pickAspetto(_:)), key: "")
+            it.representedObject = a.rawValue
+            it.state = a == Aspetto.scelto ? .on : .off
+            am.addItem(it)
+        }
+        aspetto.submenu = am
+        menu.addItem(aspetto)
         if core.isSP {
             let cs = CalendarSync.shared
             cs.refreshNames()
@@ -1108,6 +1118,13 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
                                          message: "Ognuno sentirà chi lo cerca e chi altro hai chiamato (es. \u{201C}" + core.firstName(core.myName) + " sta cercando te e Marco\u{201D}).",
                                          ok: "Chiama", exclude: [core.myId], onlineOnly: true) else { return }
         core.ringPeople(r.people)
+    }
+
+    @objc private func pickAspetto(_ sender: NSMenuItem) {
+        guard let a = (sender.representedObject as? String).flatMap({ Aspetto(rawValue: $0) }), a != Aspetto.scelto else { return }
+        Aspetto.scegli(a)
+        if #available(macOS 10.15, *) { return }
+        core.alert("Fatto. Su questo macOS le finestre già aperte cambiano del tutto quando riapri Hyper+.")
     }
 
     @objc private func pickCalendar(_ sender: NSMenuItem) {

@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func applicationDidFinishLaunching(_ notification: Notification) {
         let crashedAt = StartGuard.begin()
         Guardia.start()
+        Aspetto.applica()
         buildMainMenu()
         StartGuard.run("avvio") { AppCore.shared.start() }
         StartGuard.run("icona") { status = StatusController() }

@@ -138,6 +138,18 @@ OrariWindowController.shared.fonte = { ([("a", "Anna Bianchi"), ("e", "Elena Con
 shot("accessi") { PresenzeWindowController.shared.show() }
 shot("resoconto") { ResocontoWindowController.shared.apri(persona: "a") }
 shot("orari") { OrariWindowController.shared.apri() }
+if !dark {
+    // la scelta dell'aspetto a finestre aperte: si passa da chiaro a scuro e si fotografa la stessa finestra
+    let barra = NSStatusBar.system.statusItem(withLength: 20)
+    func nome() -> String { if #available(macOS 10.14, *) { return barra.button?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua])?.rawValue ?? "?" }; return "?" }
+    spin(0.3); let prima = nome()
+    shot("aspetto-resoconto") { ResocontoWindowController.shared.apri(persona: "a"); spin(0.8); Aspetto.scegli(.scuro) }
+    shot("aspetto-chat", NSSize(width: 1080, height: 640)) { ChatWindowController.shared.show(convKey: "all:all"); spin(0.4); Aspetto.scegli(.chiaro); spin(0.6); Aspetto.scegli(.scuro) }
+    print("aspetto: barra dei menu prima \(prima), con Hyper+ scuro \(nome())")
+    print((Aspetto.scelto == .scuro ? "ok" : "FAIL") + "   aspetto: la scelta resta salvata")
+    Aspetto.scegli(.chiaro); spin(0.5)
+    NSStatusBar.system.removeStatusItem(barra)
+}
 if !dark { shot("resoconto-part-time") { ResocontoWindowController.shared.apri(persona: "m") } }
 RichiesteWindowController.shared.fonte = { assenti }
 shot("richieste") { RichiesteWindowController.shared.apri() }

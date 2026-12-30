@@ -365,6 +365,7 @@ magenta dopo l'uscita, pallino se manca una timbratura dei giorni passati. Dal m
 - **Timbratura dimenticata** (solo Mac abilitati): nel resoconto *+ Timbratura dimenticata* > persona, entrata/uscita,
   giorno e ora. Entra nel resoconto marcata "aggiunta a mano (chi, quando)", va agli altri Mac abilitati e al Mac della
   persona (che vede la spunta e non ha più l'avviso; se è spento, appena torna in rete). Le timbrature originali non cambiano.
+- **Aspetto** (menu del +): *Come il Mac*, *Chiaro* o *Scuro*. Vale solo su quel Mac; l'icona in alto segue sempre la barra dei menu.
 - **Resoconto accessi**: solo sui Mac abilitati dal menu dell'icona Accessi > *Abilita resoconto su questo Mac…* (serve la password).
   Si guarda **una persona alla volta**: i nomi nella colonna nera (in vermiglio i giorni da chiarire, la spunta se il mese è convalidato), a destra
   il mese intero con fascia dell'orario previsto e barretta di quello fatto, entrata, uscita, ore previste, fatte (mai oltre l'orario), ritardo, uscita

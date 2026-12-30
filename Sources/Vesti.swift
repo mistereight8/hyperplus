@@ -22,6 +22,31 @@ struct Tono {
     static let fasciaSpento = Tono(0x77736A, 0x625E56), fasciaFilo = Tono(0x3A3833, 0x2A2825)
 }
 
+/// Aspetto delle finestre su questo Mac: come il sistema, sempre chiaro o sempre scuro. L'icona nella barra dei menu segue sempre la barra.
+enum Aspetto: String, CaseIterable {
+    case auto, chiaro, scuro
+    private static let chiave = "hp.aspetto"
+    var titolo: String { return ["auto": "Come il Mac", "chiaro": "Chiaro", "scuro": "Scuro"][rawValue] ?? rawValue }
+
+    static var scelto: Aspetto { return UserDefaults.standard.string(forKey: chiave).flatMap { Aspetto(rawValue: $0) } ?? .auto }
+
+    /// All'avvio, prima che nascano le finestre.
+    static func applica() {
+        guard #available(macOS 10.14, *) else { return }
+        NSApp.appearance = scelto == .auto ? nil : NSAppearance(named: scelto == .scuro ? .darkAqua : .aqua)
+    }
+    static func scegli(_ a: Aspetto) {
+        UserDefaults.standard.set(a.rawValue, forKey: chiave)
+        applica()
+        // dopo un giro: le finestre aperte hanno già il nuovo tema e si ridisegnano con i toni giusti
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: .hyperStyleChanged, object: nil)
+            for w in NSApp.windows { w.contentView.map(ridisegna) }
+        }
+    }
+    private static func ridisegna(_ v: NSView) { v.needsDisplay = true; v.subviews.forEach(ridisegna) }
+}
+
 extension Style {
     /// Barra del titolo dello stesso foglio della finestra. Se la finestra scrive da sé il proprio titolo, quello di sistema si nasconde.
     static func dress(_ w: NSWindow, ownTitle: Bool = true) {
