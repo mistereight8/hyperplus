@@ -216,7 +216,7 @@ final class OrariWindowController: NSObject, NSTableViewDataSource, NSTableViewD
         table.selectRowIndexes(IndexSet(integer: r), byExtendingSelection: false)
         table.scrollRowToVisible(r)
         table.scrollColumnToVisible(col)
-        if let v = table.view(atColumn: col, row: r, makeIfNeeded: true) { window.makeFirstResponder(v) }
+        if let v = table.view(atColumn: col, row: r, makeIfNecessary: true) { window.makeFirstResponder(v) }
     }
 
     private func copiaLunedi() {

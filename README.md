@@ -148,7 +148,7 @@ installata, oppure con una chiavetta o una cartella condivisa.
 - *Chiusure collettive…* (solo Mac abilitati): Natale, agosto, ponti. Firmate, arrivano a tutti i Mac; nel menu
   compare la chiusura in corso o entro 30 giorni.
 - Nel resoconto e nel CSV: colonna *Assenza* (ferie, permesso, malattia, chiusura), giorni di assenza anche senza
-  accessi (weekend esclusi), un permesso approvato copre ritardo/uscita anticipata nelle stesse ore; nei totali i giorni
+  accessi (solo quelli in cui la persona deve lavorare), un permesso approvato copre ritardo/uscita anticipata nelle stesse ore; nei totali i giorni
   di ferie, malattia e chiusura e i minuti di permesso. Niente conteggio dei residui (stanno in busta paga).
 
 ## Confronto immagini e moodboard
@@ -347,8 +347,8 @@ Menu "+" > *▦ Disposizione finestre*: sposta e ridimensiona la finestra in pri
 
 ## Accessi (timbratura)
 
-**Scopo**: registro accessi per sicurezza (sapere chi era in ufficio, per esempio se c'è un problema su un file del server),
-non per stipendi. **Dipendente o collaboratore esterno**: si indica in *Rinomina questo computer…* (e la prima volta che si
+**Scopo**: nato come registro accessi per sicurezza; dal 30/12/2026 serve anche a controllare ore, ritardi e assenze del mese da passare al
+consulente del lavoro. Le paghe, gli straordinari e i residui di ferie restano al consulente. **Dipendente o collaboratore esterno**: si indica in *Rinomina questo computer…* (e la prima volta che si
 segna un accesso). Per gli esterni funziona tutto uguale; nel resoconto stanno in fondo e nel CSV in una sezione a parte,
 senza conteggio ore.
 
@@ -366,10 +366,20 @@ magenta dopo l'uscita, pallino se manca una timbratura dei giorni passati. Dal m
   giorno e ora. Entra nel resoconto marcata "aggiunta a mano (chi, quando)", va agli altri Mac abilitati e al Mac della
   persona (che vede la spunta e non ha più l'avviso; se è spento, appena torna in rete). Le timbrature originali non cambiano.
 - **Resoconto accessi**: solo sui Mac abilitati dal menu dell'icona Accessi > *Abilita resoconto su questo Mac…* (serve la password).
-  Tutte le persone del mese con entrata, uscita, ore (meno la pausa oltre le 6 ore) e note; per i **dipendenti** anche ritardo
-  e uscita anticipata, calcolati con *Orario e ritardi…* (inizio, fine, pausa, tolleranza, minuti effettivi o arrotondamento
-  se previsto dal CCNL). Filtro per persona, *Esporta per Excel* (CSV: dipendenti con totali e minuti da giustificare,
-  poi gli esterni a parte). Tasto destro: *Elimina* righe o tutto il mese mostrato (vale su tutti i Mac abilitati).
+  Si guarda **una persona alla volta**: i nomi nella colonna nera (in vermiglio i giorni da chiarire, la spunta se il mese è convalidato), a destra
+  il mese intero con fascia dell'orario previsto e barretta di quello fatto, entrata, uscita, ore previste, fatte, saldo, ritardo, uscita
+  anticipata, giustificativo, note. *Tutti in Excel…* esporta il mese di tutti (CSV: dipendenti con totali, poi gli esterni a parte).
+- **Orari di ciascuno…**: tabella persone per giorni. Nella cella si scrive `9-13 14-18`, `8:30-12:30`, o niente se quel giorno non lavora (Tab e
+  Invio per spostarsi). Con la pausa scritta (`9-13 14-18`) si toglie quella parte; con `9-18` si tolgono i minuti della colonna Pausa oltre le 6 ore.
+  La prima riga vale per chi non ha un orario suo. Si salva scegliendo **da quando vale**: i giorni prima non cambiano. Firmata, cifrata, uguale su
+  tutti i Mac abilitati. Finché non si scrive la prima riga vale l'orario unico impostato in passato su quel Mac.
+- **Giorni da chiarire**: giorno di lavoro passato senza timbrature né assenze, o con una sola timbratura. Si sistema con *+ Smart working, ferie,
+  malattia…* (o doppio clic sul giorno) o con la timbratura dimenticata. Partono dal primo accesso conosciuto della persona.
+- **Smart working**: lo segna un Mac abilitato, per un giorno o un periodo. Contano le ore timbrate, senza ritardi e senza saldo; se non ci sono
+  timbrature il giorno è da chiarire.
+- **Festività**: nazionali (4 ottobre compreso, dal 2026: legge 151/2025) e San Liberale, patrono di Treviso (27 aprile), riconosciute da sole.
+- **Convalida del mese**: a mese finito e senza giorni da chiarire. Se poi cambia un dato (timbratura, orario, assenza) la convalida decade e si vede.
+  Nel CSV ogni totale dice se è convalidato. Tasto destro: togliere un giustificativo o eliminare gli accessi (vale su tutti i Mac abilitati).
 - Chi segna gli accessi vede solo il **mese corrente** (*I miei accessi*).
 - Le timbrature viaggiano **cifrate** verso i Mac abilitati (chiave pubblica nell'app, chiave privata sbloccata dalla password):
   un Mac che si finge abilitato riceve solo dati illeggibili. Se il Mac abilitato è spento, arrivano quando torna in rete

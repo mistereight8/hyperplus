@@ -140,6 +140,9 @@ Release e asset: `gh api repos/mistereight8/hyperplus/releases` (GraphQL è bloc
 - `Guardia.swift` (riapertura dopo una chiusura inattesa, rapporti, blocchi), `HPTry.m` (eccezioni di sistema dell'audio).
   Unico file non Swift: `build.sh` lo compila per i due processori.
 - `HyperToolsMath.swift`: `Int(…)` e `Int64(…)` da un numero con la virgola si fermano a un limite, in tutto il modulo.
+- Presenze (30/12/2026): il conto sta tutto in `Cartellino.swift` (orari, regole, festività, saldo, giorni da chiarire, convalida), senza disegno; le prove in
+  `tools/connect/vetrina/presenze.swift` girano a ogni push insieme alle foto. `OrariWindow.swift` è la tabella, `Giornata.swift` il disegno della giornata.
+  Messaggio nuovo `orari` tra Mac abilitati (cifrato, righe firmate); le versioni vecchie lo ignorano. Assenza di tipo `smart`: sulle vecchie si legge "Altro".
 - `Vesti.swift`: titoli, pulsanti (`PaperButton`), menu a comparsa, elenchi vuoti (`EmptyNote`), tabelle. Le finestre nuove usano questi.
 - Aspetto (dal 30/12/2026, uguale su Mac e telefono): carta bianca, nero caldo, colonna nera a sinistra in chat e Strumenti, filo sottile, angoli vivi,
   titolo grande in ogni finestra, numeri grandi e leggeri per i conteggi. Il vermiglio va solo su ciò che chiede attenzione o è scelto.
