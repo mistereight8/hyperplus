@@ -231,3 +231,4 @@ button.p .hpi .fl { fill: #fff; stroke: none; }
 .strip { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; } .strip .opt { flex: 0 0 82%; scroll-snap-align: center; margin: 4px 0; }
 .asp { border-top: .5px solid var(--line); padding: 12px 0 6px; } .asp .seg button.on { background: var(--acc); color: #fff; }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .grid .opt { margin: 0; } .grid .pic img { aspect-ratio: 4/3; object-fit: cover; }
+.wide:not(.p):not(.danger), .small:not(.p) { background: var(--card); }

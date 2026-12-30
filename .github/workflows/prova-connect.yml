@@ -48,11 +48,12 @@ jobs:
           import Cocoa
           let d = CGPDFDocument(URL(fileURLWithPath: CommandLine.arguments[1]) as CFURL)!
           print("pagine", d.numberOfPages)
-          for i in 1...min(3, d.numberOfPages) {
+          for i in 1...min(4, d.numberOfPages) {
               let g = CGContext(data: nil, width: 595, height: 842, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
               g.setFillColor(.white); g.fill(CGRect(x: 0, y: 0, width: 595, height: 842)); g.drawPDFPage(d.page(at: i)!)
               let r = NSBitmapImageRep(cgImage: g.makeImage()!), j = r.representation(using: .jpeg, properties: [.compressionFactor: 0.5])!
-              print("PAGINA\(i) " + j.base64EncodedString())
+              let t = Array(j.base64EncodedString())      // a pezzi: le righe lunghissime il registro le scarta
+              stride(from: 0, to: t.count, by: 2000).forEach { print("PAGINA\(i) " + String(t[$0..<min($0 + 2000, t.count)])) }
           }
           S
           xcrun swift /tmp/pagine.swift "$P"

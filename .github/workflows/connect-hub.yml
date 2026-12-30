@@ -40,6 +40,7 @@ jobs:
           python3 ../../tools/nfc/telefono/prepara.py
           for f in nfc/*.js; do node --check "$f"; done
           npm i -g playwright@latest && playwright install --with-deps chromium webkit
+          node test/studio_e2e.mjs /tmp/hubd ../../Resources/nfc/scene/c94/arena.jpg
           for m in chromium webkit; do echo "== $m"; MOTORE=$m node test/gioco_e2e.mjs /tmp/hubd; done
       - name: Immagine container (solo compilazione)
         run: docker build -t hyperplus-connect:ci .

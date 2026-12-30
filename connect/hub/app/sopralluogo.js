@@ -30,7 +30,7 @@
     const out = await HC.Coda.list();
     for (const s of await sites()) {
       const l = await items(s.id), left = out.filter((e) => e.sid === s.id).length;
-      const li = el("li"), cv = el("div", "cv");
+      const li = el("li"), cv = el("div", "cv wrap");
       cv.appendChild(el("b", "", s.title || "Senza nome"));
       const st = s.state === "fatto" ? "sul Mac ✓" : s.state === "coda" ? (left ? "in coda, mancano " + left + " file" : "arrivato, il Mac lo sta preparando") : "aperto";
       cv.appendChild(el("span", "", HC.fmtDay(s.at) + " · " + summary(l) + " · " + st));
@@ -148,7 +148,7 @@
   // ---------- Segni sulla foto: penna, freccia, misura ----------
   // Le posizioni sono frazioni della foto: gli stessi segni valgono per la miniatura e per la foto intera.
   function paint(c, list, W, H) {
-    const w = Math.max(2, Math.max(W, H) * .0045);
+    const w = Math.max(2, Math.max(W, H) * .006);
     c.lineCap = c.lineJoin = "round";
     list.forEach((m) => {
       const p = m.p.map((q) => [q[0] * W, q[1] * H]); if (p.length < 2 && m.t !== "penna") return;
@@ -163,7 +163,7 @@
       };
       line(m.c === "#111111" ? "rgba(255,255,255,.75)" : "rgba(0,0,0,.45)", w * 1.9); line(m.c, w);
       if (m.t === "misura" && m.text) {
-        const fs = w * 7.5; let r = ang; if (r > Math.PI / 2 || r < -Math.PI / 2) r += Math.PI;
+        const fs = w * 6; let r = ang; if (r > Math.PI / 2 || r < -Math.PI / 2) r += Math.PI;
         c.save(); c.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); c.rotate(r); c.font = "600 " + fs + "px -apple-system, Helvetica, Arial, sans-serif"; c.textAlign = "center"; c.textBaseline = "alphabetic";
         const tw = c.measureText(m.text).width; c.fillStyle = "rgba(255,255,255,.88)"; c.fillRect(-tw / 2 - fs * .3, -fs * 1.45, tw + fs * .6, fs * 1.15); c.fillStyle = "#111111"; c.fillText(m.text, 0, -fs * .58); c.restore();
       }
