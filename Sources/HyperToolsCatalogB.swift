@@ -130,6 +130,7 @@ enum HTDates {
     /// Festività nazionali italiane + quelle aggiunte ("gg/mm" fisse o date complete).
     static func holidays(_ year: Int, extra: [String]) -> Set<String> {
         var s = Set(["01-01", "06-01", "25-04", "01-05", "02-06", "15-08", "01-11", "08-12", "25-12", "26-12"].map { "\(year)-" + $0 })
+        if year >= 2026 { s.insert("\(year)-04-10") }   // San Francesco, legge 151/2025
         let (em, ed) = easter(year)
         var c = DateComponents(); c.year = year; c.month = em; c.day = ed; c.hour = 12
         if let e = cal.date(from: c) {
@@ -1036,7 +1037,7 @@ enum HTCatalogB {
                 o.details = [HTRow(label: "Dal", value: HTDates.text(t1)), HTRow(label: "Al", value: HTDates.text(t2))]
             }
             o.assumptions = ["calendario gregoriano, fuso Europe/Rome", "conteggio con il giorno di partenza escluso e quello di arrivo incluso",
-                             "festività nazionali italiane (con Pasqua e Lunedì dell'Angelo) più quelle indicate; il patrono va scritto a mano",
+                             "festività nazionali italiane (con Lunedì dell'Angelo e, dal 2026, San Francesco) più quelle indicate; il patrono va scritto a mano",
                              "non è il calcolo di un termine legale o processuale: quelli hanno regole proprie (sospensioni, proroghe, sabato)"]
             return o
         })

@@ -318,6 +318,7 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
     private func addAdminItems(_ m: NSMenu) {
         if PresenzeAdmin.shared.isAdmin {
             m.addItem(timbra("Resoconto accessi…", #selector(openResoconto)))
+            m.addItem(timbra("Orari di ciascuno…", #selector(openOrari)))
             let n = Assenze.shared.pending.count
             m.addItem(timbra("Ferie, permessi e malattie…" + (n > 0 ? "  (\(n) da decidere)" : ""), #selector(openRequests)))
             m.addItem(timbra("Chiusure collettive…", #selector(openClosures)))
@@ -369,6 +370,8 @@ final class StatusController: NSObject, NSMenuDelegate, NSWindowDelegate, NSDrag
     @objc private func openMyRequests() { MieRichiesteWindowController.shared.show() }
     @objc private func openRequests() { RichiesteWindowController.shared.show() }
     @objc private func openClosures() { ChiusureWindowController.shared.show() }
+
+    @objc private func openOrari() { OrariWindowController.shared.show() }
 
     @objc private func openResoconto() {
         ResocontoWindowController.shared.show()

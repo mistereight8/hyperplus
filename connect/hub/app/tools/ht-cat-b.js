@@ -181,6 +181,7 @@
     key(t) { const [y, m, d] = Dates.ymd(t); return y + "-" + String(d).padStart(2, "0") + "-" + String(m).padStart(2, "0"); },
     holidays(year, extra) {
       const s = new Set(["01-01", "06-01", "25-04", "01-05", "02-06", "15-08", "01-11", "08-12", "25-12", "26-12"].map((x) => year + "-" + x));
+      if (year >= 2026) s.add(year + "-04-10");   // San Francesco, legge 151/2025
       const [em, ed] = Dates.easter(year);
       const e = Dates.make(year, em, ed);
       s.add(Dates.key(e)); s.add(Dates.key(e + DAY));
@@ -1051,7 +1052,7 @@
         o.details = [Row("Dal", Dates.text(t1)), Row("Al", Dates.text(t2))];
       }
       o.assumptions = ["calendario gregoriano, fuso Europe/Rome", "conteggio con il giorno di partenza escluso e quello di arrivo incluso",
-        "festività nazionali italiane (con Pasqua e Lunedì dell'Angelo) più quelle indicate; il patrono va scritto a mano",
+        "festività nazionali italiane (con Lunedì dell'Angelo e, dal 2026, San Francesco) più quelle indicate; il patrono va scritto a mano",
         "non è il calcolo di un termine legale o processuale: quelli hanno regole proprie (sospensioni, proroghe, sabato)"];
       return o;
     },

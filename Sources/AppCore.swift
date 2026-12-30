@@ -875,6 +875,33 @@ final class AppCore {
         changed()
     }
 
+    /// Smart working, ferie, malattia o permesso segnati da questo Mac abilitato per una persona.
+    func segnaAssenza(persona: String, nome: String, team: String, ruolo: String?, tipo: String, dal: String, al: String,
+                      oraDa: String?, oraA: String?, motivo: String?) {
+        guard let a = Assenze.shared.registra(persona: persona, nome: nome, team: team, ruolo: ruolo, tipo: tipo, dal: dal, al: al,
+                                              oraDa: oraDa, oraA: oraA, motivo: motivo, by: myName) else { return }
+        if persona == myId {
+            _ = Assenze.shared.receiveDecision(a, myId: myId)
+        } else {
+            var h = WireHeader(type: "absdec", fromId: myId, fromName: myName)
+            h.absence = a
+            h.admin = true
+            deliver(QueuedSend(id: UUID().uuidString, peerId: persona, header: h, filePath: nil, convKey: "", itemId: ""))
+        }
+        for p in net.onlineIds where store.peers[p]?.admin == true { sendAbsences(to: p, everything: true) }
+        changed()
+    }
+
+    /// Tabella degli orari e convalide dei mesi: cifrate, solo tra Mac abilitati.
+    func sendOrari(to id: String) {
+        guard PresenzeAdmin.shared.isAdmin, !Orari.shared.vuoto,
+              let plain = try? JSONEncoder().encode(Orari.shared.pacco), let blob = PresenzeCrypto.encrypt(plain) else { return }
+        var h = WireHeader(type: "orari", fromId: myId, fromName: myName)
+        h.blob = blob
+        net.send(to: id, header: h, fileURL: nil, label: "") { _ in }
+    }
+    func sendOrariToAdmins() { for id in net.onlineIds where store.peers[id]?.admin == true { sendOrari(to: id) } }
+
     func addClosure(nome: String, dal: String, al: String) {
         guard Assenze.shared.addClosure(nome: nome, dal: dal, al: al, by: myName) != nil else { return }
         for id in net.onlineIds { sendClosures(to: id) }
@@ -1010,6 +1037,7 @@ final class AppCore {
     func disableResoconto() {
         PresenzeAdmin.shared.disable()
         Assenze.shared.adminClear()
+        Orari.shared.clear()
         for id in net.onlineIds { sendHello(to: id) }
         changed()
     }
@@ -2256,6 +2284,7 @@ final class AppCore {
             if h.admin == true {
                 sendPunches(to: h.fromId, everything: true)
                 sendAbsences(to: h.fromId, everything: true)
+                sendOrari(to: h.fromId)
             }
             if !Assenze.shared.closures.isEmpty { sendClosures(to: h.fromId) }
             Gesti.shared.sendStat(to: h.fromId)
@@ -2337,6 +2366,9 @@ final class AppCore {
             if let a = h.absence, let msg = Assenze.shared.receiveDecision(a, myId: myId) {
                 notifySimple(title: "Ferie e permessi", body: msg)
             }
+        case "orari":
+            if let b = h.blob, let k = PresenzeAdmin.shared.key, let plain = PresenzeCrypto.decrypt(b, with: k),
+               let p = try? JSONDecoder().decode(Orari.Pacco.self, from: plain) { Orari.shared.ricevi(p) }
         case "closures":
             if let list = h.closures { Assenze.shared.mergeClosures(list) }
         case "bye":

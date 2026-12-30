@@ -120,11 +120,20 @@ let assenti = [assenza("f1", "a", "Anna Bianchi", "ferie", gg.count > 4 ? gg[3] 
                assenza("f2", "m", "Marco Verdi", "permesso", day(6), day(6), "in attesa", "Visita dal dentista", "09:00", "11:00"),
                assenza("f3", "s", "Sara Neri", "ferie", day(12), day(16), "in attesa"),
                assenza("f4", "l", "Luca Gallo", "altro", day(20), day(20), "rifiutata", "Trasloco", nil, nil, "Giulia", "consegna in Comune"),
+               assenza("f6", "a", "Anna Bianchi", "smart", gg.count > 9 ? gg[8] : gg[0], gg.count > 9 ? gg[9] : gg[0], "approvata", nil, nil, nil, "Giulia"),
                assenza("f5", "a", "Anna Bianchi", "malattia", day(-14), day(-13), "comunicata")]
 let chiusure = [Closure(id: "c1", nome: "Epifania", dal: day(7), al: day(7), by: "Giulia Rossi", at: day(-9)), Closure(id: "c2", nome: "Ferie d'agosto", dal: day(225), al: day(239), by: "Giulia Rossi", at: day(-9))]
-ResocontoWindowController.shared.fonte = { (timbri, assenti, []) }
+provePresenze()
+func orario(_ i: String, _ n: String, _ g: [String], _ t: Int = 5) -> OrarioPersona { return OrarioPersona(id: i, nome: n, dal: day(-300), giorni: g, pausa: 60, tolleranza: t, passo: 1, by: "Giulia Rossi") }
+let pieno = "9-13 14-18"
+let orari = [orario("*", "", [pieno, pieno, pieno, pieno, pieno, "", ""]), orario("a", "Anna Bianchi", [pieno, pieno, pieno, pieno, "9-13", "", ""]),
+             orario("m", "Marco Verdi", ["9-13", "9-13", "", "9-13", "9-13", "", ""], 10), orario("l", "Luca Gallo", ["8:30-12:30 13:30-17:30", "8:30-12:30 13:30-17:30", "8:30-12:30 13:30-17:30", "8:30-12:30 13:30-17:30", "8:30-12:30", "", ""])]
+ResocontoWindowController.shared.fonte = { (timbri, assenti, [], Regole(orari)) }
+OrariWindowController.shared.fonte = { ([("a", "Anna Bianchi"), ("e", "Elena Conti"), ("l", "Luca Gallo"), ("m", "Marco Verdi"), ("s", "Sara Neri")].map { (id: $0.0, name: $0.1) }, orari) }
 shot("accessi") { PresenzeWindowController.shared.show() }
-shot("resoconto") { ResocontoWindowController.shared.apri() }
+shot("resoconto") { ResocontoWindowController.shared.apri(persona: "a") }
+shot("orari") { OrariWindowController.shared.apri() }
+if !dark { shot("resoconto-part-time") { ResocontoWindowController.shared.apri(persona: "m") } }
 RichiesteWindowController.shared.fonte = { assenti }
 shot("richieste") { RichiesteWindowController.shared.apri() }
 if !dark {

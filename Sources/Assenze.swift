@@ -16,7 +16,7 @@ struct Absence: Codable {
     var nome: String
     var team: String
     var ruolo: String?
-    var tipo: String            // ferie | permesso | malattia | altro
+    var tipo: String            // ferie | permesso | malattia | smart | altro
     var dal: String             // aaaa-mm-gg
     var al: String
     var oraDa: String?          // solo permesso, "HH:mm"
@@ -49,6 +49,7 @@ struct Absence: Codable {
         case "ferie": return "Ferie"
         case "permesso": return "Permesso"
         case "malattia": return "Malattia"
+        case "smart": return "Smart working"
         default: return "Altro"
         }
     }
@@ -168,7 +169,14 @@ final class Assenze {
 
     /// Decisione arrivata da un Mac abilitato: valida solo se firmata. Restituisce il testo per la notifica.
     func receiveDecision(_ a: Absence, myId: String) -> String? {
-        guard a.persona == myId, a.decisionVerified, var cur = mine[a.id] else { return nil }
+        guard a.persona == myId, a.decisionVerified else { return nil }
+        guard var cur = mine[a.id] else {
+            // segnata direttamente dall'ufficio (smart working, ferie…): entra tra le mie
+            guard a.deleted != true else { return nil }
+            mine[a.id] = a
+            save()
+            return Absence.tipoTitle(a.tipo) + " " + a.periodText + ": segnato da " + (a.decisoDa ?? "ufficio")
+        }
         if cur.decisoIl != nil && !Assenze.newer(a, than: cur) { return nil }
         cur.stato = a.stato
         cur.decisoDa = a.decisoDa
@@ -230,6 +238,21 @@ final class Assenze {
         a.sig = PresenzeCrypto.sign(a.signedText, with: k)?.base64EncodedString()
         guard a.sig != nil else { return nil }
         all[id] = a
+        save()
+        return a
+    }
+
+    /// Assenza o smart working segnati direttamente da un Mac abilitato: nascono già decisi e firmati.
+    func registra(persona: String, nome: String, team: String, ruolo: String?, tipo: String, dal: String, al: String,
+                  oraDa: String?, oraA: String?, motivo: String?, by: String) -> Absence? {
+        guard let k = PresenzeAdmin.shared.key else { return nil }
+        let now = DateText.isoStamp.string(from: Date())
+        var a = Absence(id: UUID().uuidString, persona: persona, nome: nome, team: team, ruolo: ruolo, tipo: tipo, dal: dal, al: al,
+                        oraDa: oraDa, oraA: oraA, motivo: motivo, creata: now, stato: tipo == "malattia" ? "comunicata" : "approvata",
+                        decisoDa: by, decisoIl: now)
+        a.sig = PresenzeCrypto.sign(a.signedText, with: k)?.base64EncodedString()
+        guard a.sig != nil else { return nil }
+        all[a.id] = a
         save()
         return a
     }
@@ -396,6 +419,47 @@ enum AssenzeDialogs {
         guard d2 >= d1 else { core.alert("La data \"Al\" deve essere uguale o successiva a \"Dal\"."); return }
         guard Assenze.days(d1, d2).count <= 120 else { core.alert("Periodo troppo lungo: controlla le date."); return }
         core.submitAbsence(tipo: "malattia", dal: d1, al: d2, oraDa: nil, oraA: nil, motivo: nil)
+    }
+}
+
+extension AssenzeDialogs {
+    /// Un Mac abilitato segna smart working, ferie, malattia o un permesso per una persona.
+    static func segna(persona: String, nome: String, team: String, ruolo: String?, dal d0: String, al d1: String, orario: GiornoOrario?) {
+        let tipi = [("smart", "Smart working"), ("ferie", "Ferie"), ("malattia", "Malattia"), ("permesso", "Permesso (ore)"), ("altro", "Altro")]
+        let v = NSView(frame: NSRect(x: 0, y: 0, width: 360, height: 176))
+        let tipo = Schede(tipi.map { $0.1.replacingOccurrences(of: " (ore)", with: "") }, frame: .zero)
+        tipo.frame = NSRect(x: 0, y: 146, width: tipo.fit, height: 26)
+        v.setFrameSize(NSSize(width: max(360, tipo.fit), height: 176))
+        v.addSubview(tipo)
+        func riga(_ s: String, _ y: CGFloat) { let l = label(s); l.frame = NSRect(x: 0, y: y + 3, width: 104, height: 18); v.addSubview(l) }
+        riga("Dal", 108); riga("Al", 78); riga("Ore (permesso)", 48); riga("Nota", 8)
+        let da = datePicker(DateText.iso.date(from: d0) ?? Date(), time: false); da.frame = NSRect(x: 108, y: 106, width: 130, height: 26); v.addSubview(da)
+        let al = datePicker(DateText.iso.date(from: d1) ?? Date(), time: false); al.frame = NSRect(x: 108, y: 76, width: 130, height: 26); v.addSubview(al)
+        func ora(_ m: Int) -> Date { return Calendar.current.date(bySettingHour: m / 60, minute: m % 60, second: 0, of: Date()) ?? Date() }
+        let h0 = datePicker(ora(orario?.da ?? 540), time: true); h0.frame = NSRect(x: 108, y: 46, width: 80, height: 26); v.addSubview(h0)
+        let h1 = datePicker(ora(orario?.pDa ?? min(1439, (orario?.da ?? 540) + 120)), time: true); h1.frame = NSRect(x: 200, y: 46, width: 80, height: 26); v.addSubview(h1)
+        let nota = NSTextField(frame: NSRect(x: 108, y: 8, width: 252, height: 24)); nota.placeholderString = "facoltativa"; v.addSubview(nota)
+
+        let a = NSAlert()
+        a.messageText = "Segna per " + nome
+        a.informativeText = "Vale subito, firmato da questo Mac, e la persona lo vede tra le sue richieste. In smart working contano le ore timbrate, senza ritardi e senza saldo. Per la malattia non scrivere la diagnosi."
+        a.addButton(withTitle: "Segna")
+        a.addButton(withTitle: "Annulla")
+        a.accessoryView = v
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        let k = tipi[max(0, min(tipi.count - 1, tipo.selectedSegment))].0
+        let x = DateText.iso.string(from: da.dateValue), y = k == "permesso" ? x : DateText.iso.string(from: al.dateValue)
+        let why = nota.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard y >= x else { AppCore.shared.alert("La data \"Al\" deve essere uguale o successiva a \"Dal\"."); return }
+        guard Assenze.days(x, y).count <= 366 else { AppCore.shared.alert("Periodo troppo lungo: controlla le date."); return }
+        var o0: String? = nil, o1: String? = nil
+        if k == "permesso" {
+            o0 = hhmm(h0.dateValue); o1 = hhmm(h1.dateValue)
+            guard let f = o0, let t = o1, f < t else { AppCore.shared.alert("L'ora di fine del permesso deve essere dopo quella di inizio."); return }
+        }
+        if k == "altro" && why.isEmpty { AppCore.shared.alert("Per \"Altro\" indica il motivo nella nota."); return }
+        AppCore.shared.segnaAssenza(persona: persona, nome: nome, team: team, ruolo: ruolo, tipo: k, dal: x, al: y, oraDa: o0, oraA: o1, motivo: why.isEmpty ? nil : why)
     }
 }
 
