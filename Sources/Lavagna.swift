@@ -106,7 +106,7 @@ final class LavagnaView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        Style.ink.withAlphaComponent(0.06).setFill()
+        Style.tint.setFill()
         NSBezierPath.fill(bounds)
         let r = pageRect
         NSColor.white.setFill()

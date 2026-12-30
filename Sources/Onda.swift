@@ -1607,22 +1607,27 @@ final class PiantaWindow: NSObject, NSWindowDelegate {
     }
 
     private func build() {
-        let r = NSRect(x: 0, y: 0, width: 1100, height: 540)
+        let r = NSRect(x: 0, y: 0, width: 1100, height: 590)
         let p = NSPanel(contentRect: r, styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         p.title = "Pianta dello studio"
         p.isReleasedWhenClosed = false
         p.hidesOnDeactivate = false
-        p.minSize = NSSize(width: 1000, height: 480)
+        p.minSize = NSSize(width: 1000, height: 530)
         p.delegate = self
-        Style.dress(p, ownTitle: false)
+        Style.dress(p)
         let v = FlatPaperView(frame: r)
+        let head = NSTextField(labelWithString: "")
+        head.attributedStringValue = Style.title("Pianta dello studio", size: 32)
+        head.frame = NSRect(x: 16, y: r.height - 62, width: 500, height: 42)
+        head.autoresizingMask = [.minYMargin]
+        v.addSubview(head)
         let note = NSTextField(wrappingLabelWithString: "Trascina i computer nella loro posizione (per un Mac collegato a una TV, dove sta la TV): la pianta è la stessa su tutti i Mac. Tasto destro su un computer per la sua zona. Riporta un nome nella striscia in basso per toglierlo.")
         note.font = Style.font(12.5)
         note.textColor = Style.muted
-        note.frame = NSRect(x: 18, y: r.height - 46, width: r.width - 36, height: 34)
+        note.frame = NSRect(x: 16, y: r.height - 100, width: r.width - 36, height: 34)
         note.autoresizingMask = [.width, .minYMargin]
         v.addSubview(note)
-        let pv = PlanView(frame: NSRect(x: 18, y: 124, width: r.width - 36, height: r.height - 182))
+        let pv = PlanView(frame: NSRect(x: 18, y: 124, width: r.width - 36, height: r.height - 232))
         pv.autoresizingMask = [.width, .height]
         v.addSubview(pv)
         plan = pv
@@ -1881,8 +1886,8 @@ private final class PlanView: NSView {
         Style.ink.setStroke()
         let frame = NSBezierPath(rect: pr.insetBy(dx: 0.5, dy: 0.5)); frame.lineWidth = 1.2; frame.stroke()
         // striscia dei computer non ancora messi
-        Style.rule.withAlphaComponent(0.25).setFill()
-        NSBezierPath(roundedRect: trayRect, xRadius: 8, yRadius: 8).fill()
+        Style.tint.setFill()
+        NSBezierPath.fill(trayRect)
         if !dots.contains(where: { $0.pos == nil }) {
             Style.label("Tutti i computer sono nella pianta", size: 11, color: Style.muted, spacing: 0.3)
                 .draw(at: NSPoint(x: trayRect.minX + 14, y: trayRect.midY - 7))

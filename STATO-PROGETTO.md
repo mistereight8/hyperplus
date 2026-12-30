@@ -141,5 +141,12 @@ Release e asset: `gh api repos/mistereight8/hyperplus/releases` (GraphQL è bloc
   Unico file non Swift: `build.sh` lo compila per i due processori.
 - `HyperToolsMath.swift`: `Int(…)` e `Int64(…)` da un numero con la virgola si fermano a un limite, in tutto il modulo.
 - `Vesti.swift`: titoli, pulsanti (`PaperButton`), menu a comparsa, elenchi vuoti (`EmptyNote`), tabelle. Le finestre nuove usano questi.
+- Aspetto (dal 30/12/2026, uguale su Mac e telefono): carta bianca, nero caldo, colonna nera a sinistra in chat e Strumenti, filo sottile, angoli vivi,
+  titolo grande in ogni finestra, numeri grandi e leggeri per i conteggi. Il vermiglio va solo su ciò che chiede attenzione o è scelto.
+  I colori stanno in `Tono` (Vesti.swift) e, sul telefono, nel blocco "La tavola" in fondo a `connect/hub/app/style.css`. Niente emoji nei testi dell'app.
+- Ore e scadenze si segnano con una **barretta piena**, mai con i trattini obliqui delle quote (si leggono male). `Tempi.swift` disegna la barra dei tempi
+  delle pratiche: pieno il tempo passato, chiaro quello che resta. `Retino` è lo stato di una pratica; `Schede` la scelta fra poche voci.
+- `TavolaTextView` è il testo della chat: l'ora in colonna, il numero del giorno, il fondo dei messaggi propri. Dentro una sottoclasse di NSTableView
+  `Style` è quello di sistema: usare `HPStyle`.
 - Prove su un Mac vero di GitHub: `prova-urti.yml` (messaggi senza senso, file rovinati, numeri assurdi, gioco ucciso, riapertura),
   `prova-connect.yml` (telefono, Hub, Mac), `vetrina.yml` (fotografie delle finestre, chiaro e scuro; le immagini escono nel registro).

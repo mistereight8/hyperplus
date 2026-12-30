@@ -142,6 +142,7 @@
     return l[0] || null;
   }
   function practices(t) { return live(t, "lavori", fetchWorks, (box, d) => drawPractices(box, d)); }
+  const RET = { "Depositata": "dep", "Integrazione richiesta": "int", "Sospesa": "int", "Rilasciata": "ril", "Lavori in corso": "lav", "Fine lavori": "fin", "Archiviata": "fin" };   // retino di ogni stato, come sul Mac
   function drawPractices(box, d) {
     box.innerHTML = "";
     if (!d.sp) { box.appendChild(el("p", "empty", "Il registro pratiche è di Signorotto + Partners.")); return; }
@@ -165,7 +166,7 @@
           const bar = el("i", "bar" + (n.d <= 7 || n.t === "Integrazioni entro" ? " hot" : "")), in_ = el("i");
           in_.style.width = Math.max(2, Math.min(100, 100 * -from / Math.max(1, n.d - from))) + "%"; bar.appendChild(in_); cv.appendChild(bar);
         }
-        li.append(el("i", "ret " + ({ "Depositata": "dep", "Integrazione richiesta": "int", "Sospesa": "int", "Rilasciata": "ril", "Lavori in corso": "lav", "Fine lavori": "fin", "Archiviata": "fin" }[p.stato] || "")), cv); li.onclick = () => one(p); ul.appendChild(li);
+        li.append(el("i", "ret " + (RET[p.stato] || "")), cv); li.onclick = () => one(p); ul.appendChild(li);
       });
       no.hidden = l.length > 0;
     };
@@ -174,7 +175,11 @@
       const old = S.onBack; S.onBack = () => { S.onBack = old; $("title").textContent = "Pratiche"; drawPractices(box, d); return true; };
       const dl = el("dl", "sheet-dl");
       [["Progetto", p.progetto], ["Titolo", p.tipo], ["Stato", p.stato], ["Deposito", itDate(p.deposito)], ["Integrazioni entro", itDate(p.integraEntro)], ["Rilascio / approvazione", itDate(p.approvazione)], ["Inizio lavori entro", itDate(p.inizioEntro)], ["Inizio lavori", itDate(p.inizio)],
-        ["Fine lavori", itDate(p.fine)], ["Varianti successive", p.varianti], ["Consegna", [itDate(p.consegna), p.ora].filter(Boolean).join(" ")], ["Elaborati fatti/totali", p.elaborati], ["Note", p.note]].forEach(([a, b]) => { if (b) dl.append(el("dt", "", a), el("dd", "", b)); });
+        ["Fine lavori", itDate(p.fine)], ["Varianti successive", p.varianti], ["Consegna", [itDate(p.consegna), p.ora].filter(Boolean).join(" ")], ["Elaborati fatti/totali", p.elaborati], ["Note", p.note]].forEach(([a, b]) => {
+        if (!b) return;
+        const dd = el("dd", a === "Stato" ? "stato" : "", b); if (a === "Stato") dd.prepend(el("i", "ret " + (RET[b] || "")));
+        dl.append(el("dt", "", a), dd);
+      });
       box.appendChild(dl); box.appendChild(el("p", "note", "Si modificano dal Mac."));
     };
     q.oninput = fill; box.append(seg, ul, no); fill();

@@ -570,7 +570,7 @@ final class ImagePane: NSView {
     private var fitRect: NSRect { return NSRect(x: 6, y: 18, width: max(1, bounds.width - 12), height: max(1, bounds.height - 24)) }
 
     override func draw(_ dirtyRect: NSRect) {
-        Style.ink.withAlphaComponent(0.04).setFill()
+        Style.tint.setFill()
         NSBezierPath.fill(bounds)
         let fit = fitRect
         if let img = image {
@@ -727,7 +727,7 @@ final class SplitPane: NSView {
     private var fit: NSRect { return bounds.insetBy(dx: 6, dy: 6) }
 
     override func draw(_ dirtyRect: NSRect) {
-        Style.ink.withAlphaComponent(0.04).setFill()
+        Style.tint.setFill()
         NSBezierPath.fill(bounds)
         let x = bounds.minX + bounds.width * divider
         if let r = right {
@@ -822,10 +822,10 @@ final class BarsView: NSView {
             let p = NSMutableParagraphStyle(); p.lineBreakMode = .byTruncatingTail
             NSAttributedString(string: r.label, attributes: [.font: Style.font(12.5, medium: r.best), .foregroundColor: Style.ink, .paragraphStyle: p])
                 .draw(in: NSRect(x: 0, y: y, width: bounds.width - 60, height: 15))
-            NSAttributedString(string: r.text, attributes: [.font: Style.font(12.5, medium: r.best), .foregroundColor: r.best ? Style.accent : Style.muted])
-                .draw(at: NSPoint(x: bounds.width - 56, y: y))
+            let n = NSAttributedString(string: r.text, attributes: [.font: Style.font(12.5, medium: r.best), .foregroundColor: r.best ? Style.accent : Style.muted])
+            n.draw(at: NSPoint(x: bounds.width - n.size().width, y: y))
             let w = (bounds.width) * CGFloat(r.value / maxV) * progress
-            Style.ink.withAlphaComponent(0.08).setFill()
+            Style.tint.setFill()
             NSBezierPath.fill(NSRect(x: 0, y: y + 19, width: bounds.width, height: 10))
             (r.best ? Style.accent : Style.ink).setFill()
             NSBezierPath.fill(NSRect(x: 0, y: y + 19, width: w, height: 10))
@@ -970,7 +970,7 @@ final class PollWindowController: NSObject, NSWindowDelegate {
 
         let sideW: CGFloat = 280
         label("", 19, frame: NSRect(x: 26, y: H - 62, width: W - sideW - 80, height: 42)).attributedStringValue = Style.title(p.title, size: 32)
-        let who = p.by == core.myId ? "tu" : p.byName
+        let who = p.by == core.myId ? "te" : p.byName
         label("Proposto da " + who + ", " + vz.statusText(p) + (p.blind ? ". Voto al buio: risultati alla chiusura o quando hanno votato tutti" : ""), 12.5, color: Style.muted,
               frame: NSRect(x: 26, y: H - 84, width: W - sideW - 80, height: 17))
 
@@ -1005,7 +1005,7 @@ final class PollWindowController: NSObject, NSWindowDelegate {
                 }
             }
             let h = CGFloat(bars.rows.count) * 42 + 6
-            bars.frame = NSRect(x: sx, y: y - h, width: sideW, height: h)
+            bars.frame = NSRect(x: sx + 2, y: y - h, width: sideW, height: h)
             content.addSubview(bars)
             if animate { bars.animate(); if core.soundsOn { NSSound(named: "Glass")?.play() } }
             y -= h + 14

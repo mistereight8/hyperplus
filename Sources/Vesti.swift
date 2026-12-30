@@ -392,7 +392,7 @@ final class CellaView: NSTableCellView {
         t.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         addSubview(t)
         textField = t
-        NSLayoutConstraint.activate([t.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6), t.trailingAnchor.constraint(equalTo: trailingAnchor),
+        NSLayoutConstraint.activate([t.leadingAnchor.constraint(equalTo: leadingAnchor), t.trailingAnchor.constraint(equalTo: trailingAnchor),
                                      t.centerYAnchor.constraint(equalTo: centerYAnchor)])
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) non usato") }

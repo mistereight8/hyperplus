@@ -284,6 +284,7 @@ final class HyperToolsWindow: NSObject, NSWindowDelegate, NSTableViewDataSource,
         brand.isSelectable = false
         c.addSubview(brand)
         search.placeholderString = "Cerca: gradini, falda, dpi…"
+        search.frame = NSRect(x: 0, y: 0, width: 280, height: 24)   // prima della cella: senza misura la lente finisce sul testo
         search.plain()
         c.addSubview(searchRule)
         search.delegate = self
