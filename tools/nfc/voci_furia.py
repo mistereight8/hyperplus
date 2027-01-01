@@ -20,6 +20,7 @@ v['nfc223'], v['nfc223b'] = taglia('boss/35c4559c', 32, 4)[:2]
 v['nfc225'], = taglia('boss/6bfd506b', 60, 1)
 v['nfc225b'], = taglia('boss/026b00da', 60, 1)
 v['nfc226'], v['nfc226b'], v['nfc227g'], _ = taglia('boss/56876abe', 32, 4)
+v['nfc228'], v['nfc228b'] = v['nfc228'], v['nfc229'] = taglia('super/91fa52f0', 32, 2)                 # il Cavaliere e il Drago del Brolo, voce di Gianluigi: la stessa anche in Dotrina
 voci.scrivi(v)
 CHI = dict(fulminato='nfc222', scampa='nfc223', incorona='nfc224', stramaedetto='nfc225', satanasso='nfc226'); CHI.update({k + '-m': i + 'b' for k, i in list(CHI.items())}); CHI.update({'dd%d' % (i + 1): 'nfc227' + 'abcdefg'[i] for i in range(7)}); CHI['dd1'] = 'nfc227'
 g = {}

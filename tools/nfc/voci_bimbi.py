@@ -38,7 +38,9 @@ if __name__ == '__main__':
         fr = [y for g, k in [q for q in B if q[0].startswith(tipo)][a:b] for y in k]; x = voci.carica(glob.glob(S + 'super/' + f + '*')[0])
         for (testo, _), p in zip(fr, allinea(x, [y[1] for y in fr])): A[tipo][testo] = base64.b64encode(voci.fai(x, *p)).decode()
         print(f, tipo, len(fr), 'frasi')
-    v = {i: A['Nomi'][n] for i, (n, _) in D.items()}; v['fenex'] = A['Nomi']['Fenice']; di = {i: n for i, (n, _) in D.items()}; T = dict(A['Nomi'], **A['Super'])      # una super puo' chiamarsi come chi la fa
+    v = {i: A['Nomi'][n] for i, (n, _) in D.items()}; v['fenex'] = A['Nomi']['Fenice']; di = {i: n for i, (n, _) in D.items()}
+    x = voci.carica(glob.glob(S + 'super/91fa52f0*')[0]); v['nfc228'], v['nfc228b'] = (base64.b64encode(voci.fai(x, *p)).decode() for p in pezzi(x, 30)); v['nfc229'] = v['nfc228b']; di['nfc228'] = 'Il Cavaliere del Brolo'; di['nfc228b'] = di['nfc229'] = 'Il Drago del Brolo'
+    T = dict(A['Nomi'], **A['Super'])      # una super puo' chiamarsi come chi la fa
     g = {i: [s, T[s]] for i, (_, s) in D.items() if s in T}
     arb = json.load(open(S + 'arbitro-bimbi.json', encoding='utf-8')); x = voci.carica(glob.glob(S + 'super/c056e53e*')[0])
     for k, p in zip(ARBITRO, allinea(x, arb)): g[k] = ['', base64.b64encode(voci.fai(x, *p)).decode()]

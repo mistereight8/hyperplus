@@ -282,7 +282,7 @@
         return;
       }
       var regole = { seme: M.seme, p1: { personaggio: p1, nome: M.p1.nome }, p2: { personaggio: p2, nome: M.p2.nome }, scena: scena,
-        modo: M.scuola ? "allenamento" : dio ? "dio" : M.modo || "partita", cpu: M.scuola ? null : M.cpu || null, difficolta: livello };
+        modo: M.scuola ? "allenamento" : dio ? "dio" : M.modo || "partita", cpu: M.scuola ? null : M.cpu || null, difficolta: livello, brolo: !M.online && M.cpu === 2 && p2 === "nfc228" };      // il Cavaliere del computer diventa il Drago
       lotta = N.crea(regole);
       replay = !M.scuola && window.HyperReplay ? window.HyperReplay.crea(N, regole) : null;
       scuola = M.scuola && window.HyperScuola ? window.HyperScuola.crea({ nfc: N, tocco: !!M.tocco, io: 0, nome: M.p1.nome, personaggio: p1 }) : null;
@@ -298,7 +298,7 @@
     torneo = M.torneo && M.scelta && window.HyperTorneo && window.HyperScelta ? window.HyperTorneo.crea({ nfc: N, dei: M.dei || "", elenco: M.avversari || N.personaggi.filter(function (p) { return !p.segreto; }).map(function (p) { return p.id; }), colleghi: M.colleghi, chiusi: Object.keys(M.come || {}), tocco: !!M.tocco, miei: function () { return (M.scelta && M.scelta.p1) || []; }, apre: function () { return window.NFC_FRASE(apreTorneo(M.dei || "")); } }) : null;
     if (M.scelta && window.HyperScelta)
       scelta = window.HyperScelta.crea({ nfc: N, seme: M.seme, me: M.me, cpu: M.online ? null : 2, nomi: [M.p1.nome, plotter ? "" : M.p2.nome],
-        elenco1: M.scelta.p1, elenco2: M.scelta.p2, iniziale1: M.p1.personaggio, iniziale2: M.p2.personaggio,
+        elenco1: M.scelta.p1, elenco2: M.online || !M.scelta.p2 || !haBrolo() || M.scelta.p2.indexOf("nfc228") >= 0 ? M.scelta.p2 : M.scelta.p2.concat("nfc228"), iniziale1: M.p1.personaggio, iniziale2: M.p2.personaggio,
         fisso2: M.modo === "dio" ? "nfc68" : plotter ? "nfc31" : torneo ? torneo.primo() : null, scena: M.modo === "dio" ? "c93" : plotter ? "c27" : torneo ? "01-restera" : null, tempo: M.online ? 1200 : 0, livello: M.difficolta || 2, come: M.come });
     else apri(M.p1.personaggio, M.modo === "dio" ? "nfc68" : M.p2.personaggio, M.scena || "01-restera", M.difficolta || 2);
     function sopra(tela) {                               // cartelli della scuola e fumetti, in coordinate 1920x1080
@@ -560,8 +560,10 @@
     return true;
   }
   function seFinita() { var r = gioco.finita(); if (r && !finita) { finita = true; finitaAlle = Date.now(); fineIncontro(r); } }
+  var brolo = false;
   function fineIncontro(r) {                            // prima si rivede il K.O. al rallentatore, poi il ballo di chi ha vinto
     if (torneo && M.dei && r.vincitore === 1) prendi([gioco.chi()[1]]);      // nei due tornei nuovi chi si batte e' subito giocabile
+    brolo = !M.online && !torneo && !scuola && r.vincitore === 1 && gioco.chi()[1] === "nfc228" && !!prendi(window.NFC.furia.BROLO);      // battuto il Cavaliere: lui e il Drago, separati
     invia({ t: "fine", r: r, f: f, chi: gioco.chi(), dio: gioco.stato().s && gioco.stato().s.modo === "dio" });
     // gli ultimi comandi restano in viaggio per un po': l'altro Mac deve arrivare allo stesso ultimo fotogramma
     if (M.online) { var n = 0, t = setInterval(function () { mandaComandi(); if (++n > 20) clearInterval(t); }, 50); }
@@ -577,7 +579,7 @@
       var q0 = f; setTimeout(function () { if (f === q0) prosegui(); }, 9000);
       return;
     }
-    if (!M.online) { setTimeout(function () { if (finita) avviso("<b>Invio</b> o un clic per giocare ancora, <b>Esc</b> per " + (menu ? "il menu." : "chiudere."), 600000); }, 1500); return; }
+    if (!M.online) { setTimeout(function () { if (finita) avviso((brolo ? "<b>Il Cavaliere e il Drago del Brolo adesso sono tuoi.</b><br>" : "") + "<b>Invio</b> o un clic per giocare ancora, <b>Esc</b> per " + (menu ? "il menu." : "chiudere."), 600000); }, 1500); return; }
     setTimeout(function () { avviso("<b>Esc</b> per chiudere.", 600000); }, 2500);
   }
   // promossi: si sceglie una nutria da sbloccare. M.premio: "si" mai preso, "attesa" diploma preso ma premio ancora da scegliere, "" gia' usato
@@ -613,7 +615,7 @@
     window.HyperCodice.apri({ dove: document.getElementById("palco"), fine: finale, prova: function (premio) { return window.NFC_FRASE(apre(premio)); } });
     function apre(premio) {
       var tutte = window.NFC.personaggi.map(function (p) { return p.id; }), come = {}, nuove = [], k;
-      var dei = window.NFC.nuovi ? window.NFC.nuovi.ID : [], furia = window.NFC.furia ? window.NFC.furia.ID : [], ogni = premio === "ogni", tuttiDei = ogni || premio === "nuovi"; if (ogni) premio = "tutti"; else if (tuttiDei) premio = dei;
+      var dei = window.NFC.nuovi ? window.NFC.nuovi.ID : [], furia = window.NFC.furia ? window.NFC.furia.ID.concat(window.NFC.furia.BROLO) : [], ogni = premio === "ogni", tuttiDei = ogni || premio === "nuovi"; if (ogni) premio = "tutti"; else if (tuttiDei) premio = dei;
       var miei = [M.scelta].concat(Object.keys(M.menu || {}).map(function (k) { return M.menu[k].scelta; })).reduce(function (a, q) { return a.concat((q && q.p1) || []); }, []), segrete = tutte.filter(function (id) { return window.NFC.dati[id].nascosto && miei.indexOf(id) < 0; });      // quelle nascoste: le apre il loro codice o quello di tutte, gli altri codici non le nominano
       for (k in M.come || {}) if (premio === "tutti" || premio.indexOf(k) >= 0) nuove.push(k); else come[k] = M.come[k];
       segrete = segrete.filter(function (id) { if (premio === "tutti" ? !ogni && (dei.indexOf(id) >= 0 || furia.indexOf(id) >= 0) : premio.indexOf(id) < 0) return true; nuove.push(id); return false; });
@@ -621,7 +623,7 @@
       if (!nuove.length) return "Codice giusto, ma le avevi già.";
       sbloccati(tutte.filter(function (id) { return !come[id] && segrete.indexOf(id) < 0; }), come, Object.keys(come).length ? M.premio : "");
       if (tuttiDei) rifaiMenu();
-      if (ogni) return "Tutto, tutto, tutto! Le nutrie, gli Dei, il Bestiario Veneto, la Furia degli Dei e i loro tornei.";
+      if (ogni) return "Tutto, tutto, tutto! Le nutrie, gli Dei, il Bestiario Veneto, la Furia degli Dei, el Brolo e i loro tornei.";
       if (tuttiDei) { return "Giusto! Nella scelta le frecce portano agli Dei e al Bestiario Veneto. E nel menu ci sono i loro due tornei."; }
       return premio === "tutti" ? "Tutte le nutrie sono sbloccate!" : "Sbloccate: " + nuove.sort().map(function (id) { return window.NFC.dati[id].nome; }).join(", ") + ".";
     }
@@ -654,7 +656,7 @@
   function apreTorneo(quale) {                         // torneo appena vinto: la riga da scrivere nel finale, solo la prima volta
     var N = window.NFC, prima = apreTorneo.prima || {}; if (!N.nuovi) return "";
     if (!quale) { var gia = haBestie(); vintoTorneo = true; return gia ? "" : "SI È APERTO IL BESTIARIO VENETO"; }
-    if (quale === "furia") return prima.furia ? "" : "ORA I SEI DELLA FURIA SONO TUTTI TUOI";
+    if (quale === "furia") return prima.furia ? "" : "I SEI SONO TUOI. E SI È APERTO EL BROLO";
     if (quale === "bestie") return prima.dei ? "" : "SI È APERTO IL TORNEO DEGLI DEI";
     return prendi(N.nuovi.ID) ? "ORA DEI E BESTIE SONO TUTTI TUOI" : "";
   }
@@ -668,6 +670,7 @@
   }
   function haDei() { var N = window.NFC; return !!(N && N.nuovi && miei().indexOf(N.nuovi.capo) >= 0); }
   function haFuria() { var N = window.NFC, m = miei(); return !!(N && N.furia && (m.indexOf("nfc68") >= 0 || N.furia.ID.some(function (id) { return m.indexOf(id) >= 0; }))); }      // si apre battendo Dio Nutria
+  function haBrolo() { var N = window.NFC, l = (M.scelta && M.scelta.p1) || []; return !!(N && N.furia && N.furia.ID.every(function (id) { return l.indexOf(id) >= 0; })); }      // si apre battendo tutti e sei
   function vociMenu() { var l = window.HyperMenu.VOCI.slice(), b = haBestie(), d = haDei();
     if (b) l.splice(2, 0, ["bestie", "Bestiario Veneto", d ? "in fondo, Chei Cani" : "vinci e apri gli Dei"]);
     if (d) l.splice(3, 0, ["dei", "Torneo degli Dei", "sette dei in fila"]);

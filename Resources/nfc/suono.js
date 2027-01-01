@@ -1539,7 +1539,7 @@
   // arena in corso: se cambia a meta' incontro la musica la segue
   function arena(a, chi) {
     try {
-      if (chi) { mu.band = chi.some((g) => BAND.indexOf(g.id) >= 0); mu.capo = chi.map((g) => g.id).filter((i) => CAPI[i]).pop() || ""; const D = chi.map((g) => (W.NFC && W.NFC.dati && W.NFC.dati[g.id]) || {}); mu.sacro = D.map((d) => d.nuovo | 0).filter(Boolean).pop() || 0; mu.giudizio = D.some((d) => d.nome === GIUDIZIO); }
+      if (chi) { mu.band = chi.some((g) => BAND.indexOf(g.id) >= 0); mu.capo = chi.map((g) => g.id).filter((i) => CAPI[i]).pop() || ""; const D = chi.map((g) => (W.NFC && W.NFC.dati && W.NFC.dati[g.id]) || {}); mu.sacro = Math.min(3, D.map((d) => d.nuovo | 0).filter(Boolean).pop() || 0); mu.giudizio = D.some((d) => d.nome === GIUDIZIO); }
       if (!a || a === mu.scena) return;
       const prima = mu.scena; mu.scena = a;
       if (mu.nome !== "lotta" || !mu.su || mu.nastro || mu.ferma) { mu.cambiata = ""; return; }

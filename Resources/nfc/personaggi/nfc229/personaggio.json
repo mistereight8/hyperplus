@@ -1,0 +1,42 @@
+{
+  "id": "nfc229",
+  "nome": "Il Drago del Brolo",
+  "num": 319,
+  "col": "#e0263a",
+  "key": "wave",
+  "h": 134,
+  "v": 10,
+  "segreto": true,
+  "nascosto": true,
+  "sottotitolo": "El xe vegnùo fora dal stema",
+  "frasi": [
+    "Go brusà anca l'erba mata!",
+    "El Brolo no se toca!"
+  ],
+  "mosse": [
+    {
+      "nome": "Sgrafón de squame",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Peada de dragon",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Baea de fogo",
+      "tipo": "proiettile"
+    },
+    {
+      "nome": "Voeo radente",
+      "tipo": "contatto"
+    },
+    {
+      "nome": "Fià del dragon",
+      "tipo": "contatto"
+    }
+  ],
+  "idx": 319,
+  "build": 1.3,
+  "angle": 0,
+  "ritratto": "ritratto.png"
+}

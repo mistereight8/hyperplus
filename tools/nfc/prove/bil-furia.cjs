@@ -4,7 +4,7 @@ const fs = require('fs'), src = fs.readFileSync(__dirname + '/bil-duello.cjs', '
 const duello = eval('(' + src[1].replace(/^function duello/, 'function').replace(/\}\s*$/, '}') + ')'), giri = +process.argv[2] || 1;
 const camp = ['01-nane', 'nfc4', 'nfc7', 'nfc12', 'nfc17', 'nfc22', 'nfc28', 'nfc34', 'nfc39', 'nfc45', 'nfc50', 'nfc55', 'nfc60', 'nfc66', 'nfc75', 'nfc90', 'nfc110', 'nfc130', 'nfc160', 'nfc190'].filter((x) => ids.includes(x));
 const solo = (process.argv[3] || '').split(',').filter(Boolean);
-for (const id of N.furia.ID) {
+for (const id of N.furia.ID.concat(N.furia.BROLO)) {
   if (solo.length && !solo.includes(id)) continue;
   const forme = N.furia.catena(id), base = forme.map((f) => N.tempi[f].map((m) => m.danno)); let k = 1, fatto = '';
   for (let giro = 0; giro < giri; giro++) {

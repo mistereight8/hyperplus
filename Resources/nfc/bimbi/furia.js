@@ -28,14 +28,18 @@
     ["nfc227d", "d4", "Drago", "Fià curto, fogo longo", "#12c4a4", "#d8fff4", 10, "T:e L:v SL", "Pugno de squama|Peada de drago|Spruzo de fogo|Codada|Fià de drago", "FUUUH!|SCIAF!|FIÀ!", "So l'Imperatore de tuti!|Scusa el fià.", 90],
     ["nfc227e", "d5", "Idra", "Sete teste, gnanca un pensiero", "#8a8f9e", "#ffd86a", 9, "L:k V:e SJ", "Becada longa|Peada nera|Morso longo|Morsi in fila|Sete boche, sete morsi", "SSSS!|GNAC!|SETE MORSI!", "So l'Imperatore de tuti!|Sete boche e gnanca un grasie.", 90],
     ["nfc227f", "d6", "Falena", "El paron dee mosche", "#3ab4ff", "#eaf8ff", 12, "T:s NI:e SD", "Man verta|Peada bianca|Turbine|Ociada|Do de mi", "FRRR!|VARDA!|DOPIO!", "So l'Imperatore de tuti!|Chi xe queo vero? Tuti do!", 90],
-    ["nfc227g", "d7", "Aquila", "Sora de lu, pì nissun", "#a23cff", "#ffe9a0", 10, "T:k P:t TA", "Sie pugni|Peada del cosmo|Buso nero|Vien qua|E dopo, pì gnente", "SIE!|VIEN!|PÌ GNENTE!", "Dopo de mi, pì gnente!|So l'Imperatore de tuti i Imperatori!", 90]
+    ["nfc227g", "d7", "Aquila", "Sora de lu, pì nissun", "#a23cff", "#ffe9a0", 10, "T:k P:t TA", "Sie pugni|Peada del cosmo|Buso nero|Vien qua|E dopo, pì gnente", "SIE!|VIEN!|PÌ GNENTE!", "Dopo de mi, pì gnente!|So l'Imperatore de tuti i Imperatori!", 90],
+    // non sono Dei: hanno la loro pagina, el Brolo. Il Cavaliere muta solo quando e' il computer a farlo (s.brolo); vinto lui, in mano a chi gioca sono due, ognuno per conto suo
+    ["nfc228", "kb", "Il Cavaliere del Brolo", "El varda el Brolo, dì e note", "#2f9a5a", "#ffe6a0", 10, "C:v V:e SJ", "Pugno de fero|Peada de cavaeo|Al gaeopo!|Montante del Brolo|Giostra del Brolo", "AL GAEOPO!|CIAPA!|PAR EL BROLO!", "El Brolo no se toca!|Va pian, che te me pesti e piante!", 103],
+    ["nfc228b", "kd", "Il Drago del Brolo", "El xe vegnùo fora dal stema", "#e0263a", "#ffd24a", 10, "T:e C:v SL", "Sgrafón de squame|Peada de dragon|Baea de fogo|Voeo radente|Fià del dragon", "FOGO!|ZO!|BRUSA TUTO!", "Go brusà anca l'erba mata!|El Brolo no se toca!", 103],
+    ["nfc229", "kd", "Il Drago del Brolo", "El xe vegnùo fora dal stema", "#e0263a", "#ffd24a", 10, "T:e C:v SL", "Sgrafón de squame|Peada de dragon|Baea de fogo|Voeo radente|Fià del dragon", "FOGO!|ZO!|BRUSA TUTO!", "Go brusà anca l'erba mata!|El Brolo no se toca!", 103]
   ];
   // quando si muta: [forma dopo, vita a cui succede]
-  const DOPO = { nfc222: ["nfc222b", 380], nfc223: ["nfc223b", 380], nfc224: ["nfc224b", 500], nfc225: ["nfc225b", 500], nfc226: ["nfc226b", 500], nfc227: ["nfc227b", 857], nfc227b: ["nfc227c", 714], nfc227c: ["nfc227d", 571], nfc227d: ["nfc227e", 429], nfc227e: ["nfc227f", 286], nfc227f: ["nfc227g", 143] };
-  const COSA = { sc: "mezaluna", sm: "mezaluna", in: "diamante", im: "dente", st: "catena", sx: "catena", sa: "fiamma", sd: "fiamma", d1: "piuma", d3: "sole", d4: "fiamma", d5: "dente", d6: "piuma", d7: "stella" };
-  const PRIMO = 300, FF = {}, ID = [], base = N.dati.nfc35;
+  const DOPO = { nfc222: ["nfc222b", 380], nfc223: ["nfc223b", 380], nfc224: ["nfc224b", 500], nfc225: ["nfc225b", 500], nfc226: ["nfc226b", 500], nfc227: ["nfc227b", 857], nfc227b: ["nfc227c", 714], nfc227c: ["nfc227d", 571], nfc227d: ["nfc227e", 429], nfc227e: ["nfc227f", 286], nfc227f: ["nfc227g", 143], nfc228: ["nfc228b", 500] };
+  const COSA = { sc: "mezaluna", sm: "mezaluna", in: "diamante", im: "dente", st: "catena", sx: "catena", sa: "fiamma", sd: "fiamma", d1: "piuma", d3: "sole", d4: "fiamma", d5: "dente", d6: "piuma", d7: "stella", kb: "foglia", kd: "fiamma" };
+  const PRIMO = 300, BROLO = ["nfc228", "nfc229"], FF = {}, ID = [], base = N.dati.nfc35;
   S.forEach((r, j) => {
-    const id = r[0], v = r[6], F = D.forme[r[1]], capo = id.replace(/[a-g]$/, ""), prima = capo === id, sp = r[7].split(" ").map((x) => x.split(":")), nomi = r[8].split("|"), frasi = r[10].split("|");
+    const id = r[0], v = r[6], F = D.forme[r[1]], capo = id.replace(/[a-g]$/, ""), prima = capo === id, brolo = BROLO.indexOf(capo) >= 0, sp = r[7].split(" ").map((x) => x.split(":")), nomi = r[8].split("|"), frasi = r[10].split("|");
     const q = (FF[id] = { id, capo, prima, j, k: r[1], F, alto: F.alto, z: F.alto / F.h, col: r[4], col2: r[5], tipi: sp.map((x) => x[0]), eff: sp.map((x) => x[1] || "") });
     q.largo = Math.floor(cl(((F.p.g[0] / F.h) * F.alto - 430) / 5 + 12, 8, 46));
     const mosse = [
@@ -44,7 +48,7 @@
     mosse.forEach((m) => { m.danno = Math.round((m.danno * r[11]) / 100); });
     const dati = Object.assign({}, base, {
       id, nome: r[2], sottotitolo: r[3], num: PRIMO + j, idx: PRIMO + j, col: r[4], key: "wave", h: Math.round(F.alto / 4.38), v, build: 1.3, angle: 0,
-      segreto: true, nascosto: true, doppio: false, codice: false, bonus: false, nuovo: 3, costume: "", dio: true, furia: capo, frasi,
+      segreto: true, nascosto: true, doppio: false, codice: false, bonus: false, nuovo: brolo ? 4 : 3, costume: "", dio: !brolo, furia: capo, frasi,
       ruolo: v < 8 ? "potenza" : v > 10 ? "mobile" : "distanza", peso: v < 8 ? 3 : 1, scorza: Math.floor(cl(200 + (10 - v) * 4 + (q.largo - 10) * 0.3, 180, 236)),
       mosse: nomi.map((nome, k) => ({ nome, tipo: k > 1 && mosse[k].lancio ? "proiettile" : "contatto" }))
     });
@@ -54,11 +58,11 @@
     // le mutazioni ci sono, ma non si contano: niente griglia, niente dado, niente tornei
     const metti = (o, x) => Object.defineProperty(o, id, { value: x, enumerable: prima, writable: true, configurable: true });
     metti(N.tempi, mosse); metti(N.dati, dati); metti(N.immagini, set);
-    if (N.spettacolo) metti(N.spettacolo.dati, [COSA[r[1]] || "saetta", r[4], r[5], r[9].split("|"), ["tagli", "schianto", "fulmini"], ({ fu: "fulmini", fm: "fulmini", d2: "fulmini", d1: "fiamme", sa: "fiamme", sd: "fiamme", d4: "fiamme", st: "fiamme" })[r[1]] || "orbita", ["marcia", "headbang", "pogo", "robot"][j % 4], 34]);
-    if (prima) ID.push(id);
+    if (N.spettacolo) metti(N.spettacolo.dati, [COSA[r[1]] || "saetta", r[4], r[5], r[9].split("|"), ["tagli", "schianto", "fulmini"], ({ fu: "fulmini", fm: "fulmini", d2: "fulmini", d1: "fiamme", sa: "fiamme", sd: "fiamme", d4: "fiamme", st: "fiamme", kd: "fiamme" })[r[1]] || "orbita", ["marcia", "headbang", "pogo", "robot"][j % 4], 34]);
+    if (prima && !brolo) ID.push(id);
   });
   const casa0 = N.casa;
-  const LUOGHI = { fu: "Temporale", sc: "Restera di notte", in: "Loggia dei Cavalieri", st: "Duomo di Treviso", sa: "Fucina del ferro", d1: "Tempio Sommerso del Sile" };
+  const LUOGHI = { fu: "Temporale", sc: "Restera di notte", in: "Loggia dei Cavalieri", st: "Duomo di Treviso", sa: "Fucina del ferro", d1: "Tempio Sommerso del Sile", kb: "Prato dietro l'ufficio", kd: "Prato dietro l'ufficio" };
   N.nomeVero = (id) => N.dati[FF[id] ? FF[id].capo : id].nome;      // chi e' mutato vince e perde col nome con cui e' entrato
   N.casa = (i) => { const p = N.personaggi && N.personaggi[i], q = p && FF[p.id]; return q ? [LUOGHI[q.k], "", N.dati[q.id].sottotitolo] : casa0(i); };
   const largo0 = N.dio.largo;
@@ -88,7 +92,7 @@
       if (s.fase !== "lotta" || s.lancio || s.sfonda || s.crepa || s.gelo) return false;
       for (let i = 0; i < 2; i++) {
         const g = s.giocatori[i], p = DOPO[g.id];
-        if (!p || !g.vita || g.vita > p[1] || g.finge || g.ingoiato || g.sputato || g.presa || !s.giocatori[1 - i].vita) continue;
+        if (!p || (g.id === "nfc228" && !s.brolo) || !g.vita || g.vita > p[1] || g.finge || g.ingoiato || g.sputato || g.presa || !s.giocatori[1 - i].vita) continue;
         s.muta = { i, t: 0, da: g.id, a: p[0] }; s.proiettili = []; s.nonna = null;
         s.giocatori.forEach((x) => { x.azione = -1; x.t = x.stordito = x.difesa = x.scatto = x.corsa = x.vx = x.tenta = x.vuole = x.rete = x.nodo = x.slow = x.collante = x.andatura = x.colpito = x.combo = x.catena = x.serie = x.blocco = 0; x.connesso = null; x.basso = false; x.preso = false; x.finestra = -1; });
         s.suoni.push("super");
@@ -117,7 +121,7 @@
     return null;
   }
   const catena = (id) => { const l = [id]; while (DOPO[l[l.length - 1]]) l.push(DOPO[l[l.length - 1]][0]); return l; };      // tutte le forme a cui puo' arrivare
-  const PEZZI = { sc: ["lune"], sm: ["sole"], d1: ["arco", "cuore"], d3: ["scudo"], d4: ["fiamma"], d6: ["turbine"], d7: ["vortice", "crepa", "rotto"] };
+  const PEZZI = { sc: ["lune"], sm: ["sole"], d1: ["arco", "cuore"], d3: ["scudo"], d4: ["fiamma"], d6: ["turbine"], d7: ["vortice", "crepa", "rotto"], kd: ["fiamma"] };
   function servono(id) { const q = FF[id]; return Object.keys(q.F.p).map((l) => q.k + "-" + l).concat((PEZZI[q.k] || []).map((n) => "z-" + n)); }
   let avanti = "";
   function prepara(ids) {                                    // prima la forma in campo, subito dopo quella che verra'
@@ -125,7 +129,7 @@
     if (k === avanti) return; avanti = k;
     const tieni = {}; ids.forEach((id) => { if (FF[id]) catena(id).slice(0, 3).forEach((x) => servono(x).forEach((n) => (tieni[n] = 1))); });
     Object.keys(im).forEach((n) => { if (!tieni[n] && im[n].cv && n !== "z-cuore") { im[n].cv.width = im[n].cv.height = 0; delete im[n]; } });
-    N.specchio && N.specchio.lascia && Object.keys(FF).length && N.specchio.lascia((n) => !/^nfc22[2-7]/.test(n) || tieni[n.split("~")[1]]);
+    N.specchio && N.specchio.lascia && Object.keys(FF).length && N.specchio.lascia((n) => !/^nfc22[2-8]/.test(n) || tieni[n.split("~")[1]]);
   }
   const prepara0 = N.dio.prepara;
   N.dio.prepara = function (s) { if (s) { const l = s.giocatori.map((g) => g.id); if (l.some((id) => FF[id])) prepara(l); } return prepara0(s); };
@@ -190,7 +194,7 @@
   }
 
   // ================================================================== la figura
-  const MANO = { fu: [0.9, 0.42], fm: [0.84, 0.42], sc: [0.95, 0.32], sm: [0.97, 0.43], in: [0.89, 0.34], im: [0.95, 0.52], st: [0.95, 0.27], sx: [0.95, 0.24], sa: [0.9, 0.12], sd: [0.95, 0.37], d1: [0.92, 0.33], d2: [0.82, 0.28], d3: [0.86, 0.4], d4: [0.72, 0.27], d5: [0.96, 0.34], d6: [0.84, 0.3], d7: [0.95, 0.3] };
+  const MANO = { fu: [0.9, 0.42], fm: [0.84, 0.42], sc: [0.95, 0.32], sm: [0.97, 0.43], in: [0.89, 0.34], im: [0.95, 0.52], st: [0.95, 0.27], sx: [0.95, 0.24], sa: [0.9, 0.12], sd: [0.95, 0.37], d1: [0.92, 0.33], d2: [0.82, 0.28], d3: [0.86, 0.4], d4: [0.72, 0.27], d5: [0.96, 0.34], d6: [0.84, 0.3], d7: [0.95, 0.3], kb: [0.97, 0.25], kd: [0.96, 0.33] };
   const mano = [null, null];
   const falso = (s, n) => N.doppione && N.doppione(s, n);
   function foto(q, l, sp) { const n = q.k + "-" + l, f = disegno(n); if (!f) return null; if (sp && N.specchio) { try { return N.specchio("nfc" + q.id.slice(3) + "-~" + n, f.cv); } catch (e) { /* com'e' */ } } return f.cv; }
@@ -202,8 +206,9 @@
     c.restore(); return P;
   }
   // che posa fare in una speciale: lettere separate da spazio, una per finestra attiva; prima c'e' sempre la carica
-  const SPECIE = { fu: ["a", "v", "v"], fm: ["a", "a", "a h a v a v"], sc: ["a", "a", "a"], sm: ["b2", "b3", "e2 e2 e3 e4 e4"], in: ["a", "a", "a"], im: ["b2", "b2", "b2 b3 b2"], st: ["a", "t", "t"], sx: ["a", "a c a", "a v a c a v"], sa: ["a", "v", "a"], sd: ["e1", "g", "e1"], d1: ["a", "c", "a"], d2: ["a", "v", "a"], d3: ["a", "v", "a"], d4: ["a", "a", "a"], d5: ["a", "a c a", "a c a g a a"], d6: ["a", "v", "a"], d7: ["a", "a", "v"] };
-  const CARICA = { sm: ["c", "c", "e1"], im: ["b1", "b1", "c"], sa: ["g", "g", "g"], sd: ["g", "g", "g"], st: ["p", "s", "s"] }, FINE = { im: ["b4", "b4", "b3"] };
+  const SPECIE = { fu: ["a", "v", "v"], fm: ["a", "a", "a h a v a v"], sc: ["a", "a", "a"], sm: ["b2", "b3", "e2 e2 e3 e4 e4"], in: ["a", "a", "a"], im: ["b2", "b2", "b2 b3 b2"], st: ["a", "t", "t"], sx: ["a", "a c a", "a v a c a v"], sa: ["a", "v", "a"], sd: ["e1", "g", "e1"], d1: ["a", "c", "a"], d2: ["a", "v", "a"], d3: ["a", "v", "a"], d4: ["a", "a", "a"], d5: ["a", "a c a", "a c a g a a"], d6: ["a", "v", "a"], d7: ["a", "a", "v"], kb: ["c", "a u u", "a k u k2 a k2"], kd: ["b1", "c", "b1"] };
+  const CARICA = { sm: ["c", "c", "e1"], im: ["b1", "b1", "c"], sa: ["g", "g", "g"], sd: ["g", "g", "g"], st: ["p", "s", "s"], kd: ["c", "c", "g"] }, FINE = { im: ["b4", "b4", "b3"] };
+  const volta = [{ k: -1, n: 0 }, { k: -1, n: 0 }];            // chi ha due pugni e due calci li alterna (solo disegno)
   const LUNGO = { L: 1, SB: 1, P: 1, SJ: 1, SF: 1, V: 1, SH: 1 };
   function figura(c, s, g, n) {
     const q = FF[g.id], v = g.verso, T = s.tick + n * 41, k = g.azione, m = k >= 0 ? N.tempi[g.id][k] : null, sp = !!s.giocatori[1 - n] && falso(s, n), P = q.F.p, b = s.giocatori[1 - n];
@@ -236,8 +241,9 @@
     }
     if (m) {
       const pre = CARICA[q.k] || ["c", "c", "c"], sc = k > 1 ? SPECIE[q.k][k - 2].split(" ") : null, primo = m.attive[0][0], fuori = g.t >= m.attive[m.attive.length - 1][1] + (k > 1 ? 9 : 5);
-      if (k === 0) l = pulse > 0.3 ? "a" : fuori ? "g" : P.c ? "c" : "g";
-      else if (k === 1) l = P.k ? (pulse > 0.42 ? "k" : P.j && g.t > 1 && (pulse > 0.04 || g.t < primo) ? "j" : "g") : P.c && q.k !== "sx" ? "c" : pulse > 0.25 ? "a" : "g";
+      const w0 = volta[n]; if (g.t <= 2 && (w0.k !== k || w0.t > g.t)) w0.n++; w0.k = k; w0.t = g.t; const due = P.k2 && w0.n % 2;
+      if (k === 0) l = pulse > 0.3 ? (due ? "u" : "a") : fuori ? "g" : P.c ? "c" : "g";
+      else if (k === 1) l = P.k ? (pulse > 0.42 ? (due ? "k2" : "k") : P.j && g.t > 1 && (pulse > 0.04 || g.t < primo) ? "j" : "g") : P.c && q.k !== "sx" ? "c" : pulse > 0.25 ? "a" : "g";
       else if (g.t < primo - 3) l = pre[k - 2];
       else if (fuori) l = FINE[q.k] ? FINE[q.k][k - 2] : "g";
       else l = m.attive.length > 1 ? sc[quale % sc.length] : sc[0];
@@ -257,6 +263,8 @@
     else if (g.tenta || (s.lancio && s.lancio.i === n) || (g.presa && g.presa.misto !== undefined)) l = "a";
     else if (g.corsa > 0 || g.scatto) { l = P.w1 ? "w1" : P.c ? "c" : "g"; y -= 8 * Math.abs(Math.sin(T * 0.5)); }
     else if (g.andatura > 1) { const f = ((g.passi || 0) / 60) * PI; if (P.w2) l = Math.floor((g.passi || 0) / 34) % 2 ? "w1" : "w2"; y -= 13 * Math.abs(Math.sin(f)); giro = 0.03 * Math.sin(f); }
+    // sul palco della vittoria: la sua posa, e Dio Scampa' mutato s'inchina, trionfa, evoca e accende il sole nero
+    if (g.palco !== undefined && !m && l === "g" && P.v) l = q.k === "sm" ? ["e1", "v", "e3", "e4", "e4"][Math.floor(Math.max(0, g.palco - 46) / 42) % 5] : "v";
     if (!m && !hit && l === "g") { const r = Math.sin(T * 0.07); sy *= 1 + 0.011 * r; sx *= 1 - 0.006 * r; }
     if (g.piega && l === "g") { sy *= 1 - 0.035 * g.piega; sx *= 1 + 0.014 * g.piega; }
     if (g.atterra) { const a = g.atterra / 6; sy *= 1 - 0.07 * a; sx *= 1 + 0.05 * a; }
@@ -318,7 +326,7 @@
     if (N.spoglio) return;
     const H = q.alto;
     if (q.k === "fu" || q.k === "fm") { const n = Math.floor(T / 7); if (caso(n) < 0.3 + 0.5 * a) luce(c, () => { for (let j = 0; j < 2; j++) { const r = n * 3 + j, x1 = x + (caso(r) - 0.5) * H * 0.6, y1 = y - H * (0.3 + 0.5 * caso(r + 9)); saetta(c, x1, y1, x1 + (caso(r + 5) - 0.5) * 230, y1 + (caso(r + 7) - 0.5) * 190, r, q.col, 2.6, 0.4 * a + 0.2, 0.34); } }); }
-    else if (/^(st|sx|sa|sd|d1)$/.test(q.k)) { c.save(); for (let j = 0; j < 9; j++) { const d = 50 + 30 * caso(j), e = (T + caso(j + 20) * d) % d, u = e / d; c.globalAlpha = 0.75 * Math.sin(PI * u); c.fillStyle = j % 3 ? q.col : q.col2; c.beginPath(); c.arc(x + (caso(j + 40 + Math.floor((T + caso(j + 20) * d) / d)) - 0.5) * H * 0.85 + 10 * Math.sin(T * 0.1 + j), y - H * (0.1 + 0.95 * u), 2.5 + 3.5 * caso(j + 3), 0, 7); c.fill(); } c.restore(); }
+    else if (/^(st|sx|sa|sd|d1|kd)$/.test(q.k)) { c.save(); for (let j = 0; j < 9; j++) { const d = 50 + 30 * caso(j), e = (T + caso(j + 20) * d) % d, u = e / d; c.globalAlpha = 0.75 * Math.sin(PI * u); c.fillStyle = j % 3 ? q.col : q.col2; c.beginPath(); c.arc(x + (caso(j + 40 + Math.floor((T + caso(j + 20) * d) / d)) - 0.5) * H * 0.85 + 10 * Math.sin(T * 0.1 + j), y - H * (0.1 + 0.95 * u), 2.5 + 3.5 * caso(j + 3), 0, 7); c.fill(); } c.restore(); }
     else if (q.k === "sm" || q.k === "d7") { c.save(); for (let j = 0; j < 7; j++) { const g = T * 0.02 + (j * PI) / 3.5, r = H * (0.42 + 0.06 * Math.sin(T * 0.05 + j)); c.globalAlpha = 0.5 + 0.4 * Math.sin(T * 0.13 + j * 2); c.fillStyle = q.col2; const px = x + r * Math.cos(g), py = y - H * 0.62 + r * 0.34 * Math.sin(g), z = 5 + 3 * Math.sin(T * 0.2 + j); c.beginPath(); for (let i = 0; i < 8; i++) { const w = (i * PI) / 4, k = i % 2 ? z * 0.3 : z * 1.7; c.lineTo(px + k * Math.cos(w), py + k * Math.sin(w)); } c.fill(); } c.restore(); }
   }
   // effetti dietro al corpo
@@ -330,12 +338,13 @@
     }
     if (q.k === "sc" && tipo === "SH" || q.k === "fu" && tipo === "TA") luce(c, () => alone(c, x, y - q.alto * 0.9, 420, q.col2, 0.6 * Math.max(p, prima)));
   }
+  const BOCCA = [485, 150];                                    // dove esce il fuoco nella posa col soffio
   // effetti davanti al corpo
   function colpi(c, s, q, g, b, k, tipo, p, prima, quale, x, y, v, mx, my, T) {
     if (N.spoglio) return;
     const m = N.tempi[g.id][k], bx = b ? b.x : x + v * 400, by = b ? N.terra - b.y - 230 : y - 230, H = q.alto;
-    if (k === 0) { if (p > 0.4) { if (/^(fm|sc|sm|im|st|sx|sd)$/.test(q.k)) artigli(c, mx - v * 30, my, v, p - 0.3, 74, q.col, 3, 0.2); else if (!/^(d1|d2|d6|in|fu)$/.test(q.k)) luce(c, () => alone(c, mx, my, 110, q.col2, 0.7 * p)); } return; }
-    if (k === 1) { if (p > 0.4) { const r = q.F.p.j ? [x + v * (q.F.p.k[0] - q.F.p.k[2] - 30) * q.z, y - H * 0.55] : q.F.p.k ? [x + v * 210, y - H * 0.56] : [x + v * H * 0.42, y - H * 0.42]; c.save(); c.translate(r[0], r[1]); c.scale(v, 1); c.globalAlpha *= p - 0.25; c.strokeStyle = "#ffffff"; c.lineCap = "round"; c.lineWidth = 9; c.beginPath(); c.arc(-40, 0, 96, -1.1, 1.1); c.stroke(); c.strokeStyle = q.col; c.lineWidth = 16; c.beginPath(); c.arc(-56, 0, 112, -0.9, 0.9); c.stroke(); c.restore(); } return; }
+    if (k === 0) { if (p > 0.4) { if (/^(fm|sc|sm|im|st|sx|sd|kd)$/.test(q.k)) artigli(c, mx - v * 30, my, v, p - 0.3, 74, q.col, 3, 0.2); else if (!/^(d1|d2|d6|in|fu|kb)$/.test(q.k)) luce(c, () => alone(c, mx, my, 110, q.col2, 0.7 * p)); } return; }
+    if (k === 1) { if (p > 0.4) { const K = q.F.p.k2 && volta[g === s.giocatori[1] ? 1 : 0].n % 2 ? q.F.p.k2 : q.F.p.k, r = q.F.p.j || q.F.p.k2 ? [x + v * (K[0] - K[2] - 30) * q.z, y - H * (K === q.F.p.k ? 0.55 : 0.85)] : q.F.p.k ? [x + v * 210, y - H * 0.56] : [x + v * H * 0.42, y - H * 0.42]; c.save(); c.translate(r[0], r[1]); c.scale(v, 1); c.globalAlpha *= p - 0.25; c.strokeStyle = "#ffffff"; c.lineCap = "round"; c.lineWidth = 9; c.beginPath(); c.arc(-40, 0, 96, -1.1, 1.1); c.stroke(); c.strokeStyle = q.col; c.lineWidth = 16; c.beginPath(); c.arc(-56, 0, 112, -0.9, 0.9); c.stroke(); c.restore(); } return; }
     if (!p && prima && k > 1) { luce(c, () => { const r = (k === 4 ? 210 : 130) * prima; alone(c, x + v * H * 0.1, y - H * 0.55, r * 1.6, q.col, 0.6 * prima); alone(c, x + v * H * 0.1, y - H * 0.55, r * 0.5, "#ffffff", 0.6 * prima); }); return; }
     if (tipo === "NI") {                                       // arriva addosso all'altro, ovunque sia entro portata
       const e = g.t - m.attive[0][0], ok = Math.abs(bx - x) < m.r + 90, X = ok ? bx : x + v * 560;
@@ -355,7 +364,7 @@
       return;
     }
     if (tipo === "C") { luce(c, () => alone(c, x + v * H * 0.35, y - H * 0.5, 230, q.col, 0.8 * p)); return; }
-    if (tipo === "SL" && p > 0.03) { const o = q.k === "sd" ? [x + v * 55, y - H * 0.58] : [mx - v * 40, my - 6]; raggio(c, o[0], o[1], v, 2700, 190 * p, T, q.col, q.col2, p); luce(c, () => { for (let j = 0; j < 3; j++) saetta(c, o[0], o[1], o[0] + v * (500 + 300 * j), o[1] + (j - 1) * 130, j + (T >> 1), q.col2, 5, p * 0.7, 0.2); }); return; }
+    if (tipo === "SL" && p > 0.03) { const o = q.k === "sd" ? [x + v * 55, y - H * 0.58] : q.k === "kd" ? [x + v * (BOCCA[0] - q.F.p.b1[2]) * q.z, y + (BOCCA[1] - q.F.p.b1[3]) * q.z] : [mx - v * 40, my - 6]; raggio(c, o[0], o[1], v, 2700, 190 * p, T, q.col, q.col2, p); luce(c, () => { for (let j = 0; j < 3; j++) saetta(c, o[0], o[1], o[0] + v * (500 + 300 * j), o[1] + (j - 1) * 130, j + (T >> 1), q.col2, 5, p * 0.7, 0.2); }); return; }
     if (tipo === "SH" && p > 0.03) {
       if (q.k === "sc") { pezzo(c, "lune", x + v * (230 + 190 * p), y - H * 0.5, 760 * (0.5 + 0.5 * p), 0, p, v); pezzo(c, "lune", x + v * (130 + 120 * p), y - H * 0.5, 560 * (0.5 + 0.5 * p), 0.3, p * 0.5, v); }
       else if (q.k === "in") { rubini(c, mx + v * 90, my, 300, p, 0.3, q.col, "#ff9aa8"); luce(c, () => alone(c, mx + v * 60, my, 420, q.col, p)); }
@@ -414,7 +423,7 @@
     }
     c.restore();
   }
-  const SCENA = { fm: ["g", "m2", "m3", "g"], sm: ["g", "m2", "m3", "m4"], im: ["g", "m2", "m3", "g"], sx: ["g", "m2", "m3", "g"], sd: ["g", "m2", "m2", "g"] };
+  const SCENA = { fm: ["g", "m2", "m3", "g"], sm: ["g", "m2", "m3", "m4"], im: ["g", "m2", "m3", "g"], sx: ["g", "m2", "m3", "g"], sd: ["g", "m2", "m2", "g"], kd: ["g", "m2", "m3", "g"] };
   function trasforma(c, s, g, n, sp) {
     const q = s.muta, t = q.t, A = FF[q.da], B = FF[q.a], D0 = dura(q.da), m = META(D0), v = g.verso, T = s.tick, x = g.x + (t < m ? 6 * Math.sin(T * 1.9) * cl(t / 20) : 0), y = N.terra - g.y, H = B.alto;
     luce(c, () => alone(c, x, y - H * 0.5, H * 1.1, t < m ? A.col : B.col, 0.35 + 0.4 * cl(1 - Math.abs(t - m) / 30)));
@@ -428,7 +437,7 @@
       const l = SCENA[B.k], e = t / (D0 - 8), i = Math.min(3, Math.floor(e * 4)), u = e * 4 - i, su = i === 0 ? A : B, k = dolce((u - 0.72) / 0.28), sc = 1 + 0.03 * Math.sin(t * 0.9);
       posa(c, su, l[i], x, y, v, { sx: sc, sy: 2 - sc, luce: 0.4 * k + 0.15 * (i === 2) }, sp); if (i < 3 && k > 0) posa(c, B, l[i + 1], x, y, v, { a: k, luce: 0.5 * k }, sp);
       if (t > 8 && t < D0 - 16) luce(c, () => { for (let j = 0; j < 3; j++) { const r = (t >> 2) * 5 + j; saetta(c, x + (caso(r) - 0.5) * 760, i > 1 ? y - H * 1.3 * caso(r + 2) : -30, x + (caso(r + 7) - 0.5) * 200, y - H * (0.2 + 0.6 * caso(r + 4)), r, t < m ? A.col : B.col, 6, 0.75, 0.24); } });
-      if (B.k === "sd" || B.k === "sx" || B.k === "im") for (let j = -2; j < 3; j++) fiamma(c, x + j * 130, N.terra + 8, 110, 260 * Math.sin(PI * cl((t - m + 30) / 52)) * (1 - 0.16 * Math.abs(j)), T + j * 9, B.col, B.col2, 0.85);
+      if (B.k === "sd" || B.k === "sx" || B.k === "im" || B.k === "kd") for (let j = -2; j < 3; j++) fiamma(c, x + j * 130, N.terra + 8, 110, 260 * Math.sin(PI * cl((t - m + 30) / 52)) * (1 - 0.16 * Math.abs(j)), T + j * 9, B.col, B.col2, 0.85);
     }
     anello(c, x, y - H * 0.45, t - m, 30, 1500, B.col, 0); anello(c, x, N.terra, t - m, 34, 1300, B.col2, 1);
     viva(c, t < m ? A : B, x, y, T, 1.2, v); mano[n] = [x, 300];
@@ -454,7 +463,7 @@
   const sparo0 = N.sparo;
   N.sparo = function (c, d, t, j, grande, mossa) {
     const q = d && FF[d.id]; if (!q) return sparo0(c, d, t, j, grande, mossa);
-    const nasce = 0.5 + 0.5 * dolce(t / 8), pz = { sc: ["lune", 210], d1: ["arco", grande ? 520 : 240], d3: ["scudo", 300], d4: ["fiamma", 150], d6: ["turbine", 240], d7: ["vortice", 220] }[q.k], r = (grande ? 120 : q.tipi[0] === "R" ? 44 : 60) * nasce;
+    const nasce = 0.5 + 0.5 * dolce(t / 8), pz = { sc: ["lune", 210], d1: ["arco", grande ? 520 : 240], d3: ["scudo", 300], d4: ["fiamma", 150], d6: ["turbine", 240], d7: ["vortice", 220], kd: ["fiamma", 190] }[q.k], r = (grande ? 120 : q.tipi[0] === "R" ? 44 : 60) * nasce;
     c.save(); luce(c, () => alone(c, 0, 0, pz ? pz[1] * 0.9 : r * 2.6, q.col, 0.6));
     if (pz) { for (let i = 2; i > 0; i--) pezzo(c, pz[0], -46 * i, 0, pz[1] * nasce * (1 - 0.12 * i), q.k === "d7" ? -t * 0.3 : 0, 0.18, 1); if (!pezzo(c, pz[0], 0, 0, pz[1] * nasce, q.k === "d7" ? -t * 0.3 : 0, 1, 1)) alone(c, 0, 0, r, q.col2, 1); }
     else if (q.k === "fu" || q.k === "fm") luce(c, () => { for (let i = 0; i < 4; i++) { const a = (i * PI) / 2 + t * 0.4; saetta(c, 0, 0, r * 1.7 * Math.cos(a) - 30, r * 1.7 * Math.sin(a), i + (t >> 1) + j * 9, q.col, 5, 1, 0.4); } saetta(c, 0, 0, -190 * nasce, 30 * Math.sin(t), j + (t >> 1), q.col, 7, 0.9, 0.3); alone(c, 0, 0, r, "#ffffff", 1); });
@@ -470,5 +479,5 @@
   N.puntiPresa = (s, g, n) => { const q = FF[g.id]; if (!q) return punti0(s, g, n); const v = g.verso, a = q.alto, P = g.presa || {}, r = Math.min(0.5, (P.lean || 0) * 0.6), C = Math.cos(r), Z = Math.sin(r), pt = (x, y) => [v * (x * C + y * Z), y * C - x * Z - (P.giu || 0) * 1.2]; return { mano: pt(0.42 * a, 0.6 * a), petto: pt(0.1 * a, 0.62 * a), spalla: pt(-0.03 * a, 0.74 * a), sotto: pt(-0.04 * a, 0.36 * a), pancia: pt(0.12 * a, 0.46 * a) }; };
   // figura intera per la pagina della scelta: una tela sua, che non si butta
   function manifesto(id, ok) { const q = FF[id], n = q.k + "-" + (q.F.p.v ? "v" : "g"), t = setInterval(() => { const f = disegno(n); if (!f) return; clearInterval(t); const c = document.createElement("canvas"); c.width = f.cv.width; c.height = f.cv.height; c.getContext("2d").drawImage(f.cv, 0, 0); ok(c); }, 60); }
-  N.furia = { manifesto, ampio: (g) => !!FF[g.id] && g.azione === 4 && /^(SL|SD)$/.test(FF[g.id].tipi[2]), ID, FF, DOPO, catena, prepara, disegno, mutazioni: S.map((r) => r[0]).filter((id) => /[a-g]$/.test(id)) };
+  N.furia = { manifesto, ampio: (g) => !!FF[g.id] && g.azione === 4 && /^(SL|SD)$/.test(FF[g.id].tipi[2]), ID, FF, DOPO, BROLO, catena, prepara, disegno, mutazioni: S.map((r) => r[0]).filter((id) => /[a-g]$/.test(id)) };
 })((window.NFC = window.NFC || {}));

@@ -25,11 +25,11 @@
   var PRONTI = 40, RUOTA = 185;
   var COLORI = ["#6affef", "#ff9167"], LIVELLI = ["FACILE", "NORMALE", "DIFFICILE"];
   // geometria toccabile, nel quadro 1920x1080
-  var GRIGLIA = { x: 464, y: 128, px: 90, py: 126, lw: 83, lh: 118, k: 6 }, FITTA = { x: 464, y: 128, px: 82.5, py: 126, lw: 76, lh: 118, k: 6 }, LIVRIGA = { x: 660, x1: 1260, y: 320, passo: 126 };
+  var GRIGLIA = { x: 464, y: 128, px: 90, py: 126, lw: 83, lh: 118, k: 6 }, FITTA = { x: 464, y: 128, px: 82.5, py: 126, lw: 76, lh: 118, k: 6 }, FITTISSIMA = { x: 464, y: 128, px: 76.2, py: 126, lw: 70, lh: 118, k: 6 }, LIVRIGA = { x: 660, x1: 1260, y: 320, passo: 126 };
   var ORA = { G: GRIGLIA, COL: 11, quanti: 66, base: 0, due: false };              // griglia aperta adesso: 11 colonne, 12 quando c'e' anche chi di solito sta nascosto
   var TAVOLA = { col: 14, x: 64, y: 626, px: 128, alta: 440, max: 73, frecce: [230, 1690], fy: 330 };
   var FY = 470;                                               // quota delle frecce che girano pagina
-  var FRECCIA = 250, INDIETRO = 251, PAGINE = ["NUTRIE", "DEI", "BESTIARIO", "FURIA"], TITOLI = ["SCEGLI LA TUA NUTRIA", "SCEGLI IL TUO DIO", "SCEGLI LA TUA BESTIA", "LA FURIA DEGLI DEI"];                                          // comando del clic sulla freccia che gira pagina
+  var FRECCIA = 250, INDIETRO = 251, PAGINE = ["NUTRIE", "DEI", "BESTIARIO", "FURIA", "BROLO"], TITOLI = ["SCEGLI LA TUA NUTRIA", "SCEGLI IL TUO DIO", "SCEGLI LA TUA BESTIA", "LA FURIA DEGLI DEI", "EL BROLO"];                                          // comando del clic sulla freccia che gira pagina
   function passoY(n) { return Math.min(TAVOLA.max, TAVOLA.alta / Math.ceil(n / TAVOLA.col)); }
   var CX = 226, PIEDI = 862, ENTRA = 12, RULLO = 20;       // centro del lottatore, quota dei piedi, durata dell'entrata e del giro a caso
   // dove sta il muso nel ritratto: centro x, centro y, larghezza inquadrata, in centesimi dell'immagine
@@ -71,23 +71,26 @@
   function crea(o) {
     // chi e' nascosto non compare finche' uno dei due non ce l'ha (in rete gli elenchi li hanno tutti e due uguali, quindi la griglia e' la stessa)
     var chiHa = (o.elenco1 || []).concat(o.elenco2 || [], o.fisso2 || []);
+    // la quinta pagina, el Brolo, c'e' per chi ha battuto tutti e sei: prima il Cavaliere chiuso, che si sfida da avversario; vinto lui, lui e il Drago
     var N = o.nfc, furia = (N.furia && N.furia.ID) || [], haFuria = chiHa.some(function (id) { return id === "nfc68" || furia.indexOf(id) >= 0; }),      // la quarta pagina c'e' per chi ha battuto Dio Nutria: i sei si vedono tutti, si usano quelli vinti
-      visti = N.personaggi.filter(function (p) { return !p.costume && (!p.nascosto || chiHa.indexOf(p.id) >= 0 || (haFuria && furia.indexOf(p.id) >= 0)); }),
+      haBrolo = furia.length && [o.elenco1, o.elenco2].some(function (l) { return l && furia.every(function (id) { return l.indexOf(id) >= 0; }); }),
+      visti = N.personaggi.filter(function (p) { return !p.costume && (!p.nascosto || (haBrolo && p.id === N.furia.BROLO[0]) || chiHa.indexOf(p.id) >= 0 || (haFuria && furia.indexOf(p.id) >= 0)); }),
       tutti = visti.filter(function (p) { return !p.segreto; }).concat(visti.filter(function (p) { return p.segreto; })),      // prima quelle di tutti, poi quelle da sbloccare
       ciSono = visti.some(function (p) { return (N.dati[p.id] || {}).nuovo === 1; }),
       nuovo = function (p) { return ciSono && /^nfc(68|69|70|71)$/.test(p.id) ? 1 : (N.dati[p.id] || {}).nuovo | 0; };      // 0 nutria, 1 dio, 2 bestiario veneto. Dio Nutria e le sue evoluzioni stanno fra i Dei, appena quella pagina c'e'
-    tutti = [0, 1, 2, 3].reduce(function (l, k) { return l.concat(tutti.filter(function (p) { return nuovo(p) === k; })); }, []);
+    tutti = [0, 1, 2, 3, 4].reduce(function (l, k) { return l.concat(tutti.filter(function (p) { return nuovo(p) === k; })); }, []);
     // tre pagine: le nutrie, e (per chi ha il codice) gli Dei e il Bestiario Veneto. Si gira con le frecce, o passando il bordo della griglia
     var numero = tutti.map(function (p) { return N.personaggi.indexOf(p); }), quanti = tutti.length;
     function facciata(base, n, k) {
-      if (!k) { var col = n > 66 ? 12 : 11; return { base: base, n: n, COL: col, righe: Math.ceil(n / col), G: col > 11 ? FITTA : GRIGLIA, k: k }; }
+      if (!k) { var col = n > 72 ? 13 : n > 66 ? 12 : 11; return { base: base, n: n, COL: col, righe: Math.ceil(n / col), G: col > 12 ? FITTISSIMA : col > 11 ? FITTA : GRIGLIA, k: k }; }
       if (k === 3) return { base: base, n: n, COL: 3, righe: Math.ceil(n / 3), G: { x: 470, y: 150, px: 326, py: 364, lw: 316, lh: 354, k: 12 }, k: k };      // la Furia: caselle grandi, figura intera
+      if (k === 4) return { base: base, n: n, COL: n, righe: 1, G: { x: n > 1 ? 470 : 715, y: 156, px: 492, py: 700, lw: 480, lh: 690, k: 14 }, k: k };      // el Brolo: uno, poi due, grandi
       for (var q = 7, px, py; q < 13; q++) { px = 990 / q; py = Math.round(px * 1.4); if (Math.ceil(n / q) * py <= 756) break; }      // le caselle piu' grandi che ci stanno
       q = Math.min(q, 12);
       return { base: base, n: n, COL: q, righe: Math.ceil(n / q), G: { x: 464, y: 128 + Math.max(0, Math.round((756 - Math.ceil(n / q) * py) * 0.4)), px: px, py: py, lw: px - 7, lh: py - 8, k: 6 }, k: k };
     }
     var PAG = [];
-    [0, 1, 2, 3].forEach(function (k) { var l = tutti.filter(function (p) { return nuovo(p) === k; }).length; if (l) PAG.push(facciata(PAG.length ? PAG[PAG.length - 1].base + PAG[PAG.length - 1].n : 0, l, k)); });
+    [0, 1, 2, 3, 4].forEach(function (k) { var l = tutti.filter(function (p) { return nuovo(p) === k; }).length; if (l) PAG.push(facciata(PAG.length ? PAG[PAG.length - 1].base + PAG[PAG.length - 1].n : 0, l, k)); });
     function pagDi(n) { for (var p = PAG.length - 1; p > 0 && n < PAG[p].base;) p--; return p; }
     var COL = PAG[0].COL, righeG = PAG[0].righe, BASE = 0, QP = PAG[0].n, pagina = 0;
     // le arene premio non si vedono nella griglia: le puo' pescare solo il dado (o la ruota), e solo se uno dei due ha gia' il loro personaggio
@@ -646,13 +649,13 @@
       g = c.createLinearGradient(x, y, x + 30, y + G.lh);
       if (chiuso) { g.addColorStop(0, "#9a8ee0"); g.addColorStop(1, "#4b4192"); } else { g.addColorStop(0, scuro(q.col, 0.95)); g.addColorStop(1, scuro(q.col, 0.22)); }
       c.fillStyle = g; c.fillRect(x - 10, y, G.lw + 20, G.lh);
-      var grande = nuovo(tutti[i]) === 3 && manifesti[tutti[i].id];
-      if (nuovo(tutti[i]) === 3 && !grande) im = null;
+      var grande = nuovo(tutti[i]) > 2 && manifesti[tutti[i].id];
+      if (nuovo(tutti[i]) > 2 && !grande) im = null;
       if (grande) {                                             // la Furia degli Dei: figura intera, piedi sul bordo basso. Chiuso = solo la sagoma
-        var kg = Math.min((G.lh - 14) / grande.height, (G.lw + 26) / grande.width), wg = grande.width * kg, hg = grande.height * kg, sg = grande;
+        var due = G.lw > 400 ? 64 : 0, kg = Math.min((G.lh - 14 - due) / grande.height, (G.lw + (due ? 120 : 26)) / grande.width), wg = grande.width * kg, hg = grande.height * kg, sg = grande;
         if (chiuso) { sg = tela(Math.ceil(wg * 2), Math.ceil(hg * 2)); var ag = sg.getContext("2d"); ag.drawImage(grande, 0, 0, sg.width, sg.height); ag.globalCompositeOperation = "source-in"; ag.fillStyle = "#0b0818"; ag.fillRect(0, 0, sg.width, sg.height); }
-        c.drawImage(sg, x + G.lw / 2 - wg / 2, y + G.lh - hg - 4, wg, hg);
-        var ng = tutti[i].nome.toUpperCase(); c.fillStyle = "rgba(20,14,46,.86)"; c.fillRect(x - 14, y + G.lh - 44, G.lw + 28, 46); testo(c, ng, x + G.lw / 2, y + G.lh - 21, 31, chiuso ? "#cfc8f0" : "#ffffff", "center", G.lw - 30);
+        c.drawImage(sg, x + G.lw / 2 - wg / 2, y + G.lh - hg - 4 - due, wg, hg);
+        var ng = tutti[i].nome.toUpperCase(); c.fillStyle = "rgba(20,14,46,.86)"; var ag2 = due || 44; c.fillRect(x - 14, y + G.lh - ag2, G.lw + 28, ag2 + 2); testo(c, ng, x + G.lw / 2, y + G.lh - ag2 / 2 + 1, due ? 44 : 31, chiuso ? "#cfc8f0" : "#ffffff", "center", G.lw - 30);
         c.restore(); return;
       }
       if (im) {                                                 // inquadratura sul muso: centro e larghezza in centesimi del ritratto
@@ -675,7 +678,7 @@
     }
     // le figure intere della quarta pagina: arrivano da furia.js, e quando ci sono si rifa' la griglia
     var manifesti = {};
-    if (N.furia) tutti.forEach(function (p) { if (nuovo(p) === 3) N.furia.manifesto(p.id, function (f) { manifesti[p.id] = f; foglio = {}; }); });
+    if (N.furia) tutti.forEach(function (p) { if (nuovo(p) > 2) N.furia.manifesto(p.id, function (f) { manifesti[p.id] = f; foglio = {}; }); });
     function preparaGriglia() {
       var g = chiGuarda(), casella = g + "/" + pagina, f = foglio[casella];
       if (f && (f.fatta === caricati || (caricati < attese && T % 20))) return f;
@@ -799,7 +802,7 @@
         if (chiave === "rullo") testo(g, "CHI SARÀ?", i ? w - 26 : 22, 106, 58, "#8f86bd", i ? "right" : "left", w - 60);
         else if (!att) { testo(g, "AVVERSARIO", w - 26, 34, 50, "#8f86bd", "right", w - 60); testo(g, "Prima scegli chi mena", w - 26, 110, 36, "#cfc8f0", "right", w - 60); }
         else if (chiuso) {
-          var come = righe((o.come && o.come[tutti[n].id]) || (nuovo(tutti[n]) === 3 ? "battilo nel torneo La Furia degli Dei" : "sfidando i colleghi"), w > 800 ? 50 : 36, 2);
+          var come = righe((o.come && o.come[tutti[n].id]) || (nuovo(tutti[n]) === 4 ? "sfidalo contro il computer e battilo" : nuovo(tutti[n]) === 3 ? "battilo nel torneo La Furia degli Dei" : "sfidando i colleghi"), w > 800 ? 50 : 36, 2);
           testo(g, "COME SI SBLOCCA", i ? w - 26 : 22, 84, 28, "#ff8f82", i ? "right" : "left", w - 60);
           come.forEach(function (r, h) { testo(g, r, i ? w - 26 : 22, 116 + h * 32, 33, CREMA, i ? "right" : "left", w - 50); });
         } else {

@@ -189,3 +189,11 @@ Il titolo «Nutria Fight Club» e' detto dentro all'audio di `demo/Sile.mp4` (NU
 - **Installabile da solo**: uno per tutti, nomi originali e tasto Ostaria/Dotrina; firma Hyper Studios (`solo/copertina.jpg`, `solo/Sile.mp4`, fatti con `arte/sigla/hyper-studios.py`). Chi aveva quello per bambini resta in Dotrina.
 - **Voci di Dotrina** (1 gennaio, sera): voce tutta sua in `voci-bimbi.js` e `voci-super-bimbi.js`, scritte da `tools/nfc/voci_bimbi.py <registrazioni>`; la pagina le carica al posto di `voci.js` e `voci-super.js`, che dicono i nomi veri. Il nome tace se a schermo ce n'e' un altro (`NFC_VOCI_DI`). `prove/furia.cjs` controlla che ogni voce dica quello che si legge.
 - **Arbitro completo**: 57 frasi, chiavi in `ARBITRO` (`voci_bimbi.py`), momenti in `hyper-voci.js`. In Ostaria ne sono registrate sei, le altre tacciono finche' non entrano in `voci-super.js` con le stesse chiavi. Ancora senza un posto: `sfidante`, `steghe`, `rifiutata` (stanno nelle finestre di sfida di Hyper+).
+
+## El Brolo (2 gennaio 2027)
+- Quinta pagina della scelta (`nuovo: 4`, `N.furia.BROLO` = nfc228 Cavaliere, nfc229 Drago; stessi disegni e regole di furia.js, ma non sono Dei e non stanno in `N.furia.ID`). Nessuna voce nel menu.
+- La pagina c'e' solo per chi ha tutti e sei gli Dei della Furia. Dentro si vede il Cavaliere chiuso: si sceglie come avversario contro il computer (hyper-host lo aggiunge a `elenco2`), e vinto l'incontro `prendi(BROLO)` li apre tutti e due.
+- Il Cavaliere diventa Drago (nfc228b, a 500 di vita) solo se lo guida il computer: `brolo: true` nelle regole, `s.brolo` nello stato. In mano a chi gioca, e in rete, non muta. Il codice di tutto apre anche loro.
+- Sul palco della vittoria `figura` riceve `g.palco` (fotogrammi dall'inizio del ballo): chi ha la posa `v` la usa, Dio Scampa' mutato fa inchino, trionfo, evocazione e sole nero.
+- Voci dei nomi: `super/91fa52f0` tagliato in due. Le super dei due sono ancora mute. Testi da registrare in `scorta/voci/nonno-ben-2.json`.
+- Installabile: `senza-ufficio.py` deve cambiare anche "Prato dietro l'ufficio" in furia.js.

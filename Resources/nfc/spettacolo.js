@@ -2656,7 +2656,7 @@
     const g = s.giocatori[n];
     const f = Object.assign({}, g, {
       azione: p.az, t: p.tc || 0, pose: 0, stordito: 0, colpito: 0, guardia: 0, difesa: 0, basso: false, inv: 0, slow: 0, rete: 0, nodo: 0, collante: 0, cotone: 0, te: 0, mirino: 0,
-      atterra: 0, connesso: null, vy: 0, y: 0, x: 0, passi: p.passi, passoDir: 1, andatura: p.and, piega: p.piega, verso: 1, scatto: 0, rialzo: 0, tenta: 0, senzaOmbra: true, senzaScia: true, vita: Math.max(1, g.vita)
+      atterra: 0, connesso: null, vy: 0, y: 0, x: 0, passi: p.passi, passoDir: 1, andatura: p.and, piega: p.piega, verso: 1, scatto: 0, rialzo: 0, tenta: 0, palco: t, senzaOmbra: true, senzaScia: true, vita: Math.max(1, g.vita)
     });
     c.save();
     c.transform(1, 0, -p.fianchi, 1, 0, 0);              // i piedi restano a terra, il corpo ondeggia

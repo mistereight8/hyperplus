@@ -129,6 +129,7 @@
       cpu: op.cpu === 1 || op.cpu === 2 ? op.cpu : null,
       difficolta: limite(op.difficolta | 0 || 2, 1, 3),
       modo: op.modo || "partita",
+      brolo: op.brolo ? 1 : 0,                       // il Cavaliere del computer, che si trasforma
       scena: op.scena || "01-restera",
       tick: 0,
       tempo: 0,

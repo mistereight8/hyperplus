@@ -79,12 +79,16 @@ FORME = {
     'sx': dict(alto=625, pose=dict({c: ('strama/' + n + '_2', 0) for c, n in dict(a='attacco', k='calcio', q='ginocchio', w1='passo_a', w2='passo_b', p='parata', s='salto', v='ruggito', c='schianto', h='stordito', t='terra', m3='mutazione').items()}, g=('strama/Stramaedetto_Fase_II', 0), m2=('strama/mutazione_1', 0))),
     'sa': dict(alto=640, pose=dict(g=('satan/02_Caprone_guardia', 0), a=('satan/03_Caprone_affondo', 0), h=('satan/08_Caprone_colpito', 0), v=('satan/09_Caprone_vittoria', 0), f=('satan/01_Caprone_frontale', 0))),
     'sd': dict(alto=670, pose=dict(g=('satan/06_Tricefalo_guardia', 0), e1=('satan/07_Tricefalo_occhio', 0), h=('satan/10_Tricefalo_colpito', 0), v=('satan/11_Tricefalo_vittoria', 0), f=('satan/05_Tricefalo_frontale', 0), m2=('satan/04_Mutazione', 0))),
+    # il Cavaliere del Brolo: una nutria, non un Dio, ma muta anche lui. u montante, k2 calcio alto, b1 soffio
+    'kb': dict(alto=585, pose={l: ('cav/k_' + n, 0) for l, n in dict(g='guardia', c='carica', a='pugno', h='colpito', v='vittoria', u='montante', k='calcio', k2='calcioalto', f='frontale').items()}),
+    'kd': dict(alto=650, pose={l: ('cav/d_' + n, 0) for l, n in dict(g='guardia', c='carica', a='pugno', h='colpito', v='vittoria', u='montante', k='calcio', k2='calcioalto', b1='soffio', m2='risveglio', m3='ali').items()}),
     'd1': dict(alto=600, pose=serie('fenice', 'c a g v')), 'd2': dict(alto=600, pose=serie('leone', 'c a g v')), 'd3': dict(alto=595, pose=serie('tartaruga', 'c a g v')), 'd4': dict(alto=620, pose=serie('drago', 'c a g v')),
     'd5': dict(alto=645, pose=serie('idra', 'c a g v')), 'd6': dict(alto=615, pose=serie('falena', 'c a g v')),
     'd7': dict(alto=685, pose=dict(serie('cosmo', 'c a g h'), **dict(serie('cosmo-sconfitta', 'e1 e2 e3 e4'), v=('cosmo-vittoria', 0))))}
 # quanto e' alta nel foglio la stessa guardia: fogli diversi disegnano lo stesso corpo a grandezze diverse (misurato su cintura, testa e gambe)
 CORPO = {'fulminato': 694, 'fulminato-m': 690, 'fulminato-muta': 623, 'scampa': 690, 'scampa-guardia': 1521, 'scampa-m': 585, 'scampa-catene': 554, 'scampa-eclissi': 560, 'scampa-muta': 606, 'scampa-entrata': 628, 'scampa-caduta': 612, 'incorona': 645, 'incorona-m': 640, 'incorona-morso': 590, 'incorona-muta': 622,
     'fenice': 589, 'leone': 598, 'tartaruga': 598, 'drago': 614, 'idra': 618, 'falena': 618, 'cosmo': 657, 'cosmo-sconfitta': 700, 'cosmo-vittoria': 1560}
+CAV = dict(k_guardia=577, k_carica=577, k_pugno=577, k_colpito=615, k_vittoria=605, k_montante=577, k_calcio=577, k_calcioalto=577, k_frontale=940, d_guardia=630, d_carica=580, d_pugno=630, d_colpito=580, d_vittoria=630, d_montante=630, d_calcio=630, d_calcioalto=630, d_soffio=505, d_risveglio=630, d_ali=630)
 SATAN = 1512.; STRAMA = dict({n + '_1': 451. for n in ('attacco', 'ginocchio', 'ruggito')}, **dict({n + '_2': 499. for n in ('attacco', 'ginocchio', 'ruggito')}, **dict({n + '_1': 484. for n in ('passo_a', 'passo_b', 'calcio', 'parata', 'salto', 'schianto')}, **dict({n + '_2': 494. for n in ('passo_a', 'passo_b', 'calcio', 'parata', 'salto', 'schianto')}, mutazione_1=585., mutazione_2=585., stordito_2=600., terra_2=585.))))
 # pezzi da usare come colpi in volo: foglio, figura (o None: tutto il foglio), riquadro nel foglio, altezza nel gioco
 PEZZI = {'arco': ('fenice', (978, 60, 1254, 372), 300), 'scudo': ('tartaruga', (1068, 20, 1254, 440), 420), 'fiamma': ('drago', (1078, 100, 1254, 290), 200), 'turbine': ('falena', (1135, 80, 1254, 330), 300),
@@ -128,7 +132,7 @@ def fai(F, solo=None):
                 for j, o in enumerate(nd.find_objects(lb), 1):
                     if any(q[0] <= (o[1].start + o[1].stop) / 2 <= q[2] and q[1] <= (o[0].start + o[0].stop) / 2 <= q[3] for q in tocca((n, i))): mm &= lb != j
             t, _, _ = taglia(z, mm)
-            c = CORPO.get(n) or (SATAN if n[:5] == 'satan' else t.shape[0] * 1.0 if 'Fase' in n else STRAMA[n.split('/')[1]])
+            c = CORPO.get(n) or CAV.get(n[4:] if n[:4] == 'cav/' else '') or (SATAN if n[:5] == 'satan' else t.shape[0] * 1.0 if 'Fase' in n else STRAMA[n.split('/')[1]])
             k = GA / c; t = scala(t, k); px, py = piedi(t); salva(t, f + '-' + l); P[l] = [t.shape[1], t.shape[0], round(px), py]
         dati['forme'][f] = dict(alto=d['alto'], h=GA, p=P); print(f, {l: v for l, v in P.items()})
     for n, (fg, r, h) in PEZZI.items():
@@ -147,10 +151,11 @@ def fai(F, solo=None):
             z = im[r0 * H // 3:(r0 + 1) * H // 3, c0 * W // 4:(c0 + 1) * W // 4].copy(); z[..., 3][z[..., 3] < 30] = 0; y, x = np.where(z[..., 3] > 40); z = z[y.min():y.max() + 1, x.min():x.max() + 1]; z = scala(z, 200. / z.shape[0]); salva(z, 'z-' + n); dati['pezzi'][n] = [z.shape[1], z.shape[0]]
     open(J, 'w', encoding='utf-8').write('/* La Furia degli Dei: misure delle pose, [larghezza, altezza, centro dei piedi, suolo] (scritto da tools/nfc/arte/furia.py). */\nwindow.NFC_FURIA = ' + json.dumps(dati, separators=(',', ':')) + ';\n')
 # musi per le barre e la scelta: forma -> posa, centro e larghezza del riquadro nella posa esportata
-VISI = {'fu': ('v', 287, 150, 260), 'fm': ('v', 259, 130, 240), 'sc': ('v', 274, 105, 230), 'sm': ('v', 310, 140, 270), 'in': ('v', 265, 110, 250), 'im': ('v', 289, 130, 280), 'st': ('f', 185, 110, 210), 'sx': ('g', 250, 125, 220), 'sa': ('f', 205, 115, 200), 'sd': ('f', 216, 160, 320), 'd1': ('v', 298, 115, 230), 'd2': ('v', 318, 100, 230), 'd3': ('v', 259, 85, 220), 'd4': ('v', 310, 110, 230), 'd5': ('v', 224, 130, 330), 'd6': ('v', 283, 130, 230), 'd7': ('g', 300, 115, 230)}
-CAPI = {'fu': 'nfc222', 'sc': 'nfc223', 'in': 'nfc224', 'st': 'nfc225', 'sa': 'nfc226', 'd1': 'nfc227'}
+VISI = {'kb': ('f', 218, 95, 235), 'kd': ('v', 325, 78, 225), 'fu': ('v', 287, 150, 260), 'fm': ('v', 259, 130, 240), 'sc': ('v', 274, 105, 230), 'sm': ('v', 310, 140, 270), 'in': ('v', 265, 110, 250), 'im': ('v', 289, 130, 280), 'st': ('f', 185, 110, 210), 'sx': ('g', 250, 125, 220), 'sa': ('f', 205, 115, 200), 'sd': ('f', 216, 160, 320), 'd1': ('v', 298, 115, 230), 'd2': ('v', 318, 100, 230), 'd3': ('v', 259, 85, 220), 'd4': ('v', 310, 110, 230), 'd5': ('v', 224, 130, 330), 'd6': ('v', 283, 130, 230), 'd7': ('g', 300, 115, 230)}
+CAPI = {'fu': 'nfc222', 'sc': 'nfc223', 'in': 'nfc224', 'st': 'nfc225', 'sa': 'nfc226', 'd1': 'nfc227', 'kb': 'nfc228'}
 def visi():
     for f, (l, x, y, w) in VISI.items():
         im = np.dstack([cv2.imread(OUT + f + '-' + l + '.jpg'), np.array(Image.open(OUT + f + '-' + l + '.png').convert('RGBA'))[..., 3]]); k = FORME[f]['alto']; k = min(720, k) / (640. if f in ('sd', 'd7') else 600.); ritratto(im, x * k, y * k, w * k, RI + 'personaggi/' + CAPI[f] + '/ritratto.png' if f in CAPI else OUT + 'r-' + f + '.png')
+    import shutil; shutil.copy(OUT + 'r-kd.png', RI + 'personaggi/nfc229/ritratto.png')      # il Drago del Brolo e' anche un personaggio a se'
 if __name__ == '__main__' and sys.argv[2:] == ['visi']: visi()
 elif __name__ == '__main__': fai(sys.argv[1] + '/', sys.argv[2].split(',') if len(sys.argv) > 2 else None)
