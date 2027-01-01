@@ -165,3 +165,13 @@ Il titolo «Nutria Fight Club» e' detto dentro all'audio di `demo/Sile.mp4` (NU
 - Nonna: `k` = 0 salame, 1 savata, 2 porco. Il porco e' il ritaglio `nfc216-c`, corre per tutto il campo, prende ognuno una volta sola (`c` = chi ha gia' preso), si para e si salta, non manda al tappeto. Suono `porco`. Nella versione per bambini diventa "porselo".
 - `fondali.js`, `arrivata`: un'arena si copia solo a caricamento finito (`complete`), altrimenti ogni tanto restava nera per tutto l'incontro.
 - Fumetti: il colore di chi parla e' un filo attorno, non piu' una sagoma spostata (sembrava un secondo fumetto).
+
+## La Furia degli Dei, Ostaria/Dotrina, voci delle super (1 gennaio 2027)
+- **furia.js + furia-dati.js + furia/**: sei Dei (nfc222-227) a pose intere, quarta pagina della scelta (`nuovo: 3`) e torneo `furia` (sei incontri, sempre nello stesso ordine). Ogni forma mutata ha un id suo (`nfc222b`, `nfc227b`...`nfc227g`), non enumerabile: esiste in `N.dati`/`N.tempi` ma nessun elenco la vede.
+- **Mutazione**: `N.muta(s)`, chiamata da motore.js in testa al passo, ferma tutto per 104 passi (84 per Dio de Dio) e cambia `g.id`; `s.muta = {i, t, da, a}`. Al round nuovo la forma torna quella scelta (nuovoRound riparte da `s.scelte`). Le soglie stanno in `DOPO`.
+- **Disegni**: `tools/nfc/arte/furia.py <cartella fonti>` ritaglia i fogli, porta le pose alla stessa scala e scrive tutto; `... visi` rifa' i ritratti. L'altezza nel gioco e' `alto` in `FORME`. Le fonti non stanno nel repo.
+- **Bilanciamento**: `prove/bil-furia.cjs 5` dice il danno che serve (ultimo numero di ogni riga di `S`), bersaglio 46-57%.
+- **Sblocchi**: pagina e torneo per chi ha battuto Dio Nutria; ognuno si usa dopo averlo battuto nel suo torneo, o col codice di tutto.
+- **Voci**: `voci-super.js` (4 MB, caricato al primo incontro) ha la super di ciascuno e l'arbitro; `hyper-voci.js` guarda lo stato e parla. La voce tace se la scritta a schermo non e' quella registrata. Si rifa' con `tools/nfc/voci_furia.py <registrazioni>`.
+- **Ostaria / Dotrina**: stesso gioco, nomi e frasi diversi. `tools/nfc/solo/bimbi.py` applica `bimbi.txt` e scrive `Resources/nfc/bimbi/`: **va rilanciato dopo ogni modifica a un file del gioco** (`prove/furia.cjs` se ne accorge). La pagina carica gli uni o gli altri (`NFC_FILE`), cambiando modo si ricarica. Lo ricorda l'app (`hp.nfc.dotrina`, `p.dotrina` nell'installabile). In rete ognuno vede i nomi del suo modo: cambiano solo i testi.
+- **Installabile da solo**: uno per tutti, nomi originali e tasto Ostaria/Dotrina; firma Hyper Studios (`solo/copertina.jpg`, `solo/Sile.mp4`, fatti con `arte/sigla/hyper-studios.py`). Chi aveva quello per bambini resta in Dotrina.

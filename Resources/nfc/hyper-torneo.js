@@ -21,10 +21,11 @@
     T.elenco = mescola(due.concat(l).slice(0, 6)).concat([BOSS]);
     if (o.dei) {                                                 // i due tornei nuovi. Dei: sei a caso e in fondo Dio Triplo Bosegàto. Bestiario Veneto: Basabanchi sulla porta, Porco Demonio a meta' e in fondo Chei Cani
       var U = N.nuovi, di = function (n) { return U.ID.filter(function (id) { return N.dati[id].nome === n; })[0]; }, porta = di("Basabanchi"), guardia = di("Porco Demonio"), re = di("Dio Triplo Bosegàto"), q;
-      if (o.dei === "dei") T.elenco = mescola(U.dei.filter(function (id) { return id !== re; })).slice(0, 6).concat([re]);
+      if (o.dei === "furia") T.elenco = N.furia.ID.slice();          // la Furia degli Dei: sempre in quest'ordine, e ognuno muta
+      else if (o.dei === "dei") T.elenco = mescola(U.dei.filter(function (id) { return id !== re; })).slice(0, 6).concat([re]);
       else { q = mescola(U.ID.filter(function (id) { return U.dei.indexOf(id) < 0 && N.dati[id].nuovo && [porta, guardia, U.capo].indexOf(id) < 0 && !N.dati[id].costume; })); T.elenco = [porta, q[0], q[1], guardia, q[2], q[3], U.capo]; }
     }
-    var BESTIE = o.dei === "bestie";
+    var BESTIE = o.dei === "bestie", FURIA = o.dei === "furia", TOT = T.elenco.length;
 
     var ritratti = {};
     function ritratto(id) {
@@ -79,14 +80,14 @@
     }
     function caselle(c, t) {                                     // il tabellone: dal basso verso il capo in cima
       T.elenco.forEach(function (id, i) {
-        var y = 930 - i * 122, u = esce((t - i * 3) / 14), x = 120 + i * 13 - (1 - u) * 900, ora = i === T.n, fatto = i < T.n, capo = i === 6, noto = fatto || ora || !capo;
+        var y = 930 - i * 122, u = esce((t - i * 3) / 14), x = 120 + i * 13 - (1 - u) * 900, ora = i === T.n, fatto = i < T.n, capo = i === TOT - 1, noto = fatto || ora || !capo;
         lamina(c, x - 6, y - 56, 652, 108, 14, "#0a0716"); lamina(c, x, y - 50, 640, 96, 13, ora ? "#a8371c" : fatto ? "#2b2742" : "#1d1a33");
         if (ora) { c.globalAlpha = 0.35 + 0.35 * Math.sin(t * 0.14); lamina(c, x, y - 50, 640, 96, 13, ORO); c.globalAlpha = 1; }
         c.save(); c.beginPath(); c.arc(x + 74, y - 2, 42, 0, 7); c.fillStyle = "#3a3158"; c.fill(); c.clip();
         var im = ritratto(id);
         if (im.complete && im.naturalWidth) {
           if (!noto) c.globalAlpha = 0.16;
-          c.drawImage(im, x + 74 - 62, y - 50, 124, 124 * im.naturalHeight / im.naturalWidth);
+          c.drawImage(im, x + 74 - 62, y - (FURIA ? 78 : 50), 124, 124 * im.naturalHeight / im.naturalWidth);
           c.globalAlpha = 1;
         }
         if (fatto) { c.fillStyle = "rgba(20,14,40,.55)"; c.fillRect(x, y - 60, 200, 120); }
@@ -98,14 +99,14 @@
       });
     }
     function tabellone(c, t) {
-      var id = T.elenco[T.n], capo = T.n === 6;
+      var id = T.elenco[T.n], capo = T.n === TOT - 1;
       sfondo(c, id, t); caselle(c, t);
       var u = esce((t - 10) / 18), x = 1380 + (1 - u) * 900;
       c.globalAlpha = 0.6; c.fillStyle = "#08050f"; c.beginPath(); c.ellipse(x, 902, 290, 38, 0, 0, 7); c.fill(); c.globalAlpha = 1;
       figura(c, id, x, 900, capo ? 0.98 : 1.2, t);
-      testo(c, capo ? (BESTIE ? "FINALE DEL BESTIARIO" : o.dei ? "FINALE DEI DEI" : "FINALE") : "INCONTRO " + (T.n + 1) + " DI 7", 1380, 92, 46, ORO, "center");
+      testo(c, capo ? (FURIA ? "L’ULTIMO DIO" : BESTIE ? "FINALE DEL BESTIARIO" : o.dei ? "FINALE DEI DEI" : "FINALE") : "INCONTRO " + (T.n + 1) + " DI " + TOT, 1380, 92, 46, ORO, "center");
       testo(c, N.dati[id].nome.toUpperCase(), 1380, 164, 84, "#fff8df", "center", 1000);
-      if (capo && t > 26) testo(c, BESTIE ? "“Ve speto tuti a novenbre.”" : o.dei ? "“Semo in tre, e gavemo fame.”" : "“Il fiume è mio.”", 1380, 246, 40, "#8ff5dc", "center");
+      if (capo && t > 26) testo(c, FURIA ? "“Sete volte me copi, sete volte torno.”" : BESTIE ? "“Ve speto tuti a novenbre.”" : o.dei ? "“Semo in tre, e gavemo fame.”" : "“Il fiume è mio.”", 1380, 246, 40, "#8ff5dc", "center");
       var luogoN = -1; N.personaggi.forEach(function (p, i) { if (p.id === id) luogoN = i; });
       if (N.casa && N.casa(luogoN) && !capo) testo(c, N.casa(luogoN)[0], 1380, 236, 32, "#cfc6ea", "center", 900);
       if (t > 26 && (o.dei ? !mio(id) : daSbloccare(id) && colleghi.indexOf(id) >= 0)) testo(c, o.dei ? BESTIE ? "SE VINCI, LA BESTIA È TUA" : "SE VINCI, IL DIO È TUO" : "NUTRIA DA SBLOCCARE: SE VINCI È TUA", 1380, 288, 34, "#6affef", "center", 1000);
@@ -151,9 +152,9 @@
         c.restore();
       } else { c.fillStyle = "rgba(10,6,22,.6)"; c.fillRect(0, 0, W, H); figura(c, T.io, 560, 940, 1.2, t * 0.4); }
       var u = esce(t / 16), x = 1330 + (1 - u) * 1000;
-      testo(c, vinto ? BESTIE ? "PARON DEA STÀEA" : o.dei ? "PARON DEL CIEO" : T.battuto ? "PIÙ DE DIO NUTRIA" : "CAMPIONE DEL SILE" : "FINE DEL TORNEO", x, 190, 96, vinto ? ORO : "#ff8a5c", "center", 1080);
+      testo(c, vinto ? FURIA ? "DIO TE VARDA E TASE" : BESTIE ? "PARON DEA STÀEA" : o.dei ? "PARON DEL CIEO" : T.battuto ? "PIÙ DE DIO NUTRIA" : "CAMPIONE DEL SILE" : "FINE DEL TORNEO", x, 190, 96, vinto ? ORO : "#ff8a5c", "center", 1080);
       testo(c, N.dati[T.io].nome.toUpperCase(), x, 288, 62, "#fff8df", "center", 1000);
-      testo(c, vinto ? T.battuto ? "Tre forme, un’eclissi, e sei ancora in piedi." : BESTIE ? "Sette su sette: le bestie mangiano dalla tua mano." : o.dei ? "Sette su sette: in cielo comandi tu." : T.dio ? "Il torneo è tuo. Lui, per stavolta, resta sul trono." : T.continua ? "Sette su sette! Vinci senza rivincite: c’è qualcuno più in alto." : "Sette su sette: il fiume ha un nuovo re." : "Arrivi all’incontro " + (T.n + 1) + " di 7.", x, 366, 34, "#cfc6ea", "center", 1000);
+      testo(c, vinto ? T.battuto ? "Tre forme, un’eclissi, e sei ancora in piedi." : FURIA ? "Sei Dei, diciassette forme. Sora de ti, pì nissun." : BESTIE ? "Sette su sette: le bestie mangiano dalla tua mano." : o.dei ? "Sette su sette: in cielo comandi tu." : T.dio ? "Il torneo è tuo. Lui, per stavolta, resta sul trono." : T.continua ? "Sette su sette! Vinci senza rivincite: c’è qualcuno più in alto." : "Sette su sette: il fiume ha un nuovo re." : "Arrivi all’incontro " + (T.n + 1) + " di 7.", x, 366, 34, "#cfc6ea", "center", 1000);
       conti().forEach(function (r, i) {
         var q = esce((t - 24 - i * 9) / 12), yy = (T.premio ? 508 : 480) + i * 88, xx = 1330 + (1 - q) * 1100;
         lamina(c, xx - 400, yy - 36, 800, 72, 10, "rgba(18,12,38,.92)");
@@ -182,7 +183,7 @@
       primo: function () { return T.elenco[0]; },
       pagina: function () { return T.pagina; },
       inizia: function (io, livello) { T.io = io; T.livello = livello; ritratto(io); pagina("tabellone"); },
-      sfida: function () { T.pagina = ""; return { io: T.io, lui: lui(), dio: T.dio, livello: T.dio ? T.livello : SCALA[T.livello - 1][T.n] }; },
+      sfida: function () { T.pagina = ""; return { io: T.io, lui: lui(), dio: T.dio, livello: T.dio ? T.livello : (FURIA ? SCALA[T.livello - 1][Math.min(6, T.n + 1)] : SCALA[T.livello - 1][T.n]) }; },
       esito: function (r, passi) {                                // chiamato quando il giocatore lascia il ballo della vittoria
         T.passi += passi;
         T.pagina = "";
@@ -193,7 +194,7 @@
         }
         if (r.vincitore === 1) {
           if (r.danni && r.danni.p2 === 0) T.perfetti++;
-          if (++T.n >= 7) { T.n = 7; T.aperto = (o.apre && o.apre()) || ""; T.record = segna(); if (T.continua || !N.dio || o.dei) return pagina("vinto"); T.dio = true; T.prima = avuti(); N.dio.prepara(null); return pagina("boss"); }
+          if (++T.n >= TOT) { T.n = TOT; T.aperto = (o.apre && o.apre()) || ""; T.record = segna(); if (T.continua || !N.dio || o.dei) return pagina("vinto"); T.dio = true; T.prima = avuti(); N.dio.prepara(null); return pagina("boss"); }
           return pagina("tabellone");
         }
         suonato = -1;

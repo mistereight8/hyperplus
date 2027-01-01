@@ -10,7 +10,9 @@
   var COLLEGHI = serie(36, 49), DOPPI = serie(50, 53), DEI = serie(68, 71), NUOVI = serie(72, 260).filter(function (i) { return SEGRETI[i]; });
   var NASCOSTI = ["nfc67"].concat(DEI, NUOVI), CODICE = serie(54, 63).concat(NASCOSTI), CYBORG = ["nfc64", "nfc65"];
   try { p = JSON.parse(S.salvato[0]) || {}; } catch (e) { p = {}; }
-  function salva() { if (S.salva) return S.salva(JSON.stringify(p)); try { window.webkit.messageHandlers.solo.postMessage({ t: "salva", v: JSON.stringify(p) }); } catch (e) { /* prova nel browser */ } }
+  try { p = JSON.parse(sessionStorage.getItem("nfc-solo")) || p; } catch (e) { /* vale quello dell'app */ }      // pagina ricaricata cambiando modo: quello dell'app e' di quando si e' aperta
+  if (!S.salva && p.dotrina === undefined && Object.keys(p).length) p.dotrina = 1;      // chi aveva gia' l'installabile di prima, che era per bambini, resta in Dotrina
+  function salva() { try { sessionStorage.setItem("nfc-solo", JSON.stringify(p)); } catch (e) { /* vale quello dell'app */ } if (S.salva) return S.salva(JSON.stringify(p)); try { window.webkit.messageHandlers.solo.postMessage({ t: "salva", v: JSON.stringify(p) }); } catch (e) { /* prova nel browser */ } }
 
   function aperti() {
     var s = {}, piu = function (l) { (l || []).forEach(function (i) { if (NOMI[i]) s[i] = 1; }); }, via = function (l, tranne) { l.forEach(function (i) { if (!dentro(tranne, i)) delete s[i]; }); };
@@ -43,6 +45,7 @@
     else if (o.t === "diploma") { if (!p.diploma) { p.diploma = 1; salva(); } }
     else if (o.t === "omaggio") { if (premio() === "attesa" && NOMI[o.id] && !dentro(aperti(), o.id) && !dentro(DOPPI, o.id) && !dentro(CODICE, o.id) && !dentro(CYBORG, o.id)) { p.omaggio = o.id; salva(); } manda(); }
     else if (o.t === "codice") { if (o.v === "tutti") p.tutti = 1; else { p.codici = p.codici || []; [].concat(o.v || []).forEach(function (i) { if (NOMI[i] && !dentro(p.codici, i)) p.codici.push(i); }); } salva(); manda(); }
+    else if (o.t === "dotrina") { p.dotrina = o.v ? 1 : 0; salva(); }
     else if (o.t === "elenco") manda();
     else if (o.t === "fine" && o.r && o.r.vincitore === 1) {
       var chi = o.chi || [], lui = chi[1], liv = +chi[chi.length - 1] || 2, danni = o.r.danni ? o.r.danni.p2 : -1;
@@ -60,7 +63,7 @@
   var tutti = { p1: miei, p2: rivali }, soli = { p1: miei };
   window.NFC_SCRIPTS = S.script;
   window.NFC_MATCH = { seme: 1 + Math.floor(Math.random() * 2e9), me: 1, online: false, cpu: 2, difficolta: Math.min(3, Math.max(1, p.livello || 2)), modo: "partita", p1: io, p2: cpu, scelta: tutti,
-    tasti: p.tasti || "", come: indizi(miei), colleghi: COLLEGHI, premio: premio(),
+    tasti: p.tasti || "", come: indizi(miei), colleghi: COLLEGHI, premio: premio(), dotrina: !!p.dotrina,
     menu: { cpu: { modo: "partita", p1: io, p2: cpu, scelta: tutti },
       torneo: { modo: "partita", p1: io, p2: cpu, scelta: soli, torneo: true, avversari: LIBERI },
       plotter: { modo: "bonus-plotter", p1: io, p2: { personaggio: "nfc31", nome: "CPU" }, scelta: soli },

@@ -4,6 +4,7 @@
   "use strict";
   var CODICI = {
     "3729889233": "tutti",
+    "80777981": "ogni",
     "2922578957": "ogni",
     "4008306282": "ogni",
     "4007244394": "nuovi",
@@ -29,7 +30,7 @@
   function prova() {
     if (el.className === "hk si") return chiudi();
     if (!campo.value.trim()) return campo.focus();
-    var p = CODICI[impronta(campo.value)];
+    var h = String(impronta(campo.value)), p = o.solo && h !== o.solo ? null : CODICI[h];
     if (!p) { dici("no", "Codice sbagliato: riprova."); campo.select(); return; }
     campo.blur(); el.querySelector(".via").textContent = "Fatto";
     dici("si", o.prova(p));
@@ -38,9 +39,9 @@
     if (el) return;
     if (!document.getElementById("hk-stile")) { var st = document.createElement("style"); st.id = "hk-stile"; st.textContent = CSS; document.head.appendChild(st); addEventListener("resize", misura); }
     o = op; el = document.createElement("div"); el.className = "hk";
-    el.innerHTML = '<div><h1>CODICE</h1><input type="text" maxlength="24" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Codice"><p></p><button type="button" class="ok">Sblocca</button><button type="button" class="via">Annulla</button></div>';
-    campo = el.querySelector("input"); scritta = el.querySelector("p");
-    dici("", "Scrivi il codice e premi Invio.");
+    el.innerHTML = '<div><h1></h1><input type="text" maxlength="24" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Codice"><p></p><button type="button" class="ok"></button><button type="button" class="via">Annulla</button></div>';
+    el.querySelector("h1").textContent = op.titolo || "CODICE"; el.querySelector(".ok").textContent = op.bottone || "Sblocca"; campo = el.querySelector("input"); scritta = el.querySelector("p");
+    dici("", op.invito || "Scrivi il codice e premi Invio.");
     campo.addEventListener("input", function () { if (el && el.className === "hk no") dici("", ""); });
     ["mousedown", "touchstart", "touchend", "click"].forEach(function (n) { el.addEventListener(n, function (e) { e.stopPropagation(); }); });
     el.addEventListener("click", function (e) { if (e.target.className === "ok") prova(); else if (e.target.className === "via") chiudi(); });

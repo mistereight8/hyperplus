@@ -1031,7 +1031,7 @@
     let bx = -300, by = -300, bw = 2600, bh = 1700;
     if (!R.pieno && !lancio && balla < 0) {
       const lati = s.giocatori.map((g, n) => {
-        const q = g.azione >= 0 || g.colpito || g.stordito || g.verso !== 1 && g.verso !== -1 ? 860 : 470;
+        const q = N.furia && N.furia.ampio(g) ? 1920 : g.azione >= 0 || g.colpito || g.stordito || g.verso !== 1 && g.verso !== -1 ? 860 : 470;
         return [g.x + M.g[n].off - q, g.x + M.g[n].off + q, N.terra - g.y - 850];
       });
       bx = Math.min(lati[0][0], lati[1][0]);
@@ -1594,9 +1594,9 @@
       if (s.dio) annuncio(c, "BOSS FINALE", t, 50, 170, "#e8fff8", "#38d6c4");
       else annuncio(c, s.spareggio ? "SPAREGGIO!" : s.punti[0] === 1 && s.punti[1] === 1 ? "ROUND FINALE" : "ROUND " + (s.round.length + 1), t, 50, 176, s.spareggio ? "#ffd0c0" : "#ffe9b8", s.spareggio ? "#ff4a26" : "#ffb93c");
       if (s.spareggio) annuncio(c, "PARI FIN DESSO: CHI VINCE QUESTO, VINCE TUTO", t - 6, 44, 50, "#fff", "#ffb93c", 170);
-      annuncio(c, "COMBATTI!", t - 52, 60, 190, "#ffd23c", "#ff6a2a");
+      annuncio(c, "COMBATÉMO!", t - 52, 60, 190, "#ffd23c", "#ff6a2a");
     }
-    if (s.fase === "lotta" && s.tempo > 99 * 60 - 18 && s.modo !== "allenamento") annuncio(c, "COMBATTI!", 33 + (99 * 60 - s.tempo), 51, 190, "#ffd23c", "#ff6a2a");
+    if (s.fase === "lotta" && s.tempo > 99 * 60 - 18 && s.modo !== "allenamento") annuncio(c, "COMBATÉMO!", 33 + (99 * 60 - s.tempo), 51, 190, "#ffd23c", "#ff6a2a");
     // ultimi dieci secondi: numeri enormi dietro ai pugni e bordo rosso che pulsa
     if (s.fase === "lotta" && s.modo !== "allenamento" && s.tempo <= 600 && s.tempo > 0) {
       const sec = Math.ceil(s.tempo / 60), u = 1 - (s.tempo - (sec - 1) * 60) / 60, k = 1 + 0.9 * Math.pow(1 - clamp(u * 4), 3), rosso = clamp((11 - sec) / 8);

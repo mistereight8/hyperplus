@@ -28,6 +28,9 @@ def fai(x, a, b):
     y = np.where(np.abs(y) > .7, np.sign(y) * (.7 + .25 * np.tanh((np.abs(y) - .7) / .25)), y)            # i picchi si arrotondano, non si tagliano
     p = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-af', 'highpass=f=70', '-ar', '32000', '-c:a', 'libmp3lame', '-b:a', '56k', '-map_metadata', '-1', '-write_xing', '0', '-id3v2_version', '0', '-f', 'mp3', '-'], input=y.astype(np.float32).tobytes(), capture_output=True, check=True)
     return p.stdout
+def scrivi(v):
+    with open(OUT, 'w') as f:
+        f.write('/* Nutria Fight Club - i nomi dei personaggi detti a voce (scritto da tools/nfc/voci.py). Li suona suono.js quando si conferma la scelta. */\nwindow.NFC_VOCI = {\n' + ',\n'.join('"%s":"%s"' % (i, v[i]) for i in sorted(v, key=lambda i: (len(i), i))) + '\n};\n')
 if __name__ == '__main__':
     el = json.load(open(sys.argv[1], encoding='utf-8')); prese = []
     for f in sys.argv[2:]:
@@ -44,6 +47,5 @@ if __name__ == '__main__':
         if not e[0]: continue                               # null = lettura scartata
         x, r = prese[e[2] if len(e) > 2 else 0]; s = base64.b64encode(fai(x, *r[k])).decode()
         for i in chi[e[0]]: v[i] = s                        # i costumi con lo stesso nome dicono la stessa cosa
-    with open(OUT, 'w') as f:
-        f.write('/* Nutria Fight Club - i nomi dei personaggi detti a voce (scritto da tools/nfc/voci.py). Li suona suono.js quando si conferma la scelta. */\nwindow.NFC_VOCI = {\n' + ',\n'.join('"%s":"%s"' % (i, v[i]) for i in sorted(v, key=lambda i: (len(i), i))) + '\n};\n')
+    scrivi(v)
     print(len(el), 'nomi,', len(v), 'personaggi con la voce,', os.path.getsize(OUT) // 1024, 'KB')

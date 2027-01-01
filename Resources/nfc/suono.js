@@ -1430,7 +1430,7 @@
       if (!AC || !N_) return;
       const c = banco["folla#0"];
       if (!bru && bruV > 0) {
-        if (!c) { pronto.then(() => { if (!bru && bruV > 0) folla(bruV); }); return; }
+        if (!c) { pronto.then(() => { if (!bru && bruV > 0 && banco["folla#0"]) folla(bruV); }); return; }
         if (!c.b) { c.b = AC.createBuffer(1, c.d.length, c.sr); c.b.getChannelData(0).set(c.d); c.d = null; }
         bru = { g: AC.createGain(), s: [] };
         bru.g.gain.value = 0;
@@ -1697,9 +1697,10 @@
   function abbassa(quanto, ms) { const t = ora(); quanto = lim(+quanto || 0, 0, 1); if (t < mu.duckFino && mu.duckA > quanto) return; mu.duckA = quanto; mu.duckFino = t + (ms || 600); }
   // il nome del personaggio detto a voce (voci.js): uno alla volta, chi arriva dopo sfuma quello di prima. Chi non ha la voce resta muto
   const detti = {}; let parla = null;
-  function nome(id, dopo) {
+  const nome = (id, dopo) => gridato(id, W.NFC_VOCI && W.NFC_VOCI[id], dopo);
+  function gridato(id, s, dopo) {
     try {
-      const s = W.NFC_VOCI && W.NFC_VOCI[id], mio = (parla = { q: parla && parla.q, g: parla && parla.g });
+      const mio = (parla = { q: parla && parla.q, g: parla && parla.g });
       const zitto = () => { if (mio.q) { try { mio.g.gain.setTargetAtTime(0, AC.currentTime, 0.02); mio.q.stop(AC.currentTime + 0.12); } catch (e) { /* aveva gia' finito */ } mio.q = null; } };
       if (!AC || !N_) return;
       zitto();
@@ -1831,7 +1832,7 @@
       fettaMassima: Math.round(misure.fetta * 10) / 10, lavoro: Math.round(misure.lavoro), fette: misure.fette, fettaDi: misure.lenta, errori: misure.errori, ultimoErrore: misure.ultimo, muto: muto_, volume: vol,
       musica: mu.nome, insieme: mu.insieme, fuori: mu.fuori, brano: mu.brano && mu.brano.f, secondi: mu.su ? mu.su.q.a.currentTime : 0, passo: mu.su ? mu.su.q.a.playbackRate : 0, volumeMusica: mu.su ? mu.su.q.v : 0, cambi: mu.cambi, scarto: mu.scarto, volumeBloccato: mu.bloccato, viaWebAudio: mu.web, tensione: mu.tensV, folla: bruV };
   }
-  W.NFCSuono = { avvia, insieme, detta, segueAltro, suona, nome, muto, volume, folla, musica, arena, tensione, abbassa, ferma, segui, prepara, pronto, stato, rendi,
+  W.NFCSuono = { avvia, insieme, detta, segueAltro, suona, nome, voce: gridato, muto, volume, folla, musica, arena, tensione, abbassa, ferma, segui, prepara, pronto, stato, rendi,
     elenco: () => ({ suoni: Object.keys(R).map((n) => [n, R[n][1], R[n][2]]), scene: Object.keys(C), materiali: Object.keys(M), chi: CHI, eventi: Object.keys(EVENTI) }), _brani: BRANI, _lotta: LOTTA };
   if (typeof module !== "undefined" && module.exports) module.exports = W.NFCSuono;
 })(typeof window !== "undefined" ? window : typeof globalThis !== "undefined" ? globalThis : this);

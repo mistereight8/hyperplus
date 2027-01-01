@@ -29,20 +29,20 @@
 <div id="pausa"></div>
 <canvas id="intro"></canvas>
 <video id="sigla" playsinline preload="none"></video>
-<script src="carattere.js"></script>
-<script src="hyper-intro.js"></script>
-<script src="voci.js"></script>
-<script src="suono.js"></script>
-<script src="hyper-scelta.js"></script>
-<script src="hyper-torneo.js"></script>
-<script src="hyper-scuola.js"></script>
-<script src="replay.js"></script>
-<script src="hyper-sfascia.js"></script>
-<script src="hyper-macchina.js"></script>
-<script src="hyper-menu.js"></script>
-<script src="hyper-tasti.js"></script>
-<script src="hyper-premio.js"></script>
-<script src="hyper-codice.js"></script>
+<script src="bimbi/elenco.js"></script>
+<script>
+/* Ostaria o Dotrina: due modi dello stesso gioco, cambiano solo nomi, frasi e voci (bimbi/, scritta da tools/nfc/solo/bimbi.py). Il modo scelto lo ricorda l'app
+   (NFC_MATCH.dotrina); nella finestra appena cambiata vale quello di sessionStorage, perche' le impostazioni arrivate all'apertura sono ancora quelle di prima. */
+(function () {
+  "use strict";
+  var M = window.NFC_MATCH || {}, v = null;
+  try { v = sessionStorage.getItem("nfc-modo"); if (v === null && M.dotrina === undefined) v = localStorage.getItem("nfc-modo"); } catch (e) { /* vale quello dell'app */ }
+  window.NFC_DOTRINA = !!window.NFC_BIMBI && (v === null ? !!M.dotrina : v === "dotrina");
+  window.NFC_FILE = function (f) { return window.NFC_DOTRINA && window.NFC_BIMBI.indexOf(f) >= 0 ? "bimbi/" + f : f; };
+  window.NFC_FRASE = function (t) { if (window.NFC_DOTRINA) Object.keys(window.NFC_BIMBI_FRASI).sort(function (a, b) { return b.length - a.length; }).forEach(function (k) { t = t.split(k).join(window.NFC_BIMBI_FRASI[k]); }); return t; };
+  "carattere.js hyper-intro.js voci.js suono.js hyper-scelta.js hyper-torneo.js hyper-scuola.js replay.js hyper-sfascia.js hyper-macchina.js hyper-menu.js hyper-tasti.js hyper-premio.js hyper-codice.js hyper-voci.js".split(" ").forEach(function (f) { document.write('<script src="' + window.NFC_FILE(f) + '"><\/script>'); });
+})();
+</script>
 <script>
 /* Ospite di Hyper+ per Nutria Fight Club (questo file è di Hyper+, non del gioco).
  * Sequenza: animazione di apertura -> sigla -> scelta dei personaggi (hyper-scelta.js) -> incontro (window.NFC).
@@ -244,6 +244,7 @@
   }
   // squillo di vittoria sopra alla musica di festa; tutti i suoni dell'incontro li decide suono.js leggendo il motore
   function vittoria() {
+    try { var vinse = gioco.finita(); if (window.HyperVoci && vinse && vinse.vincitore === M.me) window.HyperVoci.di("vinto", 0.9); } catch (e) { /* senza voci */ }
     Suono.suona("vittoria");
     if (Suono.abbassa) Suono.abbassa(0.6, 1500);
     Suono.musica("vittoria");                          // di solito suona gia' dal ballo dell'ultimo round (suono.js)
@@ -251,6 +252,7 @@
   function effetti() {
     if (!gioco || !gioco.suoni || !incontro()) return;
     try { Suono.segui(gioco.suoni(), gioco.stato().s); } catch (e) { /* senza suono si gioca lo stesso */ }
+    try { if (window.HyperVoci) window.HyperVoci.segui(gioco.stato().s, M.me); } catch (e) { /* senza voci si gioca lo stesso */ }
   }
 
   // --------------------------------------------------------------- partita = scelta dei personaggi + incontro
@@ -291,7 +293,7 @@
       if (N.cronista) try { N.cronista.muto(localStorage.getItem("nfc-cronista") === "0"); } catch (x) { /* acceso */ }
       if (N.prepara) N.prepara(lotta.stato());
     }
-    torneo = M.torneo && M.scelta && window.HyperTorneo && window.HyperScelta ? window.HyperTorneo.crea({ nfc: N, dei: M.dei || "", elenco: M.avversari || N.personaggi.filter(function (p) { return !p.segreto; }).map(function (p) { return p.id; }), colleghi: M.colleghi, chiusi: Object.keys(M.come || {}), tocco: !!M.tocco, miei: function () { return (M.scelta && M.scelta.p1) || []; }, apre: function () { return apreTorneo(M.dei || ""); } }) : null;
+    torneo = M.torneo && M.scelta && window.HyperTorneo && window.HyperScelta ? window.HyperTorneo.crea({ nfc: N, dei: M.dei || "", elenco: M.avversari || N.personaggi.filter(function (p) { return !p.segreto; }).map(function (p) { return p.id; }), colleghi: M.colleghi, chiusi: Object.keys(M.come || {}), tocco: !!M.tocco, miei: function () { return (M.scelta && M.scelta.p1) || []; }, apre: function () { return window.NFC_FRASE(apreTorneo(M.dei || "")); } }) : null;
     if (M.scelta && window.HyperScelta)
       scelta = window.HyperScelta.crea({ nfc: N, seme: M.seme, me: M.me, cpu: M.online ? null : 2, nomi: [M.p1.nome, plotter ? "" : M.p2.nome],
         elenco1: M.scelta.p1, elenco2: M.scelta.p2, iniziale1: M.p1.personaggio, iniziale2: M.p2.personaggio,
@@ -419,6 +421,7 @@
   // la partita parte solo quando sono finite; intanto i due Mac si collegano
   var introCv = document.getElementById("intro"), introFinita = false, intro = null, menu = null, inMenu = false, modo = "", menuT = 0, menuP = 0, caricato = false;
   var SIGLE = window.NFC_SIGLA ? [window.NFC_SIGLA] : ["demo/Sile.mp4", "Sile.mp4"], siglaEl = document.getElementById("sigla"), siglaInCorso = false, siglaSaltata = false;
+  try { if (sessionStorage.getItem("nfc-salta")) { sessionStorage.removeItem("nfc-salta"); siglaSaltata = true; } } catch (e) { /* la sigla si vede */ }      // appena cambiato modo: dritti al menu
   siglaEl.muted = muto; siglaEl.volume = 0.6;
   function dopoIntro() {
     introCv.style.display = "none";
@@ -475,8 +478,9 @@
     menuT = setInterval(function () { var b = controller(), n = b & ~menuP; menuP = b; if (n & 3) menuTasto(n & 1 ? "ArrowLeft" : "ArrowRight"); else if (n & 48) menuTasto("Enter"); }, 60);     // il controller
   }
   function menuTasto(k) { if (Tasti.aperta() || window.HyperPremio.aperta() || window.HyperCodice.aperta()) return; var q = inMenu && menu && menu.tasto(k); if (q === "mosso") Suono.suona("muovi"); }
+  var TORNEI = ["dei", "bestie", "furia"];
   function scegliModo(id) {
-    var q = JSON.parse(JSON.stringify(M.menu[id === "dei" || id === "bestie" ? "torneo" : id] || {})); if (id === "dei" || id === "bestie") q.dei = id;      // copia: scuola e torneo cambiano le impostazioni strada facendo
+    var q = JSON.parse(JSON.stringify(M.menu[TORNEI.indexOf(id) >= 0 ? "torneo" : id] || {})); if (TORNEI.indexOf(id) >= 0) q.dei = id;      // copia: scuola e torneo cambiano le impostazioni strada facendo
     ["torneo", "dei", "scuola", "dopo", "scena", "scelta", "avversari"].forEach(function (k) { delete M[k]; });
     for (var k in q) M[k] = q[k];
     M.seme = 1 + Math.floor(Math.random() * 2000000000);
@@ -492,6 +496,7 @@
   try {
     if (window.HyperIntro && M.online && M.apertura !== false) intro = window.HyperIntro.avvia({ canvas: introCv, p1: M.p1, p2: M.p2, me: M.me, online: !!M.online, fine: dopoIntro });
   } catch (e) { intro = null; }
+  if (intro && window.HyperVoci) window.HyperVoci.attendi("sfida");      // "Sfida acetada!" a tutti e due
   if (!intro) dopoIntro();
   function controllaPronti() { if (intro && pronto && suoPronto) intro.pronti(); }
   // "ci sono", anche mentre si carica. Porta anche l'ora di questo Mac, per suonare insieme: o = adesso, e = ultima ora arrivata dall'altro, q = da quanto
@@ -583,6 +588,7 @@
   }
   // aperte anche le ultime quattro (due lucchetti): si presentano una volta sola, al menu
   function finale() {
+    if (!window.NFC || !window.NFC.personaggi) return;
     var q = window.NFC.personaggi.filter(function (p) { return p.doppio; }).map(function (p) { return p.id; }), visto = "1";
     if (M.online || !inMenu || M.premio === undefined || Tasti.aperta() || window.HyperCodice.aperta() || window.HyperPremio.aperta() || Object.keys(M.come || {}).some(function (k) { var d = window.NFC.dati[k] || {}; return !d.codice && !d.bonus; })) return;
     try { visto = localStorage.getItem("nfc-finale"); localStorage.setItem("nfc-finale", "1"); } catch (e) { /* senza memoria: niente schermata */ }
@@ -590,21 +596,32 @@
     Suono.suona("vittoria");
     window.HyperPremio.svela({ dove: document.getElementById("palco"), ids: q, nome: function (id) { return window.NFC.dati[id].nome; }, fine: function () {} });
   }
+  // in alto a destra nel menu. Da Ostaria a Dotrina basta un clic; per tornare indietro serve il codice, e finche' non c'e' resta cosi', anche riaprendo
+  function cambiaModo() {
+    if (!window.NFC_DOTRINA) return vai("dotrina");
+    window.HyperCodice.apri({ dove: document.getElementById("palco"), titolo: "OSTARIA", invito: "Per tornare in Ostaria serve il codice dei grandi.", bottone: "Entra", solo: "80777981", fine: finale, prova: function () { setTimeout(function () { vai("ostaria"); }, 500); return "Ben tornà in ostaria!"; } });
+  }
+  function vai(m) {
+    Suono.suona("conferma"); invia({ t: "dotrina", v: m === "dotrina" ? 1 : 0 });
+    try { sessionStorage.setItem("nfc-modo", m); localStorage.setItem("nfc-modo", m); sessionStorage.setItem("nfc-salta", "1"); } catch (e) { /* lo ricorda l'app */ }
+    setTimeout(function () { location.reload(); }, 180);
+  }
   function apriCodice() {                              // codice giusto: le sue nutrie, subito qui e per sempre su questo Mac
-    window.HyperCodice.apri({ dove: document.getElementById("palco"), fine: finale, prova: function (premio) {
+    window.HyperCodice.apri({ dove: document.getElementById("palco"), fine: finale, prova: function (premio) { return window.NFC_FRASE(apre(premio)); } });
+    function apre(premio) {
       var tutte = window.NFC.personaggi.map(function (p) { return p.id; }), come = {}, nuove = [], k;
-      var dei = window.NFC.nuovi ? window.NFC.nuovi.ID : [], ogni = premio === "ogni", tuttiDei = ogni || premio === "nuovi"; if (ogni) premio = "tutti"; else if (tuttiDei) premio = dei;
+      var dei = window.NFC.nuovi ? window.NFC.nuovi.ID : [], furia = window.NFC.furia ? window.NFC.furia.ID : [], ogni = premio === "ogni", tuttiDei = ogni || premio === "nuovi"; if (ogni) premio = "tutti"; else if (tuttiDei) premio = dei;
       var miei = [M.scelta].concat(Object.keys(M.menu || {}).map(function (k) { return M.menu[k].scelta; })).reduce(function (a, q) { return a.concat((q && q.p1) || []); }, []), segrete = tutte.filter(function (id) { return window.NFC.dati[id].nascosto && miei.indexOf(id) < 0; });      // quelle nascoste: le apre il loro codice o quello di tutte, gli altri codici non le nominano
       for (k in M.come || {}) if (premio === "tutti" || premio.indexOf(k) >= 0) nuove.push(k); else come[k] = M.come[k];
-      segrete = segrete.filter(function (id) { if (premio === "tutti" ? !ogni && dei.indexOf(id) >= 0 : premio.indexOf(id) < 0) return true; nuove.push(id); return false; });
-      Suono.suona("vittoria"); invia({ t: "codice", v: premio }); if (ogni) invia({ t: "codice", v: dei });
+      segrete = segrete.filter(function (id) { if (premio === "tutti" ? !ogni && (dei.indexOf(id) >= 0 || furia.indexOf(id) >= 0) : premio.indexOf(id) < 0) return true; nuove.push(id); return false; });
+      Suono.suona("vittoria"); invia({ t: "codice", v: premio }); if (ogni) invia({ t: "codice", v: dei.concat(furia) });
       if (!nuove.length) return "Codice giusto, ma le avevi già.";
       sbloccati(tutte.filter(function (id) { return !come[id] && segrete.indexOf(id) < 0; }), come, Object.keys(come).length ? M.premio : "");
       if (tuttiDei) rifaiMenu();
-      if (ogni) return "Tutto, tutto, tutto! Le nutrie, gli Dei, il Bestiario Veneto e i loro due tornei.";
-      if (tuttiDei) { return "Godmode! Nella scelta le frecce portano agli Dei e al Bestiario Veneto. E nel menu ci sono i loro due tornei."; }
+      if (ogni) return "Tutto, tutto, tutto! Le nutrie, gli Dei, il Bestiario Veneto, la Furia degli Dei e i loro tornei.";
+      if (tuttiDei) { return "Giusto! Nella scelta le frecce portano agli Dei e al Bestiario Veneto. E nel menu ci sono i loro due tornei."; }
       return premio === "tutti" ? "Tutte le nutrie sono sbloccate!" : "Sbloccate: " + nuove.sort().map(function (id) { return window.NFC.dati[id].nome; }).join(", ") + ".";
-    } });
+    }
   }
   // dalla scelta si torna al menu anche senza tastiera
   var alMenu = null;
@@ -634,27 +651,30 @@
   function apreTorneo(quale) {                         // torneo appena vinto: la riga da scrivere nel finale, solo la prima volta
     var N = window.NFC, prima = apreTorneo.prima || {}; if (!N.nuovi) return "";
     if (!quale) { var gia = haBestie(); vintoTorneo = true; return gia ? "" : "SI È APERTO IL BESTIARIO VENETO"; }
+    if (quale === "furia") return prima.furia ? "" : "ORA I SEI DELLA FURIA SONO TUTTI TUOI";
     if (quale === "bestie") return prima.dei ? "" : "SI È APERTO IL TORNEO DEGLI DEI";
     return prendi(N.nuovi.ID) ? "ORA DEI E BESTIE SONO TUTTI TUOI" : "";
   }
   function prendi(ids) {                               // personaggi nuovi vinti: subito nella scelta, e per sempre su questo Mac
     var ho = miei(), l = ids.filter(function (id) { return window.NFC.dati[id].nuovo && ho.indexOf(id) < 0; });
-    apreTorneo.prima = { dei: haDei() };
+    apreTorneo.prima = { dei: haDei(), furia: !l.length };
     if (!l.length) return 0;
     invia({ t: "codice", v: l }); sbloccati(ho.concat(l), M.come);
     return l.length;
   }
   function haDei() { var N = window.NFC; return !!(N && N.nuovi && miei().indexOf(N.nuovi.capo) >= 0); }
+  function haFuria() { var N = window.NFC, m = miei(); return !!(N && N.furia && (m.indexOf("nfc68") >= 0 || N.furia.ID.some(function (id) { return m.indexOf(id) >= 0; }))); }      // si apre battendo Dio Nutria
   function vociMenu() { var l = window.HyperMenu.VOCI.slice(), b = haBestie(), d = haDei();
     if (b) l.splice(2, 0, ["bestie", "Bestiario Veneto", d ? "in fondo, Chei Cani" : "vinci e apri gli Dei"]);
     if (d) l.splice(3, 0, ["dei", "Torneo degli Dei", "sette dei in fila"]);
+    if (haFuria()) l.splice(2 + (b ? 1 : 0) + (d ? 1 : 0), 0, ["furia", "La Furia degli Dei", "sei Dei che mutano"]);
     if (window.NFC && window.NFC.nuovi && !b) l = l.map(function (v) { return v[0] === "torneo" ? [v[0], v[1], "vinci e si apre altro"] : v; });
-    return l; }
+    return l.map(function (v) { return v.map(window.NFC_FRASE); }); }
   function rifaiMenu() {                               // appena entrato il codice: la voce nuova si vede subito
     if (!menu || !inMenu || menu.voci === vociMenu().length) return;
     menu.nascondi(); menu.el.parentNode.removeChild(menu.el); menu = null; preparaMenu(); menu.mostra(false);
   }
-  function preparaMenu() { var l = vociMenu(); menu = window.HyperMenu.crea({ dove: document.getElementById("palco"), voci: l, scegli: scegliModo, tasti: M.tocco ? null : apriTasti, codice: M.online ? null : apriCodice }); menu.voci = l.length; }
+  function preparaMenu() { var l = vociMenu(); menu = window.HyperMenu.crea({ dove: document.getElementById("palco"), voci: l, scegli: scegliModo, tasti: M.tocco ? null : apriTasti, codice: M.online ? null : apriCodice, modo: M.online || !window.NFC_BIMBI ? null : { nome: window.NFC_DOTRINA ? "Dotrina" : "Ostaria", cambia: cambiaModo } }); menu.voci = l.length; }
   function dopoScuola() {
     if (window.HyperPremio.aperta()) return;
     if (scuola && scuola.esito && scuola.esito.voto >= 2 && M.premio) { if (M.premio === "si") { M.premio = "attesa"; invia({ t: "diploma" }); } rimandato = false; if (premia(function () { rimandato = true; via(); })) return; }
@@ -836,7 +856,7 @@
   }
   function caricaScript(i) {
     if (i >= SCRIPTS.length) return parti();
-    var s = document.createElement("script"); s.src = SCRIPTS[i];
+    var s = document.createElement("script"); s.src = window.NFC_FILE(SCRIPTS[i]);
     s.onload = function () { caricaScript(i + 1); };
     s.onerror = function () { guasto("Manca un file del gioco: " + SCRIPTS[i]); };
     document.body.appendChild(s);

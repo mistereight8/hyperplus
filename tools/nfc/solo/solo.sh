@@ -13,7 +13,7 @@ lipo -create -output "$APP/Contents/MacOS/NutriaFightClub" "$OUT/x" "$OUT/a"
 cp $Q/Info.plist "$APP/Contents/Info.plist"
 plutil -replace CFBundleVersion -string "${GITHUB_RUN_NUMBER:-1}" "$APP/Contents/Info.plist"
 cp -R Resources/nfc "$R/nfc"; rm -f "$R/nfc/hyper-invito.html" "$R/nfc/hyper-rifiuto.html" "$R/nfc/hyper-pixel.js" "$R"/nfc/demo/rifiuto*
-python3 $Q/bimbi.py "$R/nfc"          # nomi e frasi per bambini, solo qui dentro
+cp $Q/copertina.jpg $Q/Sile.mp4 "$R/nfc/demo/"          # qui la firma e' Hyper Studios
 cp $Q/solo.js "$R/"; python3 $Q/elenco.py "$R/nfc" > "$R/solo-elenco.js"
 I="$OUT/i.iconset"; mkdir -p "$I"
 for s in 16 32 128 256 512; do

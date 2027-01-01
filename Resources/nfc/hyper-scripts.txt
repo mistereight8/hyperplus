@@ -26,6 +26,8 @@ schermo.js
 dio.js
 nuovi-dati.js
 nuovi.js
+furia-dati.js
+furia.js
 hyper.js
 battute.js
 cronista.js

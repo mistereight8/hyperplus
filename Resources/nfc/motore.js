@@ -1031,6 +1031,7 @@
         return;
       }
       const c = [c1 & 255, c2 & 255];
+      if (N.muta && N.muta(s)) { animaEffetti(); s.giocatori.forEach((g, i) => { g.ultimo = c[i]; }); return; }
       if (s.dio && N.dio.tieni(s)) { animaEffetti(); s.giocatori[0].ultimo = c[0]; return; }
       if (s.cpu && !s.gelo) c[s.cpu - 1] = s.dio ? N.dio.decidi(s, 1) : N.decidi(s, s.cpu - 1);
       else if (s.cpu) c[s.cpu - 1] = s.giocatori[s.cpu - 1].ultimo;

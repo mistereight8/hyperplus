@@ -98,7 +98,7 @@
       const via = s.attesa <= 32;
       testo(
         c,
-        via ? "COMBATTI!" : "ROUND " + (s.round.length + 1),
+        via ? "COMBATÉMO!" : "ROUND " + (s.round.length + 1),
         960,
         478,
         162,

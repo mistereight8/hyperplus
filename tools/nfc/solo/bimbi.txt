@@ -1,5 +1,5 @@
-# Versione per bambini (solo l'installabile da solo): nomi e frasi da cambiare. Il gioco dentro Hyper+ non passa mai di qui.
-# "nfcN = nome nuovo" cambia il nome ovunque compaia; "vecchio => nuovo" cambia un pezzo di frase. Lo applica bimbi.py
+# Modo Dotrina: nomi e frasi da cambiare per i bambini. In Ostaria non si usano.
+# "nfcN = nome nuovo" cambia il nome ovunque compaia; "vecchio => nuovo" cambia un pezzo di frase. Li applica bimbi.py, che va rilanciato dopo ogni modifica al gioco
 nfc6 = Gino Gasosa
 nfc9 = Mario Amarena
 nfc66 = Gino Rubacuori
@@ -447,3 +447,49 @@ Gancio da osteria => Gancio da trattoria
 /^Dio /.test => /^Imperat/.test
 SUCA! => ZUCA!
 Suca che rodoea => Zuca che rodoea
+# ---- La Furia degli Dei
+nfc222 = Imperatore Fulminato
+nfc223 = Imperatore Gufo
+nfc224 = Imperatore Cervo
+nfc225 = Imperatore Cadene
+nfc226 = Imperatore Tridente
+nfc227 = Imperatore degli Imperatori
+Dio Fulminato da Dio => Imperatore Tempesta
+Dio Scampà da l'Inferno de Note => Imperatore Eclissi
+Re Divoratore => Re Mantellone
+Dio Sensa Redensión => Imperatore Quatro Brassi
+El Diaol a Tre Teste => Tridente a Tre Teste
+Dio de Dio de Dio => Aquila
+"Vàpula" => "Leone"
+"Behemoth" => "Tartaruga"
+"Astaroth" => "Drago"
+"Leviatano" => "Idra"
+"Belzebù" => "Falena"
+"Fenex" => "Fenice"
+El se ga ciapà da solo => El se ga dà a scossa da solo
+Gnanca l'inferno lo ga tegnùo => Gnanca a cadena lo ga tegnùo
+El paron de soto => El paron del fogo
+Quatro man, nissun perdón => Quatro man, quatro pache
+NISSUN PERDÓN! => QUATRO PACHE!
+Sete forme, na soea vergogna => Sete forme, na soea corona
+Pugni par tera|Senare e caene => Pugni par tera|Caene e fumo
+VIEN!|TUM!|SENARE! => VIEN!|TUM!|FUMO!
+Maedeto mi, maedeto ti!|E cadene xe roto. Desso toca ai ossi. => Ligà mi, ligà ti!|E cadene xe roto. Desso corì!
+Redensión? Mai sentìa.|Maedeto mi, maedeto ti! => Quatro man, e gnanca un guanto!|Ligà mi, ligà ti!
+Colui che fu incatenato => Queo che jera ligà
+El tron de Dio => El tron de l'Imperatore
+Peada maedeta => Peada rovente
+Cornada nera|Tridente|Fogo soto i pie|Inforcada => Cornada nera|Tridente|Fogo soto i pie|Forconada
+INFILSÀ!|BRUSA!|INFORCÀ! => CIAPÀ!|BRUSA!|SBANG!
+Anca l'inferno ga un paron. So mi! => Anca el fogo ga un paron. So mi!
+Te speto de soto, xe caldo! => Te speto qua, xe caldo!
+L'ocio de l'inferno => L'ocio de fogo
+So el Dio del to Dio! => So l'Imperatore de tuti!
+So el Dio del Dio del Dio! => So l'Imperatore de tuti i Imperatori!
+L’ULTIMO DIO => L’ULTIMO IMPERATORE
+DIO TE VARDA E TASE => L’IMPERATORE TE VARDA E TASE
+Sei Dei, diciassette forme. => Sei Imperatori, diciassette forme.
+La Furia degli Dei => La Furia degli Imperatori
+la Furia degli Dei => la Furia degli Imperatori
+LA FURIA DEGLI DEI => LA FURIA DEGLI IMPERATORI
+sei Dei che mutano => sei che se trasforma

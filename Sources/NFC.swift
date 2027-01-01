@@ -118,7 +118,7 @@ final class NFCWindowController: NSObject, NSWindowDelegate, WKNavigationDelegat
         let conf = WKWebViewConfiguration()
         if #available(macOS 10.12, *) { conf.mediaTypesRequiringUserActionForPlayback = [] }
         NFCGame.localImages(conf)
-        let cfg = (try? JSONSerialization.data(withJSONObject: match)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+        let cfg = (try? JSONSerialization.data(withJSONObject: match.merging(["dotrina": NFCUnlocks.dotrina]) { $1 })).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
         let scr = (try? JSONSerialization.data(withJSONObject: NFCGame.scripts())).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
         conf.userContentController.addUserScript(WKUserScript(source: "window.NFC_MATCH = \(cfg); window.NFC_SCRIPTS = \(scr);",
                                                               injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -458,6 +458,7 @@ final class NFCCenter: NSObject {
             case "codice":                                        // codice di sblocco scritto nel menu del gioco
                 NFCUnlocks.redeem(o["v"] as? String == "tutti" ? nil : (o["v"] as? [String]) ?? [])
                 w?.deliver(NFCUnlocks.forPage())
+            case "dotrina": NFCUnlocks.dotrina = (o["v"] as? NSNumber)?.intValue == 1      // Ostaria o Dotrina: resta anche dopo aver chiuso
             case "elenco": w?.deliver(NFCUnlocks.forPage())               // a ogni ritorno al menu: vale per tutti i segreti e i colleghi
             case "log": if let m = o["m"] as? String { NSLog("Hyper+ NFC: %@", m) }
             default: break
@@ -611,6 +612,11 @@ enum NFCUnlocks {
     static let fresh = (72...260).filter { ![211, 212, 218, 219, 221].contains($0) }.map { "nfc\($0)" }      // con posto per chi arriva dopo; quei cinque sono nutrie, di tutti da subito
     /// Boss finale del torneo: ogni volta che lo si batte se ne sblocca una, nell'ordine (l'ultima e' il vestito bianco della terza).
     static let gods = ["nfc68", "nfc69", "nfc70", "nfc71"]
+    /// Modo per bambini del gioco (nomi e frasi addolciti): si cambia dal menu del gioco, e per uscirne serve il codice.
+    static var dotrina: Bool {
+        get { return UserDefaults.standard.bool(forKey: "hp.nfc.dotrina") }
+        set { UserDefaults.standard.set(newValue, forKey: "hp.nfc.dotrina") }
+    }
     static let cpuWinsNeeded = 10, giftsNeeded = 10, colleaguesNeeded = 5
 
     // --- progressi di questo Mac

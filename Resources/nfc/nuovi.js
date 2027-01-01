@@ -1452,5 +1452,5 @@
   };
   const prepara0 = N.dio.prepara;
   N.dio.prepara = function (s) { if (s) s.giocatori.forEach((g) => { const q = DI[g.id]; if (!q) return; disegno(q.file + "-l"); disegno(q.file + "-f"); if (q.F.c) disegno(q.file + "-c"); if (q.id === CAPO) { disegno(FURIA.file + "-l"); disegno(CAPO + "-p"); } q.ogg.forEach((n) => { if (/^(mondo2?|palla)$/.test(n)) foto(n); }); }); return prepara0(s); };
-  N.nuovi = { tela, ID, DI, di: mio, dei: ID.slice(0, NDEI), capo: CAPO, disegno, sgombera, memoria: () => ({ quante, pesano, fogli: Object.keys(im).length }), scarta: () => Object.keys(pose).forEach(viaPosa) };
+  N.nuovi = { MOSSE, tela, ID, DI, di: mio, dei: ID.slice(0, NDEI), capo: CAPO, disegno, sgombera, memoria: () => ({ quante, pesano, fogli: Object.keys(im).length }), scarta: () => Object.keys(pose).forEach(viaPosa) };
 })((window.NFC = window.NFC || {}));

@@ -19,7 +19,7 @@
     ".hm button.qui small { color: #6a2413; }" +
     ".hm button:active { transform: skewX(-9deg) translateY(.18em); box-shadow: 0 .06em 0 #0a0616; }" +
     ".hm.entra button { opacity: 0; transform: skewX(-9deg) translateY(2.6em); }" +
-    ".hm .fila.strette b { font-size: .84em; line-height: 1.37; } .hm .fila.fitte { flex-wrap: wrap; justify-content: center; } .hm .fila.fitte button { flex: 0 0 calc(25% - .95em); margin: .28em .45em; padding: .26em .25em .22em; } .hm .tasti { position: absolute; right: .9em; top: .8em; z-index: 2; flex: none; margin: 0; padding: .38em .8em .3em; font-size: .8em; border-color: rgba(255,181,69,.6); } .hm .cod { right: 5.7em; } .hm .cod.solo { right: .9em; }" +
+    ".hm .fila.strette b { font-size: .84em; line-height: 1.37; } .hm .fila.fitte { flex-wrap: wrap; justify-content: center; } .hm .fila.fitte button { flex: 0 0 calc(25% - .95em); margin: .28em .45em; padding: .26em .25em .22em; } .hm .tasti { position: absolute; right: .9em; top: .8em; z-index: 2; flex: none; margin: 0; padding: .38em .8em .3em; font-size: .8em; border-color: rgba(255,181,69,.6); } .hm .cod { right: 5.7em; } .hm .cod.solo { right: .9em; } .hm .modo { right: 11.4em; } .hm .modo.stretto { right: 6.6em; } .hm .modo.dotrina { color: #0d3b2b; border-color: #e8ffd8; background: linear-gradient(#d8ffc9, #55c98a); } .hm .modo.ostaria { border-color: #ff6b57; background: linear-gradient(#8a1f2e, #4a0e1c); }" +
     ".hm .invito { margin: 0; padding: .75em 0 .4em; color: #fff4d8; font: 900 1.25em NFC, 'Arial Narrow', Impact, Arial, sans-serif; letter-spacing: .09em; text-transform: uppercase; text-shadow: 0 .1em 0 #0a0616, 0 0 .6em #0a0616; }" +
     ".hm .invito.batte { -webkit-animation: hmbatte 1.1s infinite alternate; animation: hmbatte 1.1s infinite alternate; }" +
     "@-webkit-keyframes hmbatte { from { opacity: 1; } to { opacity: .35; } } @keyframes hmbatte { from { opacity: 1; } to { opacity: .35; } }";
@@ -44,6 +44,10 @@
     if (o.codice) {
       var bc = document.createElement("button"), cb = document.createElement("b"); cb.textContent = "Codice"; bc.appendChild(cb); bc.type = "button"; bc.className = "tasti cod" + (o.tasti ? "" : " solo");
       bc.addEventListener("click", function () { bc.blur(); if (aperto) o.codice(); }); el.appendChild(bc);
+    }
+    if (o.modo) {                                           // Ostaria o Dotrina: il tasto dice dove si e' adesso
+      var bo = document.createElement("button"), ob = document.createElement("b"); ob.textContent = o.modo.nome; bo.appendChild(ob); bo.type = "button"; bo.className = "tasti modo " + (o.tasti ? "" : "stretto ") + o.modo.nome.toLowerCase();
+      bo.setAttribute("aria-label", "Modo " + o.modo.nome + ": cambia"); bo.addEventListener("click", function () { bo.blur(); if (aperto) o.modo.cambia(); }); el.appendChild(bo);
     }
     function punta(i) { qui = (i + tasti.length) % tasti.length; tasti.forEach(function (b, j) { b.className = j === qui ? "qui" : ""; }); }
     function prendi() { if (aperto && voci[qui]) { aperto = false; o.scegli(voci[qui][0]); } }
