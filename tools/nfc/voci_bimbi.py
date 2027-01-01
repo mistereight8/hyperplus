@@ -22,15 +22,15 @@ def allinea(x, testi):
         for j in range(i, m - (n - i) + 1):
             for k in range(max(i - 1, j - 9), j):
                 if C[i - 1, k] > 1e17: continue
-                c = 6 * np.log((s[j - 1][1] - s[k][0]) / att[i - 1]) ** 2 + sum(max(0, (G[q] - 9) / 5) ** 2 + .15 for q in range(k, j - 1)) + max(0, (15 - G[j - 1]) / 5) ** 2 * .8
+                c = 6 * np.log((s[j - 1][1] - s[k][0]) / att[i - 1]) ** 2 + sum((0 if '...' in testi[i - 1] or '?' in testi[i - 1][:-1] else max(0, (G[q] - 9) / 5) ** 2) + .15 for q in range(k, j - 1)) + max(0, (15 - G[j - 1]) / 5) ** 2 * .8
                 if C[i - 1, k] + c < C[i, j]: C[i, j] = C[i - 1, k] + c; P[i, j] = k
     if C[n, m] > n * .2: sys.exit('la registrazione non torna con l\'elenco (costo %.0f su %d frasi)' % (C[n, m], n))
-    o = []; j = m
+    print('costo %.1f' % C[n, m]); o = []; j = m
     for i in range(n, 0, -1): k = P[i, j]; o.append((s[k][0] * h, s[j - 1][1] * h)); j = k
     return o[::-1]
 if __name__ == '__main__':
     S = sys.argv[1] + '/'; B = json.load(open(S + 'bimbi-dodici.json', encoding='utf-8')); D = json.load(open(S + 'bimbi-tutti.json', encoding='utf-8'))['o']
-    PRESE = [('88affc13', 'Nomi', 0, 6), ('b0fd11df', 'Super', 0, 3)] + [(f, 'Super', 3, 6) for f in sys.argv[2:3]]; A = {'Nomi': {}, 'Super': {}}
+    PRESE = [('88affc13', 'Nomi', 0, 6), ('b0fd11df', 'Super', 0, 3), ('8a3ca4f8', 'Super', 3, 6)]; A = {'Nomi': {}, 'Super': {}}
     for f, tipo, a, b in PRESE:
         fr = [y for g, k in [q for q in B if q[0].startswith(tipo)][a:b] for y in k]; x = voci.carica(glob.glob(S + 'super/' + f + '*')[0])
         for (testo, _), p in zip(fr, allinea(x, [y[1] for y in fr])): A[tipo][testo] = base64.b64encode(voci.fai(x, *p)).decode()
