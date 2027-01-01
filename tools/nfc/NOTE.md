@@ -42,6 +42,10 @@ Regole: `casi.cjs`, `sincronia.cjs`, `invarianti.cjs`, `equilibrio.cjs` (solo No
 ## Mai provato
 Mac Intel vero dell'ufficio, Mojave, Safari vero, controller vero, partita vera fra due Mac, audio a orecchio.
 
+## Versione 3.1 (1 gennaio 2027)
+
+Etichetta 3.1.<compilazione>: il confronto resta sul solo numero di compilazione, quindi i Mac con 3.0 vedono la nuova versione (la loro scritta dice ancora 3.0.<numero>). Dentro: la Furia degli Dei, modo Ostaria/Dotrina, super e arbitro a voce. L'installabile da solo vive nel repository Nutria-fight-club, con un'apertura e tre arene sue: qui l'ufficio resta.
+
 ## Versione 3.0 (26 dicembre 2026)
 
 Etichetta 3.0.<compilazione>: gli aggiornamenti confrontano solo il numero di compilazione, quindi i Mac con 2.2 vedono la nuova versione (la loro scritta dice ancora 2.2.<numero>).
