@@ -234,7 +234,9 @@ window.NFC.illustrate = [
   N.fondale = function (c, s, p) {
     const id = s.scena, gia = pronte.some((p) => p.id === id), im = gia ? null : N.arenaGrande(id);
     if (im && !arrivata(im)) {
-      c.fillStyle = "#0c0a18"; // sta arrivando: un attimo di buio
+      const q = pronte[pronte.length - 1];              // sta arrivando: intanto resta l'arena di prima
+      if (q && (q.cv.naturalWidth || q.cv.getContext && q.cv.width > 1)) return void c.drawImage(q.cv, 65, 12, 1920, 1080, 0, 0, 1920, 1080);
+      c.fillStyle = "#0c0a18";
       return void c.fillRect(-200, -200, 2320, 1480);
     }
     if (!im && !gia) return old(c, s, p);

@@ -2792,7 +2792,7 @@
         c.textBaseline = "middle";
         c.lineWidth = 5;
         c.strokeStyle = q.col2;
-        const nome = N.dati[id].nome.toUpperCase() + "   ";
+        const nome = (N.nomeVero ? N.nomeVero(id) : N.dati[id].nome).toUpperCase() + "   ";
         if (quinte.nome !== nome) { quinte.nome = nome; quinte.l = Math.max(200, c.measureText(nome).width); }
         c.globalAlpha = 0.2 * alfa;
         for (let r = 0; r < 2; r++) {

@@ -14,7 +14,7 @@ def apri(f):
     if a.shape[2] == 4 and (a[..., 3] < 60).mean() > .1: return pulisci(a, 1)
     return sbianca(a[..., :3], os.path.basename(f)[:-4])
 CHIARE = ('falena', 'leone')                      # bestie bianche: le tasche sottili li' sono piume
-SCURE = ('cosmo', 'cosmo-sconfitta', 'idra', 'drago', 'scampa', 'scampa-guardia', 'scampa-muta', 'scampa-catene', 'scampa-eclissi', 'scampa-m', 'incorona-m', 'incorona-morso')      # qui il bianco puro e' sempre carta, anche nelle fessure
+SCURE = ('cosmo', 'cosmo-sconfitta', 'idra', 'drago', 'scampa', 'scampa-guardia', 'scampa-muta', 'scampa-catene', 'scampa-eclissi', 'scampa-m', 'scampa-entrata', 'scampa-caduta', 'incorona-m', 'incorona-morso')      # qui il bianco puro e' sempre carta, anche nelle fessure
 # bianco del disegno da non bucare (gonnellini, code, musi) e luci che sfumano nella carta: x0, y0, x1, y1 nel foglio
 TIENI = {
     'leone': [(823, 324, 1005, 467), (180, 895, 434, 1077), (764, 895, 1070, 1077), (174, 324, 460, 493)],
@@ -66,13 +66,13 @@ def figure(im, n=4):                            # le n figure piu' grandi, in or
 def taglia(im, m):
     z = im.copy(); z[..., 3][~m] = 0; y, x = np.where(z[..., 3] > 14); return z[y.min():y.max() + 1, x.min():x.max() + 1], x.min(), y.min()
 # forma: [altezza della guardia nel gioco, {posa: (foglio, figura)}, [fogli con la loro scala rispetto alla guardia]]
-# pose: g guardia, c carica, a colpo, h colpito, v vittoria, m1-m4 mutazione (fino a entrare in questa forma), b1-b4 sequenza lunga, e1-e4 super, k calcio, w1 w2 passo, p parata, s salto, q in ginocchio, t a terra
+# pose: g guardia, c carica, a colpo, h colpito, v vittoria, m1-m4 mutazione (fino a entrare in questa forma), b1-b4 sequenza lunga, n1-n3 entrata, o1-o4 caduta, e1-e4 super, k calcio, w1 w2 passo, p parata, s salto, q in ginocchio, t a terra
 def serie(foglio, lettere): return {l: (foglio, i) for i, l in enumerate(lettere.split()) if l != '-'}
 FORME = {
     'fu': dict(alto=620, pose=serie('fulminato', 'c a g v')),
     'fm': dict(alto=650, pose=dict(serie('fulminato-m', 'c a h v'), **serie('fulminato-muta', '- m2 m3 g'))),
-    'sc': dict(alto=600, pose=dict(serie('scampa', 'c a h v'), g=('scampa-guardia', 0))),
-    'sm': dict(alto=610, pose=dict(serie('scampa-m', 'w1 a h v'), **dict(serie('scampa-catene', 'c b2 b3 g'), **dict(serie('scampa-eclissi', 'e1 e2 e3 e4'), **serie('scampa-muta', '- m2 m3 m4'))))),
+    'sc': dict(alto=600, pose=dict(serie('scampa', 'c a h v'), g=('scampa-guardia', 0), **dict(serie('scampa-entrata', 'n1 n2 n3 -'), **serie('scampa-caduta', '- - o3 o4')))),
+    'sm': dict(alto=610, pose=dict(serie('scampa-m', 'w1 a h v'), **dict(serie('scampa-catene', 'c b2 b3 g'), **dict(serie('scampa-eclissi', 'e1 e2 e3 e4'), **dict(serie('scampa-muta', '- m2 m3 m4'), **serie('scampa-caduta', 'o1 o2 o3 o4')))))),
     'in': dict(alto=645, pose=serie('incorona', 'c a g v')),
     'im': dict(alto=660, pose=dict(serie('incorona-m', 'c a h v'), **dict(serie('incorona-morso', 'b1 b2 b3 b4'), **serie('incorona-muta', '- m2 m3 g')))),
     'st': dict(alto=605, pose=dict({c: ('strama/' + n + '_1', 0) for c, n in dict(a='attacco', k='calcio', q='ginocchio', w1='passo_a', w2='passo_b', p='parata', s='salto', v='ruggito', t='schianto').items()}, g=('strama/Stramaedetto_Fase_I', 0), f=('strama/Stramaedetto_Fase_I_frontale', 0))),
@@ -83,7 +83,7 @@ FORME = {
     'd5': dict(alto=645, pose=serie('idra', 'c a g v')), 'd6': dict(alto=615, pose=serie('falena', 'c a g v')),
     'd7': dict(alto=685, pose=dict(serie('cosmo', 'c a g h'), **dict(serie('cosmo-sconfitta', 'e1 e2 e3 e4'), v=('cosmo-vittoria', 0))))}
 # quanto e' alta nel foglio la stessa guardia: fogli diversi disegnano lo stesso corpo a grandezze diverse (misurato su cintura, testa e gambe)
-CORPO = {'fulminato': 694, 'fulminato-m': 690, 'fulminato-muta': 623, 'scampa': 690, 'scampa-guardia': 1521, 'scampa-m': 585, 'scampa-catene': 554, 'scampa-eclissi': 560, 'scampa-muta': 606, 'incorona': 645, 'incorona-m': 640, 'incorona-morso': 590, 'incorona-muta': 622,
+CORPO = {'fulminato': 694, 'fulminato-m': 690, 'fulminato-muta': 623, 'scampa': 690, 'scampa-guardia': 1521, 'scampa-m': 585, 'scampa-catene': 554, 'scampa-eclissi': 560, 'scampa-muta': 606, 'scampa-entrata': 628, 'scampa-caduta': 612, 'incorona': 645, 'incorona-m': 640, 'incorona-morso': 590, 'incorona-muta': 622,
     'fenice': 589, 'leone': 598, 'tartaruga': 598, 'drago': 614, 'idra': 618, 'falena': 618, 'cosmo': 657, 'cosmo-sconfitta': 700, 'cosmo-vittoria': 1560}
 SATAN = 1512.; STRAMA = dict({n + '_1': 451. for n in ('attacco', 'ginocchio', 'ruggito')}, **dict({n + '_2': 499. for n in ('attacco', 'ginocchio', 'ruggito')}, **dict({n + '_1': 484. for n in ('passo_a', 'passo_b', 'calcio', 'parata', 'salto', 'schianto')}, **dict({n + '_2': 494. for n in ('passo_a', 'passo_b', 'calcio', 'parata', 'salto', 'schianto')}, mutazione_1=585., mutazione_2=585., stordito_2=600., terra_2=585.))))
 # pezzi da usare come colpi in volo: foglio, figura (o None: tutto il foglio), riquadro nel foglio, altezza nel gioco

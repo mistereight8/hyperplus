@@ -122,7 +122,7 @@
       c.fillRect(0, 0, 1920, 1080);
       testo(
         c,
-        v ? N.dati[g.id].nome.toUpperCase() + " VINCE" : "PAREGGIO",
+        v ? (N.nomeVero ? N.nomeVero(g.id) : N.dati[g.id].nome).toUpperCase() + " VINCE" : "PAREGGIO",
         960,
         408,
         119,

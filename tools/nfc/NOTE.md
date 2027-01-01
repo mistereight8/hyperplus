@@ -42,6 +42,14 @@ Regole: `casi.cjs`, `sincronia.cjs`, `invarianti.cjs`, `equilibrio.cjs` (solo No
 ## Mai provato
 Mac Intel vero dell'ufficio, Mojave, Safari vero, controller vero, partita vera fra due Mac, audio a orecchio.
 
+## Dopo la 3.1 (1 gennaio 2027, sera)
+
+- Calci della Furia: `arte/furia-calci.py` stacca la gamba dalla guardia e la tende (pose `k` e `j`). Va rilanciato dopo ogni `furia.py` (che riscrive `furia-dati.js` solo per le forme chieste), poi `solo/bimbi.py`.
+- Dio Scampa': entrata `n1`-`n3` (legato, spezza le catene, atterra) e caduta `o1`-`o4`.
+- `N.nomeVero(id)`: nelle schermate di vittoria chi e' mutato ha il nome con cui e' entrato.
+- Mai nero: se l'arena dopo non e' ancora caricata resta quella di prima (`fondali.js`); se un disegno si interrompe si rifa' subito senza effetti (`hyper-host.html`, `N.spoglio`). Il nero visto da Giulio sulla speciale di Dio de Dio non si e' riprodotto in Chrome: se ricapita, il messaggio «disegno: …» e' nel registro di sistema del Mac (Hyper+ NFC).
+- Il modo si cambia sempre col codice, in tutti e due i versi; il tasto sta in alto a sinistra.
+
 ## Versione 3.1 (1 gennaio 2027)
 
 Etichetta 3.1.<compilazione>: il confronto resta sul solo numero di compilazione, quindi i Mac con 3.0 vedono la nuova versione (la loro scritta dice ancora 3.0.<numero>). Dentro: la Furia degli Dei, modo Ostaria/Dotrina, super e arbitro a voce. L'installabile da solo vive nel repository Nutria-fight-club, con un'apertura e tre arene sue: qui l'ufficio resta.

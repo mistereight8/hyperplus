@@ -675,7 +675,7 @@
     if (/[AKH]/.test(P) && u > 0.02) {
       if (tiro) { const m = marcia(-96 + 14 * u, 0, -0.02 * u); return { mano: m.mano, bocca: m.bocca }; }
       if (u < 0.3) return marcia(-70 + 150 * u, 0, 0);
-      const e = (u - 0.3) / 0.7; return P === "K" ? assalto(280 + 120 * e, 0, 0.02) : P === "H" ? assalto(280 + 110 * e, -110 * Math.sin(PI * Math.min(1, e)), 0.12 * e - 0.06) : assalto(275 + 85 * e, -34 * Math.min(1, e), -0.06);
+      const e = (u - 0.3) / 0.7; return P === "K" ? assalto(262 + 120 * e, -40 - 170 * Math.sin(PI * (0.18 + 0.62 * Math.min(1, e))), -0.3 + 0.42 * e) : P === "H" ? assalto(280 + 110 * e, -110 * Math.sin(PI * Math.min(1, e)), 0.12 * e - 0.06) : assalto(275 + 85 * e, -34 * Math.min(1, e), -0.06);
     }
     pez("r1", 331, u < 0 ? 14 * u : 0, 0, 1, 0, 1 + 0.05 * Math.min(0, u)); return { mano: [20, -190], bocca: [235, -70] };
   }

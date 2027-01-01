@@ -599,10 +599,10 @@
     Suono.suona("vittoria");
     window.HyperPremio.svela({ dove: document.getElementById("palco"), ids: q, nome: function (id) { return window.NFC.dati[id].nome; }, fine: function () {} });
   }
-  // in alto a destra nel menu. Da Ostaria a Dotrina basta un clic; per tornare indietro serve il codice, e finche' non c'e' resta cosi', anche riaprendo
+  // in alto a sinistra nel menu. Per cambiare serve sempre il codice, in un verso e nell'altro; il modo scelto resta anche riaprendo
   function cambiaModo() {
-    if (!window.NFC_DOTRINA) return vai("dotrina");
-    window.HyperCodice.apri({ dove: document.getElementById("palco"), titolo: "OSTARIA", invito: "Per tornare in Ostaria serve il codice dei grandi.", bottone: "Entra", solo: "80777981", fine: finale, prova: function () { setTimeout(function () { vai("ostaria"); }, 500); return "Ben tornà in ostaria!"; } });
+    var la = window.NFC_DOTRINA ? "ostaria" : "dotrina";
+    window.HyperCodice.apri({ dove: document.getElementById("palco"), titolo: la.toUpperCase(), invito: la === "ostaria" ? "Per tornare in Ostaria serve il codice dei grandi." : "Per passare in Dotrina serve il codice dei grandi.", bottone: "Entra", solo: "80777981", fine: finale, prova: function () { setTimeout(function () { vai(la); }, 500); return la === "ostaria" ? "Ben tornà in ostaria!" : "Tuti a dotrina!"; } });
   }
   function vai(m) {
     Suono.suona("conferma"); invia({ t: "dotrina", v: m === "dotrina" ? 1 : 0 });
@@ -671,7 +671,7 @@
   function vociMenu() { var l = window.HyperMenu.VOCI.slice(), b = haBestie(), d = haDei();
     if (b) l.splice(2, 0, ["bestie", "Bestiario Veneto", d ? "in fondo, Chei Cani" : "vinci e apri gli Dei"]);
     if (d) l.splice(3, 0, ["dei", "Torneo degli Dei", "sette dei in fila"]);
-    if (haFuria()) l.splice(2 + (b ? 1 : 0) + (d ? 1 : 0), 0, ["furia", "La Furia degli Dei", "sei Dei che mutano"]);
+    if (haFuria()) l.splice(2 + (b ? 1 : 0) + (d ? 1 : 0), 0, ["furia", "La Furia degli Dei", "co i se rabia, i cambia pele"]);
     if (window.NFC && window.NFC.nuovi && !b) l = l.map(function (v) { return v[0] === "torneo" ? [v[0], v[1], "vinci e si apre altro"] : v; });
     return l.map(function (v) { return v.map(window.NFC_FRASE); }); }
   function rifaiMenu() {                               // appena entrato il codice: la voce nuova si vede subito
@@ -824,16 +824,26 @@
     misura(ts);
     try {
       passi(performance.now(), 4, 250);                // se resta indietro rispetto all'altro recupera fino a 4 passi per volta
-      if (gioco && introFinita && !giroTorneo()) { gioco.disegna(cv); if (window.NFC.schermo) window.NFC.schermo.passa(cv); }
+      if (gioco && introFinita && !giroTorneo()) { dipingi(); if (window.NFC.schermo) window.NFC.schermo.passa(cv); }
     } catch (e) { saltato(e); }
     if (finita || inPausa) controller();                          // solo per il tasto Start: la logica e' ferma
     stato();
+  }
+  function dipingi() {                                 // dopo un guasto si disegna liscio per un attimo: figure e sfondo si', effetti no
+    var N = window.NFC, R = N.regia, d = R && R.dettaglio;
+    if (!N.spoglio) return gioco.disegna(cv);
+    if (performance.now() > N.spoglio) { N.spoglio = 0; return gioco.disegna(cv); }
+    try { if (R) R.dettaglio = Math.min(d, 1); gioco.disegna(cv); } finally { if (R) R.dettaglio = d; }
   }
   var guasti = {};
   function saltato(e) {                                // un fotogramma venuto male si salta: si scrive nel registro una volta e si riparte da una tela pulita
     var m = String(e && e.message || e).slice(0, 120);
     if (!guasti[m]) { guasti[m] = 1; try { invia({ t: "log", m: "disegno: " + m + " " + String(e && e.stack || "").split("\n").slice(1, 4).join(" < ").replace(/https?:\S*\//g, "") }); } catch (x) { /* pazienza */ } }
     cv.width = cv.width;
+    // mai uno schermo nero al posto della mossa: si ridisegna subito senza gli effetti, e cosi' finche' la mossa non e' finita
+    var N = window.NFC; if (!gioco || !introFinita || giroTorneo()) return;
+    N.spoglio = performance.now() + 900; if (N.regia && N.regia.pulisci) N.regia.pulisci();
+    try { dipingi(); } catch (x) { cv.width = cv.width; }
   }
   // finestra ridotta a icona o coperta: il disegno si ferma, ma la partita deve andare avanti (altrimenti si evita di perdere)
   setInterval(function () { if (gioco && ultimoCiclo && Date.now() - ultimoCiclo > 400) { passi(performance.now(), 150, 2500); stato(); } }, 200);

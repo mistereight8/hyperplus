@@ -6,6 +6,7 @@
   const PI = Math.PI;
   const clamp = (x, a, b) => Math.max(a === undefined ? 0 : a, Math.min(b === undefined ? 1 : b, x));
   const dolce = (x) => x * x * (3 - 2 * x);
+  const nomeVero = (id) => (N.nomeVero ? N.nomeVero(id) : N.dati[id].nome);
   const uscita = (x) => 1 - Math.pow(1 - clamp(x), 3);
   const caso = (n) => {
     const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -985,6 +986,7 @@
     }
   };
   let campo = null;
+  R.pulisci = () => { tela = null; campo = null; };    // dopo un disegno interrotto a meta' il livello dei lottatori si rifa' da capo
   const tinte = {};                                    // la luce di ogni arena sui lottatori, preparata una volta
   function attori(c, s, matrice) {
     if (s.dio) return N.dio.attori(c, s, attore, ombra);
@@ -1639,7 +1641,7 @@
       const perfetto = ult.vincitore && s.giocatori[ult.vincitore - 1].vita === 1000;
       if (!ult.vincitore) annuncio(c, s.round.length >= 3 && s.punti[0] === s.punti[1] && !s.spareggio ? "PARI! SI VA ALLO SPAREGGIO" : "PARI!", eta - 48, 66, 92, "#eafff9", "#38d6c4", 236);
       if (perfetto) annuncio(c, "PERFETTO!", eta - 48, 60, 96, "#eafff9", "#38d6c4", 236);
-      else if (ult.vincitore && eta > 50) testo(c, N.dati[s.giocatori[ult.vincitore - 1].id].nome.toUpperCase() + " VINCE IL ROUND", 960, 262, 62, "#ffe9a8", "center", 1500, clamp((eta - 50) / 8));
+      else if (ult.vincitore && eta > 50) testo(c, nomeVero(s.giocatori[ult.vincitore - 1].id).toUpperCase() + " VINCE IL ROUND", 960, 262, 62, "#ffe9a8", "center", 1500, clamp((eta - 50) / 8));
       // a tempo scaduto si dice perche': vince chi ha piu' energia
       if (!ko && ult.vincitore && eta > 50) {
         const v = ult.vite[ult.vincitore - 1], q = ult.vite[2 - ult.vincitore], fini = Math.ceil(v / 10) === Math.ceil(q / 10),
@@ -1684,7 +1686,7 @@
         c.strokeStyle = N.dati[g.id].col || "#ffbf39";
         c.stroke();
         testo(c, "VINCE", 1062, 318, 58, "#ffffff", "left", 700);
-        testo(c, N.dati[g.id].nome.toUpperCase(), 1050, 420, 104, "#ffd34a", "left", 820);
+        testo(c, nomeVero(g.id).toUpperCase(), 1050, 420, 104, "#ffd34a", "left", 820);
         testo(c, g.nome.toUpperCase() + "   " + s.punti.join(" – "), 1040, 526, 50, v === 2 ? "#ff9a78" : "#6ff0e6", "left", 820);
         // la battuta di chi vince: grande, su due righe se serve, spezzata dove le righe vengono pari
         const detto = "“" + N.dati[g.id].frasi[s.seme % 2] + "”",
@@ -1713,7 +1715,7 @@
         c.arc(1110, 700, 0, 0, 7);
         const con = M.steso[2 - v],
           ko = s.round.length && s.round[s.round.length - 1].ko;
-        testo(c, N.dati[perso.id].nome + (ko && con ? ": K.O. con " + con : " battuto"), 1018, quante === 3 ? 724 : 712, 32, N.dati[g.id].col || "#ffbf39", "left", 860, clamp((eta - 30) / 8));
+        testo(c, nomeVero(perso.id) + (ko && con ? ": K.O. con " + con : " battuto"), 1018, quante === 3 ? 724 : 712, 32, N.dati[g.id].col || "#ffbf39", "left", 860, clamp((eta - 30) / 8));
       } else {
         testo(c, "PAREGGIO", 960, 408, 130, "#ffd34a", "center", 1400);
         testo(c, "Nessun vincitore   " + s.punti.join(" – "), 960, 530, 52, "#ffffff", "center", 1180);
@@ -1780,7 +1782,7 @@
     R.scena = {
       z, ox, oy, sx: chi ? tx + v.z * chi.x : 960, sy: ty + v.z * 640, scossa: s.scossa ? Math.min(3.2, s.scossa * 0.24) : 0,
       sup: chi ? clamp(chi.t / 5) * clamp((40 - chi.t) / 8) * M.eventi.reduce((a, q) => (q.nato >= s.tick - chi.t - 45 ? Math.min(a, clamp(1 - (s.tick - q.nato) / 4)) : a), 1) : 0,
-      onde: M.onde.map((q) => ({ x: tx + v.z * q.x, y: ty + v.z * q.y, eta: s.tick - q.nato, forza: q.forza, col: q.col }))
+      onde: M.onde.map((q) => ({ x: tx + v.z * q.x, y: ty + v.z * q.y, eta: Math.max(0, s.tick - q.nato), forza: q.forza, col: q.col }))
     };
     // a scena finale aperta l'arena e' tutta coperta: non la si disegna piu'
     if (s.fase === "fine" && s.risultato && s.risultato.vincitore && N.spettacolo && M.finale && performance.now() - M.finale > 320) {

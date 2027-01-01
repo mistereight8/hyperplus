@@ -12,23 +12,23 @@
 
   // ================================================================== schede: [id, disegni, nome, sottotitolo, colore, colore 2, passo, speciali (tipo:effetto), nomi dei colpi, scritte, frasi di vittoria, taratura]
   const S = [
-    ["nfc222", "fu", "Dio Fulminato", "Ga ciapà na scossa, e ghe xe piasesta", "#3f8cff", "#e6f4ff", 12, "T:e NI:e TA", "Pugno de corente|Spaeada de tron|Saeta|Scossa dal cieo|El tron de Dio", "ZZZAP!|CIAPA!|TRON!", "Te go fato ciaro?|Co mi no serve e candee!", 105],
-    ["nfc222b", "fm", "Dio Fulminato da Dio", "El se ga ciapà da solo", "#ff3b30", "#ffe0da", 12, "R:e C:v SJ", "Sgrafade rosse|Testada de corni|Saete rosse|Assalto|Quatro man de saete", "SGRAF!|BUM!|TUTE E QUATRO!", "Te go fato ciaro?|Desso sì che te si cusinà!", 105],
-    ["nfc223", "sc", "Dio Scampà de Note", "Serà dentro? No, scampà!", "#8f86d8", "#ffe7a8", 11, "T:s L:e SH", "Onge de note|Voeo basso|Tre lune|Cadena longa|Sgrafón de luna", "UUH!|CIAPÀ!|LUNA!", "De note tuti i gati xe grisi. E tuti i gufi, cativi!|Scampo mi, no ti!", 92],
-    ["nfc223b", "sm", "Dio Scampà da l'Inferno de Note", "Gnanca l'inferno lo ga tegnùo", "#e8b23a", "#fff3cf", 11, "V:e L:e TA", "Falsada|Sbrinco|Cadene che gira|Do lune in cadena|L'eclisse de note", "SDENG!|SBAM!|NOTE!", "Xe vegnùo note. Par ti!|Spegni a luse co te va fora!", 92],
-    ["nfc224", "in", "Dio Incoronà", "El xe nato co a corona", "#e0213f", "#ffd76a", 9, "T:e C:v SH", "Pugno de rubin|Spaeada reàl|Rubin che s-ciopa|Mantel in facia|Basa l'aneo", "REÀL!|INCHIN!|BASA!", "In zenocio, e svelto!|A corona pesa, ma e man de più!", 104],
-    ["nfc224b", "im", "Re Divoratore", "El mantel ga fame", "#c8102e", "#ffe9b8", 9, "L:c P:t SB", "Onge de osso|Corni d'oro|Boconada|Mantel che ciapa|El Re xe drio magnar", "GNAM!|VIEN QUA!|CROC!", "Bon! Ghe xe el bis?|El mantel ringrasia.", 104],
+    ["nfc222", "fu", "Dio Fulminato", "Ga ciapà na scossa, e ghe xe piasesta", "#3f8cff", "#e6f4ff", 12, "T:e NI:e TA", "Pugno de corente|Peada de tron|Saeta|Scossa dal cieo|El tron de Dio", "ZZZAP!|CIAPA!|TRON!", "Te go fato ciaro?|Co mi no serve e candee!", 105],
+    ["nfc222b", "fm", "Dio Fulminato da Dio", "El se ga ciapà da solo", "#ff3b30", "#ffe0da", 12, "R:e C:v SJ", "Sgrafade rosse|Peada rossa|Saete rosse|Assalto|Quatro man de saete", "SGRAF!|BUM!|TUTE E QUATRO!", "Te go fato ciaro?|Desso sì che te si cusinà!", 105],
+    ["nfc223", "sc", "Dio Scampà de Note", "Serà dentro? No, scampà!", "#8f86d8", "#ffe7a8", 11, "T:s L:e SH", "Onge de note|Peada de note|Tre lune|Cadena longa|Sgrafón de luna", "UUH!|CIAPÀ!|LUNA!", "De note tuti i gati xe grisi. E tuti i gufi, cativi!|Scampo mi, no ti!", 92],
+    ["nfc223b", "sm", "Dio Scampà da l'Inferno de Note", "Gnanca l'inferno lo ga tegnùo", "#e8b23a", "#fff3cf", 11, "V:e L:e TA", "Falsada|Peada scura|Cadene che gira|Do lune in cadena|L'eclisse de note", "SDENG!|SBAM!|NOTE!", "Xe vegnùo note. Par ti!|Spegni a luse co te va fora!", 92],
+    ["nfc224", "in", "Dio Incoronà", "El xe nato co a corona", "#e0213f", "#ffd76a", 9, "T:e C:v SH", "Pugno de rubin|Peada reàl|Rubin che s-ciopa|Mantel in facia|Basa l'aneo", "REÀL!|INCHIN!|BASA!", "In zenocio, e svelto!|A corona pesa, ma e man de più!", 104],
+    ["nfc224b", "im", "Re Divoratore", "El mantel ga fame", "#c8102e", "#ffe9b8", 9, "L:c P:t SB", "Onge de osso|Peada de osso|Boconada|Mantel che ciapa|El Re xe drio magnar", "GNAM!|VIEN QUA!|CROC!", "Bon! Ghe xe el bis?|El mantel ringrasia.", 104],
     ["nfc225", "st", "Dio Stramaedetto da Dio", "Colui che fu incatenato", "#ff5a2a", "#ffd9a0", 8, "P:t Q:v SQ", "Onge in cadena|Peada maedeta|Cadena rovente|Pugni par tera|Senare e caene", "VIEN!|TUM!|SENARE!", "Maedeto mi, maedeto ti!|E cadene xe roto. Desso toca ai ossi.", 100],
     ["nfc225b", "sx", "Dio Sensa Redensión", "Quatro man, nissun perdón", "#b040ff", "#f0d0ff", 9, "T:e V:e SJ", "Sgrafón dopio|Peada de spin|Fogo vioea|Quatro onge|Quatro man, nissun perdón", "TCIAF!|TCIAF TCIAF!|NISSUN PERDÓN!", "Redensión? Mai sentìa.|Maedeto mi, maedeto ti!", 100],
-    ["nfc226", "sa", "Dio Satanasso", "El paron de soto", "#ff6a1a", "#ffe08a", 8, "L:v NI:v SH", "Onge de cavrón|Cornada nera|Tridente|Fogo soto i pie|Inforcada", "INFILSÀ!|BRUSA!|INFORCÀ!", "Te speto de soto, xe caldo!|Anca l'inferno ga un paron. So mi!", 103],
-    ["nfc226b", "sd", "El Diaol a Tre Teste", "Tre boche e un ocio soeo", "#ff4a12", "#ffd24a", 8, "R:e L:e SL", "Sgrafón|Testada tripla|Tre boche de fogo|Sgrafada longa|L'ocio de l'inferno", "FOGO!|SGRAF!|VARDA QUA!", "Te go visto ben, co l'ocio bon!|Te speto de soto, xe caldo!", 103],
-    ["nfc227", "d1", "Dio de Dio", "Sete forme, na soea vergogna", "#ff8a1e", "#fff0c0", 11, "T:e C:v SW", "Pugno de fogo|Picada|Ala de fogo|Picada bassa|Fogo che torna", "FIAMA!|ZO!|FOGO!", "So el Dio del to Dio!|Dopo de mi, pì gnente!", 90],
-    ["nfc227b", "d2", "Vàpula", "El leon che tronisa", "#ffc21e", "#fff6cf", 9, "L:e Q:v SH", "Pugno de tron|Spaeada|Pugno longo|Rugito|Tron de leon", "TRON!|ROAR!|TRON DE LEON!", "So el Dio del to Dio!|Te go rugà in facia!", 90],
+    ["nfc226", "sa", "Dio Satanasso", "El paron de soto", "#ff6a1a", "#ffe08a", 8, "L:v NI:v SH", "Onge de cavrón|Peada de cavrón|Tridente|Fogo soto i pie|Inforcada", "INFILSÀ!|BRUSA!|INFORCÀ!", "Te speto de soto, xe caldo!|Anca l'inferno ga un paron. So mi!", 103],
+    ["nfc226b", "sd", "El Diaol a Tre Teste", "Tre boche e un ocio soeo", "#ff4a12", "#ffd24a", 8, "R:e L:e SL", "Sgrafón|Peada de brase|Tre boche de fogo|Sgrafada longa|L'ocio de l'inferno", "FOGO!|SGRAF!|VARDA QUA!", "Te go visto ben, co l'ocio bon!|Te speto de soto, xe caldo!", 103],
+    ["nfc227", "d1", "Dio de Dio", "Sete forme, na soea vergogna", "#ff8a1e", "#fff0c0", 11, "T:e C:v SW", "Pugno de fogo|Peada de fogo|Ala de fogo|Picada bassa|Fogo che torna", "FIAMA!|ZO!|FOGO!", "So el Dio del to Dio!|Dopo de mi, pì gnente!", 90],
+    ["nfc227b", "d2", "Vàpula", "El leon che tronisa", "#ffc21e", "#fff6cf", 9, "L:e Q:v SH", "Pugno de tron|Peada de leon|Pugno longo|Rugito|Tron de leon", "TRON!|ROAR!|TRON DE LEON!", "So el Dio del to Dio!|Te go rugà in facia!", 90],
     ["nfc227c", "d3", "Behemoth", "El muro co e gambe", "#e8b020", "#fff2c0", 6, "T:e Q:v SQ", "Pugno de piera|Peston|Scudo che vien|Peston grando|De qua no se passa", "STONK!|TUM!|NO SE PASSA!", "So el Dio del to Dio!|De qua no te si passà!", 90],
-    ["nfc227d", "d4", "Astaroth", "Fià curto, fogo longo", "#12c4a4", "#d8fff4", 10, "T:e L:v SL", "Pugno de squama|Cornada|Spuacio de fogo|Codada|Fià de drago", "FUUUH!|SCIAF!|FIÀ!", "So el Dio del to Dio!|Scusa el fià.", 90],
-    ["nfc227e", "d5", "Leviatano", "Sete teste, gnanca un pensiero", "#8a8f9e", "#ffd86a", 9, "L:k V:e SJ", "Becada longa|Testade|Morso longo|Morsi in fila|Sete boche, sete morsi", "SSSS!|GNAC!|SETE MORSI!", "So el Dio del to Dio!|Sete boche e gnanca un grasie.", 90],
-    ["nfc227f", "d6", "Belzebù", "El paron dee mosche", "#3ab4ff", "#eaf8ff", 12, "T:s NI:e SD", "Man verta|Voeo|Turbine|Ociada|Do de mi", "FRRR!|VARDA!|DOPIO!", "So el Dio del to Dio!|Chi xe queo vero? Tuti do!", 90],
-    ["nfc227g", "d7", "Dio de Dio de Dio", "Sora de lu, pì nissun", "#a23cff", "#ffe9a0", 10, "T:k P:t TA", "Sie pugni|Spaeada del cosmo|Buso nero|Vien qua|E dopo, pì gnente", "SIE!|VIEN!|PÌ GNENTE!", "Dopo de mi, pì gnente!|So el Dio del Dio del Dio!", 90]
+    ["nfc227d", "d4", "Astaroth", "Fià curto, fogo longo", "#12c4a4", "#d8fff4", 10, "T:e L:v SL", "Pugno de squama|Peada de drago|Spuacio de fogo|Codada|Fià de drago", "FUUUH!|SCIAF!|FIÀ!", "So el Dio del to Dio!|Scusa el fià.", 90],
+    ["nfc227e", "d5", "Leviatano", "Sete teste, gnanca un pensiero", "#8a8f9e", "#ffd86a", 9, "L:k V:e SJ", "Becada longa|Peada nera|Morso longo|Morsi in fila|Sete boche, sete morsi", "SSSS!|GNAC!|SETE MORSI!", "So el Dio del to Dio!|Sete boche e gnanca un grasie.", 90],
+    ["nfc227f", "d6", "Belzebù", "El paron dee mosche", "#3ab4ff", "#eaf8ff", 12, "T:s NI:e SD", "Man verta|Peada bianca|Turbine|Ociada|Do de mi", "FRRR!|VARDA!|DOPIO!", "So el Dio del to Dio!|Chi xe queo vero? Tuti do!", 90],
+    ["nfc227g", "d7", "Dio de Dio de Dio", "Sora de lu, pì nissun", "#a23cff", "#ffe9a0", 10, "T:k P:t TA", "Sie pugni|Peada del cosmo|Buso nero|Vien qua|E dopo, pì gnente", "SIE!|VIEN!|PÌ GNENTE!", "Dopo de mi, pì gnente!|So el Dio del Dio del Dio!", 90]
   ];
   // quando si muta: [forma dopo, vita a cui succede]
   const DOPO = { nfc222: ["nfc222b", 380], nfc223: ["nfc223b", 380], nfc224: ["nfc224b", 500], nfc225: ["nfc225b", 500], nfc226: ["nfc226b", 500], nfc227: ["nfc227b", 857], nfc227b: ["nfc227c", 714], nfc227c: ["nfc227d", 571], nfc227d: ["nfc227e", 429], nfc227e: ["nfc227f", 286], nfc227f: ["nfc227g", 143] };
@@ -59,6 +59,7 @@
   });
   const casa0 = N.casa;
   const LUOGHI = { fu: "Temporale", sc: "Restera di notte", in: "Loggia dei Cavalieri", st: "Duomo di Treviso", sa: "Fucina del ferro", d1: "Tempio Sommerso del Sile" };
+  N.nomeVero = (id) => N.dati[FF[id] ? FF[id].capo : id].nome;      // chi e' mutato vince e perde col nome con cui e' entrato
   N.casa = (i) => { const p = N.personaggi && N.personaggi[i], q = p && FF[p.id]; return q ? [LUOGHI[q.k], "", N.dati[q.id].sottotitolo] : casa0(i); };
   const largo0 = N.dio.largo;
   N.dio.largo = (s, g) => (FF[g.id] ? FF[g.id].largo : largo0(s, g));
@@ -220,13 +221,15 @@
     if (entra > 22 || g.ballo !== undefined) {
       const tot = N.battute ? N.battute.durata : 345, da = entra ? tot - entra : 99, f = P.f && entra ? "f" : "v"; sy = 1 + 0.009 * Math.sin(T * 0.07); let r = g.ballo || 0;
       if (entra && da < 74 && (q.k === "d1" || q.k === "st")) return nasce(c, q, da, x, y, v, T, sp);
-      if (entra && da > 73 && (q.k === "d1" || q.k === "st")) { if (entra < 40) y -= 80 * Math.sin((PI * (40 - entra)) / 36); }
+      if (entra && q.k === "sc" && P.n1) { if (da < 112) return scampa(c, q, da, x, y, v, T, sp); }
+      if (entra && da > 73 && (q.k === "d1" || q.k === "st" || q.k === "sc")) { if (entra < 40) y -= 80 * Math.sin((PI * (40 - entra)) / 36); }
       else if (entra) { const u = da / 24; if (u < 1) y -= 860 * (1 - u) * (1 - u); else if (da < 42) { const e = (da - 24) / 18; sy *= 1 - 0.12 * Math.sin(PI * Math.min(1, e * 1.3)) * (1 - e); sx = 2 - sy; anello(c, x, N.terra, da - 24, 24, 620, q.col, 1); } if (entra < 40) y -= 80 * Math.sin((PI * (40 - entra)) / 18 / 2); if (da > 40 && entra > 46) r += 0.01 * Math.sin(T * 0.21); }
       ombra(P[f][0], 1); posa(c, q, f, x, y, g.ballo !== undefined ? 1 : v, { sx, sy, giro: r }, sp); viva(c, q, x, y, T, 0.6, v); return;
     }
     if (ko) {
       const u = dolce(ko);
       if (q.k === "d7") return crolla(c, s, q, g, x, y, v, T, sp);
+      if (P.o4) return dorme(c, s, q, x, y, v, T, sp);
       if (P.t && q.k === "sx") { const a = dolce((ko - 0.25) / 0.3); ombra(P.t[0], 1); if (a < 1) posa(c, q, "h", x - v * 30 * u, y, v, { giro: -0.35 * u, a: 1 - a }, sp); const t = s.fase === "fine" ? 200 : 121 - s.attesa, e = cl((t - 38) / 36), f = foto(q, "t", sp); if (a > 0 && e <= 0) posa(c, q, "t", x - v * 60, y, v, { a }, sp); else if (e < 1 && a > 0 && f) schegge(c, f, P.t, q, x - v * 60, y, v, e, T, "#8d8790"); return; }
       const d = P.h ? "h" : "g", p = P[d]; ombra(p[0], 1);
       posa(c, q, d, x - v * 40 * u, y - p[0] * 0.3 * q.z * Math.sin((PI / 2) * u), v, { giro: -1.42 * u }, sp); return;
@@ -234,7 +237,7 @@
     if (m) {
       const pre = CARICA[q.k] || ["c", "c", "c"], sc = k > 1 ? SPECIE[q.k][k - 2].split(" ") : null, primo = m.attive[0][0], fuori = g.t >= m.attive[m.attive.length - 1][1] + (k > 1 ? 9 : 5);
       if (k === 0) l = pulse > 0.3 ? "a" : fuori ? "g" : P.c ? "c" : "g";
-      else if (k === 1) l = P.k ? (pulse > 0.25 ? "k" : "g") : P.c && q.k !== "sx" ? "c" : pulse > 0.25 ? "a" : "g";
+      else if (k === 1) l = P.k ? (pulse > 0.42 ? "k" : P.j && g.t > 1 && (pulse > 0.04 || g.t < primo) ? "j" : "g") : P.c && q.k !== "sx" ? "c" : pulse > 0.25 ? "a" : "g";
       else if (g.t < primo - 3) l = pre[k - 2];
       else if (fuori) l = FINE[q.k] ? FINE[q.k][k - 2] : "g";
       else l = m.attive.length > 1 ? sc[quale % sc.length] : sc[0];
@@ -287,8 +290,32 @@
     const t = da - 50, k = cl(t / 20); [[-430, -760], [430, -760], [-520, -250], [520, -250]].forEach((d, j) => { if (da > 20 && k < 1) { const X = x + d[0], Y = N.terra + d[1], px = x + d[0] * 0.16, py = y - H * (j < 2 ? 0.62 : 0.5); if (t < 0) cadena(c, X, Y, px, py, 20 * Math.sin(T * 0.8 + j), cl((da - 20) / 8)); else { cadena(c, X + d[0] * k, Y - 90 * k, X + (px - X) * 0.45 + d[0] * k, Y + (py - Y) * 0.45 + 260 * k * k, 60, 1 - k); } } });
     if (t > 0) anello(c, x, y - H * 0.55, t, 22, 820, q.col2, 0);
   }
+  const piume = (c, x, y, e, n, seme, a) => { c.save(); for (let j = 0; j < n; j++) { const r = caso(seme + j), u = (e * (0.7 + 0.6 * r)) / 60; if (u <= 0 || u >= 1.6) continue; const X = x + (r - 0.5) * 300 + (caso(seme + j + 30) - 0.5) * 620 * esce(u), Y = Math.min(N.terra - 4, y - 190 * Math.sin(PI * Math.min(1, u)) * caso(seme + j + 9) + 330 * u * u); c.save(); c.globalAlpha *= a * cl((1.6 - u) * 2); c.translate(X, Y); c.rotate(r * 6 + 0.9 * Math.sin(e * 0.09 + j * 2)); c.beginPath(); c.moveTo(-19, 0); c.quadraticCurveTo(-4, -10, 19, 0); c.quadraticCurveTo(-4, 9, -19, 0); c.fillStyle = j % 3 ? "#3a3550" : "#d9cfbf"; c.fill(); c.lineWidth = 2.5; c.strokeStyle = "#120b1c"; c.stroke(); c.restore(); } c.restore(); };
+  // Dio Scampà arriva legato come una mummia, trema, spezza le catene, e atterra di schianto
+  function scampa(c, q, da, x, y, v, T, sp) {
+    const P = q.F.p, H = q.alto, su = esce(da / 20), rompi = da - 50, l = da < 50 ? "n1" : da < 80 ? "n2" : "n3", forza = cl((da - 20) / 30) * (da < 50 ? 1 : 0), Y = y - 760 * (1 - su) - (l === "n2" ? 95 * Math.sin(PI * cl(rompi / 30)) : 0);
+    luce(c, () => { alone(c, x, y - H * 0.95, 330 * cl(da / 20), q.col2, 0.45 * cl((112 - da) / 20)); if (da > 20) alone(c, x, Y - H * 0.5, 260 + 130 * forza, "#ffc23a", 0.55 * forza); });
+    c.save(); c.globalAlpha *= 0.42 * su; c.fillStyle = "#0c0612"; c.beginPath(); c.ellipse(x, N.terra + 3, P[l][0] * q.z * 0.42, 20, 0, 0, 7); c.fill(); c.restore();
+    const giu = l === "n3" ? cl(1 - (da - 80) / 9) : 0;
+    posa(c, q, l, x + (forza ? 7 * forza * Math.sin(T * 1.9) : 0), Y, v, { sx: 1 + 0.02 * forza * Math.sin(T * 1.3) + 0.06 * giu, sy: 1 - 0.1 * giu, luce: 0.45 * forza * (0.5 + 0.5 * Math.sin(T * 0.6)) + 0.8 * cl(1 - rompi / 8) * (rompi >= 0 ? 1 : 0) }, sp);
+    if (rompi >= 0) {
+      anello(c, x, y - H * 0.5, rompi, 26, 900, "#ffc23a", 0); anello(c, x, N.terra, da - 80, 24, 720, q.col, 1);
+      c.save(); for (let j = 0; j < 16; j++) { const g = (j * PI) / 8 + caso(j), e = rompi, a = cl((40 - e) / 14); if (a <= 0) break; c.save(); c.globalAlpha *= a; c.translate(x + Math.cos(g) * (70 + 15 * e), y - H * 0.55 + Math.sin(g) * (60 + 11 * e) + 0.42 * e * e); c.rotate(g + e * 0.3 * (j % 2 ? 1 : -1)); c.lineWidth = 13; c.strokeStyle = "#2a1606"; c.beginPath(); c.arc(0, 0, 15, 0.5, 5.4); c.stroke(); c.lineWidth = 7; c.strokeStyle = "#f0b838"; c.stroke(); c.restore(); } c.restore();
+      piume(c, x, y - H * 0.6, rompi, 12, 3, 1);
+    }
+  }
+  // la sua caduta: se e' mutato torna gufo, cede in ginocchio, e si addormenta
+  function dorme(c, s, q, x, y, v, T, sp) {
+    const P = q.F.p, t = s.fase === "fine" ? 200 : 121 - s.attesa, L = P.o1 ? [[0, "o1"], [26, "o2"], [52, "o3"], [80, "o4"]] : [[0, "h"], [20, "o3"], [56, "o4"]]; let i = L.length - 1; while (i && t < L[i][0]) i--;
+    const l = L[i][1], e = t - L[i][0], u = i ? cl(1 - e / 8) : 0, trema = l === "o1" ? 6 * Math.sin(T * 1.8) : 0;
+    c.save(); c.globalAlpha *= 0.4; c.fillStyle = "#0c0612"; c.beginPath(); c.ellipse(x, N.terra + 3, P[l][0] * q.z * 0.44, 18, 0, 0, 7); c.fill(); c.restore();
+    if (u > 0) posa(c, q, L[i - 1][1], x, y, v, { a: u }, sp);
+    posa(c, q, l, x + trema, y, v, { a: i ? cl(e / 5 + 0.3) : 1, sy: 1 - 0.05 * u + (l === "o4" ? 0.012 * Math.sin(T * 0.05) : 0), luce: P.o1 && i === 1 ? 0.7 * u : 0 }, sp);
+    if (i) piume(c, x, y - q.alto * 0.45, t - L[1][0], 14, 11, 1);
+  }
   // quello che ognuno ha sempre addosso: scariche, braci, piume di luce
   function viva(c, q, x, y, T, a, v) {
+    if (N.spoglio) return;
     const H = q.alto;
     if (q.k === "fu" || q.k === "fm") { const n = Math.floor(T / 7); if (caso(n) < 0.3 + 0.5 * a) luce(c, () => { for (let j = 0; j < 2; j++) { const r = n * 3 + j, x1 = x + (caso(r) - 0.5) * H * 0.6, y1 = y - H * (0.3 + 0.5 * caso(r + 9)); saetta(c, x1, y1, x1 + (caso(r + 5) - 0.5) * 230, y1 + (caso(r + 7) - 0.5) * 190, r, q.col, 2.6, 0.4 * a + 0.2, 0.34); } }); }
     else if (/^(st|sx|sa|sd|d1)$/.test(q.k)) { c.save(); for (let j = 0; j < 9; j++) { const d = 50 + 30 * caso(j), e = (T + caso(j + 20) * d) % d, u = e / d; c.globalAlpha = 0.75 * Math.sin(PI * u); c.fillStyle = j % 3 ? q.col : q.col2; c.beginPath(); c.arc(x + (caso(j + 40 + Math.floor((T + caso(j + 20) * d) / d)) - 0.5) * H * 0.85 + 10 * Math.sin(T * 0.1 + j), y - H * (0.1 + 0.95 * u), 2.5 + 3.5 * caso(j + 3), 0, 7); c.fill(); } c.restore(); }
@@ -296,6 +323,7 @@
   }
   // effetti dietro al corpo
   function sotto(c, s, q, g, b, k, tipo, p, prima, quale, x, y, v, T) {
+    if (N.spoglio) return;
     if (tipo === "Q" || tipo === "SQ") {
       const m = N.tempi[g.id][k], r = tipo === "Q" ? 820 : 1500, t0 = m.attive[quale][0], e = cl((g.t - t0 + 4) / (tipo === "Q" ? 22 : 15));
       if (g.t > t0 - 5) { anello(c, x, N.terra, g.t - t0 + 4, 24, r * 0.7, q.col, 1); for (let j = 1; j < (tipo === "Q" ? 8 : 12); j++) { const d = (j * r) / 12, w = cl(1 - Math.abs(e * 1.25 - j / (tipo === "Q" ? 8 : 12)) * 3.4); [1, -1].forEach((z) => { if (x + z * d > -80 && x + z * d < 2000) fiamma(c, x + z * d, N.terra + 8, 74, (150 + 90 * caso(j)) * w * (tipo === "SQ" ? 1.5 : 1), T + j * 7, q.col, q.col2, w); }); } }
@@ -304,9 +332,10 @@
   }
   // effetti davanti al corpo
   function colpi(c, s, q, g, b, k, tipo, p, prima, quale, x, y, v, mx, my, T) {
+    if (N.spoglio) return;
     const m = N.tempi[g.id][k], bx = b ? b.x : x + v * 400, by = b ? N.terra - b.y - 230 : y - 230, H = q.alto;
     if (k === 0) { if (p > 0.4) { if (/^(fm|sc|sm|im|st|sx|sd)$/.test(q.k)) artigli(c, mx - v * 30, my, v, p - 0.3, 74, q.col, 3, 0.2); else if (!/^(d1|d2|d6|in|fu)$/.test(q.k)) luce(c, () => alone(c, mx, my, 110, q.col2, 0.7 * p)); } return; }
-    if (k === 1) { if (p > 0.4) { const r = q.F.p.k ? [x + v * 210, y - H * 0.56] : [x + v * H * 0.42, y - H * 0.42]; c.save(); c.translate(r[0], r[1]); c.scale(v, 1); c.globalAlpha *= p - 0.25; c.strokeStyle = "#ffffff"; c.lineCap = "round"; c.lineWidth = 9; c.beginPath(); c.arc(-40, 0, 96, -1.1, 1.1); c.stroke(); c.strokeStyle = q.col; c.lineWidth = 16; c.beginPath(); c.arc(-56, 0, 112, -0.9, 0.9); c.stroke(); c.restore(); } return; }
+    if (k === 1) { if (p > 0.4) { const r = q.F.p.j ? [x + v * (q.F.p.k[0] - q.F.p.k[2] - 30) * q.z, y - H * 0.55] : q.F.p.k ? [x + v * 210, y - H * 0.56] : [x + v * H * 0.42, y - H * 0.42]; c.save(); c.translate(r[0], r[1]); c.scale(v, 1); c.globalAlpha *= p - 0.25; c.strokeStyle = "#ffffff"; c.lineCap = "round"; c.lineWidth = 9; c.beginPath(); c.arc(-40, 0, 96, -1.1, 1.1); c.stroke(); c.strokeStyle = q.col; c.lineWidth = 16; c.beginPath(); c.arc(-56, 0, 112, -0.9, 0.9); c.stroke(); c.restore(); } return; }
     if (!p && prima && k > 1) { luce(c, () => { const r = (k === 4 ? 210 : 130) * prima; alone(c, x + v * H * 0.1, y - H * 0.55, r * 1.6, q.col, 0.6 * prima); alone(c, x + v * H * 0.1, y - H * 0.55, r * 0.5, "#ffffff", 0.6 * prima); }); return; }
     if (tipo === "NI") {                                       // arriva addosso all'altro, ovunque sia entro portata
       const e = g.t - m.attive[0][0], ok = Math.abs(bx - x) < m.r + 90, X = ok ? bx : x + v * 560;
@@ -351,6 +380,7 @@
     }
     if (s.fase !== "lotta") return;
     if (s.muta) return cartello(c, s);
+    if (N.spoglio) return;
     s.giocatori.forEach((a, n) => {
       const q = FF[a.id]; if (!q || a.azione !== 4) return;
       const m = N.tempi[a.id][4], t = a.t, T = s.tick, b = s.giocatori[1 - n], v = a.verso, by = N.terra - b.y - 230, ultimo = m.attive[m.attive.length - 1][0]; let p = 0, quale = 0;

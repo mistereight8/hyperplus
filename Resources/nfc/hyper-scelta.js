@@ -722,11 +722,11 @@
         var s = (T % 260) / 60;
         if (s < 1) { var rx = G.x - 200 + s * (COL * G.px + 400); c.save(); c.beginPath(); c.rect(G.x - 6, G.y, COL * G.px, righeG * G.py - 6); c.clip(); c.globalAlpha = 0.13; c.fillStyle = "#fff"; lamina(c, rx, G.y, 90, righeG * G.py, 90); c.fill(); c.restore(); }
       }
-      freccePagina(c);
       function qui(i) { return PAG.length < 2 || pagDi(S.c[i]) === pagina; }
       for (i = 1; i >= 0; i--) if (attivo(i) && !(i && o.fisso2) && qui(i)) cursore(c, i);
       if (attivo(1) && !o.fisso2) { for (i = 1; i >= 0; i--) if (qui(i)) targa(c, i); }
       else if (qui(0)) targa(c, 0);
+      freccePagina(c);                                          // per ultime: la casella scelta, che e' piu' grande, non le copre
     }
     function freccePagina(c) {                                  // le due frecce ai lati, e sotto a loro dove portano
       if (PAG.length < 2) return;
@@ -746,7 +746,7 @@
     }
     function cursore(c, i) {
       var q = doveCursore(i), t = q[2], n = S.c[i], ok = S.ok[i], col = COLORI[i], insieme = S.c[0] === S.c[1] && attivo(1) && rulloDi(0) < 0 && rulloDi(1) < 0, e = ok ? T - V.okDa[i] : 99, no = V.no[i] > 0 ? T - V.no[i] : 99;
-      var x = q[0], y = q[1], mx = x + G.lw / 2, my = y + G.lh / 2, k = 1.13 + 0.12 * Math.exp(-t / 4) + (ok ? 0.16 * Math.exp(-e / 5) : 0.015 * Math.sin(T * 0.12));
+      var x = q[0], y = q[1], mx = x + G.lw / 2, my = y + G.lh / 2, grande = G.lw > 200, k = (grande ? 1.045 : 1.13) + (grande ? 0.05 : 0.12) * Math.exp(-t / 4) + (ok ? 0.16 * Math.exp(-e / 5) : 0.015 * Math.sin(T * 0.12));
       if (no < 18) x += 9 * Math.sin(no * 2.2) * (1 - no / 18);
       c.save(); c.translate(mx + x - q[0], my); c.scale(k, k); c.translate(-G.lw / 2, -G.lh / 2);
       if (insieme) {                                            // stessa casella: mezza cornice a testa
