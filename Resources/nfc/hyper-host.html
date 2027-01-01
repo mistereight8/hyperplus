@@ -245,15 +245,15 @@
   }
   // squillo di vittoria sopra alla musica di festa; tutti i suoni dell'incontro li decide suono.js leggendo il motore
   function vittoria() {
-    try { var vinse = gioco.finita(); if (window.HyperVoci && vinse && vinse.vincitore === M.me) window.HyperVoci.di("vinto", 0.9); } catch (e) { /* senza voci */ }
+    try { var vinse = gioco.finita(); if (window.HyperVoci && vinse && vinse.vincitore) window.HyperVoci.di(vinse.vincitore === M.me ? "vinto" : "perso", 0.9); } catch (e) { /* senza voci */ }
     Suono.suona("vittoria");
     if (Suono.abbassa) Suono.abbassa(0.6, 1500);
     Suono.musica("vittoria");                          // di solito suona gia' dal ballo dell'ultimo round (suono.js)
   }
   function effetti() {
     if (!gioco || !gioco.suoni || !incontro()) return;
-    try { Suono.segui(gioco.suoni(), gioco.stato().s); } catch (e) { /* senza suono si gioca lo stesso */ }
-    try { if (window.HyperVoci) window.HyperVoci.segui(gioco.stato().s, M.me); } catch (e) { /* senza voci si gioca lo stesso */ }
+    var nuovi = []; try { nuovi = gioco.suoni().slice(); Suono.segui(nuovi, gioco.stato().s); } catch (e) { /* senza suono si gioca lo stesso */ }
+    try { if (window.HyperVoci) window.HyperVoci.segui(gioco.stato().s, M.me, nuovi); } catch (e) { /* senza voci si gioca lo stesso */ }
   }
 
   // --------------------------------------------------------------- partita = scelta dei personaggi + incontro
@@ -278,6 +278,7 @@
         replay = null; scuola = null; voci = null; N.comandi = M.tocco ? null : COMANDI;
         lotta = prologo.crea(N, { seme: M.seme, p1: p1, p2: p2, nome: M.p1.nome, scena: scena });
         if (N.prepara) N.prepara(lotta.stato());
+        if (window.HyperVoci) window.HyperVoci.attendi(prologo === window.HyperSfascia ? "plotter" : "machineta");
         return;
       }
       var regole = { seme: M.seme, p1: { personaggio: p1, nome: M.p1.nome }, p2: { personaggio: p2, nome: M.p2.nome }, scena: scena,
@@ -322,7 +323,7 @@
           if (scuola.prepara) { scuola.preparaStato(q); lotta.carica(q); }
           return;
         }
-        if (lotta && lotta.sfascia) { lotta.passo(a); if (lotta.finito) apri(chi[0], chi[1], chi[2], chi[3], lotta.esito); return; }
+        if (lotta && lotta.sfascia) { lotta.passo(a); if (lotta.finito) { if (window.HyperVoci && !(lotta.esito && lotta.esito.carico)) window.HyperVoci.di("sfassatuto"); apri(chi[0], chi[1], chi[2], chi[3], lotta.esito); } return; }
         if (lotta && voci && N.battute && (a | b) & 112) {                    // un colpo salta le battute (non subito: il tasto della scelta e' ancora giu')
           // il primo colpo fa parlare l'altro, il secondo chiude: chi sta pestando sui tasti riesce comunque a leggere
           var w = lotta.stato(), detto = 85 + N.battute.durata - w.attesa, B2 = N.battute.seconda;
@@ -499,7 +500,8 @@
   } catch (e) { intro = null; }
   if (intro && window.HyperVoci) window.HyperVoci.attendi("sfida");      // "Sfida acetada!" a tutti e due
   if (!intro) dopoIntro();
-  function controllaPronti() { if (intro && pronto && suoPronto) intro.pronti(); }
+  var dettoPronti = false;
+  function controllaPronti() { if (intro && pronto && suoPronto) { intro.pronti(); if (!dettoPronti && window.HyperVoci) { dettoPronti = true; setTimeout(function () { window.HyperVoci.di("pronti"); }, 1600); } } }
   // "ci sono", anche mentre si carica. Porta anche l'ora di questo Mac, per suonare insieme: o = adesso, e = ultima ora arrivata dall'altro, q = da quanto
   // la si aveva in mano (cosi' chi riceve sa quanto ci mette la rete), m = brano in corso, detto dal giocatore 1
   var suaOra = null, quandoOra = 0, viaggi = [];
@@ -661,6 +663,7 @@
     apreTorneo.prima = { dei: haDei(), furia: !l.length };
     if (!l.length) return 0;
     invia({ t: "codice", v: l }); sbloccati(ho.concat(l), M.come);
+    setTimeout(function () { if (finita && window.HyperVoci) window.HyperVoci.di("sbloccato"); }, 9000);      // dopo il K.O. rivisto e il "te ga vinto"
     return l.length;
   }
   function haDei() { var N = window.NFC; return !!(N && N.nuovi && miei().indexOf(N.nuovi.capo) >= 0); }

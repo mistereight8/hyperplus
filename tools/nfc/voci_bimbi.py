@@ -28,6 +28,9 @@ def allinea(x, testi):
     print('costo %.1f' % C[n, m]); o = []; j = m
     for i in range(n, 0, -1): k = P[i, j]; o.append((s[k][0] * h, s[j - 1][1] * h)); j = k
     return o[::-1]
+# chiavi dell'arbitro, nell'ordine in cui le frasi sono lette: le usa hyper-voci.js
+ARBITRO = ('combatemo ko perfetto vinto sfida round round1 round2 roundf spareggio tempo pari contro parata grazia perso muro1 muro2 muro3 muro4 muro5 muro6 muro7 muro8 muro9 muro10 ancora c5 c4 c3 c2 c1 '
+    'sfidante steghe pronti cata0 cata2 torneo bestiario finale boss continua finezogo record campione paroncieo paronstaea plotter machineta sfassatuto sbloccato cata1 furia torneodei rifiutata ultimo varda').split()
 if __name__ == '__main__':
     S = sys.argv[1] + '/'; B = json.load(open(S + 'bimbi-dodici.json', encoding='utf-8')); D = json.load(open(S + 'bimbi-tutti.json', encoding='utf-8'))['o']
     PRESE = [('88affc13', 'Nomi', 0, 6), ('b0fd11df', 'Super', 0, 3), ('8a3ca4f8', 'Super', 3, 6)]; A = {'Nomi': {}, 'Super': {}}
@@ -37,7 +40,9 @@ if __name__ == '__main__':
         print(f, tipo, len(fr), 'frasi')
     v = {i: A['Nomi'][n] for i, (n, _) in D.items()}; v['fenex'] = A['Nomi']['Fenice']; di = {i: n for i, (n, _) in D.items()}; T = dict(A['Nomi'], **A['Super'])      # una super puo' chiamarsi come chi la fa
     g = {i: [s, T[s]] for i, (_, s) in D.items() if s in T}
-    ben = json.loads(re.search(r'= (\{.*\});', open(voci.NFC + '/voci-super.js', encoding='utf-8').read(), re.S).group(1)); g.update({k: q for k, q in ben.items() if not q[0]})      # l'arbitro per ora e' quello di Ostaria
+    arb = json.load(open(S + 'arbitro-bimbi.json', encoding='utf-8')); x = voci.carica(glob.glob(S + 'super/c056e53e*')[0])
+    for k, p in zip(ARBITRO, allinea(x, arb)): g[k] = ['', base64.b64encode(voci.fai(x, *p)).decode()]
+    if len(arb) != len(ARBITRO): sys.exit('arbitro: le chiavi non sono quante le frasi')
     ordine = lambda d: sorted(d, key=lambda i: (len(i), i))
     open(voci.NFC + '/voci-bimbi.js', 'w', encoding='utf-8').write('/* Modo Dotrina - i nomi detti a voce, e il nome che ogni voce dice: se a schermo ce n\'e\' un altro, tace (scritto da tools/nfc/voci_bimbi.py). */\nwindow.NFC_VOCI_DI = ' + json.dumps({i: di[i] for i in ordine(di)}, ensure_ascii=False) + ';\nwindow.NFC_VOCI = {\n' + ',\n'.join('"%s":"%s"' % (i, v[i]) for i in ordine(v)) + '\n};\n')
     open(voci.NFC + '/voci-super-bimbi.js', 'w', encoding='utf-8').write('/* Modo Dotrina - le super gridate e l\'arbitro (scritto da tools/nfc/voci_bimbi.py). */\nwindow.NFC_GRIDA = {\n' + ',\n'.join('%s:%s' % (json.dumps(k), json.dumps(g[k], ensure_ascii=False)) for k in ordine(g)) + '\n};\n')

@@ -35,7 +35,13 @@
     T.elenco.forEach(ritratto);
     // dopo la Gran Nutria, a chi ha vinto tutto senza rivincite si presenta il boss finale (dio.js)
     function lui() { return T.dio ? DIO[0] : T.elenco[T.n]; }
-    function pagina(p) { T.pagina = p; T.nato = Date.now(); suonato = -1; }
+    function pagina(p) { T.pagina = p; voce(p); T.nato = Date.now(); suonato = -1; }
+    function voce(p) {                                           // l'arbitro presenta il torneo, l'ultimo incontro e com'e' finita
+      var V = window.HyperVoci; if (!V) return;
+      if (p === "tabellone") { if (T.n === 0) V.pagina("tabellone", o.dei); else if (T.n === TOT - 1) V.pagina("ultimo", o.dei); }
+      else if (p === "vinto" || p === "continua") V.pagina(p, p === "vinto" ? o.dei : ""); else if (p === "boss") V.pagina("boss"); else if (p === "perso") V.pagina("finezogo");
+      if (p === "vinto" && T.record) setTimeout(function () { if (T.pagina === "vinto") V.di("record"); }, 2600);
+    }
     function eta() { return (Date.now() - T.nato) * 0.06; }      // in sessantesimi, come il gioco
     var suonato = -1;
 

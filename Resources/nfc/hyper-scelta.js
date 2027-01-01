@@ -637,6 +637,7 @@
     // ------------------------------------------------------------------ griglia
     var foglio = {}, sagoma = null;
     function apriPagina(p) { var q = PAG[p]; pagina = p; G = q.G; COL = q.COL; righeG = q.righe; BASE = q.base; QP = q.n; ORA = { G: G, COL: COL, quanti: QP, base: BASE, due: PAG.length > 1 }; }
+    function voceP() { if (PAG.length && window.HyperVoci && !S.ok[0]) window.HyperVoci.pagina("scelta" + PAG[pagina].k); }      // "Cata fora la to nutria!"
     function pagVista() { return PAG.length > 1 ? pagDi(S.c[o.cpu ? (S.ok[0] && !o.fisso2 ? 1 : 0) : io]) : 0; }
     function chiGuarda() { return o.cpu ? (S.ok[0] && !o.fisso2 ? 1 : 0) : io; }     // scegliendo l'avversario valgono i suoi lucchetti
     function cella(c, i, x, y, k, chiuso, pulita) {
@@ -694,8 +695,8 @@
     function posto(n) { n = Math.max(0, n - BASE); return [G.x + (n % COL) * G.px, G.y + ((n / COL) | 0) * G.py]; }
     function griglia(c, via) {                                  // via: 0 al suo posto, 1 uscita di scena
       var f = preparaGriglia(), eta = T - V.nato, i, q;
-      if (V.pagina === undefined) V.pagina = pagina;
-      if (V.pagina !== pagina) { V.pagPrima = V.pagina; V.pagina = pagina; V.giraDa = T; V.girato = false; dice("pannello"); }
+      if (V.pagina === undefined) { V.pagina = pagina; voceP(); }
+      if (V.pagina !== pagina) { V.pagPrima = V.pagina; V.pagina = pagina; V.giraDa = T; V.girato = false; dice("pannello"); voceP(); }
       var gp = T - (V.giraDa === undefined ? -99 : V.giraDa);
       if (!via && gp >= 0 && gp < 18) {                         // si ribalta come una carta: prima sparisce la pagina vecchia, poi si apre la nuova
         var nuova = pagina, u0 = gp / 18, lato0 = u0 < 0.5;
