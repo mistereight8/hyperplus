@@ -2,7 +2,7 @@
 # e hyper-host.html carica gli uni o gli altri. Va rilanciato ogni volta che si tocca un file del gioco (se e' vecchio se ne accorge tools/nfc/prove/dotrina.cjs).
 #   python3 bimbi.py     si ferma se una voce di bimbi.txt non serve piu' o se resta una parola vietata
 import atexit, json, os, re, shutil, sys, tempfile
-Q = os.path.dirname(os.path.abspath(__file__)); VERA = os.path.realpath(Q + '/../../../Resources/nfc'); R = tempfile.mkdtemp(); atexit.register(shutil.rmtree, R, True); ESCLUSI = ('voci.js', 'voci-super.js', 'carattere.js')
+Q = os.path.dirname(os.path.abspath(__file__)); VERA = os.path.realpath(Q + '/../../../Resources/nfc'); R = tempfile.mkdtemp(); atexit.register(shutil.rmtree, R, True); ESCLUSI = ('voci.js', 'voci-super.js', 'voci-bimbi.js', 'voci-super-bimbi.js', 'carattere.js')
 shutil.copytree(VERA + '/personaggi', R + '/personaggi', ignore=shutil.ignore_patterns('*.png', '*.jpg'))
 for f in os.listdir(VERA):
     if f.endswith(('.js', '.html')) and f not in ESCLUSI: shutil.copy(VERA + '/' + f, R)
@@ -54,5 +54,5 @@ for f in sorted(os.listdir(R)):
         if t != open(VERA + '/' + f, encoding='utf-8').read(): cambiati.append(f); open(U + '/' + f, 'w', encoding='utf-8').write(t)
 pagina = open(VERA + '/hyper-host.html', encoding='utf-8').read()
 frasi = {k: v for k, v in via.items() if k in pagina}
-open(U + '/elenco.js', 'w', encoding='utf-8').write('/* Modo Dotrina: i file che qui hanno una versione loro, e le frasi da cambiare nella pagina (scritto da tools/nfc/solo/bimbi.py). */\nwindow.NFC_BIMBI = ' + json.dumps(cambiati) + ';\nwindow.NFC_BIMBI_FRASI = ' + json.dumps(frasi, ensure_ascii=False) + ';\n/* super che tacciono anche se la scritta e\' rimasta quella */\nwindow.NFC_ZITTI = ["nfc135"];\n')
+open(U + '/elenco.js', 'w', encoding='utf-8').write('/* Modo Dotrina: i file che qui hanno una versione loro, e le frasi da cambiare nella pagina (scritto da tools/nfc/solo/bimbi.py). */\nwindow.NFC_BIMBI = ' + json.dumps(cambiati) + ';\nwindow.NFC_BIMBI_FRASI = ' + json.dumps(frasi, ensure_ascii=False) + ';\n/* super che tacciono anche se la scritta e\' rimasta quella */\nwindow.NFC_ZITTI = [];\n')
 print('Dotrina: %d voci cambiate, %d file, nessuna parola vietata' % (len(via), len(cambiati)))

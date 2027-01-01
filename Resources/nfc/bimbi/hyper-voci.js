@@ -7,7 +7,7 @@
   var chiesto = false, prima = null;
   // super che restano mute in Dotrina anche se la scritta e' rimasta uguale
   function zitte(id) { return !!window.NFC_DOTRINA && (window.NFC_ZITTI || []).indexOf(id) >= 0; }
-  function carica() { if (chiesto) return; chiesto = true; var s = document.createElement("script"); s.src = "voci-super.js"; s.onerror = function () { chiesto = false; }; document.head.appendChild(s); }
+  function carica() { if (chiesto) return; chiesto = true; var s = document.createElement("script"); s.src = window.NFC_FILE ? window.NFC_FILE("voci-super.js") : "voci-super.js"; s.onerror = function () { chiesto = false; }; document.head.appendChild(s); }
   function di(chiave, dopo) {
     var N = window.NFC, q = N && N.dati && N.dati[chiave], G = window.NFC_GRIDA || {}, g = G[chiave] || (q && q.costume && G[q.costume]);      // un costume grida come chi lo porta
     if (!g || !window.NFCSuono || !window.NFCSuono.voce) return;
@@ -26,7 +26,7 @@
     a.s.forEach(function (t, i) {
       if (t >= 0 && (p.s[i] < 0 || t < p.s[i])) di(a.id[i]);
       if (a.id[i] === "nfc149" && p.v[i] >= 500 && a.v[i] < 500 && a.v[i] > 0 && !window.NFC_DOTRINA) nome("furioso");      // Gianni Fagianni perde la pazienza
-      if (!d && a.id[i] === "nfc227" && !s.round.length && s.fase === "round" && window.NFC.battute && p.t <= a.t) { var da = window.NFC.battute.durata + a.t; if (da >= 60 && window.NFC.battute.durata + p.t < 60 && !window.NFC_DOTRINA) nome("fenex"); }
+      if (!d && a.id[i] === "nfc227" && !s.round.length && s.fase === "round" && window.NFC.battute && p.t <= a.t) { var da = window.NFC.battute.durata + a.t; if (da >= 60 && window.NFC.battute.durata + p.t < 60) nome("fenex"); }
     });
     if (!d && p.t < 2 && a.t >= 2 && a.t < 20) di("round");
     if (p.t < 54 && a.t >= 54 && a.t < 80) di("combatemo");

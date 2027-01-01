@@ -27,4 +27,10 @@ ok(['combatemo', 'ko', 'sfida', 'vinto', 'perfetto', 'round'].every((i) => NFC_G
 // Dotrina: la copia e' fresca, stesse regole
 const prima = fs.readdirSync(D + '/bimbi').map((f) => f + fs.readFileSync(D + '/bimbi/' + f, 'utf8')).join(''); cp.execSync('python3 ' + path.join(__dirname, '../solo/bimbi.py')); const dopo = fs.readdirSync(D + '/bimbi').map((f) => f + fs.readFileSync(D + '/bimbi/' + f, 'utf8')).join('');
 ok(prima === dopo, 'bimbi/ era vecchia: rifatta adesso'); ok(JSON.parse(dopo.match(/NFC_BIMBI = (\[.*?\])/)[1]).every((f) => fs.existsSync(D + '/bimbi/' + f)), 'elenco');
+// in Dotrina ogni voce deve dire il nome e la super che si leggono a schermo, mai quelli di Ostaria
+const os = require('os'), T = fs.mkdtempSync(path.join(os.tmpdir(), 'dot')); for (const f of fs.readdirSync(D)) if (/\.(js|txt)$/.test(f)) fs.copyFileSync(D + '/' + f, T + '/' + f); for (const f of fs.readdirSync(D + '/bimbi')) fs.copyFileSync(D + '/bimbi/' + f, T + '/' + f);
+const B = JSON.parse(cp.execFileSync('node', ['-e', `const {N}=require(${JSON.stringify(path.join(__dirname, 'lib.cjs'))});const o={};N.personaggi.map(p=>p.id).concat(N.furia.mutazioni).forEach(i=>o[i]=[N.dati[i].nome,N.dati[i].mosse[4].nome]);console.log('@'+JSON.stringify(o))`], { env: { ...process.env, NFCDIR: T }, maxBuffer: 1e8 }).toString().split('@').pop()); fs.rmSync(T, { recursive: true });
+const vere = NFC_VOCI; (0, eval)(fs.readFileSync(D + '/voci-bimbi.js', 'utf8')); (0, eval)(fs.readFileSync(D + '/voci-super-bimbi.js', 'utf8')); let mute = 0;
+for (const i in B) { ok(NFC_VOCI[i] && NFC_VOCI_DI[i] === B[i][0], i + ' in Dotrina si legge "' + B[i][0] + '" e la voce dice "' + NFC_VOCI_DI[i] + '"'); ok(NFC_VOCI[i] !== vere[i], i + ' in Dotrina parla la voce di Ostaria'); if (!NFC_GRIDA[i]) mute++; else ok(NFC_GRIDA[i][0] === B[i][1], i + ' super ' + NFC_GRIDA[i][0] + ' / ' + B[i][1]); }
+if (mute) console.log('super ancora senza voce in Dotrina:', mute);
 console.log(errori ? errori + ' ERRORI' : 'FURIA OK'); process.exit(errori ? 1 : 0);

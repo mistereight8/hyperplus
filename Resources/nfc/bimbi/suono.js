@@ -1697,7 +1697,7 @@
   function abbassa(quanto, ms) { const t = ora(); quanto = lim(+quanto || 0, 0, 1); if (t < mu.duckFino && mu.duckA > quanto) return; mu.duckA = quanto; mu.duckFino = t + (ms || 600); }
   // il nome del personaggio detto a voce (voci.js): uno alla volta, chi arriva dopo sfuma quello di prima. Chi non ha la voce resta muto
   const detti = {}; let parla = null;
-  const nome = (id, dopo) => gridato(id, W.NFC_VOCI && W.NFC_VOCI[id], dopo);
+  const nome = (id, dopo) => { const di = W.NFC_VOCI_DI && W.NFC_VOCI_DI[id], q = W.NFC && W.NFC.dati && W.NFC.dati[id]; gridato(id, di && q && q.nome !== di ? null : W.NFC_VOCI && W.NFC_VOCI[id], dopo); };      // in Dotrina la voce tace se il nome a schermo non e' quello registrato
   function gridato(id, s, dopo) {
     try {
       const mio = (parla = { q: parla && parla.q, g: parla && parla.g });

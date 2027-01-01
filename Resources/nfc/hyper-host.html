@@ -38,7 +38,8 @@
   var M = window.NFC_MATCH || {}, v = null;
   try { v = sessionStorage.getItem("nfc-modo"); if (v === null && M.dotrina === undefined) v = localStorage.getItem("nfc-modo"); } catch (e) { /* vale quello dell'app */ }
   window.NFC_DOTRINA = !!window.NFC_BIMBI && (v === null ? !!M.dotrina : v === "dotrina");
-  window.NFC_FILE = function (f) { return window.NFC_DOTRINA && window.NFC_BIMBI.indexOf(f) >= 0 ? "bimbi/" + f : f; };
+  var VOCI = { "voci.js": "voci-bimbi.js", "voci-super.js": "voci-super-bimbi.js" };      // Dotrina ha le sue voci: quelle di Ostaria dicono i nomi veri
+  window.NFC_FILE = function (f) { return window.NFC_DOTRINA && VOCI[f] ? VOCI[f] : window.NFC_DOTRINA && window.NFC_BIMBI.indexOf(f) >= 0 ? "bimbi/" + f : f; };
   window.NFC_FRASE = function (t) { if (window.NFC_DOTRINA) Object.keys(window.NFC_BIMBI_FRASI).sort(function (a, b) { return b.length - a.length; }).forEach(function (k) { t = t.split(k).join(window.NFC_BIMBI_FRASI[k]); }); return t; };
   "carattere.js hyper-intro.js voci.js suono.js hyper-scelta.js hyper-torneo.js hyper-scuola.js replay.js hyper-sfascia.js hyper-macchina.js hyper-menu.js hyper-tasti.js hyper-premio.js hyper-codice.js hyper-voci.js".split(" ").forEach(function (f) { document.write('<script src="' + window.NFC_FILE(f) + '"><\/script>'); });
 })();
