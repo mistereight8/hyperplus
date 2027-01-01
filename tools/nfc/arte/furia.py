@@ -138,7 +138,9 @@ def fai(F, solo=None):
         for v in VIA.get(n, []): cv2.fillPoly(z := np.zeros(t.shape[:2], np.uint8), [np.int32(v)], 255, cv2.LINE_AA); t[..., 3] = np.minimum(t[..., 3], 255 - cv2.GaussianBlur(z, (5, 5), 0))
         l, kk = nd.label(t[..., 3] > 40); ar = nd.sum(t[..., 3] > 40, l, range(1, kk + 1))
         if n in ('vortice', 'sole', 'fiamma', 'scudo'): t[..., 3][l != int(np.argmax(ar)) + 1] = 0
-        y, x = np.where(t[..., 3] > 20); t = t[y.min():y.max() + 1, x.min():x.max() + 1]; salva(t, 'z-' + n); dati['pezzi'][n] = [t.shape[1], t.shape[0]]
+        y, x = np.where(t[..., 3] > 20); t = t[y.min():y.max() + 1, x.min():x.max() + 1]
+        if n == 'turbine': t[..., 3] = (t[..., 3] * np.clip(np.arange(t.shape[1]) / 62., 0, 1) ** 1.4).astype(np.uint8)      # il lato della mano sfuma
+        salva(t, 'z-' + n); dati['pezzi'][n] = [t.shape[1], t.shape[0]]
     if not solo or 'cuore' in solo:
         im = cv2.imread(F + 'cuore.png', -1); H, W = im.shape[:2]
         for n, (c0, r0) in dict(cuore=(0, 2), crepa=(1, 2), rotto=(2, 2)).items():

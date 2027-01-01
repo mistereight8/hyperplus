@@ -340,7 +340,7 @@
       luce(c, () => { alone(c, X, by, 240, q.col, 0.7 * p); if (q.k === "fm") for (let j = 0; j < 3; j++) saetta(c, X, by, X + v * (caso(j + quale) - 0.3) * 460, by + (caso(j + 9 + quale) - 0.5) * 460, j + quale * 7 + (T >> 1), q.col, 7, p, 0.3); });
       return;
     }
-    if (tipo === "SD" && p > 0.05) { pezzo(c, "turbine", bx - v * 30, by, 380 * (0.5 + 0.5 * p), 0, p, v); pezzo(c, "turbine", bx + v * 30, by, 380 * (0.5 + 0.5 * p), 0, p, -v); }
+    if (tipo === "SD" && p > 0.05) { pezzo(c, "turbine", bx + v * 62, by, 380 * (0.5 + 0.5 * p), 0, p, v); pezzo(c, "turbine", bx - v * 62, by, 380 * (0.5 + 0.5 * p), 0, p, -v); }
   }
   // quello che riempie lo schermo sta sopra a tutti
   const davanti0 = N.davanti;
