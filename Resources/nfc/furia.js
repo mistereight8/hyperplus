@@ -227,7 +227,7 @@
     if (ko) {
       const u = dolce(ko);
       if (q.k === "d7") return crolla(c, s, q, g, x, y, v, T, sp);
-      if (P.t && q.k === "sx") { const a = dolce((ko - 0.25) / 0.3); ombra(P.t[0], 1); if (a < 1) posa(c, q, "h", x - v * 30 * u, y, v, { giro: -0.35 * u, a: 1 - a }, sp); const t = s.fase === "fine" ? 200 : 121 - s.attesa, e = cl((t - 62) / 46), f = foto(q, "t", sp); if (a > 0 && e <= 0) posa(c, q, "t", x - v * 60, y, v, { a }, sp); else if (e < 1 && a > 0 && f) schegge(c, f, P.t, q, x - v * 60, y, v, e, T, "#8d8790"); return; }
+      if (P.t && q.k === "sx") { const a = dolce((ko - 0.25) / 0.3); ombra(P.t[0], 1); if (a < 1) posa(c, q, "h", x - v * 30 * u, y, v, { giro: -0.35 * u, a: 1 - a }, sp); const t = s.fase === "fine" ? 200 : 121 - s.attesa, e = cl((t - 38) / 36), f = foto(q, "t", sp); if (a > 0 && e <= 0) posa(c, q, "t", x - v * 60, y, v, { a }, sp); else if (e < 1 && a > 0 && f) schegge(c, f, P.t, q, x - v * 60, y, v, e, T, "#8d8790"); return; }
       const d = P.h ? "h" : "g", p = P[d]; ombra(p[0], 1);
       posa(c, q, d, x - v * 40 * u, y - p[0] * 0.3 * q.z * Math.sin((PI / 2) * u), v, { giro: -1.42 * u }, sp); return;
     }
@@ -414,7 +414,7 @@
     c.scale(1.5 - 0.5 * u, 1.5 - 0.5 * u); c.font = "italic 900 104px NFC,'Arial Black',Impact,Arial,sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round"; c.lineWidth = 20; c.strokeStyle = "#120a18"; c.strokeText(nome, 0, 4, 1680); c.fillStyle = B.col2; c.fillText(nome, 0, 4, 1680); c.restore();
   }
   function crolla(c, s, q, g, x, y, v, T, sp) {                // la fine di Dio de Dio: cede, si inginocchia, si disfa in schegge d'oro, e il cuore si spezza
-    const t = s.fase === "fine" ? 200 : 121 - s.attesa, P = q.F.p, l = t < 16 ? "e1" : t < 30 ? "e2" : t < 42 ? "e3" : "e4", u = cl((t - 54) / 34), cy = y - 230, f = foto(q, l, sp);
+    const t = s.fase === "fine" ? 200 : (121 - s.attesa) * 1.7, P = q.F.p, l = t < 16 ? "e1" : t < 30 ? "e2" : t < 42 ? "e3" : "e4", u = cl((t - 54) / 34), cy = y - 230, f = foto(q, l, sp);
     c.save(); c.globalAlpha *= 0.4 * (1 - u); c.fillStyle = "#0c0612"; c.beginPath(); c.ellipse(x, N.terra + 3, 230, 20, 0, 0, 7); c.fill(); c.restore();
     if (u <= 0) posa(c, q, l, x, y, v, { giro: t < 16 ? -0.04 * Math.sin(t) : 0 }, sp); else if (u < 1 && f) schegge(c, f, P[l], q, x, y, v, u, T, "#ffcf4a");
     if (t > 58) { const e = t - 58, n = e < 26 ? "cuore" : e < 40 ? "crepa" : "rotto", tr = e > 14 && e < 26 ? 5 * Math.sin(T * 2.3) : 0; luce(c, () => alone(c, x, cy, 280, "#3affd8", 0.7 * cl(e / 10) * cl((64 - e) / 20))); anello(c, x, cy, e - 26, 22, 520, "#3affd8", 0); pezzo(c, n, x + tr, cy + (e > 40 ? (e - 40) * (e - 40) * 0.12 : 0), 190 * esce(e / 10), e > 40 ? 0.01 * (e - 40) : 0, cl((70 - e) / 14), 1); }
