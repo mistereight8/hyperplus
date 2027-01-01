@@ -193,7 +193,8 @@ Il titolo «Nutria Fight Club» e' detto dentro all'audio di `demo/Sile.mp4` (NU
 ## El Brolo (2 gennaio 2027)
 - Quinta pagina della scelta (`nuovo: 4`, `N.furia.BROLO` = nfc228 Cavaliere, nfc229 Drago; stessi disegni e regole di furia.js, ma non sono Dei e non stanno in `N.furia.ID`). Nessuna voce nel menu.
 - La pagina c'e' solo per chi ha tutti e sei gli Dei della Furia. Dentro si vede il Cavaliere chiuso: si sceglie come avversario contro il computer (hyper-host lo aggiunge a `elenco2`), e vinto l'incontro `prendi(BROLO)` li apre tutti e due.
-- Il Cavaliere diventa Drago (nfc228b, a 500 di vita) solo se lo guida il computer: `brolo: true` nelle regole, `s.brolo` nello stato. In mano a chi gioca, e in rete, non muta. Il codice di tutto apre anche loro.
+- Sette forme: Cavaliere, Drago rosso, Ossidiana, Divoratore, Idra, Revenant, Abisso (`kb kd k3..k7`, fogli in `fonti/draghi`, nati da `arte/furia.py`). Due catene con gli stessi disegni: nfc228b...g dentro al Cavaliere del computer, nfc229...f per il Drago vinto, che muta cinque volte in mano a chi lo usa (danno 88 invece di 100: cosi' vince come gli altri).
+- Il Cavaliere muta solo se lo guida il computer: `brolo: true` nelle regole, `s.brolo` nello stato. In mano a chi gioca, e in rete, non muta. Il codice di tutto apre anche loro.
 - Sul palco della vittoria `figura` riceve `g.palco` (fotogrammi dall'inizio del ballo): chi ha la posa `v` la usa, Dio Scampa' mutato fa inchino, trionfo, evocazione e sole nero.
 - Voci dei nomi: `super/91fa52f0` tagliato in due. Le super dei due sono ancora mute. Testi da registrare in `scorta/voci/nonno-ben-2.json`.
 - Installabile: `senza-ufficio.py` deve cambiare anche "Prato dietro l'ufficio" in furia.js.
