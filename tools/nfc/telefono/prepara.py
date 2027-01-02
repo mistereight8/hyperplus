@@ -13,6 +13,9 @@ for f in glob.glob(R+'/**/*',recursive=True):
 # il programma ospite sta scritto dentro la pagina di Hyper+: qui diventa un file, cosi' la pagina non ha programmi in linea
 h=open(R+'/hyper-host.html',encoding='utf-8').read()
 open(D+'/host.js','w',encoding='utf-8').write(max(re.findall(r'<script>(.*?)</script>',h,re.S),key=len).strip('\n')+'\n')
+# Ostaria o Dotrina: lo stesso programma della pagina di Hyper+, che carica i file dell'uno o dell'altro. Le voci non fanno aspettare la copertina
+m=[x for x in re.findall(r'<script>(.*?)</script>',h.replace('<\\/script>','<\\/SCRIPT>'),re.S) if 'NFC_FILE = ' in x and len(x)<9000];assert len(m)==1 and ' voci.js ' in m[0]
+open(D+'/modo.js','w',encoding='utf-8').write(m[0].replace('<\\/SCRIPT>','<\\/script>').replace(' voci.js ',' ').strip('\n')+'\n')
 for f in('index.html','telefono.js','tocco.js'):shutil.copyfile(Q+'/'+f,D+'/'+f)
 shutil.copyfile(B+'/tools/nfc/solo/solo.js',D+'/solo.js')
 e=subprocess.run([sys.executable,B+'/tools/nfc/solo/elenco.py',R],check=True,capture_output=True,text=True,encoding='utf-8').stdout
