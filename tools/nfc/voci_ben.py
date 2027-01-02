@@ -22,6 +22,8 @@ ARBITRO = ('round1 round2 roundf spareggio tempo pari contro parata grazia perso
 ALTRE = {'cata4': 'El Brolo!', 'chiuso4': 'El Cavaliere te speta!', 'brolo': 'Se ga verto el Brolo!', 'brolotui': 'Cavaliere e Drago xe tui!', 'codice': 'Códice giusto!', 'nocodice': 'Códice sbaglià!', 'tutoverto': 'Xe tuto verto!', 'superpronta': 'La super xe pronta!', 'tutido': 'Tuti do par tera!', 'fia': 'Soeo un fià de vita!'}
 # Gianluigi dice i nomi dappertutto, e in Dotrina anche super e annunci (gianluigi-brolo.txt, super/acd2f5be*)
 gt = open(S + 'gianluigi-brolo.txt', encoding='utf-8').read().strip().split(' [pausa] '); gx = voci.carica(glob.glob(S + 'super/acd2f5be*')[0]); G = {p(s): base64.b64encode(voci.fai(gx, *q)).decode() for s, q in zip(gt, B.allinea(gx, gt))}
+# la nonna (voce Tosca): salame, ciabatta, porco
+nx = voci.carica(glob.glob(S + 'super/fb7eee3f*')[0]); NONNA = [base64.b64encode(voci.fai(nx, a * 441, b * 441)).decode() for a, b in B.pezzi(nx, 25)]
 if __name__ == '__main__':
     for f, di in (('voci.js', None), ('voci-bimbi.js', 'NFC_VOCI_DI')):
         v = leggi(f, 'NFC_VOCI')[2]; v.update({i: G[p(N[i]['n'])] for i in draghi}); riscrivi(f, 'NFC_VOCI', v)
@@ -34,6 +36,7 @@ if __name__ == '__main__':
             if len(ARBITRO) != 51: sys.exit('chiavi dell\'arbitro')
             g.update({k: ['', mp3(s)] for k, s in zip(ARBITRO, t)}); g.update({k: ['', mp3(s)] for k, s in ALTRE.items()})
         else: g.update({k: ['', G[p(s)]] for k, s in ALTRE.items()})
+        g.update({'nonna%d' % k: ['', NONNA[k]] for k in ((0, 1, 2) if f == 'voci-super.js' else (0, 1))})      # in Dotrina tira un porselo: la voce direbbe un'altra parola
         riscrivi(f, 'NFC_GRIDA', g); print(f, len(g), 'grida')
     m = {s: mp3(s, '40k') for i in N for s in N[i]['m'][2:4] + N[i]['f'] if p(s) in chi}; F = voci.NFC + '/voci-mosse.js'
     open(F, 'w', encoding='utf-8').write('/* Nutria Fight Club - le speciali e le frasi degli Dei dette a voce: quello che si legge a schermo -> mp3 (scritto da tools/nfc/voci_ben.py). Solo Ostaria. */\nwindow.NFC_MOSSE = {\n' + ',\n'.join('%s:"%s"' % (json.dumps(k, ensure_ascii=False), m[k]) for k in sorted(m)) + '\n};\n')

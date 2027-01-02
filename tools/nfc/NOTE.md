@@ -202,4 +202,4 @@ Il titolo «Nutria Fight Club» e' detto dentro all'audio di `demo/Sile.mp4` (NU
 - Installabile: `senza-ufficio.py` deve cambiare anche "Prato dietro l'ufficio" in furia.js.
 - Cronista a voce: le 312 frasi senza nomi stanno in `scorta/voci/cronista.txt` (come si leggono a schermo) e `cronista-letto.txt` (stesso ordine, scritte per la pronuncia: xe -> zé, articoli con la elle, accenti tonici). Voce: Davide.
 - Cronista montato: `voci_cronista.py` scrive `voci-cronista.js` (312 frasi, anche in Dotrina dove la frase non cambia). Presa buona 8694c2ed; le ultime tre vengono dalla prima. I tagli nascono dal confronto col riconoscitore (`cronista-tagli.json`), perche' Davide fa pause uguali dentro e fra le frasi. Parla solo quando tacciono tutti.
-- La nonna: chiavi `nonna0` salame, `nonna1` ciabatta, `nonna2` porco in voci-super.js. Finche' non ci sono, resta la scritta.
+- La nonna (voce Tosca): chiavi `nonna0` salame, `nonna1` ciabatta, `nonna2` porco in voci-super.js; in Dotrina solo le prime due.
