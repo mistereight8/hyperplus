@@ -200,3 +200,4 @@ Il titolo «Nutria Fight Club» e' detto dentro all'audio di `demo/Sile.mp4` (NU
 - Una voce per volta: le speciali si sentono la prima volta di ogni round e poi una su tre, e solo se non sta parlando nessuno (`NFCSuono.parlando`).
 - Musica: `SACRE` non aveva brani per la pagina 3, quindi negli incontri della Furia il regista del suono andava in errore a ogni passo (anche nella 3.1.371). Ora 3 e 4 hanno i loro.
 - Installabile: `senza-ufficio.py` deve cambiare anche "Prato dietro l'ufficio" in furia.js.
+- Cronista a voce (in attesa della registrazione): le 312 frasi senza nomi stanno in `scorta/voci/cronista.txt` (come si leggono a schermo) e `cronista-letto.txt` (stesso ordine, scritte per la pronuncia: xe -> zé, articoli con la elle, accenti tonici). Voce scelta: Davide. La prima presa (459ef57e) e' da scartare.
