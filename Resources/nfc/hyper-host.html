@@ -830,6 +830,7 @@
     misura(ts);
     try {
       passi(performance.now(), 4, 250);                // se resta indietro rispetto all'altro recupera fino a 4 passi per volta
+      if (sporca) { sporca = false; cv.width = cv.width; }
       if (gioco && introFinita && !giroTorneo()) { dipingi(); if (window.NFC.schermo) window.NFC.schermo.passa(cv); }
     } catch (e) { saltato(e); }
     if (finita || inPausa) controller();                          // solo per il tasto Start: la logica e' ferma
@@ -841,15 +842,17 @@
     if (performance.now() > N.spoglio) { N.spoglio = 0; return gioco.disegna(cv); }
     try { if (R) R.dettaglio = Math.min(d, 1); gioco.disegna(cv); } finally { if (R) R.dettaglio = d; }
   }
-  var guasti = {};
-  function saltato(e) {                                // un fotogramma venuto male si salta: si scrive nel registro una volta e si riparte da una tela pulita
+  var guasti = {}, sporca = false;                     // sporca: la tela va rifatta prima del prossimo disegno
+  function saltato(e) {                                // un fotogramma venuto male: si scrive nel registro una volta, e quello che si era gia' disegnato resta in vista
     var m = String(e && e.message || e).slice(0, 120);
     if (!guasti[m]) { guasti[m] = 1; try { invia({ t: "log", m: "disegno: " + m + " " + String(e && e.stack || "").split("\n").slice(1, 4).join(" < ").replace(/https?:\S*\//g, "") }); } catch (x) { /* pazienza */ } }
-    cv.width = cv.width;
-    // mai uno schermo nero al posto della mossa: si ridisegna subito senza gli effetti, e cosi' finche' la mossa non e' finita
-    var N = window.NFC; if (!gioco || !introFinita || giroTorneo()) return;
-    N.spoglio = performance.now() + 900; if (N.regia && N.regia.pulisci) N.regia.pulisci();
-    try { dipingi(); } catch (x) { cv.width = cv.width; }
+    sporca = true;
+    // mai uno schermo nero al posto della mossa: si ridisegna subito senza gli effetti, e cosi' finche' la mossa non e' finita.
+    // Se sbaglia anche senza effetti ci si tiene il disegno fin dove e' arrivato: la tela non si rifa' piu' di una volta a fotogramma (sul Mac costa memoria grafica)
+    var N = window.NFC, liscio = N.spoglio && performance.now() < N.spoglio; if (!gioco || !introFinita || (torneo && torneo.pagina())) return;
+    N.spoglio = performance.now() + 900;
+    if (!liscio) { if (N.regia && N.regia.pulisci) N.regia.pulisci(); cv.width = cv.width; try { dipingi(); sporca = false; } catch (x) { /* resta quel che c'e' */ } }
+    if (N.schermo) N.schermo.passa(cv);
   }
   // finestra ridotta a icona o coperta: il disegno si ferma, ma la partita deve andare avanti (altrimenti si evita di perdere)
   setInterval(function () { if (gioco && ultimoCiclo && Date.now() - ultimoCiclo > 400) { passi(performance.now(), 150, 2500); stato(); } }, 200);

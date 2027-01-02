@@ -71,7 +71,7 @@
   const casa0 = N.casa;
   const LUOGHI = { fu: "Temporale", sc: "Restera di notte", in: "Loggia dei Cavalieri", st: "Duomo di Treviso", sa: "Fucina del ferro", d1: "Tempio Sommerso del Sile", kb: "Prato dietro l'ufficio", kd: "Prato dietro l'ufficio" };
   N.nomeVero = (id) => N.dati[FF[id] ? FF[id].capo : id].nome;      // chi e' mutato vince e perde col nome con cui e' entrato
-  N.casa = (i) => { const p = N.personaggi && N.personaggi[i], q = p && FF[p.id]; return q ? [LUOGHI[q.k], "", N.dati[q.id].sottotitolo] : casa0(i); };
+  N.casa = (i) => { const p = N.personaggi && N.personaggi[i], id = p ? p.id : Object.keys(FF).find((k) => N.dati[k].idx === i), q = id && FF[id]; return q ? [LUOGHI[q.k], "", N.dati[q.id].sottotitolo] : casa0(i); };
   const largo0 = N.dio.largo;
   N.dio.largo = (s, g) => (FF[g.id] ? FF[g.id].largo : largo0(s, g));
   N.dio.scarto = (s) => N.dio.largo(s, s.giocatori[0]) + N.dio.largo(s, s.giocatori[1]);

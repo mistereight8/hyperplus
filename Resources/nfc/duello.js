@@ -308,7 +308,8 @@
           c.restore();
         }
       c.restore();
-      if (!s.replay) label(275, N.casa(i)[2].toUpperCase(), 830, d.col);
+      const casa = N.casa(i), nome = (casa && casa[2]) || d.sottotitolo || d.nome;      // una scritta che manca non deve mai fermare il disegno
+      if (!s.replay) label(275, String(nome).toUpperCase(), 830, d.col);
     }
     c.restore();
   };
