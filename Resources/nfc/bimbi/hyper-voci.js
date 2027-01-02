@@ -1,25 +1,34 @@
 /* Nutria Fight Club - chi parla durante l'incontro (file di Hyper+): la super gridata, il nome nuovo di chi muta, l'arbitro.
  * Guarda soltanto lo stato e si accorge dei cambiamenti: non tocca niente, quindi in rete ognuno sente le sue. Le grida stanno in voci-super.js (4 MB), caricato al primo incontro.
  *   HyperVoci.segui(stato, io, suoni)   io = 1 o 2, il giocatore di questo Mac     HyperVoci.carica()     HyperVoci.di("sfida")     HyperVoci.pagina("continua", "dei")
- * Le frasi dell'arbitro che mancano tacciono e basta. Le speciali (voci-mosse.js, solo Ostaria) si sentono la prima volta di ogni round e poi una su tre, mai sopra a un'altra voce.
+ * Le frasi dell'arbitro che mancano tacciono e basta. Le speciali (voci-mosse.js, solo Ostaria) si sentono la prima volta di ogni round e poi una su tre, mai sopra a un'altra voce. Il cronista (voci-cronista.js) parla solo quando tacciono tutti, e chiunque lo puo' interrompere.
  */
 (function () {
   "use strict";
   var chiesto = false, prima = null;
   // super che restano mute in Dotrina anche se la scritta e' rimasta uguale
   function zitte(id) { return !!window.NFC_DOTRINA && (window.NFC_ZITTI || []).indexOf(id) >= 0; }
-  function carica() { if (chiesto) return; chiesto = true; var s = document.createElement("script"); s.src = window.NFC_FILE ? window.NFC_FILE("voci-super.js") : "voci-super.js"; s.onerror = function () { chiesto = false; }; document.head.appendChild(s); if (!window.NFC_DOTRINA) setTimeout(function () { var m = document.createElement("script"); m.src = "voci-mosse.js"; document.head.appendChild(m); }, 1200); }
-  function libera() { var S = window.NFCSuono; return !!(S && S.voce && !(S.parlando && S.parlando())); }
+  function carica() { if (chiesto) return; chiesto = true; var s = document.createElement("script"); s.src = window.NFC_FILE ? window.NFC_FILE("voci-super.js") : "voci-super.js"; s.onerror = function () { chiesto = false; }; document.head.appendChild(s); if (!window.NFC_DOTRINA) setTimeout(function () { var m = document.createElement("script"); m.src = "voci-mosse.js"; document.head.appendChild(m); }, 1200);
+    setTimeout(function () { var c = document.createElement("script"); c.src = "voci-cronista.js"; document.head.appendChild(c); }, 2600); }
+  var cronaca = false, detta = null;      // sta parlando il cronista: chiunque altro puo' togliergli la parola
+  function libera(io) { var S = window.NFCSuono; return !!(S && S.voce && (!(S.parlando && S.parlando()) || (cronaca && !io))); }
   // quello che si legge a schermo, se e' stato registrato: speciali e frasi degli Dei
-  function leggi(testo, dopo) { var m = window.NFC_MOSSE && window.NFC_MOSSE[testo]; if (!m || window.NFC_DOTRINA || !libera()) return false; window.NFCSuono.voce("mossa:" + testo, m, dopo); return true; }
+  function leggi(testo, dopo) { var m = window.NFC_MOSSE && window.NFC_MOSSE[testo]; if (!m || window.NFC_DOTRINA || !libera()) return false; cronaca = false; window.NFCSuono.voce("mossa:" + testo, m, dopo); return true; }
+  // il cronista: dice la frase che si legge in basso, se e' registrata (quelle coi nomi no) e se non parla nessuno; finche' la scritta e' fresca ci riprova
+  function commenta(s) {
+    var v = window.NFC.cronista && window.NFC.cronista.voce && window.NFC.cronista.voce(), m; if (!v || v === detta || s.fase === "fine" || s.fase === "round" || s.fase === "chiudi") return;
+    if (s.tick - v.t > v.d * 0.5 || s.tick < v.t) { detta = v; return; }
+    m = window.NFC_CRONACA && window.NFC_CRONACA[v.testo]; if (!m) { detta = v; return; }
+    if (!libera(true)) return; detta = v; cronaca = true; window.NFCSuono.voce("cronaca:" + v.testo, m);
+  }
   function di(chiave, dopo) {
     var N = window.NFC, q = N && N.dati && N.dati[chiave], G = window.NFC_GRIDA || {}, g = G[chiave] || (q && q.costume && G[q.costume]);      // un costume grida come chi lo porta
     if (!g || !window.NFCSuono || !window.NFCSuono.voce) return;
     if (g[0] && q && (zitte(chiave) || q.mosse[4].nome !== g[0])) return;      // la voce dice il nome vero della super: se a schermo ce n'e' un altro, tace
-    window.NFCSuono.voce("grida:" + chiave, g[1], dopo);
+    cronaca = false; window.NFCSuono.voce("grida:" + chiave, g[1], dopo);
   }
   function ce(k) { return !!(window.NFC_GRIDA && window.NFC_GRIDA[k]); }
-  function nome(id) { if (window.NFCSuono && window.NFCSuono.nome) window.NFCSuono.nome(id, 0.05); }
+  function nome(id) { cronaca = false; if (window.NFCSuono && window.NFCSuono.nome) window.NFCSuono.nome(id, 0.05); }
   function segui(s, io, suoni) {
     carica();
     var d = s.dio, a = { f: s.fase, r: s.round.length, m: s.muta ? s.muta.a : "", d: d && d.tras ? d.tras.n : 0, t: s.fase === "round" ? 85 - s.attesa : -999, s: s.giocatori.map(function (g) { return g.azione === 4 ? g.t : -1; }), k: s.giocatori.map(function (g) { return g.azione === 2 || g.azione === 3 ? g.azione : 0; }), su: s.giocatori.map(function (g) { return g.super >= 100; }), v: s.giocatori.map(function (g) { return g.vita; }), id: s.giocatori.map(function (g) { return g.id; }) }, p = prima;
@@ -47,6 +56,7 @@
       di(ce(q) || d ? q : "round");
     }
     if (a.f === "chiudi" && p.f !== "chiudi") di("grazia");
+    a.no = s.nonna ? 1 : 0; if (a.no && !p.no && ce("nonna" + s.nonna.k)) di("nonna" + s.nonna.k, 0.12);      // la nonna grida quello che tira: 0 salame, 1 ciabatta, 2 porselo
     a.w = s.sfonda ? 1 : 0; if (a.w && !p.w) { var w = "muro" + (s.sfondi || 1); di(ce(w) ? w : "ancora"); }
     a.sec = a.f === "lotta" && s.tempo <= 300 ? Math.ceil(s.tempo / 60) : 0; if (a.sec && a.sec !== p.sec) di("c" + a.sec);      // gli ultimi cinque secondi
     a.zitto = p.zitto > s.tick + 400 ? 0 : p.zitto || 0;      // contro e parate perfette capitano spesso: una voce ogni sei secondi al massimo
@@ -57,6 +67,7 @@
       a.poi = !u.vincitore ? (u.ko && ce("tutido") ? "tutido" : "pari") : s.giocatori[u.vincitore - 1].vita === 1000 ? "perfetto" : ""; a.quando = s.tick + 75;
     } else { a.poi = p.poi; a.quando = p.quando; }
     if (a.poi && s.tick >= a.quando) { di(a.poi); a.poi = ""; }
+    if (!a.poi) commenta(s);
   }
   // aspetta che le voci siano arrivate: serve all'inizio di una sfida, quando si sta ancora caricando
   function attendi(chiave) { var n = 0, t; carica(); t = setInterval(function () { if (++n > 80) return clearInterval(t); if (!window.NFC_GRIDA) return; clearInterval(t); di(chiave); }, 100); }

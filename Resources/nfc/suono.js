@@ -1706,7 +1706,7 @@
       zitto();
       if (!s || muto_) return;
       const vai = (b) => {
-        detti[id] = b;
+        if (!/^cronaca:/.test(id)) detti[id] = b;      // le frasi del cronista sono trecento: decodificate peserebbero cento mega
         if (parla !== mio || muto_) return;
         mio.q = AC.createBufferSource(); mio.g = AC.createGain(); mio.g.gain.value = 1.5; mio.q.buffer = b; mio.q.connect(mio.g); mio.g.connect(N_.master); mio.q.start(AC.currentTime + (dopo || 0));
         mio.fine = AC.currentTime + (dopo || 0) + b.duration; abbassa(0.55, b.duration * 1000 + 250); misure.nomi = (misure.nomi | 0) + 1;

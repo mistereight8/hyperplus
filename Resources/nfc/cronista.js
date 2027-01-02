@@ -135,5 +135,5 @@
     c.fillText(o.testo.slice(0, n), x + 112, y + 32, 1000);
     c.restore();
   }
-  N.cronista = { disegna: disegna, muto: function (b) { if (b !== undefined) spento = !!b; return spento; }, frasi: K, totale: tot };
+  N.cronista = { disegna: disegna, voce: function () { return C && !spento ? C.voce : null; }, muto: function (b) { if (b !== undefined) spento = !!b; return spento; }, frasi: K, totale: tot };
 })(window.NFC);
