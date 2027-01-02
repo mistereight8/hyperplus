@@ -31,9 +31,9 @@
     if (el.className === "hk si") return chiudi();
     if (!campo.value.trim()) return campo.focus();
     var h = String(impronta(campo.value)), p = o.solo && h !== o.solo ? null : CODICI[h];
-    if (!p) { dici("no", "Codice sbagliato: riprova."); campo.select(); return; }
+    if (!p) { dici("no", "Codice sbagliato: riprova."); if (window.HyperVoci) window.HyperVoci.attendi("nocodice"); campo.select(); return; }
     campo.blur(); el.querySelector(".via").textContent = "Fatto";
-    dici("si", o.prova(p));
+    dici("si", o.prova(p)); if (window.HyperVoci) window.HyperVoci.attendi(p === "ogni" ? "tutoverto" : "codice");
   }
   function apri(op) {
     if (el) return;

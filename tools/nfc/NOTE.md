@@ -196,5 +196,7 @@ Il titolo «Nutria Fight Club» e' detto dentro all'audio di `demo/Sile.mp4` (NU
 - Sette forme: Cavaliere, Drago rosso, Ossidiana, Divoratore, Idra, Revenant, Abisso (`kb kd k3..k7`, fogli in `fonti/draghi`, nati da `arte/furia.py`). Due catene con gli stessi disegni: nfc228b...g dentro al Cavaliere del computer, nfc229...f per il Drago vinto, che muta cinque volte in mano a chi lo usa (danno 88 invece di 100: cosi' vince come gli altri).
 - Il Cavaliere muta solo se lo guida il computer: `brolo: true` nelle regole, `s.brolo` nello stato. In mano a chi gioca, e in rete, non muta. Il codice di tutto apre anche loro.
 - Sul palco della vittoria `figura` riceve `g.palco` (fotogrammi dall'inizio del ballo): chi ha la posa `v` la usa, Dio Scampa' mutato fa inchino, trionfo, evocazione e sole nero.
-- Voci dei nomi: `super/91fa52f0` tagliato in due. Le super dei due sono ancora mute. Testi da registrare in `scorta/voci/nonno-ben-2.json`.
+- Chi parla: Gianluigi i nomi (e tutto, in Dotrina), Nonno Ben arbitro, super e speciali. `voci_ben.py` (dopo voci_furia e voci_bimbi) taglia la presa unica da 625 frasi e quella di Gianluigi sul Brolo; il taglio e' stato ricontrollato tutto con un riconoscitore in locale. Le speciali stanno in `voci-mosse.js` (testo a schermo -> mp3, solo Ostaria).
+- Una voce per volta: le speciali si sentono la prima volta di ogni round e poi una su tre, e solo se non sta parlando nessuno (`NFCSuono.parlando`).
+- Musica: `SACRE` non aveva brani per la pagina 3, quindi negli incontri della Furia il regista del suono andava in errore a ogni passo (anche nella 3.1.371). Ora 3 e 4 hanno i loro.
 - Installabile: `senza-ufficio.py` deve cambiare anche "Prato dietro l'ufficio" in furia.js.

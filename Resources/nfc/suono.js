@@ -1527,10 +1527,10 @@
     return mu.insieme ? l[Math.abs(Math.floor(+seme || 0)) % l.length] : aTurno("band", l);
   }
   // Dei e Bestiario Veneto: demoni, terremoti e giudizio universale per gli uni, classici veneti di ferro per gli altri. Se in campo ci sono tutti e due vale il secondo giocatore
-  const SACRE = { 1: ["Guera", "NoteNera", "Abisso", "CieoRoto", "TeraVerta", "GiornoDeIra", "Drakar"], 2: ["MulaDeFero", "CarnevaleMato", "BiondinaFuriosa"] }, GIUDIZIO = "Dio Triplo Bosegàto";
+  const SACRE = { 1: ["Guera", "NoteNera", "Abisso", "CieoRoto", "TeraVerta", "GiornoDeIra", "Drakar"], 2: ["MulaDeFero", "CarnevaleMato", "BiondinaFuriosa"], 3: ["GiornoDeIra", "Abisso", "CieoRoto", "Guera", "NoteNera"], 4: ["Drakar", "TeraVerta"] }, GIUDIZIO = "Dio Triplo Bosegàto";
   function sacra(seme) {
     if (mu.giudizio) return diLotta("GiornoDeIra");
-    const l = SACRE[mu.sacro].map(diLotta);
+    const l = (SACRE[mu.sacro] || SACRE[1]).map(diLotta);
     return mu.insieme ? l[Math.abs(Math.floor(+seme || 0)) % l.length] : aTurno("sacra" + mu.sacro, l);
   }
   // Plotterone e i due cyborg si portano dietro il loro brano, chiunque li usi: vengono prima della band. Se sono in due, vale il secondo giocatore
@@ -1539,7 +1539,7 @@
   // arena in corso: se cambia a meta' incontro la musica la segue
   function arena(a, chi) {
     try {
-      if (chi) { mu.band = chi.some((g) => BAND.indexOf(g.id) >= 0); mu.capo = chi.map((g) => g.id).filter((i) => CAPI[i]).pop() || ""; const D = chi.map((g) => (W.NFC && W.NFC.dati && W.NFC.dati[g.id]) || {}); mu.sacro = Math.min(3, D.map((d) => d.nuovo | 0).filter(Boolean).pop() || 0); mu.giudizio = D.some((d) => d.nome === GIUDIZIO); }
+      if (chi) { mu.band = chi.some((g) => BAND.indexOf(g.id) >= 0); mu.capo = chi.map((g) => g.id).filter((i) => CAPI[i]).pop() || ""; const D = chi.map((g) => (W.NFC && W.NFC.dati && W.NFC.dati[g.id]) || {}); mu.sacro = D.map((d) => d.nuovo | 0).filter(Boolean).pop() || 0; mu.giudizio = D.some((d) => d.nome === GIUDIZIO); }
       if (!a || a === mu.scena) return;
       const prima = mu.scena; mu.scena = a;
       if (mu.nome !== "lotta" || !mu.su || mu.nastro || mu.ferma) { mu.cambiata = ""; return; }
@@ -1709,7 +1709,7 @@
         detti[id] = b;
         if (parla !== mio || muto_) return;
         mio.q = AC.createBufferSource(); mio.g = AC.createGain(); mio.g.gain.value = 1.5; mio.q.buffer = b; mio.q.connect(mio.g); mio.g.connect(N_.master); mio.q.start(AC.currentTime + (dopo || 0));
-        abbassa(0.55, b.duration * 1000 + 250); misure.nomi = (misure.nomi | 0) + 1;
+        mio.fine = AC.currentTime + (dopo || 0) + b.duration; abbassa(0.55, b.duration * 1000 + 250); misure.nomi = (misure.nomi | 0) + 1;
       };
       if (detti[id]) return vai(detti[id]);
       const t = W.atob(s), u = new Uint8Array(t.length);
@@ -1717,6 +1717,7 @@
       AC.decodeAudioData(u.buffer, vai, () => { misure.errori++; });
     } catch (e) { guaio(e); }
   }
+  const parlando = () => !!(AC && parla && parla.fine > AC.currentTime);      // c'e' gia' una voce: chi vale poco aspetta la prossima
   function ferma(ms) {
     try { if (mu.su && !mu.nastro) { mu.nastro = { t: ora(), d: ms || 700 }; mu.ferma = true; suona("nastro"); } } catch (e) { guaio(e); }
   }
@@ -1832,7 +1833,7 @@
       fettaMassima: Math.round(misure.fetta * 10) / 10, lavoro: Math.round(misure.lavoro), fette: misure.fette, fettaDi: misure.lenta, errori: misure.errori, ultimoErrore: misure.ultimo, muto: muto_, volume: vol,
       musica: mu.nome, insieme: mu.insieme, fuori: mu.fuori, brano: mu.brano && mu.brano.f, secondi: mu.su ? mu.su.q.a.currentTime : 0, passo: mu.su ? mu.su.q.a.playbackRate : 0, volumeMusica: mu.su ? mu.su.q.v : 0, cambi: mu.cambi, scarto: mu.scarto, volumeBloccato: mu.bloccato, viaWebAudio: mu.web, tensione: mu.tensV, folla: bruV };
   }
-  W.NFCSuono = { avvia, insieme, detta, segueAltro, suona, nome, voce: gridato, muto, volume, folla, musica, arena, tensione, abbassa, ferma, segui, prepara, pronto, stato, rendi,
+  W.NFCSuono = { avvia, insieme, detta, segueAltro, suona, nome, voce: gridato, parlando, muto, volume, folla, musica, arena, tensione, abbassa, ferma, segui, prepara, pronto, stato, rendi,
     elenco: () => ({ suoni: Object.keys(R).map((n) => [n, R[n][1], R[n][2]]), scene: Object.keys(C), materiali: Object.keys(M), chi: CHI, eventi: Object.keys(EVENTI) }), _brani: BRANI, _lotta: LOTTA };
   if (typeof module !== "undefined" && module.exports) module.exports = W.NFCSuono;
 })(typeof window !== "undefined" ? window : typeof globalThis !== "undefined" ? globalThis : this);

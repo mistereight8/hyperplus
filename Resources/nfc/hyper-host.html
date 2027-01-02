@@ -246,6 +246,8 @@
   // squillo di vittoria sopra alla musica di festa; tutti i suoni dell'incontro li decide suono.js leggendo il motore
   function vittoria() {
     try { var vinse = gioco.finita(); if (window.HyperVoci && vinse && vinse.vincitore) window.HyperVoci.di(vinse.vincitore === M.me ? "vinto" : "perso", 0.9); } catch (e) { /* senza voci */ }
+    // un Dio che vince dice la frase che si legge nel cartello
+    try { var st = gioco.stato().s; if (vinse && vinse.vincitore && window.HyperVoci) { var bt = window.NFC.dati[st.giocatori[vinse.vincitore - 1].id].frasi[st.seme % 2]; setTimeout(function () { if (finita) window.HyperVoci.leggi(bt); }, 3400); } } catch (e) { /* senza voci */ }
     Suono.suona("vittoria");
     if (Suono.abbassa) Suono.abbassa(0.6, 1500);
     Suono.musica("vittoria");                          // di solito suona gia' dal ballo dell'ultimo round (suono.js)
@@ -656,6 +658,7 @@
   function apreTorneo(quale) {                         // torneo appena vinto: la riga da scrivere nel finale, solo la prima volta
     var N = window.NFC, prima = apreTorneo.prima || {}; if (!N.nuovi) return "";
     if (!quale) { var gia = haBestie(); vintoTorneo = true; return gia ? "" : "SI È APERTO IL BESTIARIO VENETO"; }
+    if (quale === "furia" && !prima.furia && window.HyperVoci) setTimeout(function () { window.HyperVoci.di("brolo"); }, 5200);
     if (quale === "furia") return prima.furia ? "" : "I SEI SONO TUOI. E SI È APERTO EL BROLO";
     if (quale === "bestie") return prima.dei ? "" : "SI È APERTO IL TORNEO DEGLI DEI";
     return prendi(N.nuovi.ID) ? "ORA DEI E BESTIE SONO TUTTI TUOI" : "";
@@ -665,7 +668,7 @@
     apreTorneo.prima = { dei: haDei(), furia: !l.length };
     if (!l.length) return 0;
     invia({ t: "codice", v: l }); sbloccati(ho.concat(l), M.come);
-    setTimeout(function () { if (finita && window.HyperVoci) window.HyperVoci.di("sbloccato"); }, 9000);      // dopo il K.O. rivisto e il "te ga vinto"
+    setTimeout(function () { if (finita && window.HyperVoci) window.HyperVoci.di(ids === window.NFC.furia.BROLO ? "brolotui" : "sbloccato"); }, 9000);      // dopo il K.O. rivisto e il "te ga vinto"
     return l.length;
   }
   function haDei() { var N = window.NFC; return !!(N && N.nuovi && miei().indexOf(N.nuovi.capo) >= 0); }

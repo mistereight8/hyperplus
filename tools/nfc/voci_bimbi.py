@@ -22,7 +22,7 @@ def allinea(x, testi):
         for j in range(i, m - (n - i) + 1):
             for k in range(max(i - 1, j - 9), j):
                 if C[i - 1, k] > 1e17: continue
-                c = 6 * np.log((s[j - 1][1] - s[k][0]) / att[i - 1]) ** 2 + sum((0 if '...' in testi[i - 1] or '?' in testi[i - 1][:-1] else max(0, (G[q] - 9) / 5) ** 2) + .15 for q in range(k, j - 1)) + max(0, (15 - G[j - 1]) / 5) ** 2 * .8
+                c = 6 * np.log((s[j - 1][1] - s[k][0]) / att[i - 1]) ** 2 + sum((0 if re.search('[.!?:,]', testi[i - 1][:-1]) else max(0, (G[q] - 9) / 5) ** 2) + .15 for q in range(k, j - 1)) + max(0, (15 - G[j - 1]) / 5) ** 2 * .8
                 if C[i - 1, k] + c < C[i, j]: C[i, j] = C[i - 1, k] + c; P[i, j] = k
     if C[n, m] > n * .2: sys.exit('la registrazione non torna con l\'elenco (costo %.0f su %d frasi)' % (C[n, m], n))
     print('costo %.1f' % C[n, m]); o = []; j = m

@@ -640,7 +640,7 @@
     // ------------------------------------------------------------------ griglia
     var foglio = {}, sagoma = null;
     function apriPagina(p) { var q = PAG[p]; pagina = p; G = q.G; COL = q.COL; righeG = q.righe; BASE = q.base; QP = q.n; ORA = { G: G, COL: COL, quanti: QP, base: BASE, due: PAG.length > 1 }; }
-    function voceP() { if (PAG.length && window.HyperVoci && !S.ok[0]) window.HyperVoci.pagina("scelta" + PAG[pagina].k); }      // "Cata fora la to nutria!"
+    function voceP() { if (PAG.length && window.HyperVoci && !S.ok[0]) window.HyperVoci.pagina(PAG[pagina].k === 4 && bloccato(0) && bloccato(io) ? "chiuso4" : "scelta" + PAG[pagina].k); }      // "Cata fora la to nutria!"
     function pagVista() { return PAG.length > 1 ? pagDi(S.c[o.cpu ? (S.ok[0] && !o.fisso2 ? 1 : 0) : io]) : 0; }
     function chiGuarda() { return o.cpu ? (S.ok[0] && !o.fisso2 ? 1 : 0) : io; }     // scegliendo l'avversario valgono i suoi lucchetti
     function cella(c, i, x, y, k, chiuso, pulita) {

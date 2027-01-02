@@ -21,12 +21,12 @@ def pezzi(x):
             i = j
         else: i += 1
     return r
-def fai(x, a, b):
+def fai(x, a, b, kb='56k'):
     y = x[max(0, a - int(.03 * SR)):b + int(.16 * SR)].astype(np.float64).copy()
     n = int(.012 * SR); m = int(.12 * SR); y[:n] *= np.linspace(0, 1, n); y[-m:] *= np.linspace(1, 0, m) ** 2
     q = np.abs(y); forte = np.sqrt((y[q > q.max() * .05] ** 2).mean()); y *= .2 / forte                 # tutti alla stessa forza
     y = np.where(np.abs(y) > .7, np.sign(y) * (.7 + .25 * np.tanh((np.abs(y) - .7) / .25)), y)            # i picchi si arrotondano, non si tagliano
-    p = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-af', 'highpass=f=70', '-ar', '32000', '-c:a', 'libmp3lame', '-b:a', '56k', '-map_metadata', '-1', '-write_xing', '0', '-id3v2_version', '0', '-f', 'mp3', '-'], input=y.astype(np.float32).tobytes(), capture_output=True, check=True)
+    p = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-af', 'highpass=f=70', '-ar', '32000', '-c:a', 'libmp3lame', '-b:a', kb, '-map_metadata', '-1', '-write_xing', '0', '-id3v2_version', '0', '-f', 'mp3', '-'], input=y.astype(np.float32).tobytes(), capture_output=True, check=True)
     return p.stdout
 def scrivi(v):
     with open(OUT, 'w') as f:

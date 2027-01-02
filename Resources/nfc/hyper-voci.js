@@ -1,14 +1,17 @@
 /* Nutria Fight Club - chi parla durante l'incontro (file di Hyper+): la super gridata, il nome nuovo di chi muta, l'arbitro.
  * Guarda soltanto lo stato e si accorge dei cambiamenti: non tocca niente, quindi in rete ognuno sente le sue. Le grida stanno in voci-super.js (4 MB), caricato al primo incontro.
  *   HyperVoci.segui(stato, io, suoni)   io = 1 o 2, il giocatore di questo Mac     HyperVoci.carica()     HyperVoci.di("sfida")     HyperVoci.pagina("continua", "dei")
- * Le frasi dell'arbitro che mancano (in Ostaria ne sono registrate sei) tacciono e basta: appena entrano in voci-super.js si sentono.
+ * Le frasi dell'arbitro che mancano tacciono e basta. Le speciali (voci-mosse.js, solo Ostaria) si sentono la prima volta di ogni round e poi una su tre, mai sopra a un'altra voce.
  */
 (function () {
   "use strict";
   var chiesto = false, prima = null;
   // super che restano mute in Dotrina anche se la scritta e' rimasta uguale
   function zitte(id) { return !!window.NFC_DOTRINA && (window.NFC_ZITTI || []).indexOf(id) >= 0; }
-  function carica() { if (chiesto) return; chiesto = true; var s = document.createElement("script"); s.src = window.NFC_FILE ? window.NFC_FILE("voci-super.js") : "voci-super.js"; s.onerror = function () { chiesto = false; }; document.head.appendChild(s); }
+  function carica() { if (chiesto) return; chiesto = true; var s = document.createElement("script"); s.src = window.NFC_FILE ? window.NFC_FILE("voci-super.js") : "voci-super.js"; s.onerror = function () { chiesto = false; }; document.head.appendChild(s); if (!window.NFC_DOTRINA) setTimeout(function () { var m = document.createElement("script"); m.src = "voci-mosse.js"; document.head.appendChild(m); }, 1200); }
+  function libera() { var S = window.NFCSuono; return !!(S && S.voce && !(S.parlando && S.parlando())); }
+  // quello che si legge a schermo, se e' stato registrato: speciali e frasi degli Dei
+  function leggi(testo, dopo) { var m = window.NFC_MOSSE && window.NFC_MOSSE[testo]; if (!m || window.NFC_DOTRINA || !libera()) return false; window.NFCSuono.voce("mossa:" + testo, m, dopo); return true; }
   function di(chiave, dopo) {
     var N = window.NFC, q = N && N.dati && N.dati[chiave], G = window.NFC_GRIDA || {}, g = G[chiave] || (q && q.costume && G[q.costume]);      // un costume grida come chi lo porta
     if (!g || !window.NFCSuono || !window.NFCSuono.voce) return;
@@ -19,7 +22,7 @@
   function nome(id) { if (window.NFCSuono && window.NFCSuono.nome) window.NFCSuono.nome(id, 0.05); }
   function segui(s, io, suoni) {
     carica();
-    var d = s.dio, a = { f: s.fase, r: s.round.length, m: s.muta ? s.muta.a : "", d: d && d.tras ? d.tras.n : 0, t: s.fase === "round" ? 85 - s.attesa : -999, s: s.giocatori.map(function (g) { return g.azione === 4 ? g.t : -1; }), v: s.giocatori.map(function (g) { return g.vita; }), id: s.giocatori.map(function (g) { return g.id; }) }, p = prima;
+    var d = s.dio, a = { f: s.fase, r: s.round.length, m: s.muta ? s.muta.a : "", d: d && d.tras ? d.tras.n : 0, t: s.fase === "round" ? 85 - s.attesa : -999, s: s.giocatori.map(function (g) { return g.azione === 4 ? g.t : -1; }), k: s.giocatori.map(function (g) { return g.azione === 2 || g.azione === 3 ? g.azione : 0; }), su: s.giocatori.map(function (g) { return g.super >= 100; }), v: s.giocatori.map(function (g) { return g.vita; }), id: s.giocatori.map(function (g) { return g.id; }) }, p = prima;
     prima = a;
     if (!p || p.r > a.r || s.modo === "allenamento") return;
     if (a.m && !p.m) a.parla = p.parla = 0;
@@ -30,6 +33,15 @@
       if (a.id[i] === "nfc149" && p.v[i] >= 500 && a.v[i] < 500 && a.v[i] > 0 && !window.NFC_DOTRINA) nome("furioso");      // Gianni Fagianni perde la pazienza
       if (!d && a.id[i] === "nfc227" && !s.round.length && s.fase === "round" && window.NFC.battute && p.t <= a.t) { var da = window.NFC.battute.durata + a.t; if (da >= 60 && window.NFC.battute.durata + p.t < 60) nome("fenex"); }
     });
+    a.dette = p.dette && p.r === a.r ? p.dette : {}; a.pronta = p.pronta; a.fia = p.fia;
+    a.k.forEach(function (k, i) {
+      if (!k || k === p.k[i] || a.f !== "lotta") return;
+      var q = window.NFC.dati[a.id[i]], n = i + "/" + k, v = a.dette[n] = (a.dette[n] || 0) + 1; if (q && v % 3 === 1) leggi(q.mosse[k].nome);
+    });
+    if (a.f === "lotta" && io && libera()) {
+      if (!a.pronta && a.su[io - 1] && !p.su[io - 1]) { a.pronta = 1; di("superpronta"); }
+      else if (!a.fia && a.v.some(function (v, i) { return v > 0 && v < 120 && p.v[i] >= 120; })) { a.fia = 1; di("fia"); }
+    }
     if (p.t < 2 && a.t >= 2 && a.t < 20) {
       var q = d ? "boss" : s.spareggio ? "spareggio" : s.punti[0] === 1 && s.punti[1] === 1 ? "roundf" : "round" + (s.round.length + 1);
       di(ce(q) || d ? q : "round");
@@ -42,15 +54,15 @@
     if (p.t < 54 && a.t >= 54 && a.t < 80) di("combatemo");
     if (a.f === "esito" && p.f !== "esito" && s.round.length) {
       var u = s.round[s.round.length - 1]; di(u.ko ? "ko" : "tempo", 0.1);
-      a.poi = !u.vincitore ? "pari" : s.giocatori[u.vincitore - 1].vita === 1000 ? "perfetto" : ""; a.quando = s.tick + 75;
+      a.poi = !u.vincitore ? (u.ko && ce("tutido") ? "tutido" : "pari") : s.giocatori[u.vincitore - 1].vita === 1000 ? "perfetto" : ""; a.quando = s.tick + 75;
     } else { a.poi = p.poi; a.quando = p.quando; }
     if (a.poi && s.tick >= a.quando) { di(a.poi); a.poi = ""; }
   }
   // aspetta che le voci siano arrivate: serve all'inizio di una sfida, quando si sta ancora caricando
   function attendi(chiave) { var n = 0, t; carica(); t = setInterval(function () { if (++n > 80) return clearInterval(t); if (!window.NFC_GRIDA) return; clearInterval(t); di(chiave); }, 100); }
   // schermate fuori dall'incontro: scelta (scelta0..3, una per pagina), torneo ("" , "dei", "bestie", "furia"), sfasciare il plotter
-  var PAGINE = { scelta0: "cata0", scelta1: "cata1", scelta2: "cata2", scelta3: "furia", "tabellone": "torneo", "tabellone-dei": "torneodei", "tabellone-bestie": "bestiario", "tabellone-furia": "furia", "ultimo": "finale", "ultimo-dei": "finale", "ultimo-bestie": "finale", "ultimo-furia": "ultimo",
+  var PAGINE = { scelta0: "cata0", scelta1: "cata1", scelta2: "cata2", scelta3: "furia", scelta4: "cata4", "tabellone": "torneo", "tabellone-dei": "torneodei", "tabellone-bestie": "bestiario", "tabellone-furia": "furia", "ultimo": "finale", "ultimo-dei": "finale", "ultimo-bestie": "finale", "ultimo-furia": "ultimo",
     "vinto": "campione", "vinto-dei": "paroncieo", "vinto-bestie": "paronstaea", "vinto-furia": "varda" };
   function pagina(p, tipo) { attendi(PAGINE[p + (tipo ? "-" + tipo : "")] || p); }
-  window.HyperVoci = { attendi: attendi, pagina: pagina, segui: segui, carica: carica, di: di, fine: function () { prima = null; } };
+  window.HyperVoci = { attendi: attendi, pagina: pagina, segui: segui, carica: carica, di: di, leggi: leggi, fine: function () { prima = null; } };
 })();
